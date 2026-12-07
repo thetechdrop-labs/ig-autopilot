@@ -91,6 +91,83 @@
       "saeule": "prompt",
       "thema": "Critique, then improve",
       "fakten": "Follow up with 'Critique your answer against my goal, then write an improved version.' A second pass often fixes weak spots."
+    },
+    {
+      "id": "claude-code-subagents",
+      "saeule": "claude",
+      "thema": "Custom subagents in Claude Code",
+      "fakten": "Custom subagents live in .claude/agents/ for the current project or in ~/.claude/agents/ for all your projects. The description field tells Claude when to delegate to the subagent. You can also launch one explicitly with claude --agent followed by its name.",
+      "quelle": "https://code.claude.com/docs/en/sub-agents"
+    },
+    {
+      "id": "claude-code-hooks",
+      "saeule": "claude",
+      "thema": "Automate Claude Code with hooks",
+      "fakten": "Hooks in Claude Code are user-defined shell commands. To create one, you add a hooks block to a settings file. The official guide's first example is a Notification hook in ~/.claude/settings.json.",
+      "quelle": "https://code.claude.com/docs/en/hooks-guide"
+    },
+    {
+      "id": "claude-code-parallel-agents",
+      "saeule": "claude",
+      "thema": "Keep side tasks out of your main chat",
+      "fakten": "Subagents are delegated workers inside one session. They handle a side task in their own context and return a summary. They fit tasks that would flood the main conversation with search results, logs, or file contents. The /fork command copies the whole session into a new background session.",
+      "quelle": "https://code.claude.com/docs/en/agents"
+    },
+    {
+      "id": "mcp-open-protocol",
+      "saeule": "tools",
+      "thema": "MCP: an open protocol for AI tools",
+      "fakten": "The Model Context Protocol is an open protocol that connects LLM applications to external data sources and tools. It is an open source project hosted by The Linux Foundation. Its GitHub organization holds the specification and the official SDKs.",
+      "quelle": "https://github.com/modelcontextprotocol"
+    },
+    {
+      "id": "mcp-reference-servers",
+      "saeule": "tools",
+      "thema": "MCP reference servers to learn from",
+      "fakten": "The official servers repository holds reference implementations that demonstrate MCP features and SDK usage. It is managed by Anthropic together with the community. New contributions use Apache 2.0, and existing code is MIT. Published servers can be browsed in the MCP Registry.",
+      "quelle": "https://github.com/modelcontextprotocol/servers"
+    },
+    {
+      "id": "mcp-official-sdks",
+      "saeule": "tools",
+      "thema": "Official MCP SDKs in many languages",
+      "fakten": "The Model Context Protocol organization publishes official SDKs for building MCP servers and clients. The list includes Python, TypeScript, C#, Swift, Ruby and Kotlin. A community-driven registry service for MCP servers is hosted there too.",
+      "quelle": "https://github.com/modelcontextprotocol"
+    },
+    {
+      "id": "llama-cpp-engine",
+      "saeule": "tools",
+      "thema": "llama.cpp: the engine under local AI",
+      "fakten": "llama.cpp is a C/C++ implementation with no heavy dependencies. It can run a language model on an ordinary CPU, a consumer GPU or a Mac. It ships llama-cli for terminal chat and llama-server to serve a model over HTTP. It is a building block for many tools, including Ollama.",
+      "quelle": "https://dev.to/spanobserver/llamacpp-local-inference-on-cpu-and-gpu-gguf-models-and-the-built-in-http-server-4p3p"
+    },
+    {
+      "id": "jan-open-source-local-ai",
+      "saeule": "tools",
+      "thema": "Jan: open-source app for local models",
+      "fakten": "This 2026 guide lists Jan as fully open source under Apache 2.0, with llama.cpp as its backend. It describes Jan as a privacy-first, open GUI. The same guide names LM Studio as the one proprietary tool in common use, with Jan as the open-source alternative.",
+      "quelle": "https://dev.to/sreeraj-sreenivasan/the-complete-guide-to-local-llm-inference-tools-in-july-2026-llamacpp-ollama-vllm-sglang-and-4mh1"
+    },
+    {
+      "id": "librechat-open-web-ui",
+      "saeule": "tools",
+      "thema": "LibreChat: one open-source chat UI",
+      "fakten": "LibreChat is listed as an open-source AI web UI. It supports multiple providers, including OpenAI, Anthropic, Google, Ollama, and local models.",
+      "quelle": "https://github.com/wong2/awesome-mcp-servers"
+    },
+    {
+      "id": "prompt-xml-tags",
+      "saeule": "prompt",
+      "thema": "Structure prompts with XML tags",
+      "fakten": "Anthropic's docs say XML tags help when a prompt mixes context, instructions, and examples. Listed benefits are clarity, accuracy, flexibility and parseability. Use the same tag names throughout and nest tags for hierarchical content. No tag names are canonical, so pick ones that fit the content.",
+      "quelle": "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/use-xml-tags"
+    },
+    {
+      "id": "prompt-thinking-answer-tags",
+      "saeule": "prompt",
+      "thema": "Three levels of step-by-step prompting",
+      "fakten": "This guide to Anthropic's prompt docs describes three levels of chain of thought. Basic means adding 'Think step-by-step'. Guided means outlining specific reasoning steps. Structured means using thinking and answer XML tags to separate reasoning from the final output.",
+      "quelle": "https://www.aiwithgrant.com/guides/anthropic-prompt-engineering-overview"
     }
   ]
 }
