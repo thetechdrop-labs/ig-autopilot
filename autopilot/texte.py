@@ -14,6 +14,7 @@ from .konfig import ROOT
 log = logging.getLogger(__name__)
 
 STILE = ("A", "B")
+MAX_WOERTER_SZENE = 14
 MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER = 40, 66   # grob 18-30 s Stimme inkl. Pausen; Länge prüft reel.py endgültig
 KATEGORIE = {"tools": "AI tools & repos", "claude": "Claude & workflows", "prompt": "Prompts"}
 STIL_BESCHREIBUNG = {
@@ -65,7 +66,7 @@ def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=30):
         li = s.get("liste")
         if li is not None and not (isinstance(li, list) and 2 <= len(li) <= 4 and all(isinstance(x, str) and len(x) <= 28 for x in li)):
             f.append(f"szene {i}: liste 2-4 Texte bis 28 Zeichen")
-        if len((s.get("sprechertext") or "").split()) > 14:
+        if len((s.get("sprechertext") or "").split()) > MAX_WOERTER_SZENE:
             f.append(f"szene {i}: sprechertext über 14 Wörter")
         if "code" in s and not isinstance(s["code"], str):
             f.append(f"szene {i}: code kein Text")
@@ -119,7 +120,7 @@ def drehbuch_schema(stil):
     """JSON-Schema des Drehbuchs (Tool-Eingabe); Feinprüfung bleibt pruefe_drehbuch."""
     szene = {"type": "object", "properties": {
         "bildtext": {"type": "string", "description": "on-screen text, max 12 words, *asterisks* around 1-2 key words"},
-        "sprechertext": {"type": "string", "description": "one spoken sentence, 8-14 words"}},
+        "sprechertext": {"type": "string", "description": f"one spoken sentence, 8-{MAX_WOERTER_SZENE} words, hard limit {MAX_WOERTER_SZENE} words"}},
         "required": ["bildtext", "sprechertext"]}
     if stil == "A":
         szene["properties"]["code"] = {"type": "string", "description": "optional prompt, command or formula typed in the terminal"}
@@ -128,7 +129,7 @@ def drehbuch_schema(stil):
     return {"type": "object", "properties": {
         "stil": {"type": "string", "enum": [stil]},
         "thema_id": {"type": "string"},
-        "hook": {"type": "string", "description": "spoken opening line, max 10 words"},
+        "hook": {"type": "string", "description": "spoken opening line, max 10 words; counts towards the total spoken words"},
         "titel_hook": {"type": "string", "description": "on-screen cover text, max 7 words"},
         "szenen": {"type": "array", "minItems": 3, "maxItems": 5, "items": szene},
         "caption": {"type": "string", "description": "1-2 sentences, no hashtags, no links"},
@@ -147,27 +148,53 @@ def _prompt(stil, thema, nische, ziel, hook_art=None):
         f"Topic: {thema['thema']}\nFacts you may use (do not invent others): {thema.get('fakten', '')}\n\n"
         "JSON schema: {\"stil\": \"" + stil + "\", \"thema_id\": \"" + thema["id"] + "\", "
         "\"hook\": spoken opening line (max 10 words), \"titel_hook\": on-screen cover text (max 7 words), "
-        "\"szenen\": [3 to 5 objects {\"bildtext\": max 12 words, " + "\"sprechertext\": 1 sentence, 8-14 words, "
+        "\"szenen\": [3 to 5 objects {\"bildtext\": max 12 words, " + "\"sprechertext\": 1 sentence, 8-" + str(MAX_WOERTER_SZENE) + " words, "
         + "\"code\": optional formula/command (style A only)}], "
         "\"caption\": 1-2 sentences, no hashtags, no links, \"hashtags\": exactly " + str(ziel) + " strings like #excel}.\n"
         + (f"Hook type for this reel: {HOOK_ARTEN[hook_art]}. " if hook_art in HOOK_ARTEN else "")
         + "Mark 1-2 key words in bildtext and titel_hook with *asterisks*. "
-        + f"Total spoken words (hook plus all sprechertext) between {MIN_WOERTER_SPRECHER + 6} and {MAX_WOERTER_SPRECHER - 6}; each sprechertext at most 14 words (about 4 seconds)."
+        + f"Total spoken words (hook plus all sprechertext) between {MIN_WOERTER_SPRECHER + 6} and {MAX_WOERTER_SPRECHER - 6}; each sprechertext at most {MAX_WOERTER_SZENE} words (hard limit, count them, shorten sentences). "
+        f"Hard limits: every sprechertext at most {MAX_WOERTER_SZENE} words; hook plus all sprechertext together {MIN_WOERTER_SPRECHER}-{MAX_WOERTER_SPRECHER} words."
     )
     return system, user
 
 
+_OHNE_TOOL_CHOICE = set()   # Modelle, die tool_choice "tool" mit 400 ablehnen (pro Prozess gemerkt)
+_NUR_TOOL = "Antworte ausschließlich mit einem Aufruf des Tools drehbuch."
+
+
 def _anfrage(client, modell, system, user, stil="B"):
     """Drehbuch-dict aus erzwungenem Tool-Use; ohne tool_use-Block der Antworttext (str)."""
-    r = client.messages.create(
-        model=modell, max_tokens=4000, system=system, messages=[{"role": "user", "content": user}],
-        tools=[{"name": "drehbuch", "description": "Submit the finished reel script.",
-                "input_schema": drehbuch_schema(stil)}],
-        tool_choice={"type": "tool", "name": "drehbuch"})
+    def rufe(erzwingen):
+        return client.messages.create(
+            model=modell, max_tokens=4000, messages=[{"role": "user", "content": user}],
+            system=system if erzwingen else system + "\n" + _NUR_TOOL,
+            tools=[{"name": "drehbuch", "description": "Submit the finished reel script.",
+                    "input_schema": drehbuch_schema(stil)}],
+            tool_choice={"type": "tool", "name": "drehbuch"} if erzwingen else {"type": "auto"})
+    if modell in _OHNE_TOOL_CHOICE:
+        r = rufe(False)
+    else:
+        try:
+            r = rufe(True)
+        except Exception as e:
+            if "tool_choice" not in str(e) or getattr(e, "status_code", 400) != 400:
+                raise
+            log.warning("%s: tool_choice tool nicht unterstützt, nutze auto", modell)
+            _OHNE_TOOL_CHOICE.add(modell)
+            r = rufe(False)
     for b in r.content:
         if getattr(b, "type", "") == "tool_use" and isinstance(getattr(b, "input", None), dict):
             return b.input
     return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+
+
+def _reparatur_prompt(user, d, probleme):
+    return (user + "\n\nYour previous script:\n" + json.dumps(d, ensure_ascii=False)
+            + "\n\nIt failed these checks:\n- " + "\n- ".join(probleme)
+            + "\n\nFix only these points, shorten sentences, keep every limit "
+              f"(each sprechertext at most {MAX_WOERTER_SZENE} words, hook plus all sprechertext "
+              f"{MIN_WOERTER_SPRECHER}-{MAX_WOERTER_SPRECHER} words). Return the complete corrected script.")
 
 
 def beispiel_drehbuch(stil, root=ROOT):
@@ -186,27 +213,31 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
         import anthropic
         client = anthropic.Anthropic(api_key=key)
     system, user = _prompt(stil, thema, nische, config.get("ziel_hashtags", 5), hook_art)
-    versuche = [config.get("modell", "claude-haiku-5-5")] * 2 + [config.get("modell_stark", "claude-sonnet-5-5")]
+    modelle = [config.get("modell", "claude-haiku-5-5"), config.get("modell_stark", "claude-sonnet-5-5")]
     fehler = []
-    for modell in versuche:
-        try:
-            roh = _anfrage(client, modell, system, user, stil)
-            if isinstance(roh, dict):
-                d = roh
-            else:
-                try:
-                    d = _json_aus_text(roh)
-                except ValueError:
-                    log.warning("Antwortanfang (%s): %r", modell, roh[:300])
-                    raise
-        except Exception as e:  # kaputtes JSON oder API-Fehler -> nächster Versuch
-            fehler.append(f"{modell}: {e}")
-            log.warning("Drehbuch-Versuch fehlgeschlagen (%s): %s", modell, e)
-            continue
-        probleme = pruefe_drehbuch(d, stil, config.get("sperrwoerter", []), config.get("max_hashtags", 30))
-        if not probleme:
-            d["stil"], d["thema_id"] = stil, thema["id"]
-            return d
-        fehler.append(f"{modell}: " + "; ".join(probleme))
-        log.warning("Schema-Prüfung fehlgeschlagen (%s): %s", modell, probleme)
+    for modell in modelle:
+        frage = user
+        for _ in range(3):   # 1 Anfrage + bis zu 2 Reparaturen je Modell, gesamt höchstens 6 Aufrufe
+            try:
+                roh = _anfrage(client, modell, system, frage, stil)
+                if isinstance(roh, dict):
+                    d = roh
+                else:
+                    try:
+                        d = _json_aus_text(roh)
+                    except ValueError:
+                        log.warning("Antwortanfang (%s): %r", modell, roh[:300])
+                        raise
+            except Exception as e:  # kaputtes JSON oder API-Fehler -> neue Anfrage
+                fehler.append(f"{modell}: {e}")
+                log.warning("Drehbuch-Versuch fehlgeschlagen (%s): %s", modell, e)
+                frage = user
+                continue
+            probleme = pruefe_drehbuch(d, stil, config.get("sperrwoerter", []), config.get("max_hashtags", 30))
+            if not probleme:
+                d["stil"], d["thema_id"] = stil, thema["id"]
+                return d
+            fehler.append(f"{modell}: " + "; ".join(probleme))
+            log.warning("Schema-Prüfung fehlgeschlagen (%s): %s", modell, probleme)
+            frage = _reparatur_prompt(user, d, probleme)
     raise DrehbuchFehler("Kein gültiges Drehbuch: " + " | ".join(fehler))

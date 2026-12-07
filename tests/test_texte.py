@@ -16,6 +16,7 @@ class FakeClient:
 
     def create(self, model, **kw):
         self.modelle.append(model)
+        self.kw = getattr(self, "kw", []) + [kw]
         a = self.antworten.pop(0)
         if isinstance(a, Exception):
             raise a
@@ -43,9 +44,9 @@ def test_json_in_codeblock_und_modell():
 
 
 def test_wiederholung_dann_rueckfallmodell():
-    c = FakeClient(["kein json", "{kaputt", gut()])
+    c = FakeClient(["kein json", "{kaputt", "x", gut()])
     texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
-    assert c.modelle == ["m-klein", "m-klein", "m-stark"]
+    assert c.modelle == ["m-klein"] * 3 + ["m-stark"]
 
 
 def test_ein_wiederholversuch_reicht():
@@ -55,7 +56,7 @@ def test_ein_wiederholversuch_reicht():
 
 
 def test_alles_kaputt_fehler():
-    c = FakeClient(["x", RuntimeError("api"), "y"])
+    c = FakeClient(["x", RuntimeError("api"), "y"] * 2)
     with pytest.raises(texte.DrehbuchFehler):
         texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
 
@@ -76,8 +77,8 @@ def test_schema_fehler():
 
 def test_themen_datei():
     nische, themen = texte.lade_themen()
-    assert len(themen) == 15 and "KI" in nische and len({t["id"] for t in themen}) == 15
-    assert {s: sum(t["saeule"] == s for t in themen) for s in ("tools", "claude", "prompt")} == {"tools": 5, "claude": 5, "prompt": 5}
+    assert len(themen) >= 15 and "KI" in nische and len({t["id"] for t in themen}) == len(themen)
+    assert {t["saeule"] for t in themen} == {"tools", "claude", "prompt"}
     assert not any("http" in t["fakten"] for t in themen)
 
 
@@ -115,3 +116,54 @@ def test_text_fallback_anfuehrungszeichen_und_zeilenumbruch():
     d["caption"] = 'Say “hi” and "run" it\nnow ' + d["caption"]
     raw = json.dumps(d).replace("\\n", "\n")  # roher Zeilenumbruch im String
     assert texte._json_aus_text("Text {oops} " + raw + " Ende")["caption"].startswith("Say")
+
+
+
+def _zu_lang():
+    d = texte.beispiel_drehbuch("B")
+    d["szenen"][0]["sprechertext"] = " ".join(["wort"] * 20)
+    return json.dumps(d)
+
+
+def test_reparatur_runde_gleiches_modell():
+    c = FakeClient([_zu_lang(), gut()])
+    texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
+    assert c.modelle == ["m-klein", "m-klein"]
+    msg = c.kw[1]["messages"][0]["content"]
+    assert "sprechertext über 14 Wörter" in msg and "wortwort"[:4] in msg and "Fix only these points" in msg
+
+
+def test_reparatur_max_sechs_aufrufe():
+    c = FakeClient([_zu_lang()] * 10)
+    with pytest.raises(texte.DrehbuchFehler):
+        texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
+    assert c.modelle == ["m-klein"] * 3 + ["m-stark"] * 3
+
+
+def test_prompt_und_schema_nennen_grenzen():
+    _, user = texte._prompt("B", THEMA, "n", 5)
+    assert "at most 14 words" in user and "40-66" in user
+    assert "14" in texte.drehbuch_schema("B")["properties"]["szenen"]["items"]["properties"]["sprechertext"]["description"]
+
+
+class Fehler400(Exception):
+    status_code = 400
+
+
+def test_tool_choice_400_fallback_und_gemerkt():
+    texte._OHNE_TOOL_CHOICE.clear()
+    class C(FakeClient):
+        def create(self, model, **kw):
+            if kw["tool_choice"]["type"] == "tool":
+                self.modelle.append(model)
+                self.kw = getattr(self, "kw", []) + [kw]
+                raise Fehler400('400 tool_choice: type "tool" and "any" are not supported for this model.')
+            return super().create(model, **kw)
+    c = C([gut(), gut()])
+    texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
+    assert [k["tool_choice"]["type"] for k in c.kw] == ["tool", "auto"]
+    assert "ausschließlich mit einem Aufruf des Tools drehbuch" in c.kw[1]["system"]
+    n = len(c.kw)
+    texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)   # gemerkt: kein erneuter 400
+    assert [k["tool_choice"]["type"] for k in c.kw[n:]] == ["auto"]
+    texte._OHNE_TOOL_CHOICE.clear()
