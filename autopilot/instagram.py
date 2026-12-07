@@ -7,6 +7,7 @@ Token-Refresh: https://developers.facebook.com/documentation/instagram-platform/
 """
 import logging
 import os
+import re
 import time
 
 import requests
@@ -46,6 +47,10 @@ class InstagramError(Exception):
 
 class ContainerError(InstagramError):
     pass
+
+
+class AntwortUnklar(InstagramError):
+    """Kommentar-Antwort: Ausgang unbekannt (Timeout/5xx/Rate-Limit). Nicht wiederholen."""
 
 
 class PublishUnklar(InstagramError):
@@ -223,12 +228,38 @@ class InstagramClient:
     def business_discovery(self, username):
         """Versuch: Mit Instagram Login evtl. nicht verfügbar. Fehler -> None."""
         fields = ("business_discovery.username(%s){username,followers_count,media_count,"
-                  "media{caption,like_count,comments_count,media_type,timestamp}}" % username)
+                  "media.limit(25){caption,like_count,comments_count,timestamp,media_type,"
+                  "media_product_type,permalink}}" % username)
+        if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username or ""):
+            log.warning("Business Discovery: ungültiger Handle")
+            return None
         try:
             return self._get(self.user_id, {"fields": fields}).get("business_discovery")
         except InstagramError as e:
             log.warning("Business Discovery für %s fehlgeschlagen: %s", username, e)
             return None
+
+    # --- Kommentare (Recht instagram_manage_comments) ---
+    def kommentare(self, media_id):
+        """Kommentare eines Mediums (erste Seite, neueste zuerst)."""
+        body = self._get(f"{media_id}/comments", {"fields": "id,text,username,timestamp,replies{id,username}",
+                                                   "limit": 50})
+        return body.get("data") or []
+
+    def antworte(self, comment_id, text):
+        """Antwort auf einen Kommentar; gibt die ID der Antwort zurück. Keine Wiederholung (sonst evtl. doppelt):
+        bei Timeout/5xx/429/Rate-Limit AntwortUnklar."""
+        try:
+            return self._request("POST", f"{self._base}/{comment_id}/replies", data={"message": text}, retry=False)["id"]
+        except InstagramError as e:
+            if e.status is None or e.status >= 500 or e.status == 429 or e.code in RETRY_CODES:
+                raise AntwortUnklar(f"unklar: Antwort auf {comment_id}: {e}") from e
+            raise
+
+    @staticmethod
+    def recht_fehlt(e):
+        """Graph-Fehlercode 10/200 oder "permission" im Text: Berechtigung fehlt."""
+        return isinstance(e, InstagramError) and (e.code in (10, 200) or "permission" in str(e).lower())
 
     # --- Token ---
     def refresh_token(self):

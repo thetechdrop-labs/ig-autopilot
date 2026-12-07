@@ -132,10 +132,10 @@ def test_api_quote_blockiert_trotz_leerem_log(tmp_path, monkeypatch):
     root = projekt(tmp_path)
     _fake_publish(monkeypatch)
     r = routes_voll()
-    r[("GET", "/42/content_publishing_limit")] = [FakeResp(body={"data": [{"quota_usage": 4}]})]
+    r[("GET", "/42/content_publishing_limit")] = [FakeResp(body={"data": [{"quota_usage": 25}]})]
     c = InstagramClient(TOKEN, "42", session=FakeSession(r), sleep=lambda _: None)
     assert run.main(["--art", "karussell", "--beispiel"], root=root, env={}, client=c) == 1
-    assert "Tagesgrenze" in (root / "log" / "posts.jsonl").read_text()
+    assert "API-Kontingent" in (root / "log" / "posts.jsonl").read_text()
 
 
 def test_quote_nicht_lesbar_kein_post(tmp_path, monkeypatch):

@@ -2,12 +2,35 @@
 owner: thetechdrop-labs
 repo: ig-autopilot
 
-# Zeitplan-Slots (UTC). Maßgeblich ist der cron-Eintrag in .github/workflows/post.yml;
-# hier nur dokumentiert: bei Änderung beide Stellen anpassen.
-slots_utc: ["06:30", "12:30", "17:30"]
+# Kandidaten-Slots (UTC). Maßgeblich sind die cron-Einträge in .github/workflows/post.yml: bei Änderung beide
+# Stellen anpassen (je Slot eine Zeile, mindestens 2 h Abstand). Jeder Lauf ermittelt seinen Slot aus der UTC-Zeit
+# (nächster Kandidat innerhalb ±90 Min) und postet nur, wenn dieser Slot laut takt.waehle_slots heute dran ist.
+slots_utc: ["08:10", "11:10", "14:10", "17:10", "20:10", "23:10"]  # Recherche R10 2026-12-07 (EU/US-Spitzen, :10 statt :00 gegen Actions-Stau)
 
-# Tagesgrenze Posts; harte Obergrenze 4 liegt im Code (pruefen.HARTE_TAGESGRENZE).
-tagesgrenze: 4
+# Tagesgrenze Posts; harte Obergrenze 6 liegt im Code (pruefen.HARTE_TAGESGRENZE).
+tagesgrenze: 6
+# Eigene Grenze für die API-Quote content_publishing_limit (rollierende 24 h); Meta erlaubt deutlich mehr.
+api_kontingent_max: 25
+
+# Takt = Posts pro Tag, wird bei jedem Lauf deterministisch aus den Insights neu berechnet (kein Zustand).
+# Je abgeschlossener 7-Tage-Woche seit start_datum: Median der Kennzahl je Post gegen die Vorwoche:
+# >= Vorwoche * hoch_ab => +1, < Vorwoche * runter_unter => -1, sonst 0; begrenzt auf [min, max].
+# Nur ausgereifte Wochen (Wochenende mindestens 7 Tage her), Posts im Alter von 7 Tagen verglichen, nur Insights
+# von vor heute. Erste Anpassung frühestens nach 2 ausgereiften Wochen (start_datum + 21 Tage); Wochen mit weniger als min_posts_woche Posts mit Insights
+# zählen als 0 (keine Änderung). max nie über pruefen.HARTE_TAGESGRENZE.
+takt:
+  start: 3
+  min: 2
+  max: 6
+  start_datum: "2026-12-07"
+  kennzahl: reach
+  hoch_ab: 1.0
+  runter_unter: 0.8
+  min_posts_woche: 10
+
+# Konkurrenz-Auswertung (Business Discovery, wöchentlich -> log/konkurrenz.jsonl; Handles ohne @)
+konkurrenz:
+  handles: [aiagently, dan_navaigate, mavgpt, godofprompt, aitrendz.xyz, theaisavvy, handlytech, techonfreak, tech_wizzdom, mpaige13]  # R8/R10 2026-12-07, Business/Creator-Status unbelegt
 
 # Nur Reels (Plan-Änderung 2026-12-07). Karussell-Code bleibt, wird nicht gewählt.
 arten: [reel]
@@ -20,7 +43,8 @@ stimmen: [am_adam, am_michael, am_adam, bm_george]
 # Leistungsabhängige Rotation: Sobald JEDE Variante (Stil, Stimme, Hook-Art) mindestens min_posts Posts mit
 # Insights (log/insights.jsonl) hat, wird mit Wahrscheinlichkeit `ausnutzen` die Variante mit dem höchsten Median
 # von `kennzahl` gewählt (reach, views, likes, comments, saved, shares), sonst der bisherige Zyklus
-# (weiterprobieren; keine Variante wird gestrichen). Zufall ist aus Datum+Slot abgeleitet (reproduzierbar).
+# (weiterprobieren; keine Variante wird gestrichen). Gleiches gilt für die Slots (takt.waehle_slots, je Slot
+# min_posts Posts mit Insights; vorher Rotation, damit alle Slots gleich oft drankommen). Zufall ist aus Datum+Slot abgeleitet (reproduzierbar).
 optimierung:
   min_posts: 6
   ausnutzen: 0.7
@@ -58,3 +82,10 @@ modell_stark: claude-sonnet-5-5
 # Reel-Erzeugung
 stimme: am_adam         # Rückfall, wenn `stimmen` fehlt; Kokoro-Modelldateien in assets/kokoro/
 serie: "AI workflows, one tip at a time"
+
+# Kommentar-Antworten (python -m autopilot.kommentare, alle 2 h; braucht Recht instagram_manage_comments)
+kommentare:
+  max_je_lauf: 5     # erste 14 Tage, Spam-Signal neues Konto; danach 15/60
+  max_je_tag: 20     # erste 14 Tage, Spam-Signal neues Konto; danach 15/60
+  max_geprueft_je_lauf: 40   # Obergrenze Claude-geprüfter Kommentare je Lauf (SKIP/verworfen zählen mit)
+  alter_tage: 7

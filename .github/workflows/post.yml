@@ -2,9 +2,12 @@ name: post
 on:
   schedule:
     # Slots (UTC), Doku in config.yaml (slots_utc)
-    - cron: "30 6 * * *"
-    - cron: "30 12 * * *"
-    - cron: "30 17 * * *"
+    - cron: "10 8 * * *"
+    - cron: "10 11 * * *"
+    - cron: "10 14 * * *"
+    - cron: "10 17 * * *"
+    - cron: "10 20 * * *"
+    - cron: "10 23 * * *"
   workflow_dispatch:
     inputs:
       art:
@@ -25,8 +28,12 @@ concurrency:
 permissions:
   contents: write
 
+# Not-Aus fuers Posten (Hand-Dispatch geht immer):
+#   aus: gh variable set POSTEN_AN -b nein -R thetechdrop-labs/ig-autopilot
+#   an:  gh variable set POSTEN_AN -b ja   -R thetechdrop-labs/ig-autopilot
 jobs:
   post:
+    if: github.event_name == 'workflow_dispatch' || vars.POSTEN_AN != 'nein'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -57,6 +64,7 @@ jobs:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
           args=""
           [ "$ART" != "beide" ] && args="$args --art $ART"
@@ -74,5 +82,8 @@ jobs:
           git add log/posts.jsonl || true
           git diff --cached --quiet && exit 0
           git commit -m "log $(date -u +%F)"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          for i in 1 2 3 4; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1

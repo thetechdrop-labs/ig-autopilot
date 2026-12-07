@@ -8,7 +8,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import erzeugen, insights, medien, pruefen, themen_auffuellen
+from . import erzeugen, insights, medien, optimierung, pruefen, takt, themen_auffuellen
 from .instagram import InstagramClient, InstagramError, PublishUnklar
 from .konfig import ROOT, lade_config
 
@@ -27,7 +27,7 @@ def schreibe_log_liste(pfad, eintraege):
         schreibe_log(pfad, e)
 
 
-def origin_log(root, env):
+def origin_log(root, env, datei="posts.jsonl"):
     """Log aus origin/<Branch> (frischer Stand, nicht der Checkout). Nur in Actions; sonst []. Fehler -> Exception."""
     if env.get("GITHUB_ACTIONS") != "true":
         return []
@@ -35,20 +35,22 @@ def origin_log(root, env):
     r = subprocess.run(["git", "fetch", "--quiet", "origin", branch], cwd=root, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"git fetch fehlgeschlagen: {r.stderr.strip()[:200]}")
-    r = subprocess.run(["git", "show", f"origin/{branch}:log/posts.jsonl"], cwd=root, capture_output=True, text=True)
+    r = subprocess.run(["git", "show", f"origin/{branch}:log/{datei}"], cwd=root, capture_output=True, text=True)
     if r.returncode != 0:
         return []  # Datei dort (noch) nicht vorhanden
-    tmp = root / "out" / "origin.jsonl"
+    tmp = root / "out" / f"origin_{datei}"
     tmp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(r.stdout, encoding="utf-8")
     return pruefen.lese_log(tmp)
 
 
-def verarbeite(art, args, config, env, root, client, datum, session=None):
+def verarbeite(art, args, config, env, root, client, datum, session=None, slot=None, zeit=None):
     out = root / "out"
     log_pfad = out / "posts.dry.jsonl" if args.dry_run else root / "log" / "posts.jsonl"
     check_log = root / "log" / "posts.jsonl"
     eintrag = {"datum": datum, "art": art, "hook": None, "container_id": None, "media_id": None, "fehler": None}
+    if slot:
+        eintrag.update({"slot": slot, "zeit": zeit})
     try:
         if args.beispiel:
             post = erzeugen.beispiel_post(art, out / "beispiel")
@@ -112,7 +114,7 @@ def verarbeite(art, args, config, env, root, client, datum, session=None):
         return False
 
 
-def main(argv=None, root=ROOT, env=None, client=None, session=None):
+def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     p = argparse.ArgumentParser(prog="autopilot.run")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--nur-container", action="store_true")
@@ -127,7 +129,8 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None):
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     root = Path(root)
     config = lade_config(root / "config.yaml")
-    datum = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    jetzt = jetzt or datetime.now(timezone.utc)
+    datum = jetzt.strftime("%Y-%m-%d")
 
     if args.themen_auffuellen:
         try:
@@ -166,8 +169,35 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None):
         log.info("Insights: %d Einträge", len(neu))
         return 0
 
+    schedule = env.get("GITHUB_EVENT_NAME") == "schedule"   # workflow_dispatch und lokale Läufe übergehen die Slot-Prüfung
+    slots = config.get("slots_utc") or []
+    # Slot bevorzugt aus dem cron-String (github.event.schedule als Env SCHEDULE), Uhrzeit nur als Rückfall
+    slot = takt.slot_aus_cron(env.get("SCHEDULE")) if env.get("SCHEDULE") else None
+    slot = slot if slot in slots else takt.naechster_slot(slots, jetzt.strftime("%H:%M"))
+    if schedule:
+        datum = takt.lauf_datum(slot, jetzt)   # 23:10-Lauf nach Mitternacht gehört zum Vortag
+        try:
+            posts = pruefen.lese_log(root / "log" / "posts.jsonl")
+            ins, warnung = takt.lade_insights_streng(root / "log" / "insights.jsonl")
+            if warnung:
+                print(f"::warning::{warnung}", flush=True)
+            ziel = takt.tagesziel(config, ins, datum)
+            heute = takt.waehle_slots(config, ins, posts, datum, ziel)
+            fremd = origin_log(root, env)
+        except Exception as e:   # Takt kaputt: lieber kein Post als ein falscher
+            log.error("Takt/Slot-Wahl fehlgeschlagen: %s: %s", type(e).__name__, e)
+            return 1
+        if slot is None or slot not in heute:
+            log.info("Slot %s heute nicht dran (Ziel %d)", slot or jetzt.strftime("%H:%M"), ziel)
+            return 0
+        if any(e.get("datum") == datum and e.get("slot") == slot and (e.get("media_id") or e.get("unklar"))
+               for e in posts + fremd):
+            log.info("Slot %s heute schon bedient", slot)
+            return 0
+        log.info("Slot %s dran (Ziel %d: %s)", slot, ziel, ", ".join(heute))
+
     arten = [args.art] if args.art else config.get("arten", ["karussell", "reel"])
-    ok = [verarbeite(a, args, config, env, root, client, datum, session) for a in arten]
+    ok = [verarbeite(a, args, config, env, root, client, datum, session, slot, jetzt.strftime("%H:%M")) for a in arten]
     return 0 if all(ok) else 1
 
 

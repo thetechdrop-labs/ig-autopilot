@@ -4,7 +4,8 @@ import re
 import struct
 from pathlib import Path
 
-HARTE_TAGESGRENZE = 4
+HARTE_TAGESGRENZE = 6
+API_KONTINGENT_MAX = 25   # Rückfall für config api_kontingent_max (Meta erlaubt deutlich mehr)
 KARUSSELL_MASS = (1080, 1350)
 MAX_CAPTION = 2200
 MAX_HASHTAGS_HART = 30
@@ -140,5 +141,9 @@ def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=N
     f += pruefe_caption(post.caption, config.get("sperrwoerter", []), config.get("max_hashtags", 30))
     f += pruefe_dublette(post.hook, eintraege)
     f += pruefe_tagesgrenze(datum, lese_log(log_pfad), config.get("tagesgrenze", HARTE_TAGESGRENZE),
-                            [zaehle_posts(datum, list(fremd_eintraege))] + ([] if api_nutzung is None else [api_nutzung]))
+                            [zaehle_posts(datum, list(fremd_eintraege))])
+    # API-Kontingent (rollierende 24 h) hat eine eigene, großzügigere Grenze als die Tagesgrenze
+    api_max = int(config.get("api_kontingent_max", API_KONTINGENT_MAX))
+    if api_nutzung is not None and api_nutzung >= api_max:
+        f.append(f"API-Kontingent {api_nutzung} von {api_max} in 24 h ausgeschöpft")
     return f

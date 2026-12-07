@@ -1,0 +1,72 @@
+"""python -m autopilot.konkurrenz [--dry-run]: andere Konten per Business Discovery auswerten -> log/konkurrenz.jsonl.
+Je Handle eine Zeile. Fehler je Handle werden protokolliert; Exit 1 nur, wenn ALLE Handles scheitern."""
+import argparse
+import logging
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .instagram import InstagramClient
+from .konfig import ROOT, lade_config
+from .run import schreibe_log
+
+log = logging.getLogger("autopilot")
+MAX_CAPTION = 300
+
+
+def zeile(handle, daten, datum):
+    """Log-Zeile aus der business_discovery-Antwort; Caption auf 300 Zeichen gekürzt."""
+    medien = ((daten.get("media") or {}).get("data")) or []
+    return {"datum": datum, "handle": handle, "follower": daten.get("followers_count"),
+            "medien": [{"typ": m.get("media_product_type") or m.get("media_type"),
+                        "zeit": m.get("timestamp"), "likes": m.get("like_count"),
+                        "kommentare": m.get("comments_count"), "permalink": m.get("permalink"),
+                        "caption": (m.get("caption") or "")[:MAX_CAPTION]} for m in medien]}
+
+
+def sammle(client, handles, datum):
+    """(Zeilen, Fehlerliste). Ein Handle ohne Antwort oder mit Ausnahme bricht nichts ab."""
+    zeilen, fehler = [], []
+    for h in handles:
+        try:
+            daten = client.business_discovery(h)
+        except Exception as e:
+            daten, grund = None, type(e).__name__
+        else:
+            grund = "keine Antwort (Konto nicht Business/Creator oder Abruf abgelehnt)"
+        if not daten:
+            fehler.append(f"{h}: {grund}")
+            log.warning("Konkurrenz %s: %s", h, grund)
+            continue
+        zeilen.append(zeile(h, daten, datum))
+    return zeilen, fehler
+
+
+def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
+    p = argparse.ArgumentParser(prog="autopilot.konkurrenz")
+    p.add_argument("--dry-run", action="store_true", help="nach out/konkurrenz.dry.jsonl statt log/")
+    args = p.parse_args(argv)
+    env = os.environ if env is None else env
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    root = Path(root)
+    handles = [str(h).lstrip("@") for h in ((lade_config(root / "config.yaml").get("konkurrenz") or {}).get("handles") or [])]
+    if not handles:
+        log.info("Keine Handles in config.yaml (konkurrenz.handles)")
+        return 0
+    if client is None:
+        if not env.get("IG_TOKEN") or not env.get("IG_USER_ID"):
+            log.error("IG_TOKEN und IG_USER_ID müssen als Env gesetzt sein")
+            return 2
+        client = InstagramClient(env["IG_TOKEN"], env["IG_USER_ID"])
+    datum = (jetzt or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
+    zeilen, fehler = sammle(client, handles, datum)
+    ziel = root / "out" / "konkurrenz.dry.jsonl" if args.dry_run else root / "log" / "konkurrenz.jsonl"
+    for z in zeilen:
+        schreibe_log(ziel, z)
+    log.info("Konkurrenz: %d von %d Handles ok", len(zeilen), len(handles))
+    return 0 if zeilen else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
