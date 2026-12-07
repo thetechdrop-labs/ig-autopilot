@@ -168,6 +168,196 @@
       "thema": "Three levels of step-by-step prompting",
       "fakten": "This guide to Anthropic's prompt docs describes three levels of chain of thought. Basic means adding 'Think step-by-step'. Guided means outlining specific reasoning steps. Structured means using thinking and answer XML tags to separate reasoning from the final output.",
       "quelle": "https://www.aiwithgrant.com/guides/anthropic-prompt-engineering-overview"
+    },
+    {
+      "id": "icm-architect-folders-as-agents",
+      "saeule": "tools",
+      "thema": "icm-architect: let folders do the orchestration",
+      "fakten": "- Open-source agent skill (MIT-licensed) that gained about 2,810 stars in a single day in the week of Dec 6, 2026\n- It teaches an agent to turn a process into a workspace of numbered folders, markdown contracts and a check at every step\n- It can also restructure a messy existing folder into that shape\n- Idea: the folder structure does the orchestration, instead of code passing context between several agents\n- Install: copy the icm-architect folder into your agent's skills directory, for example the Claude Code skills folder\n- Keep the folder name unchanged, the skill name must match the folder\n- Then say: ICM this, structure this for agents, or build me a workspace for X",
+      "nutzen": "Install the skill and ask your agent to turn a repeated task or a chaotic notes folder into a step-by-step folder workspace.",
+      "ueberraschung": "No framework and no orchestration code: numbered folders and plain markdown replace a multi-agent setup.",
+      "teilgrund": "Send to the friend whose Obsidian or docs folder is a mess and who wants an agent to work in it.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-20",
+      "viral_score": 8,
+      "score_grund": "Trending this week, a one-sentence idea with a clear aha and a copy-paste install path.",
+      "quelle": "https://explainx.ai/blog/icm-architect-agent-skill-folder-structure-agent-architecture-github-2026",
+      "version": 2
+    },
+    {
+      "id": "opus-5-prompting-short-answers",
+      "saeule": "prompt",
+      "thema": "The official Opus 5 prompting guide: three lines to steal",
+      "fakten": "- Anthropic's Opus 5 guide says low and medium effort give strong quality at a fraction of the tokens and latency of higher settings\n- Its advice: start at the default (high), then use low and medium liberally wherever quality holds; use xhigh for demanding coding and agent work\n- If you carried effort defaults over from an older model, re-run an effort sweep on your own tests\n- Sample verbosity instruction: keep responses focused and brief, keep caveats short, give a high-level summary unless asked for depth\n- For long system prompts, repeat that instruction as a short reminder near the end\n- Sample progress rule: one sentence before the first tool call, updates only on important findings, and the final message leads with the outcome\n- Surprise: effort is the main dial for cost and speed, not a bigger prompt",
+      "nutzen": "Copy the three-part pattern (short answers, short caveats, outcome first) into your system prompt and test lower effort levels.",
+      "ueberraschung": "The official guide treats low and medium effort as the primary control for cost and speed, not as a quality compromise.",
+      "teilgrund": "Send to the developer whose Claude bill or response time keeps growing.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-09",
+      "viral_score": 7,
+      "score_grund": "Official, current and directly copyable instructions; the effort-as-dial point is new to most users.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5",
+      "version": 2
+    },
+    {
+      "id": "claude-on-premises-aws-reinvent",
+      "saeule": "claude",
+      "thema": "Claude can now run inside a company's own data center",
+      "fakten": "- Announced Dec 2, 2026 at AWS re:Invent by Amazon Web Services and Anthropic\n- Enterprise customers can run Claude in their own data centers for the first time\n- It is offered through AWS AI Factories and through Bedrock\n- New service: Claude Managed Agents for Amazon Bedrock, so enterprises can run agents on Claude inside their own AWS infrastructure\n- Amazon names its Nitro v7 as one reason Anthropic allowed on-premises deployment\n- Context from the article: enterprises increasingly pick open-weight models they can run on their own hardware\n- Surprise: until now Claude, as a closed model, could not go where the data lives",
+      "nutzen": "Understand what changed for regulated companies and explain it in one sentence to a team asking where their data goes.",
+      "ueberraschung": "A closed, proprietary model is now deployable inside customer data centers.",
+      "teilgrund": "Send to the colleague in IT or compliance who blocked AI tools over data location.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-16",
+      "viral_score": 6,
+      "score_grund": "Real and fresh news with a clear first-time angle, but mostly relevant to enterprise readers.",
+      "quelle": "https://techcrunch.com/2026/12/02/aws-is-making-anthropic-claude-available-on-premises-for-the-first-time/",
+      "version": 2
+    },
+    {
+      "id": "strata-125b-model-on-gaming-pc",
+      "saeule": "tools",
+      "thema": "Strata: a 125B model on a 12 GB gaming GPU",
+      "fakten": "- Free, open-source inference engine that runs the 125-billion-parameter model Qwen3.8-Flash-Next on a gaming PC\n- Needs an NVIDIA or AMD graphics card with 12 GB or more, on Windows or Linux\n- The README states nothing leaves your PC\n- It serves an OpenAI-style and Anthropic-style API on localhost, with optional image input; any API key and any model name work\n- Test rig named in the README: RTX 5070 (12 GB) with 64 GB RAM\n- Speed hint: an RTX 3090 (24 GB) should write about 100-140 tokens per second\n- Catch: by default it answers one request at a time, the others wait\n- Reach it from a phone or another PC with the setup flags --host 0.0.0.0 and --api-key",
+      "nutzen": "Check your GPU and RAM against the requirements and point a coding agent or chat app at the local endpoint.",
+      "ueberraschung": "Because it speaks the Anthropic API format, tools built for Claude can talk to a local model.",
+      "teilgrund": "Send to the friend with a gaming PC who wants private AI without a subscription.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "Big-number hook (125B on 12 GB), free, practical, and trending on GitHub.",
+      "quelle": "https://github.com/Niko1221/Strata/tree/main",
+      "version": 2
+    },
+    {
+      "id": "caveman-skill-shorter-claude-replies",
+      "saeule": "tools",
+      "thema": "Caveman skill: shorter Claude Code replies, honest numbers",
+      "fakten": "- Open-source skill for Claude Code and 30+ other coding agents; replies get terse while code stays exact (v4.2.0, released Nov 22, 2026)\n- Install in Claude Code: claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman\n- Switch it with /caveman, /ultracave, and turn it off with /caveman off\n- Bundled caveman-compress rewrites memory files: /caveman-compress CLAUDE.md\n- Listed result: 33.2% fewer counted tokens across five test files, not measured as session cost\n- The source page marks the savings numbers as author-claimed unless stated otherwise\n- Surprise: the same skill can shrink the instructions file the agent reads, not just its answers",
+      "nutzen": "Install it, toggle it on a long session and compare how much text you scroll through, then decide if it fits your workflow.",
+      "ueberraschung": "The funniest-sounding skill also compresses your CLAUDE.md, and the listed saving there is smaller than the headline number.",
+      "teilgrund": "Send to the dev who complains Claude Code writes essays for every answer.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "Memorable meme tool with a real install path and an honest-numbers angle that builds trust.",
+      "quelle": "https://www.betterclaw.io/blog/skills-that-reduce-token-usage",
+      "version": 2
+    },
+    {
+      "id": "claude-code-rewind-instead-of-undo-prompts",
+      "saeule": "claude",
+      "thema": "Stop asking Claude Code to undo itself",
+      "fakten": "- Press Esc twice, or run /rewind, and pick the message to go back to\n- You can rewind the conversation, the code, or both, then rewrite the prompt and take the other path\n- Aliases for /rewind: /checkpoint and /undo\n- /branch copies the current conversation so you can try another direction and switch back with /resume\n- Plan first: Shift+Tab cycles permission modes until plan mode, or type /plan plus the task; Claude researches and proposes a plan without editing\n- Ctrl+G opens the plan or prompt in your editor so you can edit it yourself\n- Surprise: no need to type now refactor it back",
+      "nutzen": "Next time a change goes wrong, rewind to the earlier message instead of stacking correction prompts.",
+      "ueberraschung": "Claude Code keeps checkpoints, so undoing is a two-key shortcut, and /branch lets you explore two paths at once.",
+      "teilgrund": "Send to the friend who keeps typing revert that to Claude Code.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Simple shortcut with immediate payoff, but fairly known among heavy users.",
+      "quelle": "https://blog.alexrusin.com/claude-code-daily-workflow-commands/",
+      "version": 2
+    },
+    {
+      "id": "claude-code-headless-json-output",
+      "saeule": "claude",
+      "thema": "Run Claude Code from a script and parse the answer",
+      "fakten": "- Example from the docs: claude -p \"Summarize this project\" --output-format json\n- --output-format has three values: text (default), json (result, session ID, metadata) and stream-json (newline-delimited JSON for live streaming)\n- Pipe to jq to keep only the answer: ... | jq -r '.result'\n- The JSON payload includes total_cost_usd and a per-model cost breakdown, so scripts can track spend\n- Add --json-schema with json output to get output that matches a schema you define\n- Streaming tokens needs stream-json together with --verbose and --include-partial-messages\n- Pipe data in: gh pr diff piped into claude -p works as a review step\n- --append-system-prompt adds instructions while keeping the default behavior",
+      "nutzen": "Build a one-line command that sends text to Claude Code and returns clean JSON you can log or reuse.",
+      "ueberraschung": "Every run reports its own cost in the JSON, no dashboard needed.",
+      "teilgrund": "Send to the developer who wants a PR summary or log check inside a script or cron job.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Official docs, copy-paste commands and a cost-tracking surprise; narrower audience than a prompt trick.",
+      "quelle": "https://code.claude.com/docs/en/headless",
+      "version": 2
+    },
+    {
+      "id": "claude-code-clear-after-two-failed-fixes",
+      "saeule": "claude",
+      "thema": "After two failed fixes, clear and rewrite",
+      "fakten": "- /compact summarizes the conversation and keeps working in it; use it mid-task at a natural break\n- /clear starts an empty conversation and costs nothing; CLAUDE.md, memory, tool names and the skill list load again\n- Rule the article takes from the docs: after two failed corrections, run /clear and write a better prompt instead of a third correction\n- /clear oauth-migration style names: the old session is kept and can be resumed later with /resume\n- To compact earlier, run /autocompact 500k\n- Checklist items: move long procedures out of CLAUDE.md into skills, and give exact file paths instead of vague hints\n- Surprise: the third correction is usually the wrong move",
+      "nutzen": "Use a clear two-strike rule: two failed corrections, then /clear plus a sharper prompt that includes what you learned.",
+      "ueberraschung": "/clear is free and keeps the old chat resumable, so starting over loses nothing.",
+      "teilgrund": "Send to the teammate who keeps arguing with Claude Code for 40 messages.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Relatable pain with a concrete rule people can adopt today.",
+      "quelle": "https://www.zyte.com/blog/how-to-manage-context-window-claude-code/",
+      "version": 2
+    },
+    {
+      "id": "prompt-explain-the-why-not-never",
+      "saeule": "prompt",
+      "thema": "Stop shouting NEVER at Claude: give the reason",
+      "fakten": "- Weak rule: a bare NEVER use ellipses\n- Stronger rule: say the reply will be read aloud by a text-to-speech engine, so ellipses must be avoided because it cannot pronounce them\n- The docs say Claude can generalize from the explanation\n- Anthropic notes newer Opus models are more responsive to the system prompt than earlier ones\n- Shouty phrasing like CRITICAL: You MUST use this tool when... can be replaced with plain Use this tool when...\n- The docs' fix for over-aggressive behavior: soften aggressive language\n- Surprise: a reason beats capital letters",
+      "nutzen": "Rewrite one of your NEVER or MUST rules as a plain sentence with the reason attached and compare outputs.",
+      "ueberraschung": "Capital-letter rules can backfire on newer models, while a one-clause reason makes the rule generalize.",
+      "teilgrund": "Send to anyone whose system prompt is full of CRITICAL and NEVER.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "Counterintuitive, official-docs-backed, instantly testable with a before/after example.",
+      "quelle": "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/claude-4-best-practices",
+      "version": 2
+    },
+    {
+      "id": "prompt-long-docs-first-quotes-first",
+      "saeule": "prompt",
+      "thema": "Long document prompts: document first, question last, quotes before answer",
+      "fakten": "- Put long documents first and the question last\n- Wrap each document in document tags and add a source line for it\n- Ask Claude to pull the relevant quotes before it answers\n- Example shape: documents, then 'first list the quotes that matter, then answer using only those'\n- The same guide also lists: show three to five examples, give Claude a role, ask for the format you want, and let Claude check its own draft\n- Old trick that changed: prefilling the start of Claude's answer is not supported on the last assistant turn from Claude 4.6 models on and returns an error; use structured outputs or a direct instruction\n- Surprise: asking for quotes first is a built-in fact check",
+      "nutzen": "Re-order your next report or contract prompt in this layout and ask for quotes first.",
+      "ueberraschung": "The order of your prompt matters, and quote-first answers are easy to verify.",
+      "teilgrund": "Send to the colleague who pastes PDFs into Claude and then doubts the answers.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Useful template with a verification benefit, partly known to power users.",
+      "quelle": "https://godofprompt.ai/blog/anthropic-prompting-guide/",
+      "version": 2
+    },
+    {
+      "id": "prompt-no-preamble-line",
+      "saeule": "prompt",
+      "thema": "One line that kills 'Here is...' openers",
+      "fakten": "- Docs recommend a direct instruction in the system prompt: respond directly without preamble\n- Add examples of what to skip: openers like Here is... or Based on...\n- Alternative: ask for the output inside XML tags, use structured outputs, or use tool calling\n- If a preamble still slips through now and then, strip it in post-processing\n- General rule on the same page: if you want more than the task strictly requires, ask for it explicitly instead of hoping Claude infers it\n- Claude responds well to clear, explicit instructions, and being specific about the output helps\n- Surprise: the fix is a direct instruction, not a clever trick",
+      "nutzen": "Paste a no-preamble line at the top of your prompt or custom instructions and get the answer first.",
+      "ueberraschung": "The official docs give you the exact fix and a fallback when it does not hold 100%.",
+      "teilgrund": "Send to anyone who is tired of scrolling past 'Certainly! Here is...' before the real answer.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Small but universally relatable fix with a copyable line.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+      "version": 2
     }
   ]
 }
