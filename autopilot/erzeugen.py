@@ -77,8 +77,12 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     env = os.environ if env is None else env
     eintraege = _reels(log_pfade)
     n = len(eintraege)
-    insights = optimierung.lade_insights(Path(root) / "log" / "insights.jsonl")
-    v_stil, stimme, hook_art = waehle_varianten_leistung(config, n, insights)
+    try:  # nie ein Post-Ausfall wegen insights.jsonl: sonst bisherige Rotation
+        insights = optimierung.lade_insights(Path(root) / "log" / "insights.jsonl")
+        v_stil, stimme, hook_art = waehle_varianten_leistung(config, n, insights)
+    except Exception as e:
+        log.warning("Leistungs-Rotation nicht möglich (%s): bisherige Rotation", type(e).__name__)
+        v_stil, stimme, hook_art = waehle_varianten(config, n)
     stil = stil or v_stil
     config = dict(config, stimme=stimme)
     nische, themen = texte.lade_themen(Path(root) / "themen.json")

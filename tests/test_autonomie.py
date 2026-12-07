@@ -65,7 +65,7 @@ def test_run_insights_schreibt_log(tmp_path):
 
 # --- 2. Rotation ---
 def ins(dim, wert, views, i):
-    return {"typ": "media", "media_id": f"{dim}{wert}{i}", dim: wert, "metriken": {"views": views}}
+    return {"typ": "media", "media_id": f"{dim}{wert}{i}", "post_datum": "2026-11-01", dim: wert, "metriken": {"views": views}}
 
 
 def test_rotation_vorher_zyklisch():
@@ -82,9 +82,9 @@ def test_rotation_leistung_deterministisch_und_weiterprobieren():
     assert erg == [optimierung.waehle("stil", ["A", "B"], 0, e, cfg, f"2026-12-{d:02d}", 0) for d in range(1, 29)]
     assert 0 < erg.count("A") < 14 and erg.count("B") > 14   # n=0 -> zyklisch A; sonst Gewinner B
     cfg["optimierung"]["ausnutzen"] = 1.0
-    assert {optimierung.waehle("stil", ["A", "B"], 0, e, cfg, f"d{d}", 0) for d in range(20)} == {"B"}
+    assert {optimierung.waehle("stil", ["A", "B"], 0, e, cfg, f"2026-12-{d + 1:02d}", 0) for d in range(20)} == {"B"}
     cfg["optimierung"]["ausnutzen"] = 0.0
-    assert {optimierung.waehle("stil", ["A", "B"], 1, e, cfg, f"d{d}", 0) for d in range(20)} == {"B"}  # zyklisch
+    assert {optimierung.waehle("stil", ["A", "B"], 1, e, cfg, f"2026-12-{d + 1:02d}", 0) for d in range(20)} == {"B"}  # zyklisch
 
 
 def test_rotation_nutzt_letzten_snapshot():
@@ -137,9 +137,15 @@ def test_themen_auffuellen_validiert(tmp_path):
             thema("neu-7", "Tool seven", fakten="See https://x.com now"),  # Link
             {"id": "neu-8"},
             thema("neu-9", "Tool nine")]
+    kand.append(thema("neu-10", "Zorblax thing"))                          # Name nicht auf der Quellseite
+    kand.append(thema("neu-11", "Tool eleven", fakten="x" * 401))           # Fakten zu lang
     s = FakeSession({("HEAD", "/neu-1"): [FakeResp(200)], ("HEAD", "/neu-9"): [FakeResp(405)],
-                     ("GET", "/neu-9"): [FakeResp(200)], ("HEAD", "/x"): [FakeResp(404)]})
-    c = FakeClaude("Hier:\n" + json.dumps(kand))
+                     ("GET", "/neu-1"): [FakeResp(200, text="About BRAND tool")],
+                     ("GET", "/neu-9"): [FakeResp(200, text="the tool page")],
+                     ("HEAD", "/neu-10"): [FakeResp(200)], ("GET", "/neu-10"): [FakeResp(200, text="other")],
+                     ("HEAD", "/x"): [FakeResp(404)]})
+    # Klammern im Fließtext vor/nach dem JSON stören nicht
+    c = FakeClaude("I searched [web] and found:\n" + json.dumps(kand) + "\nSources [1]")
     n = themen_auffuellen.auffuellen(cfg, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c, session=s)
     assert n == 2
     ids = [t["id"] for t in json.loads((tmp_path / "themen.json").read_text())["themen"]]
@@ -166,5 +172,76 @@ def test_themen_hoechstens_30(tmp_path):
     kand = [thema(f"n-{i}", f"Distinct title {chr(97 + i % 26)}{chr(97 + i // 26)}z{i * 7919}") for i in range(40)]
     class S:
         def head(self, *a, **k): return FakeResp(200)
+        def get(self, *a, **k): return FakeResp(200, text="Distinct")
     n = themen_auffuellen.auffuellen(cfg, {}, root=tmp_path, client=FakeClaude(json.dumps(kand)), session=S())
     assert n == 30
+
+
+def test_json_liste_klammern_und_bloecke():
+    erwartet = [{"id": "a"}]
+    j = json.dumps(erwartet)
+    assert themen_auffuellen._json_liste("I searched [web]\n" + j + "\nSources [1]") == erwartet
+    assert themen_auffuellen._json_liste(["Notes [1] [2]", j]) == erwartet
+    assert themen_auffuellen._json_liste(["[1, 2]", j + " [x]"]) == erwartet
+    try:
+        themen_auffuellen._json_liste("nur [1] Text")
+        assert False
+    except ValueError:
+        pass
+
+
+def test_tool_begrenzt():
+    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 5 and themen_auffuellen.MAX_FORTSETZUNGEN == 2
+
+
+def test_pause_turn_hoechstens_zwei_fortsetzungen():
+    class C:
+        def __init__(self):
+            self.n = 0
+            self.messages = self
+        def create(self, **kw):
+            self.n += 1
+            return SimpleNamespace(stop_reason="pause_turn", content=[SimpleNamespace(type="text", text="[]")])
+    c = C()
+    themen_auffuellen._anfrage(c, "m", "s", "u")
+    assert c.n == 3
+
+
+# --- Robustheit Insights-Log ---
+def test_lade_insights_kaputte_zeilen(tmp_path):
+    p = tmp_path / "i.jsonl"
+    p.write_text('{"media_id":"a","metriken":{"views":5,"x":"t","y":null}}\n{"media_id":"b","metriken":"kaputt"}\n'
+                 'Müll\n[1]\n{"typ":"konto"}\n', encoding="utf-8")
+    z = optimierung.lade_insights(p)
+    assert len(z) == 1 and z[0]["metriken"] == {"views": 5}
+
+
+def test_post_trotz_kaputtem_insights_log(tmp_path, monkeypatch):
+    (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": [{"id": "t", "saeule": "tools", "thema": "T", "fakten": "f"}]}))
+    schreibe(tmp_path / "log" / "insights.jsonl", [{"media_id": "a", "metriken": {"views": 1}}])
+    monkeypatch.setattr(erzeugen, "waehle_varianten_leistung", lambda *a, **k: 1 / 0)
+    def stopp(*a, **k):
+        raise KeyError("weiter")
+    monkeypatch.setattr(erzeugen.texte, "erzeuge_drehbuch", stopp)
+    cfg = {"stile": ["A", "B"], "stimmen": ["am_adam"]}
+    try:
+        erzeugen.erzeuge_post("reel", cfg, root=tmp_path, env={})
+    except KeyError as e:   # erreicht erzeuge_drehbuch: Rotation hat zurückgefallen
+        assert e.args == ("weiter",)
+
+
+def test_rotation_nur_posts_ab_7_tagen():
+    def e(i, wert, post):
+        return {"typ": "media", "media_id": f"m{i}", "stil": "B", "post_datum": post, "metriken": {"views": wert}}
+    jung = [e(i, 999, "2026-12-05") for i in range(6)]
+    alt = [e(i + 10, 1, "2026-11-20") for i in range(6)]
+    assert [x["media_id"] for x in optimierung.letzte_je_media(jung + alt, "views", "2026-12-07")] == [f"m{i + 10}" for i in range(6)]
+    cfg = {"optimierung": {"ausnutzen": 1.0}}
+    assert optimierung.waehle("stil", ["A", "B"], 0, jung, cfg, "2026-12-07", 0) == "A"   # zu jung: Zyklus
+
+
+def test_konto_ohne_username(tmp_path):
+    class C(FakeIG):
+        def account_insights(self):
+            return {"username": "geheim", "followers_count": 3}
+    assert "geheim" not in json.dumps(insights.sammle(C(), tmp_path / "leer.jsonl", "2026-12-08"))

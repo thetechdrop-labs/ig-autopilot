@@ -43,5 +43,6 @@ def sammle(client, posts_pfad, heute=None):
     except Exception as e:
         log.warning("Konto-Insights fehlgeschlagen: %s", type(e).__name__)
         konto = {"fehler": type(e).__name__}
+    konto.pop("username", None)  # Log ist öffentlich: kein Kontoname, nur Zahlen
     eintraege.append({"typ": "konto", "datum": heute, **konto})
     return eintraege

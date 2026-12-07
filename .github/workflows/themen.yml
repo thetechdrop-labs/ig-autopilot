@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: post
+  group: themen
   cancel-in-progress: false
 
 permissions:
@@ -36,5 +36,8 @@ jobs:
           git add themen.json || true
           git diff --cached --quiet && exit 0
           git commit -m "themen $(date -u +%F)"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          for i in 1 2; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1

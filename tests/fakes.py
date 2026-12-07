@@ -1,5 +1,6 @@
 class FakeResp:
-    def __init__(self, status=200, body=None, headers=None):
+    def __init__(self, status=200, body=None, headers=None, text=""):
+        self.text = text
         self.status_code = status
         self._body = body if body is not None else {}
         self.headers = headers or {}

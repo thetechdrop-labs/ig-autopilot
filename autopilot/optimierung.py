@@ -1,5 +1,6 @@
 """Leistungsabhängige Rotation von Stil, Stimme und Hook-Art anhand der gesammelten Insights."""
 import random
+from datetime import date
 import statistics
 from collections import defaultdict
 
@@ -8,14 +9,29 @@ from . import pruefen
 DEFAULTS = {"min_posts": 6, "ausnutzen": 0.7, "kennzahl": "views"}
 
 
-def letzte_je_media(eintraege, kennzahl="views"):
-    """Neuester Insights-Eintrag je media_id (Zeilen mit Kennzahl None zählen nicht)."""
+MIN_ALTER_TAGE = 7  # jüngere Posts haben noch keine aussagekräftigen Werte
+
+
+def _zahl(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def letzte_je_media(eintraege, kennzahl="views", datum=None):
+    """Neuester Insights-Eintrag je media_id. Zeilen ohne Zahl für die Kennzahl zählen nicht; mit `datum` nur
+    Posts, die dann mindestens MIN_ALTER_TAGE alt sind (post_datum aus dem Post-Log)."""
+    heute = date.fromisoformat(datum) if datum else None
     neu = {}
     for e in eintraege:
         if e.get("typ", "media") != "media" or not e.get("media_id"):
             continue
-        if (e.get("metriken") or {}).get(kennzahl) is None:
+        if not _zahl((e.get("metriken") or {}).get(kennzahl)):
             continue
+        if heute is not None:
+            try:
+                if (heute - date.fromisoformat(e["post_datum"])).days < MIN_ALTER_TAGE:
+                    continue
+            except (KeyError, ValueError, TypeError):
+                continue
         neu[e["media_id"]] = e  # Datei ist chronologisch: später überschreibt
     return list(neu.values())
 
@@ -30,7 +46,7 @@ def waehle(dimension, varianten, n, eintraege, config, datum, slot):
     varianten = list(dict.fromkeys(varianten))
     o = {**DEFAULTS, **(config.get("optimierung") or {})}
     werte = defaultdict(list)
-    for e in letzte_je_media(eintraege, o["kennzahl"]):
+    for e in letzte_je_media(eintraege, o["kennzahl"], datum):
         if e.get(dimension) in varianten:
             werte[e[dimension]].append(e["metriken"][o["kennzahl"]])
     if any(len(werte[v]) < o["min_posts"] for v in varianten):
@@ -41,4 +57,14 @@ def waehle(dimension, varianten, n, eintraege, config, datum, slot):
 
 
 def lade_insights(pfad):
-    return pruefen.lese_log(pfad)
+    """Nur brauchbare Zeilen (dict mit dict-metriken); kaputte werden still übersprungen, nie eine Exception."""
+    try:
+        zeilen = pruefen.lese_log(pfad)
+    except Exception:
+        return []
+    out = []
+    for e in zeilen:
+        m = e.get("metriken") if isinstance(e, dict) else None
+        if isinstance(m, dict):
+            out.append({**e, "metriken": {k: v for k, v in m.items() if _zahl(v)}})
+    return out

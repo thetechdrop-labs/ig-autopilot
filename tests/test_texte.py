@@ -79,3 +79,13 @@ def test_themen_datei():
     assert len(themen) == 15 and "KI" in nische and len({t["id"] for t in themen}) == 15
     assert {s: sum(t["saeule"] == s for t in themen) for s in ("tools", "claude", "prompt")} == {"tools": 5, "claude": 5, "prompt": 5}
     assert not any("http" in t["fakten"] for t in themen)
+
+
+def test_sperrwort_und_link_in_szenentexten():
+    for feld, wert in (("sprechertext", "Get a rabatt now"), ("bildtext", "Visit example.com"), ("hook", "Big rabatt")):
+        d = texte.beispiel_drehbuch("B")
+        if feld == "hook":
+            d["hook"] = wert
+        else:
+            d["szenen"][0][feld] = wert
+        assert texte.pruefe_drehbuch(d, "B", ["rabatt"]), feld

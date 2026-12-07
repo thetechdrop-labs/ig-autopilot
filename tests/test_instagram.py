@@ -1,3 +1,4 @@
+from autopilot.instagram import MEDIA_METRICS
 import logging
 
 import pytest
@@ -76,11 +77,20 @@ def test_refresh():
 
 
 def test_media_insights_einzelfehler():
+    """Sammelabruf scheitert -> Einzelabrufe, einzelne Fehler bleiben None."""
     ok = FakeResp(body={"data": [{"name": "reach", "values": [{"value": 7}]}]})
     bad = FakeResp(400, {"error": {"message": "metric not supported", "code": 100}})
-    c, _ = client({("GET", "/m1/insights"): [ok, bad, ok]})
+    c, s = client({("GET", "/m1/insights"): [bad, ok, bad, ok]})
     r = c.media_insights("m1")
     assert r["reach"] == 7 and r["views"] is None and r["likes"] == 7
+    assert "reach,views" in s.calls[0][2]["params"]["metric"]
+
+
+def test_media_insights_sammelabruf_ein_aufruf():
+    body = {"data": [{"name": m, "values": [{"value": i}]} for i, m in enumerate(MEDIA_METRICS)]}
+    c, s = client({("GET", "/m1/insights"): [FakeResp(body=body)]})
+    r = c.media_insights("m1")
+    assert len(s.calls) == 1 and r["views"] == 1 and r["shares"] == 5
 
 
 def test_account_insights():

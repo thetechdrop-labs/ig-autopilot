@@ -41,6 +41,11 @@ def test_umbrechen_text_wortgrenzen():
     assert reel.umbrechen_text("x supercalifragilistic y", 8) == ["x", "supercal", "ifragili", "stic y"]
 
 
+def test_umbrechen_text_erhaelt_zeilen_und_leerzeichen():
+    z = reel.umbrechen_text("a  b\n  indent x\n\nlang genug zum umbrechen", 10)
+    assert z == ["a  b", "  indent x", "", "lang genug", "zum", "umbrechen"]
+
+
 def test_blob_frame_bewegt_sich():
     g = reel.blob_hintergrund_init()
     a, b = reel.blob_frame(0.0, g), reel.blob_frame(3.0, g)

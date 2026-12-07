@@ -180,13 +180,25 @@ class InstagramClient:
             return None
 
     def media_insights(self, media_id):
-        return {m: self._metric(f"{media_id}/insights", m) for m in MEDIA_METRICS}
+        """Ein Sammelabruf (metric=a,b,...); fehlt eine Metrik oder scheitert der Aufruf: Einzelabruf je Metrik."""
+        out = {m: None for m in MEDIA_METRICS}
+        try:
+            body = self._get(f"{media_id}/insights", {"metric": ",".join(MEDIA_METRICS)})
+            for item in body.get("data") or []:
+                if item.get("name") in out:
+                    out[item["name"]] = self._value(item)
+        except InstagramError as e:
+            log.warning("Sammelabruf Insights fehlgeschlagen, Einzelabrufe: %s", e)
+        for m in MEDIA_METRICS:
+            if out[m] is None:
+                out[m] = self._metric(f"{media_id}/insights", m)
+        return out
 
     def account_insights(self):
         out = {}
         try:
-            info = self._get(f"{self.user_id}", {"fields": "username,followers_count,media_count"})
-            out.update({k: info.get(k) for k in ("username", "followers_count", "media_count")})
+            info = self._get(f"{self.user_id}", {"fields": "followers_count,media_count"})
+            out.update({k: info.get(k) for k in ("followers_count", "media_count")})
         except InstagramError as e:
             log.warning("Kontodaten nicht abrufbar: %s", e)
         out["follower_count_delta"] = self._metric(f"{self.user_id}/insights", "follower_count", {"period": "day"})

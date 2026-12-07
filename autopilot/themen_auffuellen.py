@@ -13,7 +13,12 @@ log = logging.getLogger(__name__)
 
 SAEULEN = ("tools", "claude", "prompt")
 MAX_NEU = 30
-WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 8}
+# Kostenobergrenze je Lauf: höchstens 5 Suchen (je ca. 10 USD pro 1000 Suchen = ca. 0,05 USD) plus 3 Anfragen
+# (1 + 2 pause_turn-Fortsetzungen) mit je höchstens 6000 Ausgabe-Token. Läuft nur wöchentlich.
+WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 5}
+MAX_FORTSETZUNGEN = 2
+MAX_TOKENS = 6000
+MAX_FAKTEN = 400
 _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
@@ -40,6 +45,32 @@ def quelle_erreichbar(url, session=None):
         return False
 
 
+def hauptname(t):
+    """Feld `name`, sonst das längste großgeschriebene Wort/Token aus dem Titel (Tool-Name); sonst None."""
+    if isinstance(t.get("name"), str) and t["name"].strip():
+        return t["name"].strip()
+    kand = [w for w in re.findall(r"[A-Za-z0-9][\w.+-]*", t["thema"]) if w[0].isupper() or w.isupper()]
+    return max(kand, key=len) if kand else None
+
+
+def quelle_nennt_namen(t, session=None):
+    """Seite per GET laden (höchstens 1 MB Text): der Hauptname muss im Seitentext vorkommen."""
+    name = hauptname(t)
+    if not name:
+        return True  # kein erkennbarer Name (z. B. Prompt-Thema): nichts prüfbar
+    s = session or requests
+    try:
+        r = s.get(t["quelle"], timeout=20, allow_redirects=True)
+        if r.status_code >= 400:
+            return False
+        text = getattr(r, "text", None)
+        if not isinstance(text, str):
+            return False
+        return name.lower() in text[:1_000_000].lower()
+    except requests.RequestException:
+        return False
+
+
 def pruefe_thema(t, ids, titel, sperrwoerter=(), session=None):
     """Fehlerliste (leer = ok). Prüft Schema, Dubletten, Sperrwörter, Quelle."""
     if not isinstance(t, dict):
@@ -61,9 +92,13 @@ def pruefe_thema(t, ids, titel, sperrwoerter=(), session=None):
         f.append("ähnliches Thema vorhanden")
     if not t["quelle"].startswith("https://"):
         f.append("quelle nicht https")
+    if len(t["fakten"]) > MAX_FAKTEN:
+        f.append(f"fakten über {MAX_FAKTEN} Zeichen")
     f += pruefen.pruefe_caption(t["thema"] + " " + t["fakten"], sperrwoerter)
     if not f and not quelle_erreichbar(t["quelle"], session):
         f.append("quelle nicht erreichbar")
+    if not f and not quelle_nennt_namen(t, session):
+        f.append("Hauptname steht nicht auf der Quellseite")
     return f
 
 
@@ -76,7 +111,7 @@ def _prompt(anzahl, vorhandene, sperrwoerter):
         "inside thema or fakten; facts only from the cited source page, no invented facts, no hype; no ads. "
         "Do not use any of these words: " + ", ".join(sperrwoerter) + ".\n"
         "Each item: {\"id\": lowercase-kebab-case unique id like tool-name, \"saeule\": \"tools|claude|prompt\", "
-        "\"thema\": short title, \"fakten\": 2-4 factual sentences, \"quelle\": https URL of the source page}.\n"
+        "\"thema\": short title, \"fakten\": 2-4 short factual sentences, at most 400 characters in total, \"quelle\": https URL of the source page}.\n"
         "Already existing titles (do not repeat): " + "; ".join(vorhandene)
     )
     return system, user
@@ -84,20 +119,30 @@ def _prompt(anzahl, vorhandene, sperrwoerter):
 
 def _anfrage(client, modell, system, user):
     messages = [{"role": "user", "content": user}]
-    for _ in range(4):  # pause_turn: serverseitige Schleife fortsetzen
-        r = client.messages.create(model=modell, max_tokens=8000, system=system, messages=messages,
+    for _ in range(1 + MAX_FORTSETZUNGEN):  # pause_turn: serverseitige Schleife fortsetzen
+        r = client.messages.create(model=modell, max_tokens=MAX_TOKENS, system=system, messages=messages,
                                    tools=[WEB_SEARCH_TOOL])
         if getattr(r, "stop_reason", None) != "pause_turn":
             break
         messages = messages[:1] + [{"role": "assistant", "content": r.content}]
-    return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+    return [b.text for b in r.content if getattr(b, "type", "") == "text"]
 
 
-def _json_liste(text):
-    a, b = text.find("["), text.rfind("]")
-    if a < 0 or b < a:
-        raise ValueError("kein JSON-Array")
-    return json.loads(text[a:b + 1])
+def _json_liste(texte):
+    """Erste JSON-Liste aus Objekten in den Textblöcken (zusammen, dann einzeln). Eckige Klammern im Fließtext
+    vor oder nach dem JSON (\"[web]\", \"Sources [1]\") stören nicht."""
+    if isinstance(texte, str):
+        texte = [texte]
+    dec = json.JSONDecoder()
+    for text in ["".join(texte)] + list(texte):
+        for m in re.finditer(r"\[", text):
+            try:
+                wert, _ = dec.raw_decode(text[m.start():])
+            except ValueError:
+                continue
+            if isinstance(wert, list) and wert and all(isinstance(x, dict) for x in wert):
+                return wert
+    raise ValueError("kein JSON-Array aus Objekten")
 
 
 def verwendete_ids(log_pfad):

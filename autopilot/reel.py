@@ -545,20 +545,37 @@ def umbrechen_zeichen(text, cols):
 
 
 def umbrechen_text(text, cols):
-    """Zeilen (Strings) mit Umbruch an Wortgrenzen; nur Wörter länger als cols brechen hart."""
-    zeilen, cur = [], ""
-    for wort in text.split():
-        while len(wort) > cols:  # zu langes Einzelwort: hart teilen
-            if cur:
-                zeilen.append(cur)
+    """Zeilen (Strings). Ursprungszeilen und Mehrfach-Leerzeichen bleiben erhalten; Umbruch nur an Leerzeichen,
+    nur Wörter länger als cols brechen hart."""
+    zeilen = []
+    for orig in text.split("\n"):
+        cur, anfang = "", True
+        for tok in re.split(r"( +)", orig):
+            if not tok:
+                continue
+            if tok[0] == " ":
+                if anfang:  # Einrückung der Ursprungszeile bleibt
+                    cur = tok[:cols]
+                elif cur and len(cur) + len(tok) <= cols:
+                    cur += tok
+                elif cur and len(cur) < cols:
+                    zeilen.append(cur.rstrip())  # Leerraum am Umbruch entfällt
+                    cur = ""
+                continue
+            if cur and len(cur) + len(tok) > cols:
+                zeilen.append(cur.rstrip())
                 cur = ""
-            zeilen.append(wort[:cols])
-            wort = wort[cols:]
-        if cur and len(cur) + 1 + len(wort) > cols:
-            zeilen.append(cur)
-            cur = ""
-        cur = f"{cur} {wort}" if cur else wort
-    return zeilen + ([cur] if cur else [])
+            while len(tok) > cols:
+                if cur:
+                    zeilen.append(cur.rstrip())
+                    cur = ""
+                zeilen.append(tok[:cols])
+                tok = tok[cols:]
+                anfang = False
+            cur += tok
+            anfang = False
+        zeilen.append(cur.rstrip())
+    return zeilen
 
 
 # ---------- ffmpeg ----------

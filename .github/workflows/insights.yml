@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: post
+  group: insights
   cancel-in-progress: false
 
 permissions:
@@ -37,5 +37,8 @@ jobs:
           git add log/insights.jsonl || true
           git diff --cached --quiet && exit 0
           git commit -m "insights $(date -u +%F)"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          for i in 1 2; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1

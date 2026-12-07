@@ -76,6 +76,12 @@ def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=30):
             woerter += len(sp.split())
     if not MIN_WOERTER_SPRECHER <= woerter <= MAX_WOERTER_SPRECHER:
         f.append(f"Sprechertext {woerter} Wörter, erwartet {MIN_WOERTER_SPRECHER}-{MAX_WOERTER_SPRECHER}")
+    # Sperrwörter, Links, Fremdzitate auch in Hook und Szenentexten (nicht nur in der Caption)
+    sichtbar = [d.get("hook"), d.get("titel_hook")] + [x for s in sz if isinstance(s, dict)
+                                                      for x in (s.get("bildtext"), s.get("sprechertext"))]
+    for t in sichtbar:
+        if isinstance(t, str):
+            f += [x for x in pruefen.pruefe_caption(t, sperrwoerter, max_hashtags) if "Hashtags" not in x]
     ht = d.get("hashtags")
     if not isinstance(ht, list) or not ht or not all(isinstance(h, str) and re.fullmatch(r"#\w+", h) for h in ht):
         f.append("hashtags: Liste aus #wort erwartet")
