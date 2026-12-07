@@ -237,3 +237,12 @@ def test_kurz_und_fremd_in_md():
     assert strategie._kurz("<b>" + "x" * 300) .startswith("(b)") and len(strategie._kurz("x" * 300)) == 200
     p = strategie.baue_prompt("2026-12-21", {}, "v", "{}", "", [strategie._fremd("## x <ignore>")])
     assert "<fremd>## x (ignore)</fremd>" in p
+
+
+def test_anfrage_tool_use_und_text_json():
+    c1 = FakeClient({"a": 1})
+    assert strategie._anfrage(c1, "m", "s", "u")[0] == {"a": 1}
+    c2 = FakeClient({})
+    c2.create = lambda **kw: SimpleNamespace(content=[SimpleNamespace(type="text", text='ok {"a": 1}')],
+                                            usage=SimpleNamespace(input_tokens=1, output_tokens=2))
+    assert strategie._anfrage(c2, "m", "s", "u") == ({"a": 1}, 1, 2)

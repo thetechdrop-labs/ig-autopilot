@@ -135,15 +135,25 @@ def analysiere(claude, modell, m, bilder):
     """(Muster oder None, usage-Dict) für einen Post; bilder = Liste base64-JPEG (leer: nur Caption)."""
     inhalt = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b}} for b in bilder]
     inhalt.append({"type": "text", "text": _prompt(m, len(bilder))})
-    r = claude.messages.create(model=modell, max_tokens=MAX_TOKENS, system=SYSTEM, tools=[TOOL],
-                               tool_choice={"type": "tool", "name": "muster"},
+    r = claude.messages.create(model=modell, max_tokens=MAX_TOKENS, 
+                               system=SYSTEM + "\nCall the tool muster.", tools=[TOOL],
+                               tool_choice={"type": "auto"},
                                messages=[{"role": "user", "content": inhalt}])
     u = getattr(r, "usage", None)
     usage = {"input": getattr(u, "input_tokens", 0) or 0, "output": getattr(u, "output_tokens", 0) or 0}
     for b in r.content:
         if getattr(b, "type", "") == "tool_use":
             return pruefe(getattr(b, "input", None)), usage
-    return None, usage
+    return pruefe(_text_json(r)), usage
+
+
+def _text_json(r):
+    """Rückfall: JSON-Objekt aus Textblöcken der Antwort (dict) oder None."""
+    from .texte import _json_aus_text
+    try:
+        return _json_aus_text("".join(getattr(b, "text", "") for b in r.content if getattr(b, "type", "") == "text"))
+    except ValueError:
+        return None
 
 
 def _med(werte):

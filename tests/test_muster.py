@@ -71,7 +71,7 @@ def test_lauf_mit_bild_verkleinert_und_ohne_urls_im_ergebnis(tmp_path):
     c, s = FakeClaude(), Bilder()
     k = muster.lauf(roh([medium(1), medium(2, 50)]), "2026-12-07", tmp_path, claude=c, session=s)
     assert len(c.aufrufe) == 2 and c.aufrufe[0]["model"] == "m-x"
-    assert c.aufrufe[0]["tool_choice"] == {"type": "tool", "name": "muster"}
+    assert c.aufrufe[0]["tool_choice"] == {"type": "auto"}
     b = c.aufrufe[0]["messages"][0]["content"][0]["source"]["data"]
     assert max(Image.open(io.BytesIO(base64.b64decode(b))).size) == 768
     gespeichert = (tmp_path / "log" / "muster.json").read_text()
@@ -136,3 +136,22 @@ def test_konkurrenz_main_muster_nicht_fatal_und_ohne_urls_im_log(tmp_path, capsy
     assert rc == 0 and "::warning::" in capsys.readouterr().out
     log = (tmp_path / "log" / "konkurrenz.jsonl").read_text()
     assert "cdn" not in log and "media_url" not in log
+
+
+def _textclient(txt):
+    c = FakeClaude()
+    c.create = lambda **kw: (c.aufrufe.append(kw), SimpleNamespace(
+        content=[SimpleNamespace(type="text", text=txt)],
+        usage=SimpleNamespace(input_tokens=1, output_tokens=1)))[1]
+    return c
+
+
+def test_analysiere_tool_use_und_text_json():
+    m = {"caption": "x", "media_type": "IMAGE"}
+    c1 = FakeClaude()
+    d1, _ = muster.analysiere(c1, "m", m, [])
+    assert c1.aufrufe[0]["tool_choice"] == {"type": "auto"}
+    c2 = _textclient("Hier:\n```json\n" + json.dumps(OK) + "\n```")
+    d2, _ = muster.analysiere(c2, "m", m, [])
+    assert d1 is not None and d2 == d1
+    assert muster.analysiere(_textclient("kein json"), "m", m, [])[0] is None

@@ -214,36 +214,27 @@ def pruefe(d):
     return out
 
 
-_OHNE_TOOL_CHOICE = set()
-
-
 def analysiere(claude, modell, text, titel, bilder, dauer=None):
-    """(Vorbild oder None, usage) ; tool_choice-Rückfall auf auto wie in texte.py."""
+    """(Vorbild oder None, usage) ; tool_choice auto + Prompt-Pflicht, Text-JSON-Rückfall wie in texte.py."""
     inhalt = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b}} for b in bilder]
     inhalt.append({"type": "text", "text": _prompt(text, titel, len(bilder), dauer)})
-
-    def rufe(erzwingen):
-        return claude.messages.create(
-            model=modell, max_tokens=MAX_TOKENS, tools=[TOOL], messages=[{"role": "user", "content": inhalt}],
-            system=SYSTEM if erzwingen else SYSTEM + "\nCall the tool vorbild.",
-            tool_choice={"type": "tool", "name": "vorbild"} if erzwingen else {"type": "auto"})
-    if modell in _OHNE_TOOL_CHOICE:
-        r = rufe(False)
-    else:
-        try:
-            r = rufe(True)
-        except Exception as e:
-            if "tool_choice" not in str(e) or getattr(e, "status_code", 400) != 400:
-                raise
-            log.warning("%s: tool_choice tool nicht unterstützt, nutze auto", modell)
-            _OHNE_TOOL_CHOICE.add(modell)
-            r = rufe(False)
+    r = claude.messages.create(
+        model=modell, max_tokens=MAX_TOKENS, tools=[TOOL], messages=[{"role": "user", "content": inhalt}],
+        system=SYSTEM + "\nCall the tool vorbild.", tool_choice={"type": "auto"})
     u = getattr(r, "usage", None)
     usage = {"input": getattr(u, "input_tokens", 0) or 0, "output": getattr(u, "output_tokens", 0) or 0}
     for b in r.content:
         if getattr(b, "type", "") == "tool_use":
             return pruefe(getattr(b, "input", None)), usage
-    return None, usage
+    return pruefe(_text_json(r)), usage
+
+
+def _text_json(r):
+    from .texte import _json_aus_text
+    try:
+        return _json_aus_text("".join(getattr(b, "text", "") for b in r.content if getattr(b, "type", "") == "text"))
+    except ValueError:
+        return None
 
 
 def _auswerten(msg, claude, modell, session, datum, root, dry_run):

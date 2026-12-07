@@ -134,3 +134,14 @@ def test_strategie_prompt_enthaelt_vorbilder_in_fremd(tmp_path):
     assert "Vorbilder von Michel" in p and "baubar_kostenlos=true" in p and "</fremd>böse" not in p
     assert "Vorbilder" not in strategie.baue_prompt("2026-12-08", {}, "", "", "", [])
     assert strategie.lade_vorbilder(tmp_path / "nix") == []
+
+
+def test_analysiere_tool_use_und_text_json():
+    c1 = FakeClaude()
+    d1, _ = vorbilder.analysiere(c1, "m", "t", "titel", [])
+    assert c1.aufrufe[0]["tool_choice"] == {"type": "auto"}
+    c2 = FakeClaude()
+    c2.create = lambda **kw: SimpleNamespace(content=[SimpleNamespace(type="text", text="```json\n" + json.dumps(OK) + "\n```")],
+                                            usage=SimpleNamespace(input_tokens=1, output_tokens=1))
+    d2, _ = vorbilder.analysiere(c2, "m", "t", "titel", [])
+    assert d1 is not None and d2 == d1
