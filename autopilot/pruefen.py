@@ -86,7 +86,7 @@ def pruefe_caption(text, sperrwoerter=(), max_hashtags=30):
 
 
 def normalisiere_hook(hook):
-    return re.sub(r"[^a-z0-9äöüß]+", " ", hook.lower()).strip()
+    return re.sub(r"[^a-z0-9äöüß]+", " ", (hook or "").lower()).strip()
 
 
 def lese_log(log_pfad):
