@@ -25,6 +25,20 @@ def slot_aus_cron(cron):
         return None
 
 
+MAX_VERSPAETUNG_MIN = 50  # externer Auslöser: später als so viele Minuten nach der Slot-Zeit wird übersprungen
+
+
+def verspaetung_min(slot, hhmm):
+    """Minuten seit der Slot-Zeit (0..1439, über Mitternacht gerechnet); ein Slot in der Zukunft ergibt große Werte."""
+    return (_minuten(hhmm) - _minuten(slot)) % 1440
+
+
+def letzter_faelliger_slot(slots, hhmm, max_min=MAX_VERSPAETUNG_MIN):
+    """Jüngster Slot mit Zeit <= jetzt und höchstens max_min Minuten her, sonst None."""
+    kand = [s for s in slots if verspaetung_min(s, hhmm) <= max_min]
+    return min(kand, key=lambda s: verspaetung_min(s, hhmm)) if kand else None
+
+
 def lauf_datum(slot, jetzt):
     """Datum des Slots: ein später Slot (z. B. 23:10), der erst nach Mitternacht UTC läuft, gehört zum Vortag."""
     if slot and _minuten(slot) - (jetzt.hour * 60 + jetzt.minute) > 12 * 60:
@@ -92,6 +106,7 @@ def tagesziel(config, insights, datum):
     """Posts pro Tag am `datum` (siehe takt-Block in config.yaml). Je abgeschlossener Woche seit start_datum
     Median der Kennzahl je Post gegen die Vorwoche: +1, -1 oder 0; begrenzt auf [min, max]."""
     t = {**TAKT_DEFAULTS, **(config.get("takt") or {})}
+    insights = optimierung.von_art(insights, "reel")   # Takt misst nur Reels (das Karussell läuft immer 1x)
     hoch = min(int(t["max"]), pruefen.HARTE_TAGESGRENZE, len(config.get("slots_utc") or [None] * 99))
     tief = min(int(t["min"]), hoch)
     ziel = max(tief, min(hoch, int(t["start"])))
@@ -135,21 +150,22 @@ def slot_mediane(config, insights, posts_log, kennzahl):
     slots = config.get("slots_utc") or []
     slot_von = {e["media_id"]: slot_von_eintrag(e, slots) for e in posts_log if e.get("media_id")}
     werte = {s: [] for s in slots}
-    for e in optimierung.letzte_je_media(insights, kennzahl):
+    for e in optimierung.letzte_je_media(optimierung.von_art(insights, "reel"), kennzahl):
         s = slot_von.get(e["media_id"])
         if s in werte:
             werte[s].append(e["metriken"][kennzahl])
     return werte
 
 
-def waehle_slots(config, insights, posts_log, datum, k):
+def waehle_slots(config, insights, posts_log, datum, k, ohne=()):
     """Die k Slots (sortiert), in denen am `datum` gepostet wird.
 
     Solange nicht jeder Slot optimierung.min_posts Posts mit Insights hat: Rotation. Danach je Platz mit
     Wahrscheinlichkeit `ausnutzen` der beste freie Slot (Median der Kennzahl), sonst der Rotations-Slot (Erkundung).
-    Zufall aus dem Datum: reproduzierbar. Gewählte Slots liegen mindestens 2 h auseinander."""
+    Zufall aus dem Datum: reproduzierbar. Gewählte Slots liegen mindestens 2 h auseinander.
+    `ohne`: Slots, die nie gewählt werden (z. B. der Karussell-Slot)."""
     insights = _vor(insights, datum)
-    slots = sorted(config.get("slots_utc") or [])
+    slots = sorted(s for s in (config.get("slots_utc") or []) if s not in ohne)
     k = max(0, min(int(k), len(slots)))
     rot = _rotation(slots, datum, k) if k else []
     o = {**optimierung.DEFAULTS, **(config.get("optimierung") or {})}

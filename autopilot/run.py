@@ -8,7 +8,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import erzeugen, insights, medien, optimierung, pruefen, takt, themen_auffuellen
+from . import erzeugen, insights, lernen, medien, optimierung, pruefen, takt, themen_auffuellen
 from .instagram import InstagramClient, InstagramError, PublishUnklar
 from .konfig import ROOT, lade_config
 
@@ -44,7 +44,8 @@ def origin_log(root, env, datei="posts.jsonl"):
     return pruefen.lese_log(tmp)
 
 
-def verarbeite(art, args, config, env, root, client, datum, session=None, slot=None, zeit=None):
+def verarbeite(art, args, config, env, root, client, datum, session=None, slot=None, zeit=None, status=None):
+    """Ein Post. True bei Erfolg; `status["unklar"]` wird gesetzt, wenn der Ausgang offen ist (dann kein Neuversuch)."""
     out = root / "out"
     log_pfad = out / "posts.dry.jsonl" if args.dry_run else root / "log" / "posts.jsonl"
     check_log = root / "log" / "posts.jsonl"
@@ -57,14 +58,19 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         else:
             # Rotation nur aus dem echten Log: Dry-Run verschiebt sie nicht
             post = erzeugen.erzeuge_post(art, config, root=root, env=env, log_pfade=[check_log], stil=args.stil,
-                                         outdir=out / "reel")
+                                         outdir=out / art)
     except Exception as e:  # Drehbuch, Reel, ffmpeg usw.
         eintrag["fehler"] = f"Erzeugen fehlgeschlagen: {type(e).__name__}: {e}"[:500]
         schreibe_log(log_pfad, eintrag)
         log.error("%s: %s", art, eintrag["fehler"])
         return False
     eintrag.update({"hook": post.hook, "stil": post.stil, "stimme": post.stimme, "hook_art": post.hook_art,
-                    "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer})
+                    "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer, "design": post.design,
+                    "qualitaet": post.qualitaet,
+                    "format": getattr(post, "format", None) or "unbekannt",
+                    "struktur": getattr(post, "format", None) or "unbekannt",   # Format-Id (R1/R2/C1/C2) für strategie.py
+                    "remix": getattr(post, "remix", None),
+                    "hook_formel": getattr(post, "hook_formel", None)})
     fremd, api_nutzung, sicht_fehler = [], None, []
     if not args.dry_run:  # Tagesgrenze: auch frisches origin-Log und API-Quote
         try:
@@ -86,6 +92,10 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
             schreibe_log(log_pfad, eintrag)
             return True
         ctype = "image/jpeg" if art == "karussell" else "video/mp4"
+
+        def normaler_reel():
+            return client.create_reel_container(urls[0], post.caption, cover_url=urls[1] if post.cover else None,
+                                                ai_generated=post.ai_generated)
         for i, u in enumerate(urls):
             medien.wait_until_public(u, ctype if i < len(post.medien) else "image/jpeg", session=session)
         if art == "karussell":
@@ -96,19 +106,50 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                 client.wait_until_finished(k, 120, 5)
             cid = client.create_carousel_container(kinder, post.caption, ai_generated=post.ai_generated)
         else:
-            cid = client.create_reel_container(urls[0], post.caption,
-                                               cover_url=urls[1] if post.cover else None,
-                                               ai_generated=post.ai_generated)
+            cid = None
+            trial = (art == "reel" and str(env.get("TRIAL_AN", "")).lower() in ("1", "true", "ja", "an")
+                     and not lernen.trial_gesperrt(root, datum)
+                     and not lernen.trial_heute_schon(pruefen.lese_log(check_log), datum))
+            if trial:
+                try:
+                    cid = client.create_reel_container(urls[0], post.caption,
+                                                       cover_url=urls[1] if post.cover else None,
+                                                       ai_generated=post.ai_generated, trial=True)
+                    client.wait_until_finished(cid, 300, 30)
+                    eintrag["trial"] = True
+                except InstagramError as e:
+                    if isinstance(e, PublishUnklar):
+                        raise
+                    print(f"::warning::Trial Reel abgelehnt, normaler Post; Neuversuch in 7 Tagen: {str(e)[:200]}",
+                          flush=True)
+                    lernen.trial_merken(root, datum, e)
+                    cid = None
+            if cid is None:
+                cid = normaler_reel()
         eintrag["container_id"] = cid
         client.wait_until_finished(cid, 300, 30)
         if not args.nur_container:
-            eintrag["media_id"] = client.publish(cid)
+            try:
+                eintrag["media_id"] = client.publish(cid)
+            except InstagramError as e:
+                if isinstance(e, PublishUnklar) or not eintrag.get("trial"):
+                    raise   # Ausgang unklar: nie ein zweiter Post
+                print(f"::warning::Trial Reel beim Veröffentlichen abgelehnt, normaler Post; Neuversuch in 7 Tagen: "
+                      f"{str(e)[:200]}", flush=True)
+                lernen.trial_merken(root, datum, e)
+                eintrag.pop("trial", None)
+                cid = normaler_reel()
+                eintrag["container_id"] = cid
+                client.wait_until_finished(cid, 300, 30)
+                eintrag["media_id"] = client.publish(cid)
         schreibe_log(log_pfad, eintrag)
         return True
     except (InstagramError, medien.MedienError) as e:
         eintrag["fehler"] = str(e)
         if isinstance(e, PublishUnklar):
             eintrag["unklar"] = True  # zählt zur Tagesgrenze
+            if status is not None:
+                status["unklar"] = True
         schreibe_log(log_pfad, eintrag)
         log.error("%s: %s", art, e)
         return False
@@ -124,6 +165,8 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     p.add_argument("--beispiel", action="store_true", help="Dummy-Post statt Teil 2")
     p.add_argument("--insights", action="store_true", help="Insights der eigenen Posts nach log/insights.jsonl")
     p.add_argument("--themen-auffuellen", action="store_true", help="themen.json per Claude + Websuche auffüllen")
+    p.add_argument("--erzwingen", action="store_true",
+                   help="mit --themen-auffuellen: auch bei vollem Vorrat neue v2-Themen holen (oder env THEMEN_ERZWINGEN=ja)")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -134,7 +177,7 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
 
     if args.themen_auffuellen:
         try:
-            n = themen_auffuellen.auffuellen(config, env, root=root)
+            n = themen_auffuellen.auffuellen(config, env, root=root, erzwingen=args.erzwingen)
         except RuntimeError as e:
             log.error("%s", e)
             return 2
@@ -167,13 +210,37 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
             return 1
         schreibe_log_liste(root / "out" / "insights.dry.jsonl" if args.dry_run else root / "log" / "insights.jsonl", neu)
         log.info("Insights: %d Einträge", len(neu))
+        if not args.dry_run:
+            try:
+                n = len(lernen.schreibe_outlier(root, datum))
+                log.info("Outlier: %d (log/outlier.jsonl)", n)
+            except Exception as e:
+                log.warning("Outlier-Erkennung fehlgeschlagen: %s", type(e).__name__)
         return 0
 
-    schedule = env.get("GITHUB_EVENT_NAME") == "schedule"   # workflow_dispatch und lokale Läufe übergehen die Slot-Prüfung
+    ereignis = env.get("GITHUB_EVENT_NAME")
+    extern = ereignis == "repository_dispatch"   # externer Cron-Dienst ruft die GitHub-API auf
+    schedule = ereignis == "schedule" or extern   # workflow_dispatch und lokale Läufe übergehen die Slot-Prüfung
     slots = config.get("slots_utc") or []
-    # Slot bevorzugt aus dem cron-String (github.event.schedule als Env SCHEDULE), Uhrzeit nur als Rückfall
-    slot = takt.slot_aus_cron(env.get("SCHEDULE")) if env.get("SCHEDULE") else None
-    slot = slot if slot in slots else takt.naechster_slot(slots, jetzt.strftime("%H:%M"))
+    kar = config.get("karussell") if isinstance(config.get("karussell"), dict) else {}
+    kslot = kar.get("slot") if kar.get("an") is True and kar.get("slot") in slots else None   # nur wenn eingeschaltet
+    if extern:
+        # Slot aus client_payload (Env SLOT) oder letzter fälliger Slot; nie später als MAX_VERSPAETUNG_MIN
+        wunsch = (env.get("SLOT") or "").strip()
+        if wunsch and wunsch not in slots:
+            log.error("::error::Unbekannter Slot %r (erlaubt: %s): kein Post", wunsch, ", ".join(slots))
+            return 1
+        slot = wunsch or takt.letzter_faelliger_slot(slots, jetzt.strftime("%H:%M"))
+        if slot is None or takt.verspaetung_min(slot, jetzt.strftime("%H:%M")) > takt.MAX_VERSPAETUNG_MIN:
+            print(f"::notice::Externer Auslöser: kein Slot in den letzten {takt.MAX_VERSPAETUNG_MIN} Min "
+                  f"({slot or jetzt.strftime('%H:%M')}), übersprungen", flush=True)
+            return 0
+    else:
+        # Slot bevorzugt aus dem cron-String (github.event.schedule als Env SCHEDULE), Uhrzeit nur als Rückfall
+        slot = takt.slot_aus_cron(env.get("SCHEDULE")) if env.get("SCHEDULE") else None
+        slot = slot if slot in slots else takt.naechster_slot(slots, jetzt.strftime("%H:%M"))
+    art = args.art or "reel"   # ohne --art = Reel; im Schedule-Lauf bestimmt der Slot die Art
+    posts, fremd = [], []
     if schedule:
         datum = takt.lauf_datum(slot, jetzt)   # 23:10-Lauf nach Mitternacht gehört zum Vortag
         try:
@@ -182,7 +249,11 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
             if warnung:
                 print(f"::warning::{warnung}", flush=True)
             ziel = takt.tagesziel(config, ins, datum)
-            heute = takt.waehle_slots(config, ins, posts, datum, ziel)
+            # Karussell-Slot: genau 1 Karussell; Reels (höchstens 5) nur auf den übrigen Slots, gesamt höchstens 6
+            heute = takt.waehle_slots(config, ins, posts, datum, min(ziel, 5) if kslot else ziel,
+                                      ohne=(kslot,) if kslot else ())
+            if kslot:
+                heute = sorted(heute + [kslot])
             fremd = origin_log(root, env)
         except Exception as e:   # Takt kaputt: lieber kein Post als ein falscher
             log.error("Takt/Slot-Wahl fehlgeschlagen: %s: %s", type(e).__name__, e)
@@ -192,13 +263,23 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
             return 0
         if any(e.get("datum") == datum and e.get("slot") == slot and (e.get("media_id") or e.get("unklar"))
                for e in posts + fremd):
-            log.info("Slot %s heute schon bedient", slot)
+            log.info("::notice::Slot %s am %s schon bedient, kein weiterer Post", slot, datum)
             return 0
-        log.info("Slot %s dran (Ziel %d: %s)", slot, ziel, ", ".join(heute))
+        if not args.art:
+            art = "karussell" if slot == kslot else "reel"
+        log.info("Slot %s dran als %s (Ziel %d: %s)", slot, art, ziel, ", ".join(heute))
 
-    arten = [args.art] if args.art else config.get("arten", ["karussell", "reel"])
-    ok = [verarbeite(a, args, config, env, root, client, datum, session, slot, jetzt.strftime("%H:%M")) for a in arten]
-    return 0 if all(ok) else 1
+    zeit = jetzt.strftime("%H:%M")
+    status = {}
+    ok = verarbeite(art, args, config, env, root, client, datum, session, slot, zeit, status=status)
+    if art == "karussell" and not ok and schedule and not status.get("unklar"):
+        log.warning("Karussell fehlgeschlagen: ein Neuversuch")
+        ok = verarbeite(art, args, config, env, root, client, datum, session, slot, zeit, status=status)
+        if not ok and not status.get("unklar") and not pruefen.pruefe_tagesgrenze(
+                datum, posts + fremd, config.get("tagesgrenze", pruefen.HARTE_TAGESGRENZE)):
+            log.warning("Karussell erneut fehlgeschlagen: Reel im Karussell-Slot")
+            ok = verarbeite("reel", args, config, env, root, client, datum, session, slot, zeit, status=status)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

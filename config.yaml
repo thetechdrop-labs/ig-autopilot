@@ -32,8 +32,67 @@ takt:
 konkurrenz:
   handles: [aiagently, dan_navaigate, mavgpt, godofprompt, aitrendz.xyz, theaisavvy, handlytech, techonfreak, tech_wizzdom, mpaige13]  # R8/R10 2026-12-07, Business/Creator-Status unbelegt
 
-# Nur Reels (Plan-Änderung 2026-12-07). Karussell-Code bleibt, wird nicht gewählt.
-arten: [reel]
+# Karussell: genau 1 pro Tag im Slot `slot` (muss in slots_utc stehen), wenn `an`. Die Reels laufen dann auf den
+# übrigen Slots (Anzahl min(tagesziel, 5), insgesamt höchstens 6). Schedule-Läufe bestimmen die Art aus dem Slot;
+# workflow_dispatch ohne --art = Reel. Zuerst aus: erst nach Live-Test (nur-container) einschalten.
+karussell:
+  an: false
+  slot: "20:10"
+
+# Inhalt (Nische, Säulen, Hook-Arten, Serie, Kategorie). Fehlt ein Schlüssel, gelten die bisherigen Werte
+# (Nische aus themen.json). Feste Prompt-Regel im Code: keine Politik, keine Erwachsenen-Inhalte.
+inhalt:
+  nische: "KI-Workflows, Englisch. Säulen: KI-Tools & Repos, Claude & Workflows, Prompts. Zahlen-Hooks und Tool-Listen funktionieren bei KI-Konten."
+  saeulen: ["tools (AI tools and repos)", "claude (Claude and workflows)", "prompt (prompting)"]   # erstes Wort = Kurzname in themen.json
+  hook_arten: [zahl, frage, fehler, ergebnis]   # Namen aus texte.HOOK_ARTEN oder eigener Beschreibungstext
+  serie: "AI workflows, one tip at a time"
+  kategorie: "AI workflows"   # Rückfall für die Titelbild-Kategorie (Säulen tools/claude/prompt haben eigene)
+
+# Playbook (Englisch, Markdown): Regeln für Drehbuch-, Gate- und Themen-Prompts; `## Learned rules` pflegt strategie.py.
+# Fehlt die Datei: `::warning::` und die bisherigen Prompts. Pfad relativ zum Repo.
+playbook: content/playbook.md
+
+# Format-Anteile (Playbook Abschnitt 4, Plan Viral-System v2 Abschnitt 1): Anteile je Art (Summe 1; strategie.yaml verschiebt sie um höchstens 0,1 pro Woche), Wahl deterministisch je Post
+# (texte.waehle_format; Karussell: Tag, Reel: Anzahl bisheriger Reels), Format steht im Drehbuch-Prompt und im Log (`format`).
+# C1 News : C2 Speichern = 4 : 3 (4 von 7 Tagen News). R1 Problem-Trick-Proof ca. 50 %, R2 News in 30 s ca. 30 %,
+# R3 Mini-Sketch: Renderer fehlt, Anteil 0 bis nach dem Test.
+format_anteile:
+  karussell:
+    C1: 0.5714285714   # 4/7
+    C2: 0.4285714286   # 3/7
+  reel:
+    R1: 0.625          # 50:30 normiert
+    R2: 0.375
+    R3: 0
+
+# Designs für Reels und Karussell (rotieren wie Stil/Stimme, danach leistungsabhängig). `standard` ist der heutige
+# Look und wird im Code erzwungen; fehlende Schlüssel einer Variante gelten als Standardwert.
+# Farben #rrggbb; schrift_titel 70-130, schrift_text 40-80, milch 0.2-0.6; layout_karussell: liste|schritte|vergleich|karte.
+designs:
+  standard:
+    akzent: "#0071E3"
+    ink: "#1D1D1F"
+    grau: "#6E6E73"
+    weiss: "#FFFFFF"
+    hintergrund: "#F7F8FC"
+    verlauf_oben: "#F7F8FC"
+    verlauf_unten: "#DCE6FF"
+    schrift_titel: 108
+    schrift_text: 64
+    milch: 0.38
+    layout_karussell: liste
+  kontrast:
+    akzent: "#D6246E"
+    ink: "#000000"
+    grau: "#4A4A50"
+    weiss: "#FFFFFF"
+    hintergrund: "#FFFFFF"
+    verlauf_oben: "#FFFFFF"
+    verlauf_unten: "#FFE3EE"
+    schrift_titel: 118
+    schrift_text: 68
+    milch: 0.5
+    layout_karussell: schritte
 
 # Stile im Wechsel (A Favorit, B läuft zum Vergleich): stile[Anzahl bisheriger Reels im Log % Länge].
 stile: [A, B, A]
@@ -81,7 +140,6 @@ modell_stark: claude-sonnet-5-5
 
 # Reel-Erzeugung
 stimme: am_adam         # Rückfall, wenn `stimmen` fehlt; Kokoro-Modelldateien in assets/kokoro/
-serie: "AI workflows, one tip at a time"
 
 # Kommentar-Antworten (python -m autopilot.kommentare, alle 2 h; braucht Recht instagram_manage_comments)
 kommentare:

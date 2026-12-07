@@ -1,0 +1,2 @@
+# append-only Logs: parallele Anhänge beim `git pull --rebase` zusammenführen statt Konflikt
+log/*.jsonl merge=union

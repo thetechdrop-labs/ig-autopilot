@@ -1,0 +1,58 @@
+{
+  "thema_id": "tool-ollama",
+  "folien": [
+    {
+      "titel": "Run *AI* on your own laptop",
+      "text": "Free, offline, five slides."
+    },
+    {
+      "titel": "Ollama runs open *models* locally",
+      "text": "A free app for macOS, Windows and Linux. Download a model, chat in the terminal, no cloud needed."
+    },
+    {
+      "titel": "Three steps",
+      "text": "That is all it takes.",
+      "punkte": [
+        "Install the app",
+        "Pull a model with one command",
+        "Chat offline in your terminal"
+      ]
+    },
+    {
+      "titel": "Cloud vs local",
+      "text": "What changes for you.",
+      "punkte": [
+        "Cloud: your text leaves your machine",
+        "Local: your text stays on your laptop"
+      ]
+    },
+    {
+      "titel": "Try your *first* model",
+      "text": "Small models are a good start and download quickly.",
+      "punkte": [
+        "Pick a small model",
+        "Run it with one command"
+      ]
+    },
+    {
+      "titel": "Keep your *data* local",
+      "text": "Nothing you type has to leave your laptop."
+    },
+    {
+      "titel": "Needs a *decent* computer",
+      "text": "Small models run fine on a recent laptop, bigger ones need more memory."
+    },
+    {
+      "titel": "Save this *for later*",
+      "text": "Send it to a friend who wants to try local AI."
+    }
+  ],
+  "caption": "Ollama is a free app that runs open AI models on your own computer. Install it, pull a model and chat offline. Smaller models run fine on a recent laptop.",
+  "hashtags": [
+    "#ai",
+    "#opensource",
+    "#ollama",
+    "#localai",
+    "#aitools"
+  ]
+}

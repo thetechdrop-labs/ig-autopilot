@@ -21,10 +21,46 @@ from .konfig import ROOT
 log = logging.getLogger(__name__)
 
 W, H, FPS = 1080, 1920, 30
-MIN_DAUER, MAX_DAUER = 18.0, 30.0
+MIN_DAUER, MAX_DAUER = 18.0, 40.0
 FONT_DIR = ROOT / "assets" / "fonts"
 # Heller Apple-Stil: Text #1D1D1F, Akzent Apple-Blau #0071E3, Glas-Karten; Schrift Inter (SF Pro nicht frei)
-INK, GRAU, ACC, WEISS = (29, 29, 31), (110, 110, 115), (0, 113, 227), (255, 255, 255)
+# Design-Parameter (Vertrag mit config.designs): Farben hex, Schriftgrößen, Milchglas-Anteil, Karussell-Layout.
+# Reels nutzen akzent/ink/grau/weiss/hintergrund/schrift_titel/schrift_text/milch; verlauf_* und layout_karussell nur das Karussell.
+DESIGN_STANDARD = {"akzent": "#0071E3", "ink": "#1D1D1F", "grau": "#6E6E73", "weiss": "#FFFFFF", "hintergrund": "#F7F8FC",
+                   "verlauf_oben": "#F7F8FC", "verlauf_unten": "#DCE6FF", "schrift_titel": 108, "schrift_text": 64,
+                   "milch": 0.38, "layout_karussell": "liste"}
+LAYOUTS = ("liste", "schritte", "vergleich", "karte")
+_HEX = re.compile(r"#[0-9A-Fa-f]{6}")
+_ZAHL = {"schrift_titel": (70, 130), "schrift_text": (40, 80), "milch": (0.2, 0.6)}
+
+
+def design_voll(design=None):
+    """Variante mit Standardwerten aufgefüllt; ungültige oder fehlende Werte -> Standard (nie eine Exception)."""
+    d = dict(DESIGN_STANDARD)
+    for k, v in (design if isinstance(design, dict) else {}).items():
+        if k not in d:
+            continue
+        if k in _ZAHL:
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and _ZAHL[k][0] <= v <= _ZAHL[k][1]:
+                d[k] = v
+        elif k == "layout_karussell":
+            if v in LAYOUTS:
+                d[k] = v
+        elif isinstance(v, str) and _HEX.fullmatch(v):
+            d[k] = v.upper()
+    return d
+
+
+def rgb(hexfarbe):
+    h = hexfarbe.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def lade_designs(config):
+    """{name: vollständiges Design}; `standard` immer vorhanden (= DESIGN_STANDARD, nie von der Config überschrieben)."""
+    roh = config.get("designs") if isinstance(config.get("designs"), dict) else {}
+    out = {str(n): design_voll(v) for n, v in roh.items() if n != "standard"}
+    return {"standard": dict(DESIGN_STANDARD), **out}
 GM = 50        # Rand um Glas-Karten für den weichen Schatten
 SUB_Y = 1380   # Mitte des Untertitelblocks; Sicherheitsränder 90 links/rechts, 220 oben, 380 unten
 SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.14, 0.40, 0.30, 0.70
@@ -235,10 +271,12 @@ BLOBS = [((120, 170, 255), 0.34, 0.25, 0.20, 0.22, 0.14, 0.11, 0.09, 0.0),
          ((205, 170, 255), 0.26, 0.50, 0.52, 0.25, 0.20, 0.07, 0.13, 5.9)]
 
 
-def blob_frame(t, g, milch=0.38):
+def blob_frame(t, g, milch=None, design=None):
     """Sanft wandernde Farbflächen auf fast weißem Grund, darüber weiße Milchglas-Schicht -> RGBA-Bild."""
     import numpy as np
-    basis = np.array([247, 248, 252], dtype=np.float32)
+    d = design_voll(design)
+    milch = d["milch"] if milch is None else milch
+    basis = np.array(rgb(d["hintergrund"]), dtype=np.float32)
     out = np.empty(g["x"].shape + (3,), dtype=np.float32)
     out[:] = basis
     for farbe, r, cx, cy, ax, ay, vx, vy, ph in BLOBS:
@@ -279,11 +317,11 @@ def waehle_musik(musik_dir, datum_index, arbeitsdir):
 
 
 # ---------- Bilder ----------
-def weicher_hintergrund():
+def weicher_hintergrund(design=None):
     """Fast weiß mit zartem Blau/Violett; größer als das Bild, damit er langsam driften kann."""
     from PIL import ImageFilter
     w, h = W + 160, H + 240
-    img = Image.new("RGB", (w // 4, h // 4), (247, 248, 252))
+    img = Image.new("RGB", (w // 4, h // 4), rgb(design_voll(design)["hintergrund"]))
     d = ImageDraw.Draw(img)
     for cx, cy, r, c in ((0.15, 0.12, 0.45, (205, 223, 255)), (0.95, 0.35, 0.40, (226, 214, 255)),
                          (0.2, 0.85, 0.5, (214, 232, 255)), (0.9, 0.95, 0.35, (233, 222, 255))):
@@ -291,7 +329,7 @@ def weicher_hintergrund():
     return img.filter(ImageFilter.GaussianBlur(40)).resize((w, h), Image.BICUBIC).convert("RGBA")
 
 
-def karte(breite, hoehe, radius=44, alpha=185):
+def karte(breite, hoehe, radius=44, alpha=185, design=None):
     """Milchige Glas-Karte: weicher Schatten, Verlauf von oben nach unten, feiner heller Rand + Glanzkante.
     Bild hat GM Rand rundum (Schatten); Karte beginnt bei (GM, GM)."""
     from PIL import ImageFilter
@@ -301,8 +339,9 @@ def karte(breite, hoehe, radius=44, alpha=185):
     e.alpha_composite(sch.filter(ImageFilter.GaussianBlur(26)))
     fl = Image.new("RGBA", (breite, hoehe))
     fd = ImageDraw.Draw(fl)
+    wz = rgb(design_voll(design)["weiss"])
     for y in range(hoehe):
-        fd.line([(0, y), (breite, y)], fill=(255, 255, 255, int(alpha + 40 * (1 - y / hoehe)) if alpha < 215 else alpha))
+        fd.line([(0, y), (breite, y)], fill=(*wz, int(alpha + 40 * (1 - y / hoehe)) if alpha < 215 else alpha))
     m = Image.new("L", (breite, hoehe), 0)
     ImageDraw.Draw(m).rounded_rectangle([0, 0, breite - 1, hoehe - 1], radius, fill=255)
     e.paste(fl, (GM, GM), m)
@@ -313,9 +352,11 @@ def karte(breite, hoehe, radius=44, alpha=185):
     return e
 
 
-def untertitel_ebene(gruppe, aktiv, f):
+def untertitel_ebene(gruppe, aktiv, f, design=None):
     """Wort-Untertitel (1-3 Wörter) auf heller Glaspille: dunkle Schrift, aktives Wort Apple-Blau."""
     from PIL import ImageFilter
+    dz = design_voll(design)
+    acc, ink = rgb(dz["akzent"]), rgb(dz["ink"])
     toks = [(w, i == aktiv) for i, w in enumerate(gruppe)]
     zeilen = umbrechen(toks, f, 820)
     lh = int(f.size * 1.2)
@@ -332,7 +373,7 @@ def untertitel_ebene(gruppe, aktiv, f):
     for i, z in enumerate(zeilen):
         x = (W - bs[i]) / 2
         for w, m in z:
-            d.text((x, y0 + 14 + i * lh), w, font=f, fill=ACC if m else INK)
+            d.text((x, y0 + 14 + i * lh), w, font=f, fill=acc if m else ink)
             x += f.getlength(w) + sp
     return img
 
@@ -353,8 +394,10 @@ def untertitel_gruppen(woerter, n=3, max_zeichen=17):
     return gr
 
 
-def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None):
+def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, design=None):
     """Glas-Karte mit nummerierter Liste; n_sicht Zeilen sichtbar (Platz für alle reserviert). Rand GM."""
+    dz = design_voll(design)
+    acc, ink = rgb(dz["akzent"]), rgb(dz["ink"])
     while True:
         fn, ft = font("Inter", num_size, 700), font("Inter", txt_size, 600)
         zeilen = [umbrechen([(w, False) for w in sauber(t).split()], ft, breite - 2 * 44 - num_size - 30) for t in items]
@@ -364,25 +407,27 @@ def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None):
         if hmax is None or hg <= hmax or txt_size <= 28:
             break
         num_size, txt_size = int(num_size * 0.9), int(txt_size * 0.9)
-    e = karte(breite, hg)
+    e = karte(breite, hg, design=design)
     d = ImageDraw.Draw(e)
     y = GM + 32
     for i, (z, h) in enumerate(zip(zeilen, hoehen)):
         if i < n_sicht:
-            d.text((GM + 44, y), str(i + 1), font=fn, fill=ACC)
+            d.text((GM + 44, y), str(i + 1), font=fn, fill=acc)
             for k, zl in enumerate(z):
                 d.text((GM + 44 + num_size + 30, y + k * lh + ((int(num_size * 1.2) - lh) // 2 if len(z) == 1 else 0)),
-                       " ".join(t[0] for t in zl), font=ft, fill=INK)
+                       " ".join(t[0] for t in zl), font=ft, fill=ink)
         y += h
     return e
 
 
 class Renderer:
-    def __init__(self, stil, segmente, gesamt):
+    def __init__(self, stil, segmente, gesamt, design=None):
         self.stil, self.segs, self.gesamt = stil, segmente, gesamt
+        self.design = design_voll(design)
+        self.acc, self.ink, self.grau = (rgb(self.design[k]) for k in ("akzent", "ink", "grau"))
         woerter = [w for s in segmente if s["art"] == "inhalt" for w in s["woerter"]]
         self.gruppen = untertitel_gruppen(woerter)
-        self.hg = weicher_hintergrund() if stil == "A" else None   # B: bewegte Blobs (blob_frame)
+        self.hg = weicher_hintergrund(self.design) if stil == "A" else None   # B: bewegte Blobs (blob_frame)
         self.blob = blob_hintergrund_init() if stil == "B" else None
         self._cache = {}
         self.sub_f = font("Inter", 84, 700)
@@ -397,32 +442,32 @@ class Renderer:
         if s["art"] == "intro":
             s["ebene"] = self._titelbild(s)
         elif s["art"] == "outro":
-            s["ebene"] = text_ebene(s["bild"], font("Inter", 104, 700), 900, INK, None, ACC)
+            s["ebene"] = text_ebene(s["bild"], font("Inter", 104, 700), 900, self.ink, None, self.acc)
             if s.get("handle"):   # dezent, nur in den letzten Sekunden
-                s["handle_e"] = text_ebene(s["handle"], font("Inter", 52, 600), 900, GRAU, None, GRAU)
+                s["handle_e"] = text_ebene(s["handle"], font("Inter", 52, 600), 900, self.grau, None, self.grau)
         elif self.stil == "A":
             if s["liste"]:
-                s["ebene"] = text_ebene(s["bild"], font("Inter", 80, 700), 900, INK, None, ACC)
+                s["ebene"] = text_ebene(s["bild"], font("Inter", 80, 700), 900, self.ink, None, self.acc)
             else:
                 s["term"] = self._terminal_layout(s)
         else:
-            s["ebene"] = text_ebene(s["bild"], font("Inter", 108, 700), 900, INK, None, ACC, zeilenhoehe=1.12)
-            s["num"] = text_ebene(str(s["nr"]), font("Inter", 130, 700), 300, ACC, None, ACC)
+            s["ebene"] = text_ebene(s["bild"], font("Inter", self.design["schrift_titel"], 700), 900, self.ink, None, self.acc, zeilenhoehe=1.12)
+            s["num"] = text_ebene(str(s["nr"]), font("Inter", 130, 700), 300, self.acc, None, self.acc)
 
     def _titelbild(self, s):
         """Einheitliches Titelbild (Frame 1): Kategorie klein blau, Titel groß dunkel + blaues Schlüsselwort,
         Glas-Karte mit Inhaltsliste, Serien-Zeile. Karte und Serie liegen innerhalb der 380-px-Unterkante."""
         e = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(e)
-        d.text((W / 2, 300), s["kategorie"], font=font("Inter", 46, 600), fill=ACC, anchor="mm")
+        d.text((W / 2, 300), s["kategorie"], font=font("Inter", 46, 600), fill=self.acc, anchor="mm")
         for gr in (140, 120, 100):
-            t = text_ebene(s["bild"], font("Inter", gr, 700), 900, INK, None, ACC, zeilenhoehe=1.05)
+            t = text_ebene(s["bild"], font("Inter", gr, 700), 900, self.ink, None, self.acc, zeilenhoehe=1.05)
             if t.height <= 3 * int(gr * 1.05) + 40:
                 break
         e.alpha_composite(t, (int((W - t.width) / 2), int(650 - t.height / 2)))
-        k = liste_karte(s["punkte"], 52, 42, 99, hmax=470)
+        k = liste_karte(s["punkte"], 52, 42, 99, hmax=470, design=self.design)
         e.alpha_composite(k, (90 - GM, 960 - GM))
-        d.text((W / 2, 1480), s["serie"] + (f"  ·  {s['handle']}" if s.get("handle") else ""), font=font("Inter", 36, 500), fill=GRAU, anchor="mm")
+        d.text((W / 2, 1480), s["serie"] + (f"  ·  {s['handle']}" if s.get("handle") else ""), font=font("Inter", 36, 500), fill=self.grau, anchor="mm")
         return e
 
     def _terminal_layout(self, s):
@@ -453,7 +498,7 @@ class Renderer:
 
     def _grund(self, t):
         if self.hg is None:
-            return blob_frame(t, self.blob)
+            return blob_frame(t, self.blob, design=self.design)
         ox, oy = int(80 + 60 * math.sin(t * 0.35)), int(120 + 90 * math.cos(t * 0.27))
         return self.hg.crop((ox, oy, ox + W, oy + H))
 
@@ -475,7 +520,8 @@ class Renderer:
                 n = min(len(s["liste"]), int((lt - 0.3) / 0.4) + 1) if lt >= 0.3 else 0
                 key = ("liste", tuple(s["liste"]), n)
                 if key not in self._cache:
-                    self._cache[key] = liste_karte(s["liste"], 90, 64, n, hmax=620)
+                    tx = self.design["schrift_text"]
+                    self._cache[key] = liste_karte(s["liste"], round(tx * 90 / 64), tx, n, hmax=620, design=self.design)
                 img.alpha_composite(self._cache[key], (90 - GM, 700 - GM))
             else:
                 self._frame_terminal(img, s, lt)
@@ -491,7 +537,7 @@ class Renderer:
         top, h = 520, tm["hoehe"]
         key = ("fenster", h)
         if key not in self._cache:
-            e = karte(900, h, radius=28, alpha=225)
+            e = karte(900, h, radius=28, alpha=225, design=self.design)
             d = ImageDraw.Draw(e)
             for j, c in enumerate(((255, 95, 87), (254, 188, 46), (40, 200, 64))):
                 d.ellipse([GM + 30 + j * 40, GM + 28, GM + 52 + j * 40, GM + 50], fill=c)
@@ -510,10 +556,10 @@ class Renderer:
                     break
                 gez += 1
             x, y = x0 + col * cw, y0 + row * 70
-            d.text((x, y), ch, font=f, fill={"prompt": (142, 142, 147), "text": INK, "mark": ACC, "code": INK}[art])
+            d.text((x, y), ch, font=f, fill={"prompt": (142, 142, 147), "text": self.ink, "mark": self.acc, "code": self.ink}[art])
             letzte = (x + cw, y)
         if int(lt * 2) % 2 == 0:
-            d.rectangle([letzte[0] + 4, letzte[1] + 6, letzte[0] + 4 + cw * 0.6, letzte[1] + 58], fill=ACC)
+            d.rectangle([letzte[0] + 4, letzte[1] + 6, letzte[0] + 4 + cw * 0.6, letzte[1] + 58], fill=self.acc)
 
     def _untertitel(self, img, t):
         for g in self.gruppen:
@@ -521,7 +567,7 @@ class Renderer:
                 aktiv = max((i for i, w in enumerate(g) if w[1] <= t), default=0)
                 key = ("sub", tuple(w[0] for w in g), aktiv)
                 if key not in self._cache:
-                    self._cache[key] = untertitel_ebene([w[0] for w in g], aktiv, self.sub_f)
+                    self._cache[key] = untertitel_ebene([w[0] for w in g], aktiv, self.sub_f, self.design)
                 e = self._cache[key]
                 img.alpha_composite(e, (0, int(SUB_Y - e.height / 2)))
                 return
@@ -653,7 +699,7 @@ def titelbild(video, ziel, t=0.1):
     return Path(ziel)
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0):
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil."""
     stil = dreh["stil"]
     out = Path(outdir)
@@ -674,7 +720,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     dauer = max(gesamt, MIN_DAUER + 0.3)
     musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
     video = out / f"{name}.mp4"
-    rendere(Renderer(stil, segs, dauer), dauer, wav, musik, video)
+    rendere(Renderer(stil, segs, dauer, design), dauer, wav, musik, video)
     cover = titelbild(video, out / f"{name}_cover.jpg")
     fehler = pruefe_ausgabe(video)
     if fehler:

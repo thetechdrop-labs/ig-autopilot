@@ -1,0 +1,57 @@
+name: strategie
+on:
+  schedule:
+    - cron: "50 3 * * 0"   # nach konkurrenz (03:30), vor themen (04:00)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Nur ausgeben, nichts schreiben/committen"
+        type: boolean
+        default: true
+
+concurrency:
+  group: strategie
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+# Opt-in: gh variable set STRATEGIE_AN -b ja -R thetechdrop-labs/ig-autopilot (Hand-Dispatch geht immer)
+jobs:
+  strategie:
+    if: github.event_name == 'workflow_dispatch' || vars.STRATEGIE_AN == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: pip install PyYAML==6.0.4 anthropic==2.17.0 requests==2.34.2
+      - name: Lauf
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python -m autopilot.strategie --dry-run
+          else
+            python -m autopilot.strategie
+          fi
+      - name: Sichern
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        run: |
+          git config user.name ig-autopilot
+          git config user.email ig-autopilot@users.noreply.github.com
+          for f in strategie.yaml content/playbook.md log/strategie.md log/kosten.jsonl; do
+            [ -e "$f" ] && git add "$f"
+          done || true
+          git diff --cached --quiet && exit 0
+          git commit -m "strategie $(date -u +%F)"
+          for i in 1 2; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1

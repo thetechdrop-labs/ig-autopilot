@@ -1,4 +1,4 @@
-"""Schnittstelle zu Teil 2 (Texte, Karussell, Reel). Hier nur Platzhalter und Beispiel."""
+"""Post erzeugen (Reel oder Karussell) und Beispiel-Post."""
 import logging
 import os
 import struct
@@ -6,9 +6,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from . import optimierung, pruefen, reel, texte
+from . import karussell, lernen, optimierung, pruefen, reel, texte
 from .konfig import ROOT
 
 log = logging.getLogger(__name__)
@@ -29,13 +29,23 @@ class Post:
     hook_art: object = None
     saeule: object = None
     dauer: object = None
+    design: object = None
+    qualitaet: object = None  # Note des Qualitäts-Gates (Schnitt 1-10, 1 Nachkommastelle) oder None
+    hook_formel: object = None  # Id aus dem Playbook (F1-F12) oder None ohne Playbook
+    format: object = None     # Format aus config.format_anteile (R1/R2/R3, C1/C2) -> Log-Feld `format`
+    remix: object = None      # media_id des Gewinners, falls dieser Post ein Outlier-Remix ist
+
+
+def _eintraege(log_pfade, art):
+    """Erfolgreiche Log-Einträge der Art (Rotationszähler je Art)."""
+    out = []
+    for p in log_pfade:
+        out += [e for e in pruefen.lese_log(p) if e.get("art") == art and not e.get("fehler")]
+    return out
 
 
 def _reels(log_pfade):
-    out = []
-    for p in log_pfade:
-        out += [e for e in pruefen.lese_log(p) if e.get("art") == "reel" and not e.get("fehler")]
-    return out
+    return _eintraege(log_pfade, "reel")
 
 
 def waehle_stil(config, eintraege):
@@ -48,55 +58,181 @@ def waehle_varianten(config, n):
     """(stil, stimme, hook_art) für das n-te Reel. Zyklen 3/4/4 mit Hook-Wechsel alle 2 Reels: nicht gekoppelt."""
     stile = config.get("stile") or list(texte.STILE)
     stimmen = config.get("stimmen") or [config.get("stimme", "am_adam")]
-    arten = list(texte.HOOK_ARTEN)
+    arten = list(texte.inhalt(config)["hook_arten"])
     return stile[n % len(stile)], stimmen[n % len(stimmen)], arten[(n // 2) % len(arten)]
 
 
 def waehle_varianten_leistung(config, n, insights, datum=None):
-    """Wie waehle_varianten, aber leistungsabhängig (optimierung.waehle), sobald genug Insights vorliegen."""
+    """Wie waehle_varianten, aber leistungsabhängig (optimierung.waehle, nur Reel-Insights), sobald genug Insights vorliegen."""
     datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     stile = config.get("stile") or list(texte.STILE)
     stimmen = config.get("stimmen") or [config.get("stimme", "am_adam")]
-    arten = list(texte.HOOK_ARTEN)
+    arten = list(texte.inhalt(config)["hook_arten"])
     # Hook-Art wechselt im Zyklus alle 2 Reels: Zyklusposition als n übergeben
-    return (optimierung.waehle("stil", stile, n, insights, config, datum, n),
-            optimierung.waehle("stimme", stimmen, n, insights, config, datum, n),
-            optimierung.waehle("hook_art", arten, n // 2, insights, config, datum, n))
+    return (optimierung.waehle("stil", stile, n, insights, config, datum, n, "reel"),
+            optimierung.waehle("stimme", stimmen, n, insights, config, datum, n, "reel"),
+            optimierung.waehle("hook_art", arten, n // 2, insights, config, datum, n, "reel"))
 
 
-def waehle_thema(themen, eintraege):
-    """Am seltensten benutztes Thema (Reihenfolge der Datei bei Gleichstand)."""
+def waehle_design(config, art, n, insights):
+    """Name des Designs: zyklisch, leistungsabhängig sobald jede Variante genug Insights dieser Art hat."""
+    namen = list(reel.lade_designs(config))   # "standard" zuerst
+    datum = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        return optimierung.waehle("design", namen, n, insights, config, datum, n, art)
+    except Exception as e:
+        log.warning("Design-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
+        return namen[n % len(namen)]
+
+
+def _score(t):
+    s = t.get("viral_score")
+    return s if isinstance(s, (int, float)) and not isinstance(s, bool) else 0
+
+
+def waehle_thema(themen, eintraege, heute=None, ausser=(), fmt=None):
+    """Nächstes Thema: freie v2-Themen (version 2, nicht abgelaufen) nach viral_score absteigend, ohne dieselbe Säule wie
+    der letzte Log-Eintrag (falls es eine andere gibt); gibt es kein freies v2, die freien v1 (Reihenfolge der Datei) mit
+    derselben Säulen-Regel; sind alle benutzt, das am seltensten benutzte (abgelaufene News zuletzt). `ausser`: Thema-IDs.
+    `fmt`: Themen, deren `format_eignung` (Liste) das Format nennt, gehen vor (gibt es keine, gilt die bisherige Wahl)."""
+    heute = heute or date.today()
     n = Counter(e.get("thema") for e in eintraege)
-    return min(themen, key=lambda t: n[t["id"]])
+    letzte = next((e.get("saeule") for e in reversed(eintraege) if e.get("saeule")), None)
+    pool = [t for t in themen if t["id"] not in ausser] or list(themen)
+    gueltig = [t for t in pool if not texte_abgelaufen(t, heute)] or pool
+
+    def mit_rotation(kand):
+        return next((t for t in kand if t.get("saeule") != letzte), kand[0])
+    v2 = sorted([t for t in gueltig if t.get("version") == 2 and n[t["id"]] == 0], key=lambda t: -_score(t))
+    passend = [t for t in v2 if fmt and fmt in (t.get("format_eignung") if isinstance(t.get("format_eignung"), list) else [])]
+    v2 = passend or v2
+    if v2:
+        return mit_rotation(v2)
+    v1 = [t for t in gueltig if t.get("version") != 2 and n[t["id"]] == 0]
+    if v1:
+        return mit_rotation(v1)
+    return min(gueltig, key=lambda t: n[t["id"]])
+
+
+def texte_abgelaufen(t, heute):
+    """News mit aktuell_bis vor heute (kein oder ungültiges Datum: nicht abgelaufen)."""
+    try:
+        return date.fromisoformat(str(t.get("aktuell_bis"))[:10]) < heute
+    except ValueError:
+        return False
+
+
+def _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt=None):
+    """schreibe(thema) -> Drehbuch. Liegt die Gate-Note unter `mindest`: einmal das nächste Thema versuchen und den besseren
+    Entwurf nehmen (Note None = kein Gate, gilt als ok). Ein Fehler beim zweiten Thema ändert nichts. (Drehbuch, Thema)."""
+    dreh = schreibe(thema)
+    q = dreh.get("qualitaet")
+    if q is None or q >= mindest or len(themen) < 2:
+        return dreh, thema
+    log.warning("Qualität %.1f unter %.1f bei %s: versuche das nächste Thema", q, mindest, thema["id"])
+    anderes = waehle_thema(themen, alle, ausser={thema["id"]}, fmt=fmt)
+    try:
+        dreh2 = schreibe(anderes)
+    except Exception as e:
+        log.warning("Zweites Thema fehlgeschlagen (%s): nehme den ersten Entwurf", type(e).__name__)
+        return dreh, thema
+    if (dreh2.get("qualitaet") if dreh2.get("qualitaet") is not None else 0) > q:
+        return dreh2, anderes
+    return dreh, thema
+
+
+def _mit_design_rueckfall(rendern, designs, name):
+    """rendern(design) -> Ergebnis; schlägt es mit einer Variante fehl: 1x neu mit DESIGN_STANDARD. (Ergebnis, Name)."""
+    try:
+        return rendern(designs[name]), name
+    except Exception as e:
+        if name == "standard":
+            raise
+        log.warning("Rendern mit Design %s fehlgeschlagen (%s): neuer Versuch mit standard", name, type(e).__name__)
+        return rendern(reel.DESIGN_STANDARD), "standard"
 
 
 def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outdir=None, client=None):
-    """Reel: Thema + Stil wählen, Drehbuch (Claude oder Beispiel), Video + Titelbild rendern."""
-    if art != "reel":
-        raise NotImplementedError("Nur Reels (Plan-Änderung 2026-12-07); Karussell nur per --beispiel")
+    """Reel oder Karussell: Thema + Varianten wählen, Drehbuch (Claude oder Beispiel), rendern."""
+    if art not in ("reel", "karussell"):
+        raise ValueError(f"Unbekannte Art: {art}")
     env = os.environ if env is None else env
-    eintraege = _reels(log_pfade)
+    alle = [e for p in log_pfade for e in pruefen.lese_log(p) if not e.get("fehler")]
+    eintraege = [e for e in alle if e.get("art") == art]
     n = len(eintraege)
     try:  # nie ein Post-Ausfall wegen insights.jsonl: sonst bisherige Rotation
         insights = optimierung.lade_insights(Path(root) / "log" / "insights.jsonl")
+    except Exception:
+        insights = []
+    nische_datei, themen = texte.lade_themen(Path(root) / "themen.json")
+    inh = texte.inhalt(config, nische_datei)
+    datum = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        fmt = texte.waehle_format(config, art, n, datum)
+    except Exception as e:
+        log.warning("Format-Mix nicht möglich (%s): ohne Format", type(e).__name__)
+        fmt = None
+    formel = texte.waehle_hook_formel(fmt, n)
+    thema = waehle_thema(themen, alle, fmt=fmt)
+    remix_id, remix_text, remix_thema = None, None, None
+    try:   # Outlier-Remix: nie ein Post-Ausfall wegen gewinner.jsonl
+        gew = lernen.waehle_remix(root, datum, art, config, alle)
+        gt = next((t for t in themen if gew and t["id"] == gew.get("thema")), None)
+        if gew and gt:
+            remix_id, remix_thema, thema, fmt = gew["media_id"], gt["id"], gt, gew["format"]
+            pool = texte.HOOK_FORMEL_NEWS if fmt in ("C1", "R2") else texte.HOOK_FORMELN
+            neu = [f for f in pool if f != gew.get("hook_formel")] or list(pool)
+            formel = neu[n % len(neu)]
+            remix_text = lernen.REMIX_HINWEIS
+            log.info("Remix von %s: Thema %s, Format %s, neue Hook-Formel %s", remix_id, remix_thema, fmt, formel)
+    except Exception as e:
+        log.warning("Remix nicht möglich (%s): normaler Post", type(e).__name__)
+    rx = lambda t: {"remix": remix_text} if remix_text and t["id"] == remix_thema else {}
+    mindest = texte._gate_werte(config)[1]
+    designs = reel.lade_designs(config)
+    design = waehle_design(config, art, n, insights)
+    kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
+    ai = bool(config.get("ai_kennzeichnung", True))
+    if art == "karussell":
+        arten = list(inh["hook_arten"])
+        hook_art = optimierung.waehle("hook_art", arten, n // 2, insights, config,
+                                      datetime.now(timezone.utc).strftime("%Y-%m-%d"), n, "karussell")
+        dreh, thema = _mit_themenwechsel(
+            lambda t: texte.drehbuch_karussell(t, config, env, client=client, nische=inh["nische"], root=root,
+                                               hook_art=hook_art, fmt=fmt, formel=formel, **rx(t)), thema, themen, alle, mindest, fmt)
+        kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
+        out = Path(outdir or Path(root) / "out" / "karussell")
+        (pfade, alts), design = _mit_design_rueckfall(
+            lambda d: karussell.erzeuge_karussell(dreh, out, f"karussell_{thema['id']}", d, kategorie, inh["serie"]),
+            designs, design)
+        log.info("Karussell %s (%s): %d Folien, Design %s", thema["id"], dreh["hook"], len(pfade), design)
+        return Post("karussell", dreh["hook"], texte.caption_text(dreh), pfade, alts, ai_generated=ai,
+                    thema_id=thema["id"], hook_art=hook_art, saeule=thema.get("saeule"), design=design,
+                    qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
+                    remix=remix_id if thema["id"] == remix_thema else None)
+    try:
         v_stil, stimme, hook_art = waehle_varianten_leistung(config, n, insights)
     except Exception as e:
         log.warning("Leistungs-Rotation nicht möglich (%s): bisherige Rotation", type(e).__name__)
         v_stil, stimme, hook_art = waehle_varianten(config, n)
     stil = stil or v_stil
     config = dict(config, stimme=stimme)
-    nische, themen = texte.lade_themen(Path(root) / "themen.json")
-    thema = waehle_thema(themen, eintraege)
-    dreh = texte.erzeuge_drehbuch(stil, thema, config, env, client=client, nische=nische, root=root, hook_art=hook_art)
+    dreh, thema = _mit_themenwechsel(
+        lambda t: texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
+                                         hook_art=hook_art, fmt=fmt, formel=formel, **rx(t)), thema, themen, alle, mindest, fmt)
+    kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
     dreh.setdefault("handle", config.get("handle"))
-    dreh.setdefault("kategorie", texte.KATEGORIE.get(thema.get("saeule"), "AI workflows"))
+    dreh.setdefault("kategorie", kategorie)
+    dreh.setdefault("serie", inh["serie"])
     out = Path(outdir or Path(root) / "out" / "reel")
-    video, cover, info = reel.erzeuge_reel(dreh, out, config, env, name=f"reel_{stil}_{thema['id']}",
-                                           datum_index=len(eintraege), root=root)
-    log.info("Reel %s (%s): %.1fs, Hintergrund %s", stil, thema["id"], info["dauer"], info["hintergrund"])
-    return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover,
-                ai_generated=bool(config.get("ai_kennzeichnung", True)), stil=stil, thema_id=thema["id"],
-                stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"), dauer=round(info["dauer"], 1))
+    (video, cover, info), design = _mit_design_rueckfall(
+        lambda d: reel.erzeuge_reel(dreh, out, config, env, name=f"reel_{stil}_{thema['id']}", datum_index=n,
+                                    root=root, design=d), designs, design)
+    log.info("Reel %s (%s): %.1fs, Hintergrund %s, Design %s", stil, thema["id"], info["dauer"], info["hintergrund"], design)
+    return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover, ai_generated=ai, stil=stil,
+                thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
+                dauer=round(info["dauer"], 1), design=design, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
+                    remix=remix_id if thema["id"] == remix_thema else None)
 
 
 def _dummy_jpeg(pfad, w, h):
@@ -113,9 +249,7 @@ def beispiel_post(art, outdir):
         v = out / "beispiel.mp4"
         v.write_bytes(b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom")
         return Post("reel", "Beispiel-Hook Reel", caption, [v])
-    pfade = []
-    for i in range(3):
-        p = out / f"folie{i + 1}.jpg"
-        _dummy_jpeg(p, 1080, 1350)
-        pfade.append(p)
-    return Post("karussell", "Beispiel-Hook Karussell", caption, pfade, ["Folie"] * 3)
+    dreh = texte.beispiel_karussell()   # echte Folien (PIL) aus dem festen Beispiel-Drehbuch, ohne API; 3 Folien reichen
+    dreh["folien"] = [dreh["folien"][0], dreh["folien"][1], dreh["folien"][-1]]
+    pfade, alts = karussell.erzeuge_karussell(dreh, out, "folie")
+    return Post("karussell", "Beispiel-Hook Karussell", caption, pfade, alts)

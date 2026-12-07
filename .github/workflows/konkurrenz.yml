@@ -26,17 +26,22 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      # Musterkatalog (muster.py) läuft darin mit, nur bei MUSTER_AN=ja: die Bild-URLs sind kurzlebig und nie im Log
       - name: Lauf
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          MUSTER_AN: ${{ vars.MUSTER_AN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python -m autopilot.konkurrenz
       - name: Sichern
         if: ${{ always() }}
         run: |
           git config user.name ig-autopilot
           git config user.email ig-autopilot@users.noreply.github.com
-          git add log/konkurrenz.jsonl || true
+          for f in log/konkurrenz.jsonl log/muster.json log/muster-verlauf.jsonl log/kosten.jsonl; do
+            [ -e "$f" ] && git add "$f"
+          done || true
           git diff --cached --quiet && exit 0
           git commit -m "konkurrenz $(date -u +%F)"
           for i in 1 2; do

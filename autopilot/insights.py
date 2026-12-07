@@ -25,6 +25,32 @@ def faellige_posts(posts, heute):
     return out
 
 
+def _rate(zaehler, reach):
+    try:
+        if zaehler is None or not reach or float(reach) <= 0:
+            return None
+        return round(float(zaehler) / float(reach), 6)
+    except (TypeError, ValueError):
+        return None
+
+
+def kennzahlen(m):
+    """Raten auf Reach je Post: sends (API-Feld shares), likes, saves; watch_time nur falls geliefert, sonst None."""
+    m = m or {}
+    reach = m.get("reach")
+    return {"sends_reach": _rate(m.get("shares"), reach), "likes_reach": _rate(m.get("likes"), reach),
+            "saves_reach": _rate(m.get("saved"), reach), "watch_time": m.get("ig_reels_avg_watch_time")}
+
+
+def gruppiere_format(eintraege):
+    """Media-Einträge je Format (Feld `format`, fehlt es: `unbekannt`)."""
+    out = {}
+    for e in eintraege:
+        if e.get("typ") == "media":
+            out.setdefault(e.get("format") or "unbekannt", []).append(e)
+    return out
+
+
 def sammle(client, posts_pfad, heute=None):
     """Liste neuer Einträge für insights.jsonl. Fehler einzelner Abrufe werden abgefangen; Token landet nie darin."""
     heute = heute or datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -36,8 +62,12 @@ def sammle(client, posts_pfad, heute=None):
             log.warning("Insights für %s fehlgeschlagen: %s", p["media_id"], type(e).__name__)
             continue
         eintraege.append({"typ": "media", "datum": heute, "media_id": p["media_id"], "post_datum": p["datum"],
-                          "metriken": m, "stil": p.get("stil"), "stimme": p.get("stimme"),
-                          "hook_art": p.get("hook_art"), "thema": p.get("thema")})
+                          "metriken": m, "kennzahlen": kennzahlen(m),
+                          "format": p.get("format") or "unbekannt", "stil": p.get("stil"), "stimme": p.get("stimme"),
+                          "hook_art": p.get("hook_art"), "thema": p.get("thema"),
+                          "art": p.get("art"), "design": p.get("design"),
+                          "qualitaet": p.get("qualitaet"), "struktur": p.get("struktur") or p.get("format"),
+                          "hook_formel": p.get("hook_formel"), "trial": bool(p.get("trial"))})
     try:
         konto = client.account_insights()
     except Exception as e:

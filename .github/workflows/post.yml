@@ -8,13 +8,22 @@ on:
     - cron: "10 17 * * *"
     - cron: "10 20 * * *"
     - cron: "10 23 * * *"
+  # Externer Cron-Dienst (z. B. cron-job.org), parallel zu schedule, ohne Doppelposts (Sperre je Slot+Datum in
+  # log/posts.jsonl, concurrency-Gruppe post). Aufruf zu den Slot-Zeiten:
+  #   POST https://api.github.com/repos/thetechdrop-labs/ig-autopilot/dispatches
+  #   Header: Authorization: Bearer <Token>, Accept: application/vnd.github+json
+  #   Body: {"event_type":"slot","client_payload":{"slot":"08:10"}}   (client_payload/slot optional)
+  # Token: Fine-grained, Repo thetechdrop-labs/ig-autopilot, Contents: write (laut GitHub-Doku die Berechtigung
+  # fuer repository_dispatch; ZU PRUEFEN, nicht verifiziert). Spaeter als 50 Min nach der Slot-Zeit: uebersprungen.
+  repository_dispatch:
+    types: [slot]
   workflow_dispatch:
     inputs:
       art:
         description: "Art"
         type: choice
-        options: [beide, karussell, reel]
-        default: beide
+        options: [reel, karussell]
+        default: reel
       modus:
         description: "Modus"
         type: choice
@@ -37,7 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      ART: ${{ inputs.art || 'beide' }}
+      # Schedule: leer, die Art bestimmt dann der Slot (run.py); Dispatch: reel (Default) oder karussell
+      ART: ${{ inputs.art || '' }}
       MODUS: ${{ inputs.modus || 'echt' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -65,9 +75,11 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SCHEDULE: ${{ github.event.schedule }}
+          SLOT: ${{ github.event.client_payload.slot }}
+          TRIAL_AN: ${{ vars.TRIAL_AN }}
         run: |
           args=""
-          [ "$ART" != "beide" ] && args="$args --art $ART"
+          [ -n "$ART" ] && args="$args --art $ART"
           case "$MODUS" in
             dry-run) args="$args --dry-run" ;;
             nur-container) args="$args --nur-container" ;;
@@ -79,7 +91,9 @@ jobs:
         run: |
           git config user.name ig-autopilot
           git config user.email ig-autopilot@users.noreply.github.com
-          git add log/posts.jsonl || true
+          for f in log/posts.jsonl log/trial_merker.json log/kosten.jsonl; do
+            [ -e "$f" ] && git add "$f"
+          done || true
           git diff --cached --quiet && exit 0
           git commit -m "log $(date -u +%F)"
           for i in 1 2 3 4; do

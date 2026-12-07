@@ -5,6 +5,7 @@ Content Publishing: .../instagram-api-with-instagram-login/content-publishing
 Insights: https://developers.facebook.com/docs/instagram-platform/api-reference/instagram-media/insights
 Token-Refresh: https://developers.facebook.com/documentation/instagram-platform/reference/refresh_access_token
 """
+import json
 import logging
 import os
 import re
@@ -127,13 +128,16 @@ class InstagramClient:
             d["is_ai_generated"] = "true"
         return self._post(f"{self.user_id}/media", d)["id"]
 
-    def create_reel_container(self, video_url, caption, share_to_feed=True, cover_url=None, ai_generated=False):
+    def create_reel_container(self, video_url, caption, share_to_feed=True, cover_url=None, ai_generated=False,
+                            trial=False):
         d = {"media_type": "REELS", "video_url": video_url, "caption": caption,
              "share_to_feed": "true" if share_to_feed else "false"}
         if cover_url:
             d["cover_url"] = cover_url
         if ai_generated:
             d["is_ai_generated"] = "true"
+        if trial:  # Trial Reel: nur an Nicht-Follower, Auto-Share nach Performance (Analyse R-C)
+            d["trial_params"] = json.dumps({"graduation_strategy": "SS_PERFORMANCE"})
         return self._post(f"{self.user_id}/media", d)["id"]
 
     def wait_until_finished(self, container_id, timeout_s=300, poll_s=30):
@@ -226,18 +230,22 @@ class InstagramClient:
         return out
 
     def business_discovery(self, username):
-        """Versuch: Mit Instagram Login evtl. nicht verfügbar. Fehler -> None."""
-        fields = ("business_discovery.username(%s){username,followers_count,media_count,"
-                  "media.limit(25){caption,like_count,comments_count,timestamp,media_type,"
-                  "media_product_type,permalink}}" % username)
+        """Versuch: Mit Instagram Login evtl. nicht verfügbar. Fehler -> None.
+        Bild-URLs (media_url, thumbnail_url, children) sind kurzlebig; scheitert der Abruf mit children,
+        einmal ohne children wiederholen (lesend)."""
         if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username or ""):
             log.warning("Business Discovery: ungültiger Handle")
             return None
-        try:
-            return self._get(self.user_id, {"fields": fields}).get("business_discovery")
-        except InstagramError as e:
-            log.warning("Business Discovery für %s fehlgeschlagen: %s", username, e)
-            return None
+        basis = "caption,like_count,comments_count,timestamp,media_type,media_product_type,permalink,media_url,thumbnail_url"
+        for kinder in (",children{media_url,media_type}", ""):
+            fields = ("business_discovery.username(%s){username,followers_count,media_count,media.limit(25){%s%s}}"
+                      % (username, basis, kinder))
+            try:
+                return self._get(self.user_id, {"fields": fields}).get("business_discovery")
+            except InstagramError as e:
+                log.warning("Business Discovery für %s fehlgeschlagen%s: %s", username,
+                            " (Wiederholung ohne children)" if kinder else "", e)
+        return None
 
     # --- Kommentare (Recht instagram_manage_comments) ---
     def kommentare(self, media_id):

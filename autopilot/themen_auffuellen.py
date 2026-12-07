@@ -7,19 +7,24 @@ from pathlib import Path
 
 import requests
 
-from . import pruefen
+from . import pruefen, texte
 from .konfig import ROOT
 
 log = logging.getLogger(__name__)
 
 SAEULEN = ("tools", "claude", "prompt")
-MAX_NEU = 30
-# Kostenobergrenze je Lauf: höchstens 5 Suchen (je ca. 10 USD pro 1000 Suchen = ca. 0,05 USD) plus 3 Anfragen
-# (1 + 2 pause_turn-Fortsetzungen) mit je höchstens 6000 Ausgabe-Token. Läuft nur wöchentlich.
-WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 5}
+MAX_NEU = 12   # je Lauf: v2-Themen sind lang (Fakten bis 1200 Zeichen), mehr passt nicht in eine Antwort
+# Kostenobergrenze je Lauf: höchstens 10 Suchen (je ca. 10 USD pro 1000 Suchen = ca. 0,10 USD) plus 3 Anfragen
+# (1 + 2 pause_turn-Fortsetzungen) mit je höchstens 16000 Ausgabe-Token. Läuft nur wöchentlich.
+WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 10}
 MAX_FORTSETZUNGEN = 2
-MAX_TOKENS = 6000
-MAX_FAKTEN = 400
+MAX_TOKENS = 16000
+MAX_FAKTEN = 1200
+MIN_PUNKTE = 4
+MIN_SCORE = 6
+VERSION = 2
+NEWS_TAGE = 14
+V2_FELDER = ("nutzen", "ueberraschung", "teilgrund", "score_grund")
 _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
@@ -72,19 +77,51 @@ def quelle_nennt_namen(t, session=None):
         return False
 
 
-def pruefe_thema(t, ids, titel, sperrwoerter=(), session=None):
-    """Fehlerliste (leer = ok). Prüft Schema, Dubletten, Sperrwörter, Quelle."""
+def zaehle_punkte(fakten):
+    """Anzahl Fakten-Punkte: nicht leere Zeilen (Aufzählung), bei nur einer Zeile die Sätze."""
+    zeilen = [z for z in re.split(r"\n+", fakten) if z.strip(" -•*\t")]
+    if len(zeilen) > 1:
+        return len(zeilen)
+    return len([x for x in re.split(r"(?<=[.!?])\s+", fakten.strip()) if x.strip()])
+
+
+def ist_v2(t):
+    return isinstance(t, dict) and t.get("version") == VERSION
+
+
+def abgelaufen(t, heute=None):
+    """News-Thema mit aktuell_bis vor heute (ungültiges Datum: nicht abgelaufen)."""
+    try:
+        return date.fromisoformat(str(t.get("aktuell_bis"))[:10]) < (heute or date.today())
+    except ValueError:
+        return False
+
+
+def pruefe_thema(t, ids, titel, sperrwoerter=(), session=None, saeulen=SAEULEN):
+    """Fehlerliste (leer = ok). Prüft Schema v2, Dubletten, Sperrwörter, Quelle."""
     if not isinstance(t, dict):
         return ["kein Objekt"]
     f = []
-    for k in ("id", "saeule", "thema", "fakten", "quelle"):
+    for k in ("id", "saeule", "thema", "fakten", "quelle") + V2_FELDER:
         if not isinstance(t.get(k), str) or not t[k].strip():
             f.append(f"{k} fehlt/leer")
+    s = t.get("viral_score")
+    if isinstance(s, bool) or not isinstance(s, int) or not 1 <= s <= 10:
+        f.append("viral_score fehlt/ungültig (int 1-10)")
+    elif s < MIN_SCORE:
+        f.append(f"viral_score {s} unter {MIN_SCORE}")
+    if t.get("aktuell_bis") not in (None, ""):
+        try:
+            date.fromisoformat(str(t["aktuell_bis"]))
+        except ValueError:
+            f.append("aktuell_bis kein ISO-Datum")
     if f:
         return f
+    if zaehle_punkte(t["fakten"]) < MIN_PUNKTE:
+        f.append(f"fakten unter {MIN_PUNKTE} Punkte")
     if not _ID.fullmatch(t["id"]):
         f.append("id ungültig")
-    if t["saeule"] not in SAEULEN:
+    if t["saeule"] not in saeulen:
         f.append("saeule ungültig")
     if t["id"] in ids:
         f.append("id doppelt")
@@ -95,7 +132,7 @@ def pruefe_thema(t, ids, titel, sperrwoerter=(), session=None):
         f.append("quelle nicht https")
     if len(t["fakten"]) > MAX_FAKTEN:
         f.append(f"fakten über {MAX_FAKTEN} Zeichen")
-    f += pruefen.pruefe_caption(t["thema"] + " " + t["fakten"], sperrwoerter)
+    f += pruefen.pruefe_caption(" ".join([t["thema"], t["fakten"]] + [t[k] for k in V2_FELDER]), sperrwoerter)
     if not f and not quelle_erreichbar(t["quelle"], session):
         f.append("quelle nicht erreichbar")
     if not f and not quelle_nennt_namen(t, session):
@@ -120,16 +157,36 @@ def konkurrenz_inspiration(pfad, heute=None, anzahl=10, tage=30):
     return [c for _, c in sorted(kand.values(), key=lambda x: -x[0])[:anzahl]]
 
 
-def _prompt(anzahl, vorhandene, sperrwoerter, inspiration=()):
-    system = ("You research topics for short faceless Instagram Reels about AI workflows (English). "
-              "Use the web search tool to find current, real topics. Answer with ONE JSON array only, no prose.")
+def _prompt(anzahl, vorhandene, sperrwoerter, inspiration=(), inhalt=None, heute=None, playbook=""):
+    i = inhalt or texte.inhalt({})
+    heute = heute or date.today()
+    system = ("You research topics for short faceless Instagram Reels and carousels (English) that go viral: people save and "
+              "send them. Niche: " + (i["nische"] or "AI workflows")
+              + ". Use the web search tool to find current, real topics and read the source pages. " + texte.TABU_REGEL
+              + " Answer with ONE JSON array only, no prose." + texte.playbook_block(playbook))
+    slugs = texte.saeulen_slugs(i["saeulen"])
+    news = max(1, round(anzahl / 3))
     user = (
-        f"Find {anzahl} NEW topics. Pillars: tools (AI tools and repos), claude (Claude and workflows), prompt (prompting). "
-        "Rules: only free or open-source tools, or official products; no investment or stock advice; no links or URLs "
-        "inside thema or fakten; facts only from the cited source page, no invented facts, no hype; no ads. "
+        f"Today is {heute.isoformat()}. Find {anzahl} NEW topics. Pillars: " + ", ".join(i["saeulen"]) + ". "
+        f"Mix: about {news} news items (new features, releases or trends from the last {NEWS_TAGE} days in the niche; check the "
+        f"publication date on the source page and drop anything older than {NEWS_TAGE} days) and the rest evergreen tricks "
+        "with a real aha effect (something most users do not know yet). No tool lists without substance, no generic "
+        "'X is a tool that does Y' introductions. "
+        "Rules: only free or open-source tools, or official products; no links or URLs "
+        "inside the text fields; facts only from the cited source page, no invented facts, no hype; no ads. "
         "Do not use any of these words: " + ", ".join(sperrwoerter) + ".\n"
-        "Each item: {\"id\": lowercase-kebab-case unique id like tool-name, \"saeule\": \"tools|claude|prompt\", "
-        "\"thema\": short title, \"fakten\": 2-4 short factual sentences, at most 400 characters in total, \"quelle\": https URL of the source page}.\n"
+        "Each item: {\"id\": lowercase-kebab-case unique id like tool-name, \"saeule\": \"" + "|".join(slugs) + "\", "
+        "\"thema\": short title, "
+        f"\"fakten\": {MIN_PUNKTE} to 8 concrete points, one per line starting with '- ', at most {MAX_FAKTEN} characters in total: "
+        "numbers, exact steps, commands, formulas or prompts, plus one surprising detail, "
+        "\"nutzen\": what the viewer can do afterwards, \"ueberraschung\": the non-obvious part, "
+        "\"teilgrund\": who would you send this to and why, "
+        "\"aktuell_bis\": ISO date until which the news is fresh (news only, else omit), "
+        f"\"viral_score\": integer 1-10, honest rating of novelty, usefulness, surprise and shareability (items below {MIN_SCORE} are dropped), "
+        "\"score_grund\": one sentence why, "
+        "\"format_eignung\": list with the formats that fit best, from C1 (carousel news), C2 (carousel save), R1 (reel problem-trick-proof-payoff), R2 (reel news in 30 s) "
+        "(news items: C1 and R2; evergreen prompts, formulas and steps: C2 and R1), "
+        "\"quelle\": https URL of the source page}.\n"
         "Already existing titles (do not repeat): " + "; ".join(vorhandene)
     )
     if inspiration:
@@ -140,11 +197,12 @@ def _prompt(anzahl, vorhandene, sperrwoerter, inspiration=()):
     return system, user
 
 
-def _anfrage(client, modell, system, user):
+def _anfrage(client, modell, system, user, root=ROOT):
     messages = [{"role": "user", "content": user}]
     for _ in range(1 + MAX_FORTSETZUNGEN):  # pause_turn: serverseitige Schleife fortsetzen
         r = client.messages.create(model=modell, max_tokens=MAX_TOKENS, system=system, messages=messages,
                                    tools=[WEB_SEARCH_TOOL])
+        texte.logge_kosten(root, "themen", r)
         if getattr(r, "stop_reason", None) != "pause_turn":
             break
         messages = messages[:1] + [{"role": "assistant", "content": r.content}]
@@ -168,20 +226,37 @@ def _json_liste(texte):
     raise ValueError("kein JSON-Array aus Objekten")
 
 
+def _schlank(t):
+    """Nur die Schema-v2-Felder, Texte gestrippt."""
+    out = {k: t[k].strip() for k in ("id", "saeule", "thema", "fakten", "nutzen", "ueberraschung", "teilgrund")}
+    fe = [x for x in t.get("format_eignung", []) if x in texte.FORMAT_ANWEISUNG] if isinstance(t.get("format_eignung"), list) else []
+    if fe:
+        out["format_eignung"] = fe
+    if t.get("aktuell_bis") not in (None, ""):
+        out["aktuell_bis"] = str(t["aktuell_bis"])[:10]
+    out.update({"viral_score": t["viral_score"], "score_grund": t["score_grund"].strip(), "quelle": t["quelle"].strip(),
+                "version": VERSION})
+    return out
+
+
 def verwendete_ids(log_pfad):
     return {e.get("thema") for e in pruefen.lese_log(log_pfad) if e.get("thema")}
 
 
-def auffuellen(config, env, root=ROOT, client=None, session=None):
-    """Ergänzt themen.json; gibt Anzahl neuer Themen zurück. Ohne ANTHROPIC_API_KEY: RuntimeError."""
+def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=False, heute=None):
+    """Ergänzt themen.json; gibt Anzahl neuer Themen zurück. Ohne ANTHROPIC_API_KEY: RuntimeError.
+    Vorrat = freie v2-Themen (ohne version = v1 zählt nicht). erzwingen (oder env THEMEN_ERZWINGEN=ja): MAX_NEU Themen
+    auch bei vollem Vorrat."""
+    erzwingen = bool(erzwingen) or str(env.get("THEMEN_ERZWINGEN", "")).strip().lower() == "ja"
+    heute = heute or date.today()
     root = Path(root)
     cfg = config.get("themen") or {}
     min_vorrat = cfg.get("min_vorrat", 21)
     pfad = root / "themen.json"
     daten = json.loads(pfad.read_text(encoding="utf-8"))
     verwendet = verwendete_ids(root / "log" / "posts.jsonl")
-    frei = [t for t in daten["themen"] if t["id"] not in verwendet]
-    if len(frei) >= min_vorrat:
+    frei = [t for t in daten["themen"] if t["id"] not in verwendet and ist_v2(t) and not abgelaufen(t, heute)]
+    if len(frei) >= min_vorrat and not erzwingen:
         log.info("Vorrat ok: %d unverwendete Themen (min %d)", len(frei), min_vorrat)
         return 0
     if client is None:
@@ -189,23 +264,25 @@ def auffuellen(config, env, root=ROOT, client=None, session=None):
             raise RuntimeError("ANTHROPIC_API_KEY fehlt: Themen können nicht aufgefüllt werden")
         import anthropic
         client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"])
-    anzahl = min(MAX_NEU, min_vorrat - len(frei) + 5)
+    anzahl = MAX_NEU if erzwingen else min(MAX_NEU, min_vorrat - len(frei) + 3)
     sperr = config.get("sperrwoerter", [])
     ins_pfad = root / "log" / "konkurrenz.jsonl"
     inspiration = konkurrenz_inspiration(ins_pfad) if ins_pfad.is_file() else []
-    system, user = _prompt(anzahl, [t["thema"] for t in daten["themen"]], sperr, inspiration)
-    kandidaten = _json_liste(_anfrage(client, config.get("modell_stark", "claude-sonnet-5-5"), system, user))
+    inh = texte.inhalt(config, daten.get("nische", ""))
+    system, user = _prompt(anzahl, [t["thema"] for t in daten["themen"]], sperr, inspiration, inh, heute,
+                           texte.lade_playbook(config, root))
+    kandidaten = _json_liste(_anfrage(client, config.get("modell_stark", "claude-sonnet-5-5"), system, user, root))
     ids = {t["id"] for t in daten["themen"]}
     titel = [normalisiere_titel(t["thema"]) for t in daten["themen"]]
     neu = []
     for t in kandidaten if isinstance(kandidaten, list) else []:
         if len(neu) >= MAX_NEU:
             break
-        f = pruefe_thema(t, ids, titel, sperr, session)
+        f = pruefe_thema(t, ids, titel, sperr, session, texte.saeulen_slugs(inh["saeulen"]))
         if f:
             log.warning("Thema verworfen (%s): %s", t.get("id") if isinstance(t, dict) else "?", "; ".join(f))
             continue
-        t = {k: t[k].strip() for k in ("id", "saeule", "thema", "fakten", "quelle")}
+        t = _schlank(t)
         neu.append(t)
         ids.add(t["id"])
         titel.append(normalisiere_titel(t["thema"]))

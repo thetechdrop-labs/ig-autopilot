@@ -11,7 +11,7 @@
     },
     {
       "bildtext": "Answer each in a *few words*",
-      "sprechertext": "You answer each question in just a few words."
+      "sprechertext": "You answer each question in just a few words, and that is enough."
     },
     {
       "bildtext": "What you *get*",
@@ -24,7 +24,7 @@
     },
     {
       "bildtext": "Works for *emails*, plans and posts",
-      "sprechertext": "Try it on emails, plans, or social posts."
+      "sprechertext": "Try it on emails, plans, or social posts, and save this prompt for your next draft."
     }
   ],
   "caption": "Instead of writing a perfect prompt, let Claude ask you questions one at a time. Your answers give it the context, and the first draft gets better. Save this for your next email.",

@@ -36,8 +36,13 @@ def letzte_je_media(eintraege, kennzahl="views", datum=None):
     return list(neu.values())
 
 
-def waehle(dimension, varianten, n, eintraege, config, datum, slot):
-    """Variante für `dimension` ("stil"|"stimme"|"hook_art").
+def von_art(eintraege, art):
+    """Nur Einträge der Art (Reels nur Reels, Karussell nur Karussell); ältere Einträge ohne `art` sind Reels."""
+    return [e for e in eintraege if (e.get("art") or "reel") == art]
+
+
+def waehle(dimension, varianten, n, eintraege, config, datum, slot, art=None):
+    """Variante für `dimension` ("stil"|"stimme"|"hook_art"|"design"), mit `art` nur Insights dieser Art.
 
     Vorher (zu wenig Daten): zyklisch varianten[n % Länge]. Sobald jede Variante min_posts Posts mit Insights
     hat: mit Wahrscheinlichkeit `ausnutzen` die mit dem höchsten Median der Kennzahl, sonst zyklisch
@@ -46,9 +51,10 @@ def waehle(dimension, varianten, n, eintraege, config, datum, slot):
     varianten = list(dict.fromkeys(varianten))
     o = {**DEFAULTS, **(config.get("optimierung") or {})}
     werte = defaultdict(list)
-    for e in letzte_je_media(eintraege, o["kennzahl"], datum):
-        if e.get(dimension) in varianten:
-            werte[e[dimension]].append(e["metriken"][o["kennzahl"]])
+    for e in letzte_je_media(von_art(eintraege, art) if art else eintraege, o["kennzahl"], datum):
+        wert = e.get(dimension) or ("standard" if dimension == "design" else None)   # Einträge vor der Design-Dimension
+        if wert in varianten:
+            werte[wert].append(e["metriken"][o["kennzahl"]])
     if any(len(werte[v]) < o["min_posts"] for v in varianten):
         return zyklisch
     if random.Random(f"{datum}|{slot}|{dimension}").random() < o["ausnutzen"]:

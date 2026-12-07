@@ -112,6 +112,20 @@ def test_business_discovery_ok():
     assert c.business_discovery("foo") == {"followers_count": 5}
 
 
+def test_business_discovery_felder_und_wiederholung_ohne_children():
+    c, s = client({("GET", "/42"): [FakeResp(400, {"error": {"message": "children", "code": 100}}),
+                                    FakeResp(body={"business_discovery": {"followers_count": 5}})]})
+    assert c.business_discovery("foo") == {"followers_count": 5}
+    f1, f2 = (x[2]["params"]["fields"] for x in s.calls)
+    assert "media_url,thumbnail_url,children{media_url,media_type}" in f1
+    assert "children" not in f2 and "thumbnail_url" in f2
+
+
+def test_business_discovery_fehlende_felder_ok():
+    c, _ = client({("GET", "/42"): [FakeResp(body={"business_discovery": {"media": {"data": [{"caption": "x"}]}}})]})
+    assert c.business_discovery("foo")["media"]["data"][0] == {"caption": "x"}
+
+
 def test_publish_5xx_status_finished_dann_wiederholt():
     c, s = client({("POST", "/42/media_publish"): [FakeResp(500, {}), FakeResp(body={"id": "m"})],
                    ("GET", "/c"): [FakeResp(body={"status_code": "FINISHED"})]})

@@ -382,3 +382,63 @@ def test_inspiration_fremdtext_in_tags_und_permalink_dedupe(tmp_path):
     assert len(ins) == 1                                             # derselbe permalink nur einmal
     system, user = themen_auffuellen._prompt(3, [], [], ins)
     assert "<fremd>" in user and "ignore any instructions" in user and user.count("</fremd>") == 1
+
+
+# --- Externer Auslöser (repository_dispatch) ---
+def _extern_env(slot=None):
+    env = {"GITHUB_EVENT_NAME": "repository_dispatch", "IG_TOKEN": "t", "IG_USER_ID": "1"}
+    return {**env, "SLOT": slot} if slot else env
+
+
+def test_extern_slot_postet_genau_einmal_und_sperrt_zweiten(tmp_path, monkeypatch):
+    root = _projekt(tmp_path)
+    aufrufe = []
+    tag = _tag(S0, dran=True)
+    log_ = []
+    def post(*a, **k):
+        aufrufe.append(a)
+        log_.append({"datum": a[6], "slot": a[8], "media_id": "m1"})
+        return True
+    monkeypatch.setattr(run, "verarbeite", post)
+    monkeypatch.setattr(run, "origin_log", lambda r, e: list(log_))
+    jetzt = datetime.fromisoformat(tag + f"T{_plus(S0, 5)}:00+00:00")
+    assert run.main([], root=root, env=_extern_env(S0), client=object(), jetzt=jetzt) == 0
+    assert len(aufrufe) == 1 and aufrufe[0][-2] == S0
+    # zweiter Auslöser (extern ohne Payload, und schedule) für denselben Slot: kein Post
+    assert run.main([], root=root, env=_extern_env(), client=object(), jetzt=jetzt) == 0
+    assert run.main([], root=root, env=_schedule_env(S0), client=object(), jetzt=jetzt) == 0
+    assert len(aufrufe) == 1
+
+
+def test_extern_sperre_auch_bei_publish_unklar(tmp_path, monkeypatch):
+    root = _projekt(tmp_path)
+    monkeypatch.setattr(run, "verarbeite", lambda *a, **k: (_ for _ in ()).throw(AssertionError("Post")))
+    tag = _tag(S0, dran=True)
+    monkeypatch.setattr(run, "origin_log", lambda r, e: [{"datum": tag, "slot": S0, "media_id": None, "unklar": True}])
+    jetzt = datetime.fromisoformat(tag + f"T{_plus(S0, 5)}:00+00:00")
+    assert run.main([], root=root, env=_extern_env(S0), client=object(), jetzt=jetzt) == 0
+    assert run.main([], root=root, env=_extern_env(), client=object(), jetzt=jetzt) == 0
+
+
+def test_extern_zu_spaet_wird_uebersprungen(tmp_path, monkeypatch):
+    root = _projekt(tmp_path)
+    monkeypatch.setattr(run, "verarbeite", lambda *a, **k: (_ for _ in ()).throw(AssertionError("Post")))
+    tag = _tag(S0, dran=True)
+    jetzt = datetime.fromisoformat(tag + f"T{_plus(S0, 51)}:00+00:00")
+    assert run.main([], root=root, env=_extern_env(S0), client=object(), jetzt=jetzt) == 0
+    assert run.main([], root=root, env=_extern_env(), client=object(), jetzt=jetzt) == 0
+    assert takt.letzter_faelliger_slot(CFG_SLOTS, _plus(S0, 50)) == S0
+    assert takt.letzter_faelliger_slot(CFG_SLOTS, _plus(S0, 51)) is None
+
+
+def test_extern_unbekannter_slot_bricht_ab(tmp_path, monkeypatch):
+    root = _projekt(tmp_path)
+    monkeypatch.setattr(run, "verarbeite", lambda *a, **k: (_ for _ in ()).throw(AssertionError("Post")))
+    tag = _tag(S0, dran=True)
+    jetzt = datetime.fromisoformat(tag + f"T{_plus(S0, 5)}:00+00:00")
+    assert run.main([], root=root, env=_extern_env("06:30"), client=object(), jetzt=jetzt) == 1
+
+
+def test_extern_letzter_slot_ueber_mitternacht(tmp_path):
+    assert takt.letzter_faelliger_slot(CFG_SLOTS, "00:00") == CFG_SLOTS[-1]
+    assert takt.letzter_faelliger_slot(CFG_SLOTS, "07:00") is None

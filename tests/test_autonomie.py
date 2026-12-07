@@ -1,12 +1,14 @@
 """Insights, leistungsabhängige Rotation, Themen auffüllen (Anthropic und HTTP gemockt)."""
 import json
+from datetime import date
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 import requests
 
-from autopilot import erzeugen, insights, optimierung, run, themen_auffuellen
+from autopilot import erzeugen, insights, optimierung, run, texte, themen_auffuellen
 from autopilot.konfig import lade_config
 from .fakes import FakeResp, FakeSession
 
@@ -112,15 +114,19 @@ class FakeClaude:
         return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=self.text)])
 
 
+PUNKTE = "- Free and open source\n- Runs on 3 platforms\n- Install with pip install x-tool\n- Surprise: needs no account"
+
+
 def thema(i, titel, **kw):
-    return {"id": i, "saeule": "tools", "thema": titel, "fakten": "Free and open source.",
-            "quelle": f"https://example.org/{i}", **kw}
+    return {"id": i, "saeule": "tools", "thema": titel, "fakten": PUNKTE, "nutzen": "Run it offline",
+            "ueberraschung": "No account needed", "teilgrund": "Send to a friend who hates sign-ups",
+            "viral_score": 8, "score_grund": "Useful and new", "quelle": f"https://example.org/{i}", **kw}
 
 
 def themenprojekt(tmp_path, anzahl):
     cfg = lade_config(ROOT / "config.yaml")
     cfg["themen"] = {"min_vorrat": 3}
-    vor = [{"id": f"alt{i}", "saeule": "tools", "thema": f"Old topic number {i}", "fakten": "x"} for i in range(anzahl)]
+    vor = [{"id": f"alt{i}", "saeule": "tools", "thema": f"Old topic number {i}", "fakten": "x", "version": 2} for i in range(anzahl)]
     (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": vor}))
     return cfg
 
@@ -132,13 +138,18 @@ def test_themen_auffuellen_validiert(tmp_path):
             thema("neu-2", "Old topic number 1"),                      # Titel doppelt
             thema("neu-3", "Tool three", quelle="http://example.org/x"),
             thema("neu-4", "Tool four", quelle="https://tot.example/x"),
-            thema("neu-5", "Tool five", fakten="Great discount today"),   # Sperrwort
+            thema("neu-5", "Tool five", fakten=PUNKTE + "\n- Great discount today"),   # Sperrwort
             thema("neu-6", "Tool six", saeule="aktien"),
-            thema("neu-7", "Tool seven", fakten="See https://x.com now"),  # Link
+            thema("neu-7", "Tool seven", fakten=PUNKTE + "\n- See https://x.com now"),  # Link
             {"id": "neu-8"},
             thema("neu-9", "Tool nine")]
     kand.append(thema("neu-10", "Zorblax thing"))                          # Name nicht auf der Quellseite
-    kand.append(thema("neu-11", "Tool eleven", fakten="x" * 401))           # Fakten zu lang
+    kand.append(thema("neu-11", "Tool eleven", fakten=PUNKTE + "\n- " + "x" * 1200))   # Fakten zu lang
+    kand.append(thema("neu-12", "Tool twelve", viral_score=5))              # Score unter 6
+    kand.append(thema("neu-13", "Tool thirteen", fakten="- eins\n- zwei\n- drei"))   # unter 4 Punkte
+    kand.append(thema("neu-14", "Tool fourteen", nutzen=""))                # v2-Feld leer
+    kand.append(thema("neu-15", "Tool fifteen", viral_score="8"))           # Score kein int
+    kand.append(thema("neu-16", "Tool sixteen", aktuell_bis="morgen"))      # kein ISO-Datum
     s = FakeSession({("HEAD", "/neu-1"): [FakeResp(200)], ("HEAD", "/neu-9"): [FakeResp(405)],
                      ("GET", "/neu-1"): [FakeResp(200, text="About BRAND tool")],
                      ("GET", "/neu-9"): [FakeResp(200, text="the tool page")],
@@ -150,6 +161,10 @@ def test_themen_auffuellen_validiert(tmp_path):
     assert n == 2
     ids = [t["id"] for t in json.loads((tmp_path / "themen.json").read_text())["themen"]]
     assert ids == ["alt0", "alt1", "neu-1", "neu-9"]
+    neu = json.loads((tmp_path / "themen.json").read_text())["themen"][2]
+    assert neu["version"] == 2 and neu["viral_score"] == 8 and neu["score_grund"] and "aktuell_bis" not in neu
+    assert set(neu) == {"id", "saeule", "thema", "fakten", "nutzen", "ueberraschung", "teilgrund", "viral_score",
+                        "score_grund", "quelle", "version"}
     assert c.aufrufe[0]["tools"][0]["name"] == "web_search" and c.aufrufe[0]["model"] == cfg["modell_stark"]
 
 
@@ -166,7 +181,7 @@ def test_themen_ohne_key_exit_2(tmp_path):
     assert run.main(["--themen-auffuellen"], root=tmp_path, env={}) == 2
 
 
-def test_themen_hoechstens_30(tmp_path):
+def test_themen_hoechstens_12(tmp_path):
     cfg = themenprojekt(tmp_path, 0)
     cfg["themen"]["min_vorrat"] = 100
     kand = [thema(f"n-{i}", f"Distinct title {chr(97 + i % 26)}{chr(97 + i // 26)}z{i * 7919}") for i in range(40)]
@@ -174,7 +189,7 @@ def test_themen_hoechstens_30(tmp_path):
         def head(self, *a, **k): return FakeResp(200)
         def get(self, *a, **k): return FakeResp(200, text="Distinct")
     n = themen_auffuellen.auffuellen(cfg, {}, root=tmp_path, client=FakeClaude(json.dumps(kand)), session=S())
-    assert n == 30
+    assert n == themen_auffuellen.MAX_NEU == 12
 
 
 def test_json_liste_klammern_und_bloecke():
@@ -191,7 +206,7 @@ def test_json_liste_klammern_und_bloecke():
 
 
 def test_tool_begrenzt():
-    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 5 and themen_auffuellen.MAX_FORTSETZUNGEN == 2
+    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 10 and themen_auffuellen.MAX_FORTSETZUNGEN == 2
 
 
 def test_pause_turn_hoechstens_zwei_fortsetzungen():
@@ -245,3 +260,45 @@ def test_konto_ohne_username(tmp_path):
         def account_insights(self):
             return {"username": "geheim", "followers_count": 3}
     assert "geheim" not in json.dumps(insights.sammle(C(), tmp_path / "leer.jsonl", "2026-12-08"))
+
+
+def test_themen_v1_zaehlen_nicht_zum_vorrat_und_erzwingen(tmp_path):
+    cfg = themenprojekt(tmp_path, 0)
+    alt = [{"id": f"v1-{i}", "saeule": "tools", "thema": f"Thin topic {i}", "fakten": "x"} for i in range(10)]   # ohne version = v1
+    (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": alt}))
+    class S:
+        def head(self, *a, **k): return FakeResp(200)
+        def get(self, *a, **k): return FakeResp(200, text="Fresh")
+    c = FakeClaude(json.dumps([thema("n-1", "Fresh trick one", aktuell_bis="2026-12-20")]))
+    assert themen_auffuellen.auffuellen(cfg, {}, root=tmp_path, client=c, session=S(), heute=date(2026, 12, 7)) == 1
+    eintrag = json.loads((tmp_path / "themen.json").read_text())["themen"][-1]
+    assert eintrag["aktuell_bis"] == "2026-12-20"
+    # Vorrat jetzt voll (min_vorrat 3): 3 freie v2 -> kein Aufruf, außer mit erzwingen (Argument oder Env)
+    cfg["themen"]["min_vorrat"] = 1
+    c2 = FakeClaude("[]")
+    assert themen_auffuellen.auffuellen(cfg, {}, root=tmp_path, client=c2, heute=date(2026, 12, 7)) == 0 and not c2.aufrufe
+    for kw, env in ((dict(erzwingen=True), {}), ({}, {"THEMEN_ERZWINGEN": "ja"})):
+        c3 = FakeClaude("[]")
+        with pytest.raises(ValueError):   # leere Liste -> kein JSON-Array: der Aufruf hat stattgefunden
+            themen_auffuellen.auffuellen(cfg, env, root=tmp_path, client=c3, **kw)
+        assert len(c3.aufrufe) == 1 and f"Find {themen_auffuellen.MAX_NEU} NEW" in c3.aufrufe[0]["messages"][0]["content"]
+
+
+def test_themen_prompt_v2():
+    system, user = themen_auffuellen._prompt(12, ["a"], ["rabatt"], heute=date(2026, 12, 7))
+    assert "Today is 2026-12-07" in user and "last 14 days" in user and "viral_score" in user and "aktuell_bis" in user
+    assert "4 to 8 concrete points" in user and "1200" in user and texte.TABU_REGEL in system
+
+
+def test_themen_kosten_log(tmp_path):
+    c = FakeClaude("[]")
+    c.usage = SimpleNamespace(input_tokens=11, output_tokens=22)
+    c.messages = c
+    class K:
+        messages = None
+        def create(self, **kw):
+            return SimpleNamespace(stop_reason="end_turn", usage=c.usage, content=[SimpleNamespace(type="text", text="[]")])
+    k = K(); k.messages = k
+    themen_auffuellen._anfrage(k, "m", "s", "u", root=tmp_path)
+    z = json.loads((tmp_path / "log" / "kosten.jsonl").read_text().splitlines()[0])
+    assert z["modul"] == "themen" and z["input"] == 11 and z["output"] == 22 and len(z["datum"]) == 10

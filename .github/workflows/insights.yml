@@ -34,7 +34,9 @@ jobs:
         run: |
           git config user.name ig-autopilot
           git config user.email ig-autopilot@users.noreply.github.com
-          git add log/insights.jsonl || true
+          for f in log/insights.jsonl log/outlier.jsonl log/gewinner.jsonl; do
+            [ -e "$f" ] && git add "$f"
+          done || true
           git diff --cached --quiet && exit 0
           git commit -m "insights $(date -u +%F)"
           for i in 1 2; do

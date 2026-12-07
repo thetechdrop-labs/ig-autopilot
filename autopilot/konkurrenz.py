@@ -16,7 +16,8 @@ MAX_CAPTION = 300
 
 
 def zeile(handle, daten, datum):
-    """Log-Zeile aus der business_discovery-Antwort; Caption auf 300 Zeichen gekürzt."""
+    """Log-Zeile aus der business_discovery-Antwort; Caption auf 300 Zeichen gekürzt.
+    Bild-URLs (kurzlebig, fremde Bilder) kommen NICHT ins Log."""
     medien = ((daten.get("media") or {}).get("data")) or []
     return {"datum": datum, "handle": handle, "follower": daten.get("followers_count"),
             "medien": [{"typ": m.get("media_product_type") or m.get("media_type"),
@@ -25,8 +26,9 @@ def zeile(handle, daten, datum):
                         "caption": (m.get("caption") or "")[:MAX_CAPTION]} for m in medien]}
 
 
-def sammle(client, handles, datum):
-    """(Zeilen, Fehlerliste). Ein Handle ohne Antwort oder mit Ausnahme bricht nichts ab."""
+def sammle(client, handles, datum, roh=None):
+    """(Zeilen, Fehlerliste). Ein Handle ohne Antwort oder mit Ausnahme bricht nichts ab.
+    `roh` (Liste, optional): bekommt die unveränderten Antworten (mit URLs) nur für muster.py im selben Lauf."""
     zeilen, fehler = [], []
     for h in handles:
         try:
@@ -40,6 +42,8 @@ def sammle(client, handles, datum):
             log.warning("Konkurrenz %s: %s", h, grund)
             continue
         zeilen.append(zeile(h, daten, datum))
+        if roh is not None:
+            roh.append((h, daten))
     return zeilen, fehler
 
 
@@ -60,11 +64,18 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
             return 2
         client = InstagramClient(env["IG_TOKEN"], env["IG_USER_ID"])
     datum = (jetzt or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
-    zeilen, fehler = sammle(client, handles, datum)
+    roh = []
+    zeilen, fehler = sammle(client, handles, datum, roh)
     ziel = root / "out" / "konkurrenz.dry.jsonl" if args.dry_run else root / "log" / "konkurrenz.jsonl"
     for z in zeilen:
         schreibe_log(ziel, z)
     log.info("Konkurrenz: %d von %d Handles ok", len(zeilen), len(handles))
+    if zeilen and not args.dry_run and env.get("MUSTER_AN") == "ja":
+        try:
+            from . import muster
+            muster.lauf(roh, datum, root, env)
+        except Exception as e:  # nie fatal: das Konkurrenz-Log soll trotzdem committet werden
+            print(f"::warning::Muster fehlgeschlagen: {type(e).__name__}")
     return 0 if zeilen else 1
 
 
