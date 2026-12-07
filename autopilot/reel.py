@@ -303,7 +303,7 @@ def synth_musik(ziel, sekunden=48):
                      f"adelay={int(i * (seg - 1) * 1000)}|{int(i * (seg - 1) * 1000)}[c{i}]")
     fc = ";".join(teile) + ";" + "".join(f"[c{i}]" for i in range(4)) + \
         f"amix=inputs=4:normalize=0,lowpass=f=900,tremolo=f=0.15:d=0.3,aecho=0.8:0.6:700:0.3,volume=0.9,afade=t=in:d=1.5[a]"
-    cmd = ["ffmpeg", "-y", "-v", "error", *eingaben, "-filter_complex", fc, "-map", "[a]", "-t", str(sekunden),
+    cmd = [ffmpeg_exe(), "-y", "-v", "error", *eingaben, "-filter_complex", fc, "-map", "[a]", "-t", str(sekunden),
            "-ac", "2", "-c:a", "aac", "-b:a", "128k", str(ziel)]
     subprocess.run(cmd, check=True)
     return Path(ziel)
@@ -625,10 +625,46 @@ def umbrechen_text(text, cols):
 
 
 # ---------- ffmpeg ----------
+def ffmpeg_exe():
+    """Pfad zu ffmpeg: System-ffmpeg, sonst die statische Binärdatei aus dem PyPI-Paket imageio-ffmpeg (kein apt)."""
+    pfad = shutil.which("ffmpeg")
+    if pfad:
+        return pfad
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def _probe_aus_text(text):
+    """Streams/Dauer aus der Textausgabe von `ffmpeg -i` (imageio-ffmpeg liefert kein ffprobe), Form wie ffprobe-JSON."""
+    info = {"streams": [], "format": {}}
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", text)
+    if m:
+        info["format"]["duration"] = str(int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)))
+    for z in text.splitlines():
+        m = re.search(r"Stream #\S+: (Video|Audio): (\w+)(.*)", z)
+        if not m:
+            continue
+        art, codec, rest = m.group(1).lower(), m.group(2), m.group(3)
+        st = {"codec_type": art, "codec_name": codec}
+        if art == "video":
+            g = re.search(r"[, ](\d{2,5})x(\d{2,5})\b", rest)
+            f = re.search(r"([\d.]+) fps", rest) or re.search(r"([\d.]+) tbr", rest)
+            if g:
+                st["width"], st["height"] = int(g.group(1)), int(g.group(2))
+            if f:
+                st["r_frame_rate"] = f"{round(float(f.group(1)) * 1000)}/1000"
+        info["streams"].append(st)
+    return info
+
+
 def ffprobe(pfad):
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(pfad)],
-                       capture_output=True, text=True, check=True)
-    return json.loads(r.stdout)
+    exe = shutil.which("ffprobe")
+    if exe:
+        r = subprocess.run([exe, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(pfad)],
+                           capture_output=True, text=True, check=True)
+        return json.loads(r.stdout)
+    r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(pfad)], capture_output=True, text=True)  # rc 1 normal
+    return _probe_aus_text(r.stderr)
 
 
 def pruefe_ausgabe(pfad):
@@ -664,7 +700,7 @@ def rendere(renderer, dauer, wav, musik, ziel):
     stil = renderer.stil
     bg_args, bg_filter = hintergrund_eingabe(stil, dauer)
     musik_vol = 0.063   # -24 dB
-    cmd = ["ffmpeg", "-y", "-v", "error", *bg_args,
+    cmd = [ffmpeg_exe(), "-y", "-v", "error", *bg_args,
            "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
     if wav:
         cmd += ["-i", str(wav)]
@@ -694,7 +730,7 @@ def rendere(renderer, dauer, wav, musik, ziel):
 
 
 def titelbild(video, ziel, t=0.1):
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1", "-q:v", "2", str(ziel)],
+    subprocess.run([ffmpeg_exe(), "-y", "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1", "-q:v", "2", str(ziel)],
                    check=True)
     return Path(ziel)
 

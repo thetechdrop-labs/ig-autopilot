@@ -18,6 +18,7 @@ from pathlib import Path
 
 import requests
 
+from . import reel
 from .instagram import InstagramClient, InstagramError
 from .konfig import ROOT, lade_config
 from .muster import BILD_PX, THEMEN
@@ -172,13 +173,11 @@ def video_frames(daten, anzahl=FRAMES):
     with tempfile.TemporaryDirectory() as tmp:
         quelle = Path(tmp) / "v.mp4"
         quelle.write_bytes(daten)
-        p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(quelle)],
-                           capture_output=True, text=True, timeout=60)
-        dauer = float(p.stdout.strip())
+        dauer = float(reel.ffprobe(quelle)["format"]["duration"])
         bilder = []
         for i in range(anzahl):
             ziel = Path(tmp) / f"f{i}.jpg"
-            subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{dauer * (i + 0.5) / anzahl:.2f}", "-i", str(quelle),
+            subprocess.run([reel.ffmpeg_exe(), "-v", "error", "-ss", f"{dauer * (i + 0.5) / anzahl:.2f}", "-i", str(quelle),
                             "-frames:v", "1", "-vf", f"scale='min({BILD_PX},iw)':-2", "-y", str(ziel)],
                            capture_output=True, timeout=60)
             if ziel.is_file():

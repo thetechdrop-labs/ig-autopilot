@@ -9,7 +9,8 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write   # repository_dispatch taktgeber
+  actions: read
   issues: write
 
 # Abschalten: gh variable set WAECHTER_AN -b nein -R thetechdrop-labs/ig-autopilot (Hand-Dispatch geht immer)
@@ -31,3 +32,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           POSTEN_AN: ${{ vars.POSTEN_AN }}
         run: python -m autopilot.waechter
+      - name: Taktgeber anstossen (falls keiner laeuft)
+        if: ${{ always() && vars.TAKTGEBER_AN != 'nein' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/taktgeber.yml/runs?status=in_progress&per_page=1" --jq .total_count || echo "?")
+          echo "Taktgeber-Laeufe in_progress: $n"
+          if [ "$n" = "0" ]; then
+            gh api -X POST "repos/${{ github.repository }}/dispatches" -f event_type=taktgeber && echo "Taktgeber angestossen"
+          fi

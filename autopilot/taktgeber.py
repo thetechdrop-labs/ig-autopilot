@@ -1,0 +1,103 @@
+"""Taktgeber-Bruecke (bis ein externer Cron-Dienst laeuft): rechnet den naechsten Slot aus, wartet darauf und loest
+dann `repository_dispatch` (event_type slot) aus; danach event_type taktgeber, damit die Kette weiterlaeuft.
+Postet nie selbst; die Sperre je Slot in run.py verhindert Doppelposts.
+
+python -m autopilot.taktgeber            (in Actions: wartet, ruft die API)
+python -m autopilot.taktgeber --plan     (nur ausrechnen und ausgeben)"""
+import json
+import os
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+from . import takt
+from .konfig import ROOT, lade_config
+
+PUFFER_MIN = 1          # Ausloesung Slot + 1 Min
+MAX_WARTEN_S = 5 * 3600 + 30 * 60
+
+
+def plan(slots, jetzt, ausser=()):
+    """(slot, wartezeit_s, faellig): faellig = juengster Slot ist <= 50 Min vorbei (Wartezeit 0).
+    Sonst der naechste Slot (auch ueber Mitternacht) und die Sekunden bis Slot + PUFFER_MIN. `ausser`: Slots, die
+    nicht in Frage kommen (schon ausgeloest/gepostet)."""
+    frei = [s for s in slots if s not in ausser] or list(slots)
+    f = takt.letzter_faelliger_slot(frei, jetzt.strftime("%H:%M"))
+    if f:
+        return f, 0, True
+    jetzt_s = jetzt.hour * 3600 + jetzt.minute * 60 + jetzt.second
+    best = None
+    for s in frei:
+        w = (takt._minuten(s) * 60 + PUFFER_MIN * 60 - jetzt_s) % 86400
+        if best is None or w < best[1]:
+            best = (s, w)
+    return best[0], best[1], False
+
+
+def schon_gepostet(posten, slot, jetzt):
+    """True, wenn der Slot am Lauf-Datum schon einen Log-Eintrag hat (Post, Fehler, Uebersprungen)."""
+    datum = takt.lauf_datum(slot, jetzt)
+    return any(e.get("datum") == datum and e.get("slot") == slot for e in posten)
+
+
+def dispatch(repo, token, event_type, payload=None, session=requests):
+    r = session.post(f"https://api.github.com/repos/{repo}/dispatches",
+                     headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+                     data=json.dumps({"event_type": event_type, "client_payload": payload or {}}), timeout=30)
+    return r.status_code == 204
+
+
+def main(argv=None, env=None, jetzt=None, schlafe=time.sleep, session=requests, posten=None):
+    argv = sys.argv[1:] if argv is None else argv
+    env = os.environ if env is None else env
+    if env.get("TAKTGEBER_AN") == "nein":
+        print("Taktgeber aus (TAKTGEBER_AN=nein).")
+        return 0
+    slots = sorted(lade_config(overlay=False).get("slots_utc") or [])
+    if not slots:
+        print("::error::keine slots_utc")
+        return 1
+    jetzt = jetzt or datetime.now(timezone.utc)
+    # Schutz vor Schleife: der Slot, den die Vorgaengerkette gerade ausgeloest hat (ZULETZT="datum|slot"), bleibt aussen vor
+    zuletzt = str(env.get("ZULETZT") or "")
+    ausser = [s for s in slots if zuletzt == f"{takt.lauf_datum(s, jetzt)}|{s}"]
+    slot, warte, faellig = plan(slots, jetzt, ausser)
+    print(f"Slot {slot}, faellig={faellig}, Wartezeit {warte} s")
+    if "--plan" in argv:
+        return 0
+    repo, token = env.get("GITHUB_REPOSITORY"), env.get("GITHUB_TOKEN")
+    if not repo or not token:
+        print("::error::GITHUB_REPOSITORY/GITHUB_TOKEN fehlen")
+        return 1
+    if faellig:
+        if posten is None:
+            try:
+                from .run import origin_log
+                posten = origin_log(ROOT, env)
+            except Exception as e:   # ohne Log weiterlaufen: die Sperre in run.py faengt Doppelposts
+                print(f"::warning::origin-Log nicht lesbar ({type(e).__name__})")
+                posten = []
+        if schon_gepostet(posten, slot, jetzt):
+            print(f"Slot {slot} laut origin-Log schon bearbeitet.")
+            slot, warte, faellig = plan(slots, jetzt, ausser + [slot])
+    if warte > MAX_WARTEN_S:
+        warte, slot = MAX_WARTEN_S, None   # Kette nur weiterreichen
+    if warte:
+        schlafe(warte)
+        jetzt = jetzt + timedelta(seconds=warte)
+    payload = {}
+    if slot:
+        if dispatch(repo, token, "slot", {"slot": slot}, session):
+            print("slot-Dispatch ok")
+            payload = {"zuletzt": f"{takt.lauf_datum(slot, jetzt)}|{slot}"}
+        else:
+            print("::warning::slot-Dispatch fehlgeschlagen")
+    ok = dispatch(repo, token, "taktgeber", payload, session)
+    print("Kette weiter" if ok else "::error::Kette-Dispatch fehlgeschlagen")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
