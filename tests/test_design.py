@@ -148,7 +148,7 @@ def test_render_fehler_mit_variante_faellt_auf_standard(tmp_path, monkeypatch):
     assert post.design == "standard" and post.art == "reel"
 
 
-def test_rotation_je_art(tmp_path):
+def test_rotation_je_art(tmp_path, feste_themen):
     cfg = lade_config()
     log = _post_log(tmp_path, "reel", 3)    # 3 Reels, kein Karussell
     c = FakeClaude([texte.beispiel_karussell()])

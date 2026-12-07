@@ -5,6 +5,8 @@ import shutil
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import yaml
+
 from autopilot import konkurrenz, run, takt, themen_auffuellen
 from autopilot.instagram import InstagramClient
 from autopilot.konfig import lade_config
@@ -141,13 +143,16 @@ def test_zu_wenig_daten_in_einem_slot_bleibt_rotation():
 
 
 # --- Lauf mit Slot-Prüfung ---
-def _projekt(tmp_path):
-    shutil.copy(ROOT / "config.yaml", tmp_path / "config.yaml")
+def _projekt(tmp_path, karussell=False):
+    """Projekt mit echter config.yaml, Karussell explizit gesetzt (unabhaengig vom Wert in config.yaml)."""
+    c = lade_config(ROOT / "config.yaml")
+    c["karussell"] = {"an": karussell, "slot": "20:10"}
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(c, allow_unicode=True), encoding="utf-8")
     return tmp_path
 
 
 def _tag(slot, dran, ziel=3):
-    c = lade_config(ROOT / "config.yaml")
+    c = {**lade_config(ROOT / "config.yaml"), "karussell": {"an": False}}   # wie _projekt(karussell=False)
     for t in range(12):
         tag = (date(2026, 12, 8) + timedelta(days=t)).isoformat()
         if (slot in takt.waehle_slots(c, [], [], tag, ziel)) == dran:
@@ -442,3 +447,59 @@ def test_extern_unbekannter_slot_bricht_ab(tmp_path, monkeypatch):
 def test_extern_letzter_slot_ueber_mitternacht(tmp_path):
     assert takt.letzter_faelliger_slot(CFG_SLOTS, "00:00") == CFG_SLOTS[-1]
     assert takt.letzter_faelliger_slot(CFG_SLOTS, "07:00") is None
+
+
+# --- Karussell an: Slot-Entscheidung (Art, Reels = min(ziel, 5) auf uebrigen Slots, gesamt <= 6) ---
+KSLOT = "20:10"
+
+
+def _lauf(tmp_path, name, monkeypatch, env, slot, tag, karussell=True):
+    (tmp_path / name).mkdir()
+    root = _projekt(tmp_path / name, karussell=karussell)
+    aufrufe = []
+    monkeypatch.setattr(run, "verarbeite", lambda *a, **k: aufrufe.append(a) or True)
+    monkeypatch.setattr(run, "origin_log", lambda r, e: [])
+    jetzt = datetime.fromisoformat(tag + f"T{_plus(slot, 5)}:00+00:00")
+    assert run.main([], root=root, env=env, client=object(), jetzt=jetzt) == 0
+    return aufrufe
+
+
+def _tag_kar(slot, dran):
+    c = {**lade_config(ROOT / "config.yaml"), "karussell": {"an": True, "slot": KSLOT}}
+    for t in range(12):
+        tag = (date(2026, 12, 8) + timedelta(days=t)).isoformat()
+        h = sorted(takt.waehle_slots(c, [], [], tag, 3, ohne=(KSLOT,)) + [KSLOT])
+        if (slot in h) == dran:
+            return tag, h
+    raise AssertionError("kein Tag")
+
+
+def test_karussell_an_slot_ist_karussell_schedule_und_dispatch(tmp_path, monkeypatch):
+    tag, h = _tag_kar(KSLOT, True)
+    assert len(h) == 4 and h.count(KSLOT) == 1          # 3 Reels + 1 Karussell
+    for i, env in enumerate((_schedule_env(KSLOT), _extern_env(KSLOT))):
+        a = _lauf(tmp_path, f"k{i}", monkeypatch, env, KSLOT, tag)
+        assert len(a) == 1 and a[0][0] == "karussell" and a[0][-2] == KSLOT
+
+
+def test_karussell_an_reel_slots_und_nicht_dran(tmp_path, monkeypatch):
+    tag, h = _tag_kar("23:10", True)
+    for i, env in enumerate((_schedule_env("23:10"), _extern_env("23:10"))):
+        a = _lauf(tmp_path, f"r{i}", monkeypatch, env, "23:10", tag)
+        assert len(a) == 1 and a[0][0] == "reel"
+    tag2, _ = _tag_kar("23:10", False)
+    for i, env in enumerate((_schedule_env("23:10"), _extern_env("23:10"))):
+        assert _lauf(tmp_path, f"n{i}", monkeypatch, env, "23:10", tag2) == []
+
+
+def test_karussell_an_hoechstens_6_und_5_reels():
+    c = {**lade_config(ROOT / "config.yaml"), "karussell": {"an": True, "slot": KSLOT}}
+    for ziel in (3, 5, 6):
+        h = takt.waehle_slots(c, [], [], "2026-12-09", min(ziel, 5), ohne=(KSLOT,))
+        assert KSLOT not in h and len(h) == min(ziel, 5) and len(set(h + [KSLOT])) <= 6
+
+
+def test_karussell_aus_slot_normal_reel(tmp_path, monkeypatch):
+    tag = _tag(S0, dran=True)
+    a = _lauf(tmp_path, "aus", monkeypatch, _schedule_env(S0), S0, tag, karussell=False)
+    assert len(a) == 1 and a[0][0] == "reel"

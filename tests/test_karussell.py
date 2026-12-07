@@ -119,7 +119,7 @@ def test_render_design_wirkt_und_ist_deterministisch(tmp_path):
     assert a.tobytes() == karussell.rendere_folie(bsp()["folien"][1], 2, 8).tobytes() and a.tobytes() != b.tobytes()
 
 
-def test_erzeuge_post_karussell(tmp_path):
+def test_erzeuge_post_karussell(tmp_path, feste_themen):
     cfg = lade_config()
     c = FakeClaude([bsp()])
     post = erzeugen.erzeuge_post("karussell", cfg, env={}, log_pfade=[], outdir=tmp_path, client=c)
