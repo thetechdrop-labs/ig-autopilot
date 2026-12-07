@@ -100,10 +100,40 @@ def caption_text(d):
 def _json_aus_text(text):
     t = text.strip()
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
-    a, b = t.find("{"), t.rfind("}")
-    if a < 0 or b < a:
+    dec = json.JSONDecoder(strict=False)
+    pos, letzter = t.find("{"), None
+    if pos < 0:
         raise ValueError("kein JSON-Objekt")
-    return json.loads(t[a:b + 1])
+    while pos >= 0:
+        try:
+            obj, _ = dec.raw_decode(t, pos)
+            if isinstance(obj, dict):
+                return obj
+        except ValueError as e:
+            letzter = e
+        pos = t.find("{", pos + 1)
+    raise ValueError(f"kein gültiges JSON-Objekt: {letzter}")
+
+
+def drehbuch_schema(stil):
+    """JSON-Schema des Drehbuchs (Tool-Eingabe); Feinprüfung bleibt pruefe_drehbuch."""
+    szene = {"type": "object", "properties": {
+        "bildtext": {"type": "string", "description": "on-screen text, max 12 words, *asterisks* around 1-2 key words"},
+        "sprechertext": {"type": "string", "description": "one spoken sentence, 8-14 words"}},
+        "required": ["bildtext", "sprechertext"]}
+    if stil == "A":
+        szene["properties"]["code"] = {"type": "string", "description": "optional prompt, command or formula typed in the terminal"}
+        szene["properties"]["liste"] = {"type": "array", "minItems": 2, "maxItems": 4,
+                                        "items": {"type": "string", "maxLength": 28}}
+    return {"type": "object", "properties": {
+        "stil": {"type": "string", "enum": [stil]},
+        "thema_id": {"type": "string"},
+        "hook": {"type": "string", "description": "spoken opening line, max 10 words"},
+        "titel_hook": {"type": "string", "description": "on-screen cover text, max 7 words"},
+        "szenen": {"type": "array", "minItems": 3, "maxItems": 5, "items": szene},
+        "caption": {"type": "string", "description": "1-2 sentences, no hashtags, no links"},
+        "hashtags": {"type": "array", "items": {"type": "string", "pattern": r"^#\w+$"}}},
+        "required": ["stil", "thema_id", "hook", "titel_hook", "szenen", "caption", "hashtags"]}
 
 
 def _prompt(stil, thema, nische, ziel, hook_art=None):
@@ -127,9 +157,16 @@ def _prompt(stil, thema, nische, ziel, hook_art=None):
     return system, user
 
 
-def _anfrage(client, modell, system, user):
-    r = client.messages.create(model=modell, max_tokens=1500, system=system,
-                               messages=[{"role": "user", "content": user}])
+def _anfrage(client, modell, system, user, stil="B"):
+    """Drehbuch-dict aus erzwungenem Tool-Use; ohne tool_use-Block der Antworttext (str)."""
+    r = client.messages.create(
+        model=modell, max_tokens=4000, system=system, messages=[{"role": "user", "content": user}],
+        tools=[{"name": "drehbuch", "description": "Submit the finished reel script.",
+                "input_schema": drehbuch_schema(stil)}],
+        tool_choice={"type": "tool", "name": "drehbuch"})
+    for b in r.content:
+        if getattr(b, "type", "") == "tool_use" and isinstance(getattr(b, "input", None), dict):
+            return b.input
     return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
 
 
@@ -153,7 +190,15 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
     fehler = []
     for modell in versuche:
         try:
-            d = _json_aus_text(_anfrage(client, modell, system, user))
+            roh = _anfrage(client, modell, system, user, stil)
+            if isinstance(roh, dict):
+                d = roh
+            else:
+                try:
+                    d = _json_aus_text(roh)
+                except ValueError:
+                    log.warning("Antwortanfang (%s): %r", modell, roh[:300])
+                    raise
         except Exception as e:  # kaputtes JSON oder API-Fehler -> nächster Versuch
             fehler.append(f"{modell}: {e}")
             log.warning("Drehbuch-Versuch fehlgeschlagen (%s): %s", modell, e)

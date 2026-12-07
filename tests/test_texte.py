@@ -89,3 +89,29 @@ def test_sperrwort_und_link_in_szenentexten():
         else:
             d["szenen"][0][feld] = wert
         assert texte.pruefe_drehbuch(d, "B", ["rabatt"]), feld
+
+
+class ToolClient(FakeClient):
+    def create(self, model, **kw):
+        self.kw = kw
+        a = self.antworten.pop(0)
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", name="drehbuch", input=a)])
+
+
+def test_tool_antwort():
+    c = ToolClient([texte.beispiel_drehbuch("A")])
+    d = texte.erzeuge_drehbuch("A", THEMA, CFG, {}, client=c)
+    assert d["thema_id"] == "xlookup" and c.kw["tool_choice"] == {"type": "tool", "name": "drehbuch"}
+    assert c.kw["tools"][0]["input_schema"]["properties"]["szenen"]["maxItems"] == 5
+
+
+def test_text_fallback_codeblock_und_prosa():
+    c = FakeClient(["Here you go:\n```json\n" + gut() + "\n```\nHope it helps {x}"])
+    assert texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)["stil"] == "B"
+
+
+def test_text_fallback_anfuehrungszeichen_und_zeilenumbruch():
+    d = texte.beispiel_drehbuch("B")
+    d["caption"] = 'Say “hi” and "run" it\nnow ' + d["caption"]
+    raw = json.dumps(d).replace("\\n", "\n")  # roher Zeilenumbruch im String
+    assert texte._json_aus_text("Text {oops} " + raw + " Ende")["caption"].startswith("Say")
