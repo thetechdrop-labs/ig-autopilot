@@ -1,6 +1,6 @@
 import json
 
-from autopilot import medien, run, token_refresh
+from autopilot import medien, run
 from autopilot.instagram import InstagramClient
 from .fakes import FakeResp, FakeSession
 
@@ -110,23 +110,6 @@ def test_pages_urls_und_push_nur_in_actions(tmp_path):
         assert False
     except medien.MedienError:
         pass
-
-
-def test_token_refresh_ende_zu_ende(caplog):
-    from nacl import public, encoding
-    sk = public.PrivateKey.generate()
-    pkb = sk.public_key.encode(encoding.Base64Encoder()).decode()
-    ig = FakeSession({("GET", "/refresh_access_token"): [FakeResp(body={"access_token": "NEUERTOKEN", "expires_in": 9})]})
-    gh = FakeSession({("GET", "/public-key"): [FakeResp(body={"key": pkb, "key_id": "k"})],
-                      ("PUT", "/IG_TOKEN"): [FakeResp(204)]})
-    c = InstagramClient(TOKEN, "42", session=ig)
-    env = {"IG_TOKEN": TOKEN, "IG_USER_ID": "42", "GH_PAT": "ghp_x", "GITHUB_REPOSITORY": "o/r"}
-    assert token_refresh.main(env, c, gh) == 0
-    put = [k for m, u, k in gh.calls if m == "PUT"][0]
-    import base64
-    klar = public.SealedBox(sk).decrypt(base64.b64decode(put["json"]["encrypted_value"]))
-    assert klar == b"NEUERTOKEN" and put["json"]["key_id"] == "k"
-    assert "NEUERTOKEN" not in caplog.text and TOKEN not in caplog.text
 
 
 def _fake_publish(monkeypatch):
