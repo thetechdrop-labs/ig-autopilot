@@ -1,0 +1,96 @@
+{
+  "_hinweis": "Nische KI-Workflows. Säulen: tools = KI-Tools & Repos, claude = Claude & Workflows, prompt = Prompts. Keine Anlage-/Aktientipps, keine Links, Fakten sachlich.",
+  "nische": "KI-Workflows, Englisch. Säulen: KI-Tools & Repos, Claude & Workflows, Prompts. Zahlen-Hooks und Tool-Listen funktionieren bei KI-Konten.",
+  "themen": [
+    {
+      "id": "tool-ollama",
+      "saeule": "tools",
+      "thema": "Run open AI models locally with Ollama",
+      "fakten": "Ollama is a free app (macOS, Windows, Linux) that downloads and runs open-weight language models on your own computer, chat in the terminal, no cloud needed."
+    },
+    {
+      "id": "tool-open-webui",
+      "saeule": "tools",
+      "thema": "Open WebUI gives local models a chat window",
+      "fakten": "Open WebUI is an open-source, self-hosted chat interface that works with Ollama and OpenAI-compatible APIs."
+    },
+    {
+      "id": "tool-whisper",
+      "saeule": "tools",
+      "thema": "Transcribe audio with Whisper",
+      "fakten": "Whisper is OpenAI's open-source speech recognition model (MIT license). It can run locally and transcribes audio in many languages."
+    },
+    {
+      "id": "tool-gradio",
+      "saeule": "tools",
+      "thema": "Build a web UI for a model with Gradio",
+      "fakten": "Gradio is an open-source Python library that wraps a function in a web interface in a few lines of code."
+    },
+    {
+      "id": "tool-huggingface",
+      "saeule": "tools",
+      "thema": "Browse open models on Hugging Face",
+      "fakten": "Hugging Face is a hub with hundreds of thousands of open models and datasets that you can browse and filter by task for free."
+    },
+    {
+      "id": "claude-projects",
+      "saeule": "claude",
+      "thema": "Keep context in Claude Projects",
+      "fakten": "A Claude Project keeps its own files and custom instructions, shared by all chats in that project, so you stop re-pasting background."
+    },
+    {
+      "id": "claude-code",
+      "saeule": "claude",
+      "thema": "Claude Code works in your terminal",
+      "fakten": "Claude Code is Anthropic's command-line coding agent. It reads your project, edits files and runs commands, asking for your permission."
+    },
+    {
+      "id": "claude-md",
+      "saeule": "claude",
+      "thema": "Give Claude Code a CLAUDE.md",
+      "fakten": "Claude Code reads a CLAUDE.md file in your project as standing instructions: coding style, commands to run, things to avoid."
+    },
+    {
+      "id": "claude-skills",
+      "saeule": "claude",
+      "thema": "Teach Claude a task with Skills",
+      "fakten": "An Agent Skill is a folder with a SKILL.md file that explains a task. Claude loads it when the task matches."
+    },
+    {
+      "id": "claude-interview",
+      "saeule": "claude",
+      "thema": "Let Claude interview you first",
+      "fakten": "Prompt trick: 'Ask me questions one at a time before you answer.' Claude gathers your context, then writes a draft from your answers."
+    },
+    {
+      "id": "prompt-structure",
+      "saeule": "prompt",
+      "thema": "Role, task, format",
+      "fakten": "A strong prompt names the role, the task, the audience and the output format, for example 'Act as an editor. Shorten this to 3 bullets for busy managers.'"
+    },
+    {
+      "id": "prompt-assumptions",
+      "saeule": "prompt",
+      "thema": "Ask for assumptions first",
+      "fakten": "Add 'List your assumptions first, then answer.' You see gaps in the AI's understanding before they hide in the result."
+    },
+    {
+      "id": "prompt-limits",
+      "saeule": "prompt",
+      "thema": "Set audience and length",
+      "fakten": "'Explain for a beginner in under 100 words' gives tighter output than 'Explain'. Concrete limits beat vague adjectives."
+    },
+    {
+      "id": "prompt-improve",
+      "saeule": "prompt",
+      "thema": "Ask AI to fix your prompt",
+      "fakten": "Paste your prompt and ask 'What information is missing to do this well? Ask me.' Then rerun with the answers."
+    },
+    {
+      "id": "prompt-critique",
+      "saeule": "prompt",
+      "thema": "Critique, then improve",
+      "fakten": "Follow up with 'Critique your answer against my goal, then write an improved version.' A second pass often fixes weak spots."
+    }
+  ]
+}

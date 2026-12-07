@@ -1,0 +1,659 @@
+"""Reel-Erzeugung: Drehbuch -> Pillow-Einzelbilder (1080x1920, 30 fps) -> ffmpeg -> MP4 + Titelbild.
+
+Stile: A Terminal-Tipp (Stimme), B Hintergrund-Clip + Text + Stimme. Optik: heller Apple-Stil mit Glas.
+Stimme: Kokoro-82M (kokoro-onnx, lokal, CPU). Wort-Untertitel: Satzgrenzen exakt (Länge je Satz-Audio), Wortzeiten innerhalb
+des Satzes per Silbenschätzung (Vokalgruppen, Satzzeichen-Zuschlag). Keine Phonem-Ausrichtung.
+"""
+import json
+import logging
+import math
+import re
+import shutil
+import subprocess
+import wave
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from . import pruefen
+from .konfig import ROOT
+
+log = logging.getLogger(__name__)
+
+W, H, FPS = 1080, 1920, 30
+MIN_DAUER, MAX_DAUER = 18.0, 30.0
+FONT_DIR = ROOT / "assets" / "fonts"
+# Heller Apple-Stil: Text #1D1D1F, Akzent Apple-Blau #0071E3, Glas-Karten; Schrift Inter (SF Pro nicht frei)
+INK, GRAU, ACC, WEISS = (29, 29, 31), (110, 110, 115), (0, 113, 227), (255, 255, 255)
+GM = 50        # Rand um Glas-Karten für den weichen Schatten
+SUB_Y = 1380   # Mitte des Untertitelblocks; Sicherheitsränder 90 links/rechts, 220 oben, 380 unten
+SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.14, 0.40, 0.30, 0.70
+
+
+class ReelFehler(Exception):
+    pass
+
+
+# ---------- Text ----------
+def tokens(text):
+    """'a *b c* d' -> [(wort, markiert)]."""
+    out, an = [], False
+    for teil in re.split(r"(\*)", text):
+        if teil == "*":
+            an = not an
+        else:
+            out += [(w, an) for w in teil.split()]
+    return out
+
+
+def sauber(text):
+    return re.sub(r"\s+", " ", text.replace("*", "")).strip()
+
+
+def silben(wort):
+    w = re.sub(r"[^a-z]", "", wort.lower())
+    n = len(re.findall(r"[aeiouy]+", w))
+    if w.endswith("e") and n > 1 and not w.endswith(("le", "ee")):
+        n -= 1
+    return max(1, n)
+
+
+def wortzeiten(text, start, dauer):
+    """[(wort, t0, t1)] verteilt nach Silben (+Zuschlag für Satzzeichen am Wortende)."""
+    ws = sauber(text).split()
+    if not ws:
+        return []
+    g = [silben(w) + (0.6 if w[-1] in ",;:" else 0) + (1.0 if w[-1] in ".!?" else 0) for w in ws]
+    t, out = start, []
+    for w, gi in zip(ws, g):
+        d = dauer * gi / sum(g)
+        out.append((w, t, t + d))
+        t += d
+    return out
+
+
+def ease_back(x):
+    x = max(0.0, min(1.0, x))
+    c1 = 1.4
+    return 1 + (c1 + 1) * (x - 1) ** 3 + c1 * (x - 1) ** 2
+
+
+# ---------- Schriften ----------
+_FONTS = {}
+
+
+def font(name, size, gewicht):
+    key = (name, size, gewicht)
+    if key not in _FONTS:
+        f = ImageFont.truetype(str(FONT_DIR / f"{name}.ttf"), size)
+        try:
+            achsen = f.get_variation_axes()
+            f.set_variation_by_axes([gewicht if a["name"] == b"Weight" else a["default"] for a in achsen])
+        except (OSError, AttributeError):
+            pass
+        _FONTS[key] = f
+    return _FONTS[key]
+
+
+def umbrechen(toks, f, maxw):
+    zeilen, cur, w = [], [], 0
+    sp = f.getlength(" ")
+    for t in toks:
+        tw = f.getlength(t[0])
+        if cur and w + sp + tw > maxw:
+            zeilen.append(cur)
+            cur, w = [], 0
+        w += (sp if cur else 0) + tw
+        cur.append(t)
+    return zeilen + ([cur] if cur else [])
+
+
+def text_ebene(text, f, maxw, farbe, marker_box, marker_text, platte=None, zeilenhoehe=1.22, pad=18, box_dy=0.0, stroke=0):
+    """RGBA-Ebene mit zentriertem Text; markierte Wörter mit Box (marker_box) und Textfarbe marker_text."""
+    zeilen = umbrechen(tokens(text), f, maxw)
+    lh = int(f.size * zeilenhoehe)
+    img = Image.new("RGBA", (maxw + 2 * pad + 40, lh * len(zeilen) + 2 * pad), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    sp = f.getlength(" ")
+    for i, z in enumerate(zeilen):
+        breite = sum(f.getlength(t[0]) for t in z) + sp * (len(z) - 1)
+        x, y = (img.width - breite) / 2, pad + i * lh
+        if platte:
+            d.rounded_rectangle([x - 26, y + 4, x + breite + 26, y + lh - 2], 22, fill=platte)
+        for j, (wort, m) in enumerate(z):
+            tw = f.getlength(wort)
+            if m and marker_box:
+                nxt = j + 1 < len(z) and z[j + 1][1]
+                d.rounded_rectangle([x - 10, y + f.size * (0.12 + box_dy), x + tw + (sp if nxt else 0) + 10, y + lh - f.size * (0.1 - box_dy)],
+                                    14, fill=marker_box)
+            d.text((x, y), wort, font=f, fill=marker_text if m else farbe, stroke_width=stroke, stroke_fill=(0, 0, 0))
+            x += tw + sp
+    return img
+
+
+def pop(base, ebene, cx, cy, lt, dauer=0.45):
+    """Sanftes Einblenden + 28 px Hochgleiten (ease-out), Ebene mittig auf (cx, cy)."""
+    x = max(0.0, min(1.0, lt / dauer))
+    e_out = 1 - (1 - x) ** 3
+    e = ebene
+    if x < 1:
+        e = ebene.copy()
+        e.putalpha(e.getchannel("A").point(lambda v: int(v * e_out)))
+    base.alpha_composite(e, (int(cx - e.width / 2), int(cy - e.height / 2 + 28 * (1 - e_out))))
+
+
+# ---------- Stimme (Kokoro-82M, ONNX, CPU) ----------
+class Stimme:
+    def __init__(self, kokoro, name, sprache):
+        self.kokoro, self.name, self.sprache = kokoro, name, sprache
+
+
+_VOICE = {}
+
+
+def lade_stimme(root, config):
+    from kokoro_onnx import Kokoro
+    d = Path(root) / config.get("kokoro_dir", "assets/kokoro")
+    model, stimmen = d / "kokoro-v1.0.onnx", d / "voices-v1.0.bin"
+    if not model.is_file() or not stimmen.is_file():
+        raise ReelFehler(f"Kokoro-Dateien fehlen in {d} (python -m autopilot.assets_laden)")
+    if str(d) not in _VOICE:
+        _VOICE[str(d)] = Kokoro(str(model), str(stimmen))
+    name = config.get("stimme", "am_michael")
+    return Stimme(_VOICE[str(d)], name, "en-gb" if name.startswith("b") else "en-us")
+
+
+def synth_satz(voice, text, tempo=1.0):
+    import numpy as np
+    samples, sr = voice.kokoro.create(text, voice=voice.name, speed=1.0 / tempo, lang=voice.sprache)
+    if not len(samples):
+        raise ReelFehler(f"Kokoro lieferte kein Audio für: {text!r}")
+    a = (np.clip(samples, -1, 1) * 32767).astype(np.int16)
+    idx = np.flatnonzero(np.abs(a.astype(np.int32)) > 400)
+    if idx.size:
+        a = a[max(0, idx[0] - 600): idx[-1] + 900]
+    return a, sr
+
+
+def saetze(text):
+    return [s for s in re.split(r"(?<=[.!?])\s+", sauber(text)) if s]
+
+
+def baue_stimme(segmente, voice, wav_pfad, tempo=1.0):
+    """Setzt seg['start'], seg['dauer'], seg['woerter'] und schreibt voice.wav. Rückgabe: Gesamtdauer Stimme."""
+    import numpy as np
+    stuecke, t, sr = [], VORLAUF, 24000
+    for seg in segmente:
+        seg["start"], seg["woerter"] = t, []
+        for s in saetze(seg["sprech"]):
+            a, sr = synth_satz(voice, s, tempo)
+            d = len(a) / sr
+            seg["woerter"] += wortzeiten(s, t, d)
+            stuecke.append((t, a))
+            t += d + SATZ_PAUSE
+        t += SZENEN_PAUSE - SATZ_PAUSE
+        seg["dauer"] = t - seg["start"]
+    segmente[0]["start"], segmente[0]["dauer"] = 0.0, segmente[0]["dauer"] + VORLAUF  # Hook ab Frame 1 sichtbar
+    gesamt = np.zeros(int((t + NACHLAUF) * sr), dtype=np.int16)
+    for ts, a in stuecke:
+        i = int(ts * sr)
+        gesamt[i:i + len(a)] = a
+    with wave.open(str(wav_pfad), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(gesamt.tobytes())
+    return t + NACHLAUF
+
+
+def segmente_aus(dreh):
+    """Intro (Titelbild, spricht den Hook), Inhaltsszenen, Schluss 'Save this for later'."""
+    segs = [{"bild": dreh["titel_hook"], "sprech": dreh["hook"], "code": None, "liste": None, "art": "intro",
+             "kategorie": dreh.get("kategorie", "AI workflows"), "serie": dreh.get("serie", "AI workflows, one tip at a time"), "handle": dreh.get("handle"),
+             "punkte": [s["bildtext"] for s in dreh["szenen"]]}]
+    for s in dreh["szenen"]:
+        segs.append({"bild": s["bildtext"], "sprech": s.get("sprechertext", ""), "code": s.get("code"),
+                     "liste": s.get("liste"), "art": "inhalt"})
+    segs.append({"bild": "Save this *for later*", "sprech": "Save this for later.", "code": None, "liste": None, "art": "outro",
+                 "handle": dreh.get("handle")})
+    return segs
+
+
+# ---------- Hintergrund, Musik ----------
+def hole_pexels_clip(query, env, ziel, session=None, min_dauer=10):
+    """Lädt einen Hochkant-Clip von Pexels. Ohne PEXELS_API_KEY oder bei Fehler: None."""
+    key = env.get("PEXELS_API_KEY")
+    if not key:
+        return None
+    import requests
+    s = session or requests
+    try:
+        r = s.get("https://api.pexels.com/videos/search", headers={"Authorization": key},
+                  params={"query": query, "orientation": "portrait", "size": "medium", "per_page": 15}, timeout=30)
+        if r.status_code != 200:
+            raise ReelFehler(f"Pexels HTTP {r.status_code}")
+        for v in r.json().get("videos", []):
+            if v.get("duration", 0) < min_dauer:
+                continue
+            dateien = [f for f in v.get("video_files", []) if f.get("file_type") == "video/mp4"
+                       and (f.get("height") or 0) > (f.get("width") or 0) and 720 <= (f.get("width") or 0) <= 1080]
+            if dateien:
+                best = max(dateien, key=lambda f: f["width"])
+                d = s.get(best["link"], timeout=120, stream=True)
+                if d.status_code != 200:
+                    continue
+                with open(ziel, "wb") as f:
+                    for chunk in d.iter_content(1 << 20):
+                        f.write(chunk)
+                return Path(ziel)
+    except Exception as e:  # Netz/Format egal: Rückfall auf lokalen Hintergrund
+        log.warning("Pexels fehlgeschlagen: %s", e)
+    return None
+
+
+def synth_musik(ziel, sekunden=48):
+    """Ruhige Pad-Spur komplett per ffmpeg-Synthese (Sinus-Akkorde Am-F-C-G), kein Fremdmaterial."""
+    akkorde = [(110, 220, 261.63, 329.63), (87.31, 174.61, 261.63, 349.23),
+               (130.81, 261.63, 329.63, 392.0), (98.0, 196.0, 293.66, 392.0)]
+    seg = sekunden / len(akkorde)
+    eingaben, teile = [], []
+    for i, ak in enumerate(akkorde):
+        for f in ak:
+            eingaben += ["-f", "lavfi", "-t", f"{seg + 1}", "-i", f"sine=frequency={f}:sample_rate=44100"]
+        teile.append("".join(f"[{i * 4 + k}:a]" for k in range(4)) +
+                     f"amix=inputs=4:normalize=0,volume=0.5,afade=t=in:d=2,afade=t=out:st={seg - 1:.1f}:d=2,"
+                     f"adelay={int(i * (seg - 1) * 1000)}|{int(i * (seg - 1) * 1000)}[c{i}]")
+    fc = ";".join(teile) + ";" + "".join(f"[c{i}]" for i in range(4)) + \
+        f"amix=inputs=4:normalize=0,lowpass=f=900,tremolo=f=0.15:d=0.3,aecho=0.8:0.6:700:0.3,volume=0.9,afade=t=in:d=1.5[a]"
+    cmd = ["ffmpeg", "-y", "-v", "error", *eingaben, "-filter_complex", fc, "-map", "[a]", "-t", str(sekunden),
+           "-ac", "2", "-c:a", "aac", "-b:a", "128k", str(ziel)]
+    subprocess.run(cmd, check=True)
+    return Path(ziel)
+
+
+def waehle_musik(musik_dir, datum_index, arbeitsdir):
+    dateien = sorted(p for p in Path(musik_dir).glob("*") if p.suffix.lower() in (".m4a", ".mp3", ".wav", ".ogg"))
+    if dateien:
+        return dateien[datum_index % len(dateien)]
+    return synth_musik(Path(arbeitsdir) / "musik_synth.m4a")
+
+
+# ---------- Bilder ----------
+def weicher_hintergrund():
+    """Fast weiß mit zartem Blau/Violett; größer als das Bild, damit er langsam driften kann."""
+    from PIL import ImageFilter
+    w, h = W + 160, H + 240
+    img = Image.new("RGB", (w // 4, h // 4), (247, 248, 252))
+    d = ImageDraw.Draw(img)
+    for cx, cy, r, c in ((0.15, 0.12, 0.45, (205, 223, 255)), (0.95, 0.35, 0.40, (226, 214, 255)),
+                         (0.2, 0.85, 0.5, (214, 232, 255)), (0.9, 0.95, 0.35, (233, 222, 255))):
+        d.ellipse([w // 4 * (cx - r), h // 4 * (cy - r * 0.6), w // 4 * (cx + r), h // 4 * (cy + r * 0.6)], fill=c)
+    return img.filter(ImageFilter.GaussianBlur(40)).resize((w, h), Image.BICUBIC).convert("RGBA")
+
+
+def karte(breite, hoehe, radius=44, alpha=185):
+    """Milchige Glas-Karte: weicher Schatten, Verlauf von oben nach unten, feiner heller Rand + Glanzkante.
+    Bild hat GM Rand rundum (Schatten); Karte beginnt bei (GM, GM)."""
+    from PIL import ImageFilter
+    e = Image.new("RGBA", (breite + 2 * GM, hoehe + 2 * GM), (0, 0, 0, 0))
+    sch = Image.new("RGBA", e.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sch).rounded_rectangle([GM, GM + 22, GM + breite, GM + hoehe + 22], radius, fill=(40, 60, 120, 60))
+    e.alpha_composite(sch.filter(ImageFilter.GaussianBlur(26)))
+    fl = Image.new("RGBA", (breite, hoehe))
+    fd = ImageDraw.Draw(fl)
+    for y in range(hoehe):
+        fd.line([(0, y), (breite, y)], fill=(255, 255, 255, int(alpha + 40 * (1 - y / hoehe)) if alpha < 215 else alpha))
+    m = Image.new("L", (breite, hoehe), 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, breite - 1, hoehe - 1], radius, fill=255)
+    e.paste(fl, (GM, GM), m)
+    d = ImageDraw.Draw(e)
+    d.rounded_rectangle([GM, GM, GM + breite - 1, GM + hoehe - 1], radius, outline=(255, 255, 255, 235), width=2)
+    d.arc([GM + 3, GM + 3, GM + 2 * radius, GM + 2 * radius], 180, 270, fill=(255, 255, 255, 255), width=2)
+    d.line([(GM + radius, GM + 2), (GM + breite - radius, GM + 2)], fill=(255, 255, 255, 255), width=2)
+    return e
+
+
+def untertitel_ebene(gruppe, aktiv, f):
+    """Wort-Untertitel (1-3 Wörter) auf heller Glaspille: dunkle Schrift, aktives Wort Apple-Blau."""
+    from PIL import ImageFilter
+    toks = [(w, i == aktiv) for i, w in enumerate(gruppe)]
+    zeilen = umbrechen(toks, f, 820)
+    lh = int(f.size * 1.2)
+    sp = f.getlength(" ")
+    bs = [sum(f.getlength(t[0]) for t in z) + sp * (len(z) - 1) for z in zeilen]
+    pw, ph = int(max(bs) + 90), lh * len(zeilen) + 34
+    img = Image.new("RGBA", (W, ph + 2 * GM), (0, 0, 0, 0))
+    x0, y0 = (W - pw) // 2, GM
+    sch = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sch).rounded_rectangle([x0, y0 + 14, x0 + pw, y0 + ph + 14], ph // 2, fill=(30, 50, 110, 70))
+    img.alpha_composite(sch.filter(ImageFilter.GaussianBlur(18)))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], min(ph // 2, 60), fill=(255, 255, 255, 232), outline=(255, 255, 255, 255), width=2)
+    for i, z in enumerate(zeilen):
+        x = (W - bs[i]) / 2
+        for w, m in z:
+            d.text((x, y0 + 14 + i * lh), w, font=f, fill=ACC if m else INK)
+            x += f.getlength(w) + sp
+    return img
+
+
+def untertitel_gruppen(woerter, n=3, max_zeichen=17):
+    """Gruppen aus 1-3 Wörtern; neue Gruppe bei Satzende oder wenn die Zeichen zu viele werden."""
+    gr, cur = [], []
+    for w in woerter:
+        if cur and sum(len(x[0]) for x in cur) + len(w[0]) > max_zeichen:
+            gr.append(cur)
+            cur = []
+        cur.append(w)
+        if len(cur) >= n or w[0][-1] in ".!?":
+            gr.append(cur)
+            cur = []
+    if cur:
+        gr.append(cur)
+    return gr
+
+
+def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None):
+    """Glas-Karte mit nummerierter Liste; n_sicht Zeilen sichtbar (Platz für alle reserviert). Rand GM."""
+    while True:
+        fn, ft = font("Inter", num_size, 700), font("Inter", txt_size, 600)
+        zeilen = [umbrechen([(w, False) for w in sauber(t).split()], ft, breite - 2 * 44 - num_size - 30) for t in items]
+        lh = int(txt_size * 1.2)
+        hoehen = [max(int(num_size * 1.2), lh * len(z)) + 20 for z in zeilen]
+        hg = sum(hoehen) + 64
+        if hmax is None or hg <= hmax or txt_size <= 28:
+            break
+        num_size, txt_size = int(num_size * 0.9), int(txt_size * 0.9)
+    e = karte(breite, hg)
+    d = ImageDraw.Draw(e)
+    y = GM + 32
+    for i, (z, h) in enumerate(zip(zeilen, hoehen)):
+        if i < n_sicht:
+            d.text((GM + 44, y), str(i + 1), font=fn, fill=ACC)
+            for k, zl in enumerate(z):
+                d.text((GM + 44 + num_size + 30, y + k * lh + ((int(num_size * 1.2) - lh) // 2 if len(z) == 1 else 0)),
+                       " ".join(t[0] for t in zl), font=ft, fill=INK)
+        y += h
+    return e
+
+
+class Renderer:
+    def __init__(self, stil, segmente, gesamt):
+        self.stil, self.segs, self.gesamt = stil, segmente, gesamt
+        woerter = [w for s in segmente if s["art"] == "inhalt" for w in s["woerter"]]
+        self.gruppen = untertitel_gruppen(woerter)
+        self.hg = weicher_hintergrund() if stil == "A" else None   # B: Clip kommt aus ffmpeg
+        self._cache = {}
+        self.sub_f = font("Inter", 84, 700)
+        n = 0
+        for s in segmente:
+            if s["art"] == "inhalt":
+                n += 1
+                s["nr"] = n
+            self._vorbereiten(s)
+
+    def _vorbereiten(self, s):
+        if s["art"] == "intro":
+            s["ebene"] = self._titelbild(s)
+        elif s["art"] == "outro":
+            s["ebene"] = text_ebene(s["bild"], font("Inter", 104, 700), 900, INK, None, ACC)
+            if s.get("handle"):   # dezent, nur in den letzten Sekunden
+                s["handle_e"] = text_ebene(s["handle"], font("Inter", 52, 600), 900, GRAU, None, GRAU)
+        elif self.stil == "A":
+            if s["liste"]:
+                s["ebene"] = text_ebene(s["bild"], font("Inter", 80, 700), 900, INK, None, ACC)
+            else:
+                s["term"] = self._terminal_layout(s)
+        else:
+            s["ebene"] = text_ebene(s["bild"], font("Inter", 108, 700), 900, INK, None, ACC, zeilenhoehe=1.12)
+            s["num"] = text_ebene(str(s["nr"]), font("Inter", 130, 700), 300, ACC, None, ACC)
+
+    def _titelbild(self, s):
+        """Einheitliches Titelbild (Frame 1): Kategorie klein blau, Titel groß dunkel + blaues Schlüsselwort,
+        Glas-Karte mit Inhaltsliste, Serien-Zeile. Karte und Serie liegen innerhalb der 380-px-Unterkante."""
+        e = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(e)
+        d.text((W / 2, 300), s["kategorie"], font=font("Inter", 46, 600), fill=ACC, anchor="mm")
+        for gr in (140, 120, 100):
+            t = text_ebene(s["bild"], font("Inter", gr, 700), 900, INK, None, ACC, zeilenhoehe=1.05)
+            if t.height <= 3 * int(gr * 1.05) + 40:
+                break
+        e.alpha_composite(t, (int((W - t.width) / 2), int(650 - t.height / 2)))
+        k = liste_karte(s["punkte"], 52, 42, 99, hmax=470)
+        e.alpha_composite(k, (90 - GM, 960 - GM))
+        d.text((W / 2, 1480), s["serie"] + (f"  ·  {s['handle']}" if s.get("handle") else ""), font=font("Inter", 36, 500), fill=GRAU, anchor="mm")
+        return e
+
+    def _terminal_layout(self, s):
+        f = font("JetBrainsMono", 44, 600)
+        cw = f.getlength("M")
+        cols = int(780 // cw)
+        zeichen, row = [], 0
+        for z in umbrechen_zeichen(s["bild"], cols - 2):
+            zeichen.append(("> ", 0, row, "prompt"))
+            for ch, m, c in z:
+                zeichen.append((ch, c + 2, row, "mark" if m else "text"))
+            row += 1
+        if s["code"]:
+            teile = [s["code"][i:i + cols - 2] for i in range(0, len(s["code"]), cols - 2)]
+            for k, t in enumerate(teile):
+                zeichen.append(("$ " if k == 0 else "  ", 0, row, "prompt"))
+                for c, ch in enumerate(t):
+                    zeichen.append((ch, c + 2, row, "code"))
+                row += 1
+        return {"f": f, "cw": cw, "zeichen": zeichen, "hoehe": 130 + row * 70, "n": sum(1 for z in zeichen if z[3] != "prompt")}
+
+    def seg_bei(self, t):
+        akt = self.segs[0]
+        for s in self.segs:
+            if s["start"] <= t:
+                akt = s
+        return akt
+
+    def _grund(self, t):
+        if self.hg is None:
+            return Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ox, oy = int(80 + 60 * math.sin(t * 0.35)), int(120 + 90 * math.cos(t * 0.27))
+        return self.hg.crop((ox, oy, ox + W, oy + H))
+
+    def frame(self, t):
+        s = self.seg_bei(t)
+        lt = max(0.0, t - s["start"])
+        img = self._grund(t)
+        if s["art"] == "intro":
+            img.alpha_composite(s["ebene"])           # ohne Animation: Frame 1 lesbar
+            return img
+        if s["art"] == "outro":
+            pop(img, s["ebene"], W / 2, 860, lt)
+            if "handle_e" in s:
+                pop(img, s["handle_e"], W / 2, 1010, max(0.0, lt - 0.3))
+            return img
+        if self.stil == "A":
+            if s["liste"]:
+                pop(img, s["ebene"], W / 2, 540, lt)
+                n = min(len(s["liste"]), int((lt - 0.3) / 0.4) + 1) if lt >= 0.3 else 0
+                key = ("liste", tuple(s["liste"]), n)
+                if key not in self._cache:
+                    self._cache[key] = liste_karte(s["liste"], 90, 64, n, hmax=620)
+                img.alpha_composite(self._cache[key], (90 - GM, 700 - GM))
+            else:
+                self._frame_terminal(img, s, lt)
+        else:
+            pop(img, s["num"], W / 2, 560, lt)
+            pop(img, s["ebene"], W / 2, 860, lt)
+        self._untertitel(img, t)
+        return img
+
+    def _frame_terminal(self, img, s, lt):
+        """macOS-artiges Fenster: Glas-Karte, drei Punkte oben links, Mono-Text."""
+        tm = s["term"]
+        top, h = 520, tm["hoehe"]
+        key = ("fenster", h)
+        if key not in self._cache:
+            e = karte(900, h, radius=28, alpha=225)
+            d = ImageDraw.Draw(e)
+            for j, c in enumerate(((255, 95, 87), (254, 188, 46), (40, 200, 64))):
+                d.ellipse([GM + 30 + j * 40, GM + 28, GM + 52 + j * 40, GM + 50], fill=c)
+            self._cache[key] = e
+        pop(img, self._cache[key], W / 2, top + h / 2, lt)
+        if lt < 0.3:
+            return
+        d = ImageDraw.Draw(img)
+        x0, y0, f, cw = 90 + 40, top + 90, tm["f"], tm["cw"]
+        cps = max(18, min(45, tm["n"] / max(0.5, (s["dauer"] - 0.3) * 0.7)))
+        n = int((lt - 0.3) * cps)
+        gez, letzte = 0, (x0, y0)
+        for ch, col, row, art in tm["zeichen"]:
+            if art != "prompt":
+                if gez >= n:
+                    break
+                gez += 1
+            x, y = x0 + col * cw, y0 + row * 70
+            d.text((x, y), ch, font=f, fill={"prompt": (142, 142, 147), "text": INK, "mark": ACC, "code": INK}[art])
+            letzte = (x + cw, y)
+        if int(lt * 2) % 2 == 0:
+            d.rectangle([letzte[0] + 4, letzte[1] + 6, letzte[0] + 4 + cw * 0.6, letzte[1] + 58], fill=ACC)
+
+    def _untertitel(self, img, t):
+        for g in self.gruppen:
+            if g[0][1] - 0.02 <= t < g[-1][2] + 0.15:
+                aktiv = max((i for i, w in enumerate(g) if w[1] <= t), default=0)
+                key = ("sub", tuple(w[0] for w in g), aktiv)
+                if key not in self._cache:
+                    self._cache[key] = untertitel_ebene([w[0] for w in g], aktiv, self.sub_f)
+                e = self._cache[key]
+                img.alpha_composite(e, (0, int(SUB_Y - e.height / 2)))
+                return
+
+
+def umbrechen_zeichen(text, cols):
+    """Zeichenweise Zeilen [(ch, markiert, spalte)] mit Wortumbruch bei cols Zeichen."""
+    zeilen, cur, n, vorher = [], [], 0, False
+    for wort, m in tokens(text):
+        if cur and n + 1 + len(wort) > cols:
+            zeilen.append(cur)
+            cur, n = [], 0
+        if cur:
+            cur.append((" ", m and vorher, n))
+            n += 1
+        vorher = m
+        for ch in wort:
+            cur.append((ch, m, n))
+            n += 1
+    return zeilen + ([cur] if cur else [])
+
+
+# ---------- ffmpeg ----------
+def ffprobe(pfad):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(pfad)],
+                       capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)
+
+
+def pruefe_ausgabe(pfad):
+    """Fehlerliste: Format laut Plan (1080x1920, 30 fps, H.264+AAC, 8-20 s) plus pruefen.pruefe_video."""
+    f = pruefen.pruefe_video(pfad)
+    if f:
+        return f
+    info = ffprobe(pfad)
+    v = next((s for s in info["streams"] if s["codec_type"] == "video"), None)
+    a = next((s for s in info["streams"] if s["codec_type"] == "audio"), None)
+    if not v or v["codec_name"] != "h264":
+        f.append("Video nicht H.264")
+    else:
+        if (v["width"], v["height"]) != (W, H):
+            f.append(f"Maße {v['width']}x{v['height']}")
+        n, d = map(int, v["r_frame_rate"].split("/"))
+        if round(n / d) != FPS:
+            f.append(f"fps {n}/{d}")
+    if not a or a["codec_name"] != "aac":
+        f.append("Ton fehlt/nicht AAC")
+    dauer = float(info["format"]["duration"])
+    if not MIN_DAUER <= dauer <= MAX_DAUER:
+        f.append(f"Dauer {dauer:.1f}s außerhalb {MIN_DAUER:.0f}-{MAX_DAUER:.0f}s")
+    return f
+
+
+def hintergrund_eingabe(stil, clip, dauer):
+    if stil == "B":
+        if clip:
+            return ["-stream_loop", "-1", "-i", str(clip)], "[0:v]null"
+        # Ersatz ohne Pexels: lokal erzeugter bewegter Verlauf
+        return (["-f", "lavfi", "-i", f"gradients=s={W}x{H}:r={FPS}:d={dauer:.2f}:c0=0x6FA8FF:c1=0xB79BFF:c2=0x7FD3F0:"
+                 "nb_colors=3:speed=0.04:type=linear"], "[0:v]null")
+    return ["-f", "lavfi", "-i", f"color=c=0xF5F6FB:s={W}x{H}:r={FPS}:d={dauer:.2f}"], "[0:v]null"
+
+
+def rendere(renderer, dauer, wav, musik, ziel, clip=None):
+    stil = renderer.stil
+    bg_args, bg_filter = hintergrund_eingabe(stil, clip, dauer)
+    musik_vol = 0.063   # -24 dB
+    cmd = ["ffmpeg", "-y", "-v", "error", *bg_args,
+           "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
+    if wav:
+        cmd += ["-i", str(wav)]
+    cmd += ["-stream_loop", "-1", "-i", str(musik)]
+    mi = 3 if wav else 2
+    abdunkeln = ",gblur=sigma=5,drawbox=x=0:y=0:w=iw:h=ih:color=white@0.58:t=fill" if stil == "B" else ""   # weiße Milchglas-Schicht
+    fc = (f"{bg_filter},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}{abdunkeln}[bg];"
+          f"[bg][1:v]overlay=shortest=1,format=yuv420p[v];"
+          f"[{mi}:a]atrim=0:{dauer:.2f},asetpts=PTS-STARTPTS,afade=t=in:d=0.6,afade=t=out:st={dauer - 1.2:.2f}:d=1.2,"
+          f"volume={musik_vol},aformat=sample_rates=44100:channel_layouts=stereo[m];")
+    if wav:
+        fc += "[2:a]volume=0.8,aformat=sample_rates=44100:channel_layouts=stereo,apad[s];[s][m]amix=inputs=2:duration=longest:normalize=0[a]"
+    else:
+        fc += "[m]anull[a]"
+    cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dauer:.2f}", "-r", str(FPS),
+            "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high",
+            "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-movflags", "+faststart", str(ziel)]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        for i in range(int(round(dauer * FPS))):
+            p.stdin.write(renderer.frame(i / FPS).tobytes())
+        p.stdin.close()
+    except BrokenPipeError:
+        pass
+    err = p.stderr.read().decode(errors="replace")
+    if p.wait() != 0:
+        raise ReelFehler("ffmpeg: " + err[-600:])
+
+
+def titelbild(video, ziel, t=0.1):
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1", "-q:v", "2", str(ziel)],
+                   check=True)
+    return Path(ziel)
+
+
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, clip=None):
+    """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil."""
+    stil = dreh["stil"]
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    arbeit = out / f"{name}_tmp"
+    arbeit.mkdir(exist_ok=True)
+    dreh.setdefault("serie", config.get("serie", "AI workflows, one tip at a time"))
+    segs = segmente_aus(dreh)
+    wav = None
+    voice = lade_stimme(root, config)
+    wav = arbeit / "voice.wav"
+    gesamt = baue_stimme(segs, voice, wav)
+    if gesamt > MAX_DAUER:
+        log.info("Zu lang (%.1fs), zweiter Versuch mit schnellerer Stimme", gesamt)
+        gesamt = baue_stimme(segs, voice, wav, tempo=0.87)
+    if gesamt > MAX_DAUER:
+        raise ReelFehler(f"Reel {gesamt:.1f}s länger als {MAX_DAUER:.0f}s")
+    dauer = max(gesamt, MIN_DAUER + 0.3)
+    if stil == "B" and clip is None:
+        q = config.get("pexels_suche") or ["office"]
+        clip = hole_pexels_clip(q[datum_index % len(q)], env, arbeit / "pexels.mp4", min_dauer=int(dauer))
+        if clip is None:
+            log.warning("Stil B: kein Pexels-Clip (Schlüssel fehlt/Fehler), nutze lokalen Ersatz-Hintergrund")
+    musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
+    video = out / f"{name}.mp4"
+    rendere(Renderer(stil, segs, dauer), dauer, wav, musik, video, clip)
+    cover = titelbild(video, out / f"{name}_cover.jpg")
+    fehler = pruefe_ausgabe(video)
+    if fehler:
+        raise ReelFehler("; ".join(fehler))
+    shutil.rmtree(arbeit, ignore_errors=True)
+    return video, cover, {"dauer": dauer, "hintergrund": "pexels" if clip else ("lokal-ersatz" if stil == "B" else "-")}

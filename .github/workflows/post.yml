@@ -1,0 +1,77 @@
+name: post
+on:
+  schedule:
+    # Slots (UTC), Doku in config.yaml (slots_utc)
+    - cron: "30 6 * * *"
+    - cron: "30 12 * * *"
+    - cron: "30 17 * * *"
+  workflow_dispatch:
+    inputs:
+      art:
+        description: "Art"
+        type: choice
+        options: [beide, karussell, reel]
+        default: beide
+      modus:
+        description: "Modus"
+        type: choice
+        options: [dry-run, nur-container, echt, token-check]
+        default: dry-run
+
+concurrency:
+  group: post
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ART: ${{ inputs.art || 'beide' }}
+      MODUS: ${{ inputs.modus || 'echt' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Assets-Cache (Schriften, Kokoro-Modell)
+        id: assets
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: assets
+          key: assets-v2-${{ hashFiles('autopilot/assets_laden.py') }}
+      - name: Assets laden (Schriften OFL, Kokoro-82M)
+        if: steps.assets.outputs.cache-hit != 'true'
+        run: python -m autopilot.assets_laden
+      - name: Lauf
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          args=""
+          [ "$ART" != "beide" ] && args="$args --art $ART"
+          case "$MODUS" in
+            dry-run) args="$args --dry-run" ;;
+            nur-container) args="$args --nur-container" ;;
+            token-check) args="--token-check" ;;
+          esac
+          python -m autopilot.run $args
+      - name: Log sichern
+        if: ${{ always() && env.MODUS != 'dry-run' && env.MODUS != 'token-check' && hashFiles('log/posts.jsonl') != '' }}
+        run: |
+          git config user.name ig-autopilot
+          git config user.email ig-autopilot@users.noreply.github.com
+          git add log/posts.jsonl || true
+          git diff --cached --quiet && exit 0
+          git commit -m "log $(date -u +%F)"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

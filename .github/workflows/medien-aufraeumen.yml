@@ -1,0 +1,36 @@
+name: medien-aufraeumen
+on:
+  schedule:
+    - cron: "0 4 1 * *"
+  workflow_dispatch:
+
+concurrency:
+  group: post
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  squash:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: medien
+      - name: Alte Medien entfernen, Historie zusammendrücken (nur Branch medien)
+        shell: bash
+        run: |
+          git config user.name ig-autopilot
+          git config user.email ig-autopilot@users.noreply.github.com
+          # Instagram hostet veröffentlichte Reels selbst: Ordner medien/<Datum> älter als 14 Tage entfernen
+          grenze=$(date -u -d "14 days ago" +%F)
+          for d in medien/*/; do
+            [ -d "$d" ] || continue
+            n=$(basename "$d")
+            if [[ "$n" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$n" < "$grenze" ]]; then rm -rf -- "$d"; fi
+          done
+          git checkout --orphan neu
+          git add -A
+          git commit --allow-empty -m "medien zusammengefasst $(date -u +%F)"
+          git push --force origin neu:medien  # ausschließlich Branch medien

@@ -1,0 +1,214 @@
+"""Client für die Instagram API with Instagram Login (graph.instagram.com).
+
+Doku: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
+Content Publishing: .../instagram-api-with-instagram-login/content-publishing
+Insights: https://developers.facebook.com/docs/instagram-platform/api-reference/instagram-media/insights
+Token-Refresh: https://developers.facebook.com/documentation/instagram-platform/reference/refresh_access_token
+"""
+import logging
+import time
+
+import requests
+
+log = logging.getLogger(__name__)
+
+# Neueste Graph-Version laut curl ohne Token (2026-12-07): graph.facebook.com/v27.0/me -> "active access token"
+# (bekannt), v28.0 -> "Unknown path components" (unbekannt). graph.instagram.com unterscheidet nicht (v1.0 bis v99.0
+# antworten alle 190 "Invalid OAuth"). Vor Echtbetrieb gegen die Doku/Changelog prüfen.
+API_VERSION = "v27.0"
+BASE = "https://graph.instagram.com"
+VERSIONED = f"{BASE}/{API_VERSION}"
+
+# Metriknamen laut Media-Insights-Doku (Reels/Feed): reach, views, likes, comments, saved, shares.
+MEDIA_METRICS = ["reach", "views", "likes", "comments", "saved", "shares"]
+# Konto: follower_count nur mit period=day; reach/views als total_value.
+ACCOUNT_METRICS_TOTAL = ["reach", "views", "accounts_engaged"]
+
+RETRY_CODES = {4, 17, 32, 613}  # Meta-Rate-Limit-Fehlercodes
+
+
+class InstagramError(Exception):
+    def __init__(self, message, status=None, code=None):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
+class ContainerError(InstagramError):
+    pass
+
+
+class PublishUnklar(InstagramError):
+    """media_publish: Ausgang unbekannt (evtl. doch veröffentlicht). Nicht wiederholen, zur Grenze zählen."""
+
+
+class InstagramClient:
+    def __init__(self, token, user_id, session=None, sleep=time.sleep, max_retries=3):
+        self._token = token
+        self.user_id = user_id
+        self.session = session or requests.Session()
+        self._sleep = sleep
+        self.max_retries = max_retries
+
+    def _clean(self, text):
+        return str(text).replace(self._token, "***") if self._token else str(text)
+
+    def _request(self, method, url, params=None, data=None, retry=True):
+        params = dict(params or {})
+        params["access_token"] = self._token
+        last = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                resp = self.session.request(method, url, params=params if method == "GET" else None,
+                                            data={**(data or {}), "access_token": self._token} if method != "GET" else None,
+                                            timeout=60)
+            except requests.RequestException as e:
+                last = InstagramError(f"Netzfehler: {self._clean(e)}")
+                resp = None
+            if resp is not None:
+                try:
+                    body = resp.json()
+                except ValueError:
+                    body = {}
+                err = body.get("error") if isinstance(body, dict) else None
+                if resp.status_code < 400 and not err:
+                    return body
+                code = err.get("code") if err else None
+                msg = err.get("message") if err else f"HTTP {resp.status_code}"
+                last = InstagramError(self._clean(f"Meta-Fehler: {msg} (HTTP {resp.status_code}, code {code})"),
+                                      status=resp.status_code, code=code)
+                if not (resp.status_code >= 500 or resp.status_code == 429 or code in RETRY_CODES):
+                    raise last
+            if not retry:
+                raise last
+            if attempt < self.max_retries:
+                self._sleep(2 ** attempt * 2)
+        raise last
+
+    def _get(self, path, params=None):
+        return self._request("GET", f"{VERSIONED}/{path}", params=params)
+
+    def _post(self, path, data):
+        return self._request("POST", f"{VERSIONED}/{path}", data=data)
+
+    # --- Container ---
+    def create_image_container(self, image_url, caption=None, is_carousel_item=False, alt_text=None):
+        d = {"image_url": image_url}
+        if caption and not is_carousel_item:
+            d["caption"] = caption
+        if is_carousel_item:
+            d["is_carousel_item"] = "true"
+        if alt_text:
+            d["alt_text"] = alt_text
+        return self._post(f"{self.user_id}/media", d)["id"]
+
+    def create_carousel_container(self, children, caption, ai_generated=False):
+        d = {"media_type": "CAROUSEL", "children": ",".join(children), "caption": caption}
+        if ai_generated:
+            d["is_ai_generated"] = "true"
+        return self._post(f"{self.user_id}/media", d)["id"]
+
+    def create_reel_container(self, video_url, caption, share_to_feed=True, cover_url=None, ai_generated=False):
+        d = {"media_type": "REELS", "video_url": video_url, "caption": caption,
+             "share_to_feed": "true" if share_to_feed else "false"}
+        if cover_url:
+            d["cover_url"] = cover_url
+        if ai_generated:
+            d["is_ai_generated"] = "true"
+        return self._post(f"{self.user_id}/media", d)["id"]
+
+    def wait_until_finished(self, container_id, timeout_s=300, poll_s=30):
+        """Doku: Status höchstens 1x/min, höchstens 5 min lang abfragen."""
+        waited = 0
+        while True:
+            body = self._get(container_id, {"fields": "status_code,status"})
+            status = body.get("status_code")
+            if status == "FINISHED":
+                return status
+            if status in ("ERROR", "EXPIRED"):
+                raise ContainerError(f"Container {container_id}: {status} ({body.get('status', '')})")
+            if waited >= timeout_s:
+                raise ContainerError(f"Container {container_id}: Zeitüberschreitung (zuletzt {status})")
+            self._sleep(poll_s)
+            waited += poll_s
+
+    def publish(self, container_id):
+        """Ein Versuch pro Aufruf von media_publish. Bei 5xx/429/Netzfehler erst Container-Status prüfen:
+        PUBLISHED -> jüngstes Medium als media_id; FINISHED -> erneut versuchen (höchstens max_retries);
+        alles andere -> PublishUnklar."""
+        url = f"{VERSIONED}/{self.user_id}/media_publish"
+        for versuch in range(self.max_retries + 1):
+            try:
+                return self._request("POST", url, data={"creation_id": container_id}, retry=False)["id"]
+            except InstagramError as e:
+                if not (e.status is None or e.status >= 500 or e.status == 429 or e.code in RETRY_CODES):
+                    raise
+                ursache = e
+            self._sleep(2 ** versuch * 5)
+            try:
+                status = self._get(container_id, {"fields": "status_code"}).get("status_code")
+                if status == "PUBLISHED":
+                    neu = self._get(f"{self.user_id}/media", {"fields": "id", "limit": 1}).get("data") or []
+                    if neu:
+                        return neu[0]["id"]
+            except InstagramError:
+                status = None
+            if status != "FINISHED":
+                raise PublishUnklar(f"unklar: media_publish nach {ursache}, Container-Status {status}")
+        raise PublishUnklar(f"unklar: media_publish nach {self.max_retries + 1} Versuchen ({ursache})")
+
+    def publishing_limit(self):
+        body = self._get(f"{self.user_id}/content_publishing_limit", {"fields": "quota_usage,config"})
+        data = body.get("data") or [{}]
+        return data[0]
+
+    # --- Insights ---
+    @staticmethod
+    def _value(item):
+        if "total_value" in item:
+            return item["total_value"].get("value")
+        vals = item.get("values") or []
+        return vals[-1].get("value") if vals else None
+
+    def _metric(self, path, metric, extra=None):
+        try:
+            body = self._get(path, {"metric": metric, **(extra or {})})
+            data = body.get("data") or []
+            return self._value(data[0]) if data else None
+        except InstagramError as e:
+            log.warning("Metrik %s nicht abrufbar: %s", metric, e)
+            return None
+
+    def media_insights(self, media_id):
+        return {m: self._metric(f"{media_id}/insights", m) for m in MEDIA_METRICS}
+
+    def account_insights(self):
+        out = {}
+        try:
+            info = self._get(f"{self.user_id}", {"fields": "username,followers_count,media_count"})
+            out.update({k: info.get(k) for k in ("username", "followers_count", "media_count")})
+        except InstagramError as e:
+            log.warning("Kontodaten nicht abrufbar: %s", e)
+        out["follower_count_delta"] = self._metric(f"{self.user_id}/insights", "follower_count", {"period": "day"})
+        for m in ACCOUNT_METRICS_TOTAL:
+            out[m] = self._metric(f"{self.user_id}/insights", m, {"period": "day", "metric_type": "total_value"})
+        return out
+
+    def business_discovery(self, username):
+        """Versuch: Mit Instagram Login evtl. nicht verfügbar. Fehler -> None."""
+        fields = ("business_discovery.username(%s){username,followers_count,media_count,"
+                  "media{caption,like_count,comments_count,media_type,timestamp}}" % username)
+        try:
+            return self._get(self.user_id, {"fields": fields}).get("business_discovery")
+        except InstagramError as e:
+            log.warning("Business Discovery für %s fehlgeschlagen: %s", username, e)
+            return None
+
+    # --- Token ---
+    def refresh_token(self):
+        body = self._request("GET", f"{BASE}/refresh_access_token", params={"grant_type": "ig_refresh_token"})
+        self._token = body["access_token"]
+        return body["access_token"], body.get("expires_in")
+
+    def me(self):
+        return self._get("me", {"fields": "user_id,username,account_type"})

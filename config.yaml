@@ -1,0 +1,48 @@
+# Env GITHUB_REPOSITORY hat Vorrang.
+owner: thetechdrop-labs
+repo: ig-autopilot
+
+# Zeitplan-Slots (UTC). Maßgeblich ist der cron-Eintrag in .github/workflows/post.yml;
+# hier nur dokumentiert: bei Änderung beide Stellen anpassen.
+slots_utc: ["06:30", "12:30", "17:30"]
+
+# Tagesgrenze Posts; harte Obergrenze 4 liegt im Code (pruefen.HARTE_TAGESGRENZE).
+tagesgrenze: 4
+
+# Nur Reels (Plan-Änderung 2026-12-07). Karussell-Code bleibt, wird nicht gewählt.
+arten: [reel]
+
+# Stile im Wechsel (A Favorit, B läuft zum Vergleich): stile[Anzahl bisheriger Reels im Log % Länge].
+stile: [A, B, A]
+# Stimmen (Kokoro): eigener Zyklus (4 vs 3 Stile), adam am häufigsten, damit Stil und Stimme nicht gekoppelt sind.
+stimmen: [am_adam, am_michael, am_adam, bm_george]
+# Hook-Arten wechseln alle 2 Reels (siehe texte.HOOK_ARTEN)
+# Leer: Handle wird nicht ins Video eingeblendet.
+handle: ""
+ai_kennzeichnung: true   # is_ai_generated setzen (synthetische Stimme/KI-Text)
+
+ziel_hashtags: 5
+max_hashtags: 30
+
+sperrwoerter:
+  - link in bio
+  - link in der bio
+  - rabatt
+  - discount
+  - affiliate
+  - sponsored
+  - gesponsert
+  - kaufen
+  - buy now
+  - jetzt bestellen
+  - gutscheincode
+  - promo code
+
+# Teil 2 (Textgenerierung)
+modell: claude-haiku-5-5
+modell_stark: claude-sonnet-5-5
+
+# Reel-Erzeugung
+stimme: am_adam         # Rückfall, wenn `stimmen` fehlt; Kokoro-Modelldateien in assets/kokoro/
+pexels_suche: ["typing on laptop keyboard", "person working at desk laptop", "city night timelapse"]
+serie: "AI workflows, one tip at a time"
