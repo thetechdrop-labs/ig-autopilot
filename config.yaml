@@ -36,7 +36,7 @@ konkurrenz:
 # übrigen Slots (Anzahl min(tagesziel, 5), insgesamt höchstens 6). Schedule-Läufe bestimmen die Art aus dem Slot;
 # workflow_dispatch ohne --art = Reel. Zuerst aus: erst nach Live-Test (nur-container) einschalten.
 karussell:
-  an: false
+  an: true
   slot: "20:10"
 
 # Inhalt (Nische, Säulen, Hook-Arten, Serie, Kategorie). Fehlt ein Schlüssel, gelten die bisherigen Werte
