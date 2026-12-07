@@ -60,7 +60,7 @@ def test_drehbuch_tool_choice_modell_schema_und_reparatur():
     d = texte.drehbuch_karussell(THEMA, CFG, {}, client=c, nische="n")
     assert [a["model"] for a in c.aufrufe] == ["m-stark", "m-stark"]
     a = c.aufrufe[0]
-    assert a["tool_choice"] == {"type": "tool", "name": "drehbuch"}
+    assert a["tool_choice"] == {"type": "auto"}
     sch = a["tools"][0]["input_schema"]
     assert sch["properties"]["folien"]["minItems"] == 7 and sch["properties"]["folien"]["maxItems"] == 10
     assert "failed these checks" in c.aufrufe[1]["messages"][0]["content"]

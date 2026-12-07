@@ -205,6 +205,39 @@ def test_json_liste_klammern_und_bloecke():
         pass
 
 
+def test_json_liste_formen():
+    erw = [{"id": "a"}, {"id": "b"}]
+    j = json.dumps(erw)
+    f = themen_auffuellen._json_liste
+    assert f(j) == erw
+    assert f(json.dumps({"themen": erw})) == erw
+    assert f('Here you go:\n{"topics": ' + j + '}\nDone.') == erw
+    assert f("```json\n" + j + "\n```") == erw
+    assert f("Intro [1]\n```json\n" + j + "\n```\nOutro") == erw
+    assert f([{"themen": erw}]) == erw
+    assert f(["Ich suche...", {"themen": erw}]) == erw
+    assert f({"themen": erw}) == erw
+    for muell in ["", "kein json", "[]", '{"a": 1}', '{"themen": []}', "[1, 2, 3]", ['x', {"themen": "nope"}], '[{"id": "a"']:
+        with pytest.raises(ValueError):
+            f(muell)
+
+
+def test_anfrage_nimmt_tool_use_und_auto():
+    erw = [{"id": "a"}]
+    class K:
+        def __init__(self):
+            self.messages = self
+        def create(self, **kw):
+            self.kw = kw
+            return SimpleNamespace(stop_reason="tool_use", content=[
+                SimpleNamespace(type="text", text="fertig"),
+                SimpleNamespace(type="tool_use", name="themen_abgeben", input={"themen": erw})])
+    k = K()
+    out = themen_auffuellen._anfrage(k, "m", "s", "u")
+    assert themen_auffuellen._json_liste(out) == erw
+    assert k.kw["tool_choice"] == {"type": "auto"} and len(k.kw["tools"]) == 2
+
+
 def test_tool_begrenzt():
     assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 10 and themen_auffuellen.MAX_FORTSETZUNGEN == 2
 

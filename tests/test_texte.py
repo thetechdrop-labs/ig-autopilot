@@ -117,7 +117,7 @@ class ToolClient(FakeClient):
 def test_tool_antwort():
     c = ToolClient([v2("A")])
     d = texte.erzeuge_drehbuch("A", THEMA, CFG, {}, client=c)
-    assert d["thema_id"] == "xlookup" and c.kw["tool_choice"] == {"type": "tool", "name": "drehbuch"}
+    assert d["thema_id"] == "xlookup" and c.kw["tool_choice"] == {"type": "auto"}
     assert c.kw["tools"][0]["input_schema"]["properties"]["szenen"]["maxItems"] == 7
 
 
@@ -165,20 +165,34 @@ class Fehler400(Exception):
     status_code = 400
 
 
-def test_tool_choice_400_fallback_und_gemerkt():
-    texte._OHNE_TOOL_CHOICE.clear()
-    class C(FakeClient):
-        def create(self, model, **kw):
-            if kw["tool_choice"]["type"] == "tool" and kw["tool_choice"]["name"] == "drehbuch":
-                self.modelle.append(model)
-                self.kw = getattr(self, "kw", []) + [kw]
-                raise Fehler400('400 tool_choice: type "tool" and "any" are not supported for this model.')
-            return super().create(model, **kw)
-    c = C([gut(), gut()])
+def test_kein_tool_choice_tool_kein_400_fehlversuch():
+    c = FakeClient([gut()])
+    c_kw = []
+    orig = c.create
+    def create(model, **kw):
+        c_kw.append(kw)
+        return orig(model, **kw)
+    c.create = create
     texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
-    assert [k["tool_choice"]["type"] for k in c.kw] == ["tool", "auto"]
-    assert "ausschließlich mit einem Aufruf des Tools drehbuch" in c.kw[1]["system"]
-    n = len(c.kw)
-    texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)   # gemerkt: kein erneuter 400
-    assert [k["tool_choice"]["type"] for k in c.kw[n:]] == ["auto"]
-    texte._OHNE_TOOL_CHOICE.clear()
+    assert c_kw and all(k["tool_choice"] == {"type": "auto"} for k in c_kw)
+    assert "ausschließlich mit einem Aufruf des Tools drehbuch" in c_kw[0]["system"]
+
+
+def test_gate_noten_und_kritik_ungekuerzt_im_log(caplog):
+    import logging
+    caplog.set_level(logging.INFO)
+    texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=FakeClient([gut()]))
+    log_text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "::group::Gate-Bewertung" in log_text and "neuheit=" in log_text and "faktentreue=" in log_text
+    assert "Kritik:" in log_text and "::endgroup::" in log_text
+
+
+def test_logge_drehbuch_vollstaendig(caplog):
+    import logging
+    from autopilot import erzeugen
+    caplog.set_level(logging.INFO)
+    d = {"hook": "Ä" * 500, "szenen": [{"sprechertext": "x" * 900}]}
+    erzeugen.logge_drehbuch(d, "reel")
+    t = "\n".join(r.getMessage() for r in caplog.records)
+    assert t.startswith("::group::Drehbuch reel") and t.rstrip().endswith("::endgroup::")
+    assert "Ä" * 500 in t and "x" * 900 in t

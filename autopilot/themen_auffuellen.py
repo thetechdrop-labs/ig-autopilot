@@ -18,6 +18,9 @@ MAX_NEU = 12   # je Lauf: v2-Themen sind lang (Fakten bis 1200 Zeichen), mehr pa
 # (1 + 2 pause_turn-Fortsetzungen) mit je höchstens 16000 Ausgabe-Token. Läuft nur wöchentlich.
 WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 10}
 MAX_FORTSETZUNGEN = 2
+ABGABE_TOOL = {"name": "themen_abgeben", "description": "Submit the finished list of topics (final step).",
+               "input_schema": {"type": "object", "required": ["themen"], "properties": {
+                   "themen": {"type": "array", "items": {"type": "object"}}}}}
 MAX_TOKENS = 16000
 MAX_FAKTEN = 1200
 MIN_PUNKTE = 4
@@ -163,7 +166,8 @@ def _prompt(anzahl, vorhandene, sperrwoerter, inspiration=(), inhalt=None, heute
     system = ("You research topics for short faceless Instagram Reels and carousels (English) that go viral: people save and "
               "send them. Niche: " + (i["nische"] or "AI workflows")
               + ". Use the web search tool to find current, real topics and read the source pages. " + texte.TABU_REGEL
-              + " Answer with ONE JSON array only, no prose." + texte.playbook_block(playbook))
+              + " When your research is done, submit the topics by calling the tool themen_abgeben (field themen = the array). "
+              "If you answer in text instead, answer with ONE bare JSON array of objects only: first character [, last character ], no wrapper object, no markdown, no prose." + texte.playbook_block(playbook))
     slugs = texte.saeulen_slugs(i["saeulen"])
     news = max(1, round(anzahl / 3))
     user = (
@@ -201,28 +205,56 @@ def _anfrage(client, modell, system, user, root=ROOT):
     messages = [{"role": "user", "content": user}]
     for _ in range(1 + MAX_FORTSETZUNGEN):  # pause_turn: serverseitige Schleife fortsetzen
         r = client.messages.create(model=modell, max_tokens=MAX_TOKENS, system=system, messages=messages,
-                                   tools=[WEB_SEARCH_TOOL])
+                                   tools=[WEB_SEARCH_TOOL, ABGABE_TOOL], tool_choice={"type": "auto"})
         texte.logge_kosten(root, "themen", r)
         if getattr(r, "stop_reason", None) != "pause_turn":
             break
         messages = messages[:1] + [{"role": "assistant", "content": r.content}]
-    return [b.text for b in r.content if getattr(b, "type", "") == "text"]
+    ergebnis = [b.input for b in r.content if getattr(b, "type", "") == "tool_use"
+                and getattr(b, "name", "") == ABGABE_TOOL["name"] and isinstance(getattr(b, "input", None), dict)]
+    ergebnis += [b.text for b in r.content if getattr(b, "type", "") == "text"]
+    if not ergebnis:
+        log.warning("Themen-Antwort ohne Text/tool_use: stop_reason=%s, Blöcke=%s", getattr(r, "stop_reason", None),
+                    [getattr(b, "type", "?") for b in r.content])
+    return ergebnis
+
+
+def _liste_aus_wert(wert, tiefe=0):
+    """Liste aus Objekten: der Wert selbst oder (Hüllobjekt) das erste Listenfeld daraus."""
+    if isinstance(wert, list) and wert and all(isinstance(x, dict) for x in wert):
+        return wert
+    if isinstance(wert, dict) and tiefe < 2:
+        for v in wert.values():
+            r = _liste_aus_wert(v, tiefe + 1)
+            if r:
+                return r
+    return None
 
 
 def _json_liste(texte):
-    """Erste JSON-Liste aus Objekten in den Textblöcken (zusammen, dann einzeln). Eckige Klammern im Fließtext
-    vor oder nach dem JSON (\"[web]\", \"Sources [1]\") stören nicht."""
-    if isinstance(texte, str):
+    """Erste JSON-Liste aus Objekten. Akzeptiert Array, Hüllobjekt mit Array-Feld ({"themen": [...]}), tool_use-Input
+    (dict), Markdown-Codeblock und Fließtext vor/nach dem JSON (Eckige Klammern wie "[web]", "Sources [1]" stören nicht)."""
+    if isinstance(texte, (str, dict)):
         texte = [texte]
-    dec = json.JSONDecoder()
-    for text in ["".join(texte)] + list(texte):
-        for m in re.finditer(r"\[", text):
+    texte = list(texte)
+    for t in texte:   # tool_use-Input
+        if isinstance(t, dict):
+            r = _liste_aus_wert(t)
+            if r:
+                return r
+    strs = [t for t in texte if isinstance(t, str)]
+    dec = json.JSONDecoder(strict=False)
+    for text in ["".join(strs)] + strs:
+        for m in re.finditer(r"[\[{]", text):
             try:
                 wert, _ = dec.raw_decode(text[m.start():])
             except ValueError:
                 continue
-            if isinstance(wert, list) and wert and all(isinstance(x, dict) for x in wert):
-                return wert
+            r = _liste_aus_wert(wert)
+            if r:
+                return r
+    kopf = " ".join(t if isinstance(t, str) else json.dumps(t, ensure_ascii=False) for t in texte)[:300]
+    log.warning("Themen-Antwort nicht lesbar, Anfang: %r", kopf)
     raise ValueError("kein JSON-Array aus Objekten")
 
 

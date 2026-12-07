@@ -1,4 +1,5 @@
 """Post erzeugen (Reel oder Karussell) und Beispiel-Post."""
+import json
 import logging
 import os
 import struct
@@ -152,6 +153,13 @@ def _mit_design_rueckfall(rendern, designs, name):
         return rendern(reel.DESIGN_STANDARD), "standard"
 
 
+def logge_drehbuch(dreh, art):
+    """Fertiges Drehbuch vollständig ins Log (Actions-Gruppe), damit es dort lesbar ist. Nur das Drehbuch, keine Secrets."""
+    log.info("::group::Drehbuch %s", art)
+    log.info("%s", json.dumps(dreh, ensure_ascii=False, indent=2, default=str))
+    log.info("::endgroup::")
+
+
 def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outdir=None, client=None):
     """Reel oder Karussell: Thema + Varianten wählen, Drehbuch (Claude oder Beispiel), rendern."""
     if art not in ("reel", "karussell"):
@@ -200,6 +208,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
         dreh, thema = _mit_themenwechsel(
             lambda t: texte.drehbuch_karussell(t, config, env, client=client, nische=inh["nische"], root=root,
                                                hook_art=hook_art, fmt=fmt, formel=formel, **rx(t)), thema, themen, alle, mindest, fmt)
+        logge_drehbuch(dreh, art)
         kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
         out = Path(outdir or Path(root) / "out" / "karussell")
         (pfade, alts), design = _mit_design_rueckfall(
@@ -220,6 +229,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     dreh, thema = _mit_themenwechsel(
         lambda t: texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
                                          hook_art=hook_art, fmt=fmt, formel=formel, **rx(t)), thema, themen, alle, mindest, fmt)
+    logge_drehbuch(dreh, art)
     kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
     dreh.setdefault("handle", config.get("handle"))
     dreh.setdefault("kategorie", kategorie)

@@ -381,9 +381,6 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
     return system, user
 
 
-_OHNE_TOOL_CHOICE = set()   # Modelle, die tool_choice "tool" mit 400 ablehnen (pro Prozess gemerkt)
-
-
 def logge_kosten(root, modul, antwort):
     """Tokens eines Claude-Aufrufs an log/kosten.jsonl ({datum, modul, input, output}); ohne usage oder bei
     Schreibfehler still nichts (nie ein Post-Ausfall wegen der Messung)."""
@@ -403,25 +400,15 @@ def logge_kosten(root, modul, antwort):
 
 def _anfrage(client, modell, system, user, stil="B", schema=None, tool="drehbuch", root=ROOT, modul="drehbuch",
              max_tokens=6000):
-    """Tool-dict aus erzwungenem Tool-Use; ohne tool_use-Block der Antworttext (str)."""
-    def rufe(erzwingen):
-        return client.messages.create(
-            model=modell, max_tokens=max_tokens, messages=[{"role": "user", "content": user}],
-            system=system if erzwingen else system + f"\nAntworte ausschließlich mit einem Aufruf des Tools {tool}.",
-            tools=[{"name": tool, "description": "Submit the finished result.",
-                    "input_schema": schema or drehbuch_schema(stil)}],
-            tool_choice={"type": "tool", "name": tool} if erzwingen else {"type": "auto"})
-    if modell in _OHNE_TOOL_CHOICE:
-        r = rufe(False)
-    else:
-        try:
-            r = rufe(True)
-        except Exception as e:
-            if "tool_choice" not in str(e) or getattr(e, "status_code", 400) != 400:
-                raise
-            log.warning("%s: tool_choice tool nicht unterstützt, nutze auto", modell)
-            _OHNE_TOOL_CHOICE.add(modell)
-            r = rufe(False)
+    """Tool-dict aus Tool-Use (tool_choice auto); ohne tool_use-Block der Antworttext (str)."""
+    # Kein tool_choice "tool": claude-sonnet-5-5 lehnt es mit 400 ab (verschwendeter Call je Lauf). Stattdessen auto
+    # plus Prompt-Pflicht; Text-JSON-Antworten fängt der Aufrufer (_json_aus_text, Reparatur-Schleife) ab.
+    r = client.messages.create(
+        model=modell, max_tokens=max_tokens, messages=[{"role": "user", "content": user}],
+        system=system + f"\nAntworte ausschließlich mit einem Aufruf des Tools {tool}.",
+        tools=[{"name": tool, "description": "Submit the finished result.",
+                "input_schema": schema or drehbuch_schema(stil)}],
+        tool_choice={"type": "auto"})
     logge_kosten(root, modul, r)
     for b in r.content:
         if getattr(b, "type", "") == "tool_use" and isinstance(getattr(b, "input", None), dict):
@@ -481,6 +468,10 @@ def bewerte(client, config, thema, d, art, root=ROOT):
         log.warning("Qualitäts-Gate nicht verfügbar (%s): Entwurf ohne Note", type(e).__name__)
         return None
     kritik = b.get("kritik") if isinstance(b.get("kritik"), str) else ""
+    log.info("::group::Gate-Bewertung %s", art)
+    log.info("Noten: %s", ", ".join(f"{k}={n}" for k, n in zip(GATE_KRITERIEN, noten)))
+    log.info("Kritik: %s", kritik.strip())
+    log.info("::endgroup::")
     return round(sum(noten) / len(noten), 1), kritik.strip()[:MAX_KRITIK]
 
 
