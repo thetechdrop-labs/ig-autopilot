@@ -6,7 +6,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import pruefen, reel, texte
+from datetime import datetime, timezone
+
+from . import optimierung, pruefen, reel, texte
 from .konfig import ROOT
 
 log = logging.getLogger(__name__)
@@ -50,6 +52,18 @@ def waehle_varianten(config, n):
     return stile[n % len(stile)], stimmen[n % len(stimmen)], arten[(n // 2) % len(arten)]
 
 
+def waehle_varianten_leistung(config, n, insights, datum=None):
+    """Wie waehle_varianten, aber leistungsabhängig (optimierung.waehle), sobald genug Insights vorliegen."""
+    datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    stile = config.get("stile") or list(texte.STILE)
+    stimmen = config.get("stimmen") or [config.get("stimme", "am_adam")]
+    arten = list(texte.HOOK_ARTEN)
+    # Hook-Art wechselt im Zyklus alle 2 Reels: Zyklusposition als n übergeben
+    return (optimierung.waehle("stil", stile, n, insights, config, datum, n),
+            optimierung.waehle("stimme", stimmen, n, insights, config, datum, n),
+            optimierung.waehle("hook_art", arten, n // 2, insights, config, datum, n))
+
+
 def waehle_thema(themen, eintraege):
     """Am seltensten benutztes Thema (Reihenfolge der Datei bei Gleichstand)."""
     n = Counter(e.get("thema") for e in eintraege)
@@ -63,7 +77,8 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     env = os.environ if env is None else env
     eintraege = _reels(log_pfade)
     n = len(eintraege)
-    v_stil, stimme, hook_art = waehle_varianten(config, n)
+    insights = optimierung.lade_insights(Path(root) / "log" / "insights.jsonl")
+    v_stil, stimme, hook_art = waehle_varianten_leistung(config, n, insights)
     stil = stil or v_stil
     config = dict(config, stimme=stimme)
     nische, themen = texte.lade_themen(Path(root) / "themen.json")

@@ -1,0 +1,170 @@
+"""Insights, leistungsabhängige Rotation, Themen auffüllen (Anthropic und HTTP gemockt)."""
+import json
+import shutil
+from pathlib import Path
+from types import SimpleNamespace
+
+import requests
+
+from autopilot import erzeugen, insights, optimierung, run, themen_auffuellen
+from autopilot.konfig import lade_config
+from .fakes import FakeResp, FakeSession
+
+ROOT = Path(__file__).resolve().parent.parent
+TOKEN = "FAKE-TOKEN-1234567890"
+
+
+def schreibe(pfad, zeilen):
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    pfad.write_text("".join(json.dumps(z) + "\n" for z in zeilen), encoding="utf-8")
+
+
+# --- 1. Insights ---
+class FakeIG:
+    def __init__(self):
+        self.abgefragt = []
+
+    def media_insights(self, mid):
+        self.abgefragt.append(mid)
+        if mid == "kaputt":
+            raise RuntimeError(TOKEN)
+        return {"views": 10, "reach": 5}
+
+    def account_insights(self):
+        return {"followers_count": 3, "follower_count_delta": None}
+
+
+def test_insights_auswahl_und_log(tmp_path):
+    posts = [{"datum": "2026-12-01", "media_id": "alt", "stil": "A", "stimme": "am_adam", "hook_art": "zahl", "thema": "t1"},
+             {"datum": "2026-12-06", "media_id": "ok2", "stil": "B"},       # 2 Tage: gilt
+             {"datum": "2026-12-07", "media_id": "neu"},                    # heute: zu frisch
+             {"datum": "2026-12-06", "media_id": None},                     # nie veröffentlicht
+             {"datum": "2026-11-01", "media_id": "uralt"},                  # > 21 Tage
+             {"datum": "2026-12-02", "media_id": "kaputt"}]
+    schreibe(tmp_path / "posts.jsonl", posts)
+    c = FakeIG()
+    e = insights.sammle(c, tmp_path / "posts.jsonl", "2026-12-08")
+    assert sorted(c.abgefragt) == ["alt", "kaputt", "ok2"]
+    media = [x for x in e if x["typ"] == "media"]
+    assert [x["media_id"] for x in media] == ["alt", "ok2"]
+    assert media[0]["stil"] == "A" and media[0]["metriken"]["views"] == 10 and media[0]["hook_art"] == "zahl"
+    assert e[-1]["typ"] == "konto" and e[-1]["followers_count"] == 3
+    assert TOKEN not in json.dumps(e)
+
+
+def test_run_insights_schreibt_log(tmp_path):
+    shutil.copy(ROOT / "config.yaml", tmp_path / "config.yaml")
+    from datetime import timedelta
+    d = (run.datetime.now(run.timezone.utc) - timedelta(days=3)).strftime("%Y-%m-%d")
+    schreibe(tmp_path / "log" / "posts.jsonl", [{"datum": d, "media_id": "m1", "stil": "A"}])
+    rc = run.main(["--insights"], root=tmp_path, env={}, client=FakeIG())
+    assert rc == 0
+    z = [json.loads(x) for x in (tmp_path / "log" / "insights.jsonl").read_text().splitlines()]
+    assert [x["typ"] for x in z] == ["media", "konto"]
+
+
+# --- 2. Rotation ---
+def ins(dim, wert, views, i):
+    return {"typ": "media", "media_id": f"{dim}{wert}{i}", dim: wert, "metriken": {"views": views}}
+
+
+def test_rotation_vorher_zyklisch():
+    cfg = {"stile": ["A", "B", "A"]}
+    assert optimierung.waehle("stil", cfg["stile"], 3, [], cfg, "2026-12-07", 3) == "A"
+    e = [ins("stil", "A", 100, i) for i in range(6)] + [ins("stil", "B", 5, i) for i in range(5)]  # B nur 5
+    assert optimierung.waehle("stil", ["A", "B"], 1, e, cfg, "2026-12-07", 1) == "B"
+
+
+def test_rotation_leistung_deterministisch_und_weiterprobieren():
+    e = [ins("stil", "A", 10, i) for i in range(6)] + [ins("stil", "B", 500, i) for i in range(6)]
+    cfg = {"optimierung": {"min_posts": 6, "ausnutzen": 0.7}}
+    erg = [optimierung.waehle("stil", ["A", "B"], 0, e, cfg, f"2026-12-{d:02d}", 0) for d in range(1, 29)]
+    assert erg == [optimierung.waehle("stil", ["A", "B"], 0, e, cfg, f"2026-12-{d:02d}", 0) for d in range(1, 29)]
+    assert 0 < erg.count("A") < 14 and erg.count("B") > 14   # n=0 -> zyklisch A; sonst Gewinner B
+    cfg["optimierung"]["ausnutzen"] = 1.0
+    assert {optimierung.waehle("stil", ["A", "B"], 0, e, cfg, f"d{d}", 0) for d in range(20)} == {"B"}
+    cfg["optimierung"]["ausnutzen"] = 0.0
+    assert {optimierung.waehle("stil", ["A", "B"], 1, e, cfg, f"d{d}", 0) for d in range(20)} == {"B"}  # zyklisch
+
+
+def test_rotation_nutzt_letzten_snapshot():
+    e = [{"typ": "media", "media_id": "m", "stil": "A", "metriken": {"views": 1}},
+         {"typ": "media", "media_id": "m", "stil": "A", "metriken": {"views": 99}}]
+    assert optimierung.letzte_je_media(e)[0]["metriken"]["views"] == 99
+
+
+def test_waehle_thema_unverwendete_zuerst():
+    themen = [{"id": "a"}, {"id": "b"}, {"id": "c"}]
+    log = [{"thema": "a"}, {"thema": "b"}, {"thema": "a"}]
+    assert erzeugen.waehle_thema(themen, log)["id"] == "c"
+    assert erzeugen.waehle_thema(themen, log + [{"thema": "c"}])["id"] == "b"
+
+
+# --- 3. Themen auffüllen ---
+class FakeClaude:
+    def __init__(self, text):
+        self.aufrufe = []
+        self.messages = self
+        self.text = text
+
+    def create(self, **kw):
+        self.aufrufe.append(kw)
+        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=self.text)])
+
+
+def thema(i, titel, **kw):
+    return {"id": i, "saeule": "tools", "thema": titel, "fakten": "Free and open source.",
+            "quelle": f"https://example.org/{i}", **kw}
+
+
+def themenprojekt(tmp_path, anzahl):
+    cfg = lade_config(ROOT / "config.yaml")
+    cfg["themen"] = {"min_vorrat": 3}
+    vor = [{"id": f"alt{i}", "saeule": "tools", "thema": f"Old topic number {i}", "fakten": "x"} for i in range(anzahl)]
+    (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": vor}))
+    return cfg
+
+
+def test_themen_auffuellen_validiert(tmp_path):
+    cfg = themenprojekt(tmp_path, 2)
+    kand = [thema("neu-1", "Brand new tool"),
+            thema("neu-1", "Other title duplicate id"),
+            thema("neu-2", "Old topic number 1"),                      # Titel doppelt
+            thema("neu-3", "Tool three", quelle="http://example.org/x"),
+            thema("neu-4", "Tool four", quelle="https://tot.example/x"),
+            thema("neu-5", "Tool five", fakten="Great discount today"),   # Sperrwort
+            thema("neu-6", "Tool six", saeule="aktien"),
+            thema("neu-7", "Tool seven", fakten="See https://x.com now"),  # Link
+            {"id": "neu-8"},
+            thema("neu-9", "Tool nine")]
+    s = FakeSession({("HEAD", "/neu-1"): [FakeResp(200)], ("HEAD", "/neu-9"): [FakeResp(405)],
+                     ("GET", "/neu-9"): [FakeResp(200)], ("HEAD", "/x"): [FakeResp(404)]})
+    c = FakeClaude("Hier:\n" + json.dumps(kand))
+    n = themen_auffuellen.auffuellen(cfg, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c, session=s)
+    assert n == 2
+    ids = [t["id"] for t in json.loads((tmp_path / "themen.json").read_text())["themen"]]
+    assert ids == ["alt0", "alt1", "neu-1", "neu-9"]
+    assert c.aufrufe[0]["tools"][0]["name"] == "web_search" and c.aufrufe[0]["model"] == cfg["modell_stark"]
+
+
+def test_themen_vorrat_ok_kein_aufruf(tmp_path):
+    cfg = themenprojekt(tmp_path, 5)
+    schreibe(tmp_path / "log" / "posts.jsonl", [{"thema": "alt0"}, {"thema": "alt1"}])  # 3 frei = min
+    c = FakeClaude("[]")
+    assert themen_auffuellen.auffuellen(cfg, {}, root=tmp_path, client=c) == 0 and not c.aufrufe
+
+
+def test_themen_ohne_key_exit_2(tmp_path):
+    shutil.copy(ROOT / "config.yaml", tmp_path / "config.yaml")
+    (tmp_path / "themen.json").write_text(json.dumps({"themen": []}))
+    assert run.main(["--themen-auffuellen"], root=tmp_path, env={}) == 2
+
+
+def test_themen_hoechstens_30(tmp_path):
+    cfg = themenprojekt(tmp_path, 0)
+    cfg["themen"]["min_vorrat"] = 100
+    kand = [thema(f"n-{i}", f"Distinct title {chr(97 + i % 26)}{chr(97 + i // 26)}z{i * 7919}") for i in range(40)]
+    class S:
+        def head(self, *a, **k): return FakeResp(200)
+    n = themen_auffuellen.auffuellen(cfg, {}, root=tmp_path, client=FakeClaude(json.dumps(kand)), session=S())
+    assert n == 30

@@ -35,6 +35,12 @@ def test_umbrechen_zeichen():
     assert not z[0][3][1] and z[0][4][1]  # Leerzeichen vor dem Marker nicht markiert
 
 
+def test_umbrechen_text_wortgrenzen():
+    z = reel.umbrechen_text("one at a time before the next", 12)
+    assert z == ["one at a", "time before", "the next"]
+    assert reel.umbrechen_text("x supercalifragilistic y", 8) == ["x", "supercal", "ifragili", "stic y"]
+
+
 def test_blob_frame_bewegt_sich():
     g = reel.blob_hintergrund_init()
     a, b = reel.blob_frame(0.0, g), reel.blob_frame(3.0, g)

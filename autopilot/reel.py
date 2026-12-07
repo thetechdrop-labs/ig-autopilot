@@ -436,7 +436,7 @@ class Renderer:
                 zeichen.append((ch, c + 2, row, "mark" if m else "text"))
             row += 1
         if s["code"]:
-            teile = [s["code"][i:i + cols - 2] for i in range(0, len(s["code"]), cols - 2)]
+            teile = umbrechen_text(s["code"], cols - 2)
             for k, t in enumerate(teile):
                 zeichen.append(("$ " if k == 0 else "  ", 0, row, "prompt"))
                 for c, ch in enumerate(t):
@@ -541,6 +541,23 @@ def umbrechen_zeichen(text, cols):
         for ch in wort:
             cur.append((ch, m, n))
             n += 1
+    return zeilen + ([cur] if cur else [])
+
+
+def umbrechen_text(text, cols):
+    """Zeilen (Strings) mit Umbruch an Wortgrenzen; nur Wörter länger als cols brechen hart."""
+    zeilen, cur = [], ""
+    for wort in text.split():
+        while len(wort) > cols:  # zu langes Einzelwort: hart teilen
+            if cur:
+                zeilen.append(cur)
+                cur = ""
+            zeilen.append(wort[:cols])
+            wort = wort[cols:]
+        if cur and len(cur) + 1 + len(wort) > cols:
+            zeilen.append(cur)
+            cur = ""
+        cur = f"{cur} {wort}" if cur else wort
     return zeilen + ([cur] if cur else [])
 
 

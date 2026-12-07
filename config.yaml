@@ -17,6 +17,19 @@ stile: [A, B, A]
 # Stimmen (Kokoro): eigener Zyklus (4 vs 3 Stile), adam am häufigsten, damit Stil und Stimme nicht gekoppelt sind.
 stimmen: [am_adam, am_michael, am_adam, bm_george]
 # Hook-Arten wechseln alle 2 Reels (siehe texte.HOOK_ARTEN)
+# Leistungsabhängige Rotation: Sobald JEDE Variante (Stil, Stimme, Hook-Art) mindestens min_posts Posts mit
+# Insights (log/insights.jsonl) hat, wird mit Wahrscheinlichkeit `ausnutzen` die Variante mit dem höchsten Median
+# von `kennzahl` gewählt (reach, views, likes, comments, saved, shares), sonst der bisherige Zyklus
+# (weiterprobieren; keine Variante wird gestrichen). Zufall ist aus Datum+Slot abgeleitet (reproduzierbar).
+optimierung:
+  min_posts: 6
+  ausnutzen: 0.7
+  kennzahl: views
+
+# Themenvorrat: unter min_vorrat unverwendeten Themen füllt der Workflow themen.yml per Claude + Websuche auf.
+themen:
+  min_vorrat: 21
+
 # Leer: Handle wird nicht ins Video eingeblendet.
 handle: ""
 ai_kennzeichnung: true   # is_ai_generated setzen (synthetische Stimme/KI-Text)

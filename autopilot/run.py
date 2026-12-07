@@ -1,4 +1,4 @@
-"""python -m autopilot.run [--dry-run] [--nur-container] [--token-check] [--art karussell|reel] [--beispiel]"""
+"""python -m autopilot.run [--dry-run] [--nur-container] [--token-check] [--art karussell|reel] [--beispiel] [--insights] [--themen-auffuellen]"""
 import argparse
 import json
 import logging
@@ -8,7 +8,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import erzeugen, medien, pruefen
+from . import erzeugen, insights, medien, pruefen, themen_auffuellen
 from .instagram import InstagramClient, InstagramError, PublishUnklar
 from .konfig import ROOT, lade_config
 
@@ -20,6 +20,11 @@ def schreibe_log(pfad, eintrag):
     pfad.parent.mkdir(parents=True, exist_ok=True)
     with open(pfad, "a", encoding="utf-8") as f:
         f.write(json.dumps(eintrag, ensure_ascii=False) + "\n")
+
+
+def schreibe_log_liste(pfad, eintraege):
+    for e in eintraege:
+        schreibe_log(pfad, e)
 
 
 def origin_log(root, env):
@@ -115,6 +120,8 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None):
     p.add_argument("--art", choices=["karussell", "reel"])
     p.add_argument("--stil", choices=["A", "B"], help="Reel-Stil erzwingen (sonst Rotation aus dem Log)")
     p.add_argument("--beispiel", action="store_true", help="Dummy-Post statt Teil 2")
+    p.add_argument("--insights", action="store_true", help="Insights der eigenen Posts nach log/insights.jsonl")
+    p.add_argument("--themen-auffuellen", action="store_true", help="themen.json per Claude + Websuche auffüllen")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -122,7 +129,19 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None):
     config = lade_config(root / "config.yaml")
     datum = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-    if args.token_check or not args.dry_run:
+    if args.themen_auffuellen:
+        try:
+            n = themen_auffuellen.auffuellen(config, env, root=root)
+        except RuntimeError as e:
+            log.error("%s", e)
+            return 2
+        except Exception as e:
+            log.error("Themen auffüllen fehlgeschlagen: %s: %s", type(e).__name__, e)
+            return 1
+        log.info("Themen neu: %d", n)
+        return 0
+
+    if args.token_check or args.insights or not args.dry_run:
         if client is None:
             if not env.get("IG_TOKEN") or not env.get("IG_USER_ID"):
                 log.error("IG_TOKEN und IG_USER_ID müssen als Env gesetzt sein")
@@ -135,6 +154,16 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None):
             log.error("Token-Check fehlgeschlagen: %s", e)
             return 1
         log.info("Token ok: @%s (%s)", m.get("username"), m.get("account_type"))
+        return 0
+
+    if args.insights:
+        try:
+            neu = insights.sammle(client, root / "log" / "posts.jsonl", datum)
+        except Exception as e:
+            log.error("Insights fehlgeschlagen: %s", type(e).__name__)
+            return 1
+        schreibe_log_liste(root / "out" / "insights.dry.jsonl" if args.dry_run else root / "log" / "insights.jsonl", neu)
+        log.info("Insights: %d Einträge", len(neu))
         return 0
 
     arten = [args.art] if args.art else config.get("arten", ["karussell", "reel"])
