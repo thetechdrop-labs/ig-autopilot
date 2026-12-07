@@ -1,4 +1,4 @@
-"""Client für die Instagram API with Instagram Login (graph.instagram.com).
+"""Client für die Instagram Graph API: Instagram Login (graph.instagram.com, Token "IG...") oder Systemnutzer-Token (graph.facebook.com).
 
 Doku: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
 Content Publishing: .../instagram-api-with-instagram-login/content-publishing
@@ -6,6 +6,7 @@ Insights: https://developers.facebook.com/docs/instagram-platform/api-reference/
 Token-Refresh: https://developers.facebook.com/documentation/instagram-platform/reference/refresh_access_token
 """
 import logging
+import os
 import time
 
 import requests
@@ -16,8 +17,17 @@ log = logging.getLogger(__name__)
 # (bekannt), v28.0 -> "Unknown path components" (unbekannt). graph.instagram.com unterscheidet nicht (v1.0 bis v99.0
 # antworten alle 190 "Invalid OAuth"). Vor Echtbetrieb gegen die Doku/Changelog prüfen.
 API_VERSION = "v27.0"
-BASE = "https://graph.instagram.com"
+HOST_IG = "https://graph.instagram.com"            # Instagram-Login-Token (beginnt mit "IG")
+HOST_FB = f"https://graph.facebook.com/{API_VERSION}"  # Systemnutzer-Token (Facebook Login for Business, "EAA...")
+BASE = HOST_IG
 VERSIONED = f"{BASE}/{API_VERSION}"
+
+
+def pick_host(token, override=None):
+    """Env IG_API_HOST überschreibt; sonst Token "IG..." -> graph.instagram.com, alles andere -> graph.facebook.com."""
+    if override:
+        return override.rstrip("/")
+    return HOST_IG if (token or "").startswith("IG") else HOST_FB
 
 # Metriknamen laut Media-Insights-Doku (Reels/Feed): reach, views, likes, comments, saved, shares.
 MEDIA_METRICS = ["reach", "views", "likes", "comments", "saved", "shares"]
@@ -43,8 +53,12 @@ class PublishUnklar(InstagramError):
 
 
 class InstagramClient:
-    def __init__(self, token, user_id, session=None, sleep=time.sleep, max_retries=3):
+    def __init__(self, token, user_id, session=None, sleep=time.sleep, max_retries=3, host=None):
         self._token = token
+        self.ig_token = (token or "").startswith("IG")
+        self.host = pick_host(token, host if host is not None else os.environ.get("IG_API_HOST"))
+        # graph.instagram.com: Versionspfad wie bisher; HOST_FB enthält ihn bereits.
+        self._base = f"{self.host}/{API_VERSION}" if self.host == HOST_IG else self.host
         self.user_id = user_id
         self.session = session or requests.Session()
         self._sleep = sleep
@@ -86,10 +100,10 @@ class InstagramClient:
         raise last
 
     def _get(self, path, params=None):
-        return self._request("GET", f"{VERSIONED}/{path}", params=params)
+        return self._request("GET", f"{self._base}/{path}", params=params)
 
     def _post(self, path, data):
-        return self._request("POST", f"{VERSIONED}/{path}", data=data)
+        return self._request("POST", f"{self._base}/{path}", data=data)
 
     # --- Container ---
     def create_image_container(self, image_url, caption=None, is_carousel_item=False, alt_text=None):
@@ -136,7 +150,7 @@ class InstagramClient:
         """Ein Versuch pro Aufruf von media_publish. Bei 5xx/429/Netzfehler erst Container-Status prüfen:
         PUBLISHED -> jüngstes Medium als media_id; FINISHED -> erneut versuchen (höchstens max_retries);
         alles andere -> PublishUnklar."""
-        url = f"{VERSIONED}/{self.user_id}/media_publish"
+        url = f"{self._base}/{self.user_id}/media_publish"
         for versuch in range(self.max_retries + 1):
             try:
                 return self._request("POST", url, data={"creation_id": container_id}, retry=False)["id"]
@@ -218,9 +232,13 @@ class InstagramClient:
 
     # --- Token ---
     def refresh_token(self):
-        body = self._request("GET", f"{BASE}/refresh_access_token", params={"grant_type": "ig_refresh_token"})
+        if not self.ig_token:
+            raise InstagramError("Systemnutzer-Token läuft nicht ab, keine Erneuerung nötig")
+        body = self._request("GET", f"{HOST_IG}/refresh_access_token", params={"grant_type": "ig_refresh_token"})
         self._token = body["access_token"]
         return body["access_token"], body.get("expires_in")
 
     def me(self):
-        return self._get("me", {"fields": "user_id,username,account_type"})
+        if self.ig_token:
+            return self._get("me", {"fields": "user_id,username,account_type"})
+        return self._get(self.user_id, {"fields": "id,username"})

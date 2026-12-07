@@ -11,7 +11,7 @@ from autopilot.konfig import lade_config
 from .fakes import FakeResp, FakeSession
 
 ROOT = Path(__file__).resolve().parent.parent
-TOKEN = "FAKE-TOKEN-1234567890"
+TOKEN = "IGFAKE-TOKEN-1234567890"
 
 
 def schreibe(pfad, zeilen):

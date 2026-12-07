@@ -6,7 +6,7 @@ import pytest
 from autopilot.instagram import ContainerError, InstagramClient, InstagramError, PublishUnklar
 from .fakes import FakeResp, FakeSession
 
-TOKEN = "FAKE-TOKEN-1234567890"
+TOKEN = "IGFAKE-TOKEN-1234567890"
 
 
 def client(routes):
@@ -152,3 +152,37 @@ def test_client_fehler_kein_retry():
 def test_me():
     c, _ = client({("GET", "/me"): [FakeResp(body={"username": "u"})]})
     assert c.me()["username"] == "u"
+
+
+def test_host_ig_token():
+    c, s = client({("GET", "/me"): [FakeResp(body={"username": "u"})]})
+    c.me()
+    assert s.calls[0][1].startswith("https://graph.instagram.com/v27.0/me")
+
+
+def _fb(routes, **kw):
+    s = FakeSession(routes)
+    return InstagramClient("EAAFAKE123", "42", session=s, sleep=lambda _: None, **kw), s
+
+
+def test_host_fb_token_me_und_publish():
+    c, s = _fb({("GET", "/42"): [FakeResp(body={"id": "42", "username": "u"})],
+                ("POST", "/42/media"): [FakeResp(body={"id": "c1"})]})
+    assert c.me()["username"] == "u"
+    c.create_image_container("https://x/y.jpg", "t")
+    assert s.calls[0][1].startswith("https://graph.facebook.com/v27.0/42")
+    assert s.calls[0][2]["params"]["fields"] == "id,username"
+    assert s.calls[1][1] == "https://graph.facebook.com/v27.0/42/media"
+
+
+def test_fb_token_kein_refresh():
+    c, s = _fb({})
+    with pytest.raises(InstagramError, match="läuft nicht ab"):
+        c.refresh_token()
+    assert s.calls == []
+
+
+def test_host_override():
+    c, s = _fb({("GET", "/42"): [FakeResp(body={"id": "42"})]}, host="https://example.test/v1/")
+    c.me()
+    assert s.calls[0][1].startswith("https://example.test/v1/42")
