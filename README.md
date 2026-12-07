@@ -1,7 +1,7 @@
 # ig-autopilot
 
 Scheduled Instagram Reels pipeline running on GitHub Actions:
-topic rotation, text generation, voiceover (Kokoro TTS), stock footage (Pexels),
+topic rotation, text generation, voiceover (Kokoro TTS), generated animated backgrounds,
 video rendering and publishing via the Instagram Graph API.
 A dry-run mode renders everything without posting.
 

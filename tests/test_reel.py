@@ -35,35 +35,10 @@ def test_umbrechen_zeichen():
     assert not z[0][3][1] and z[0][4][1]  # Leerzeichen vor dem Marker nicht markiert
 
 
-def test_pexels_ohne_schluessel():
-    assert reel.hole_pexels_clip("x", {}, "/tmp/nix.mp4") is None
-
-
-def test_pexels_mock(tmp_path):
-    suche = {"videos": [
-        {"duration": 5, "video_files": []},
-        {"duration": 30, "video_files": [
-            {"file_type": "video/mp4", "width": 1080, "height": 1920, "link": "https://x/clip.mp4"},
-            {"file_type": "video/mp4", "width": 1920, "height": 1080, "link": "https://x/quer.mp4"}]}]}
-
-    class S(FakeSession):
-        def get(self, url, **kw):
-            self.calls.append(("GET", url, kw))
-            if "search" in url:
-                return FakeResp(200, suche)
-            r = FakeResp(200)
-            r.iter_content = lambda n: [b"VIDEO"]
-            return r
-    s = S()
-    p = reel.hole_pexels_clip("desk", {"PEXELS_API_KEY": "k"}, tmp_path / "c.mp4", session=s, min_dauer=10)
-    assert p.read_bytes() == b"VIDEO"
-    assert s.calls[0][2]["headers"]["Authorization"] == "k"
-    assert s.calls[1][1] == "https://x/clip.mp4"
-
-
-def test_pexels_fehler_gibt_none(tmp_path):
-    s = FakeSession({("GET", "search"): [FakeResp(429, {})]})
-    assert reel.hole_pexels_clip("d", {"PEXELS_API_KEY": "k"}, tmp_path / "c.mp4", session=s) is None
+def test_blob_frame_bewegt_sich():
+    g = reel.blob_hintergrund_init()
+    a, b = reel.blob_frame(0.0, g), reel.blob_frame(3.0, g)
+    assert a.size == (reel.W, reel.H) and a.tobytes() != b.tobytes()
 
 
 def test_stil_rotation_und_thema():

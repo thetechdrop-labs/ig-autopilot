@@ -220,35 +220,35 @@ def segmente_aus(dreh):
 
 
 # ---------- Hintergrund, Musik ----------
-def hole_pexels_clip(query, env, ziel, session=None, min_dauer=10):
-    """Lädt einen Hochkant-Clip von Pexels. Ohne PEXELS_API_KEY oder bei Fehler: None."""
-    key = env.get("PEXELS_API_KEY")
-    if not key:
-        return None
-    import requests
-    s = session or requests
-    try:
-        r = s.get("https://api.pexels.com/videos/search", headers={"Authorization": key},
-                  params={"query": query, "orientation": "portrait", "size": "medium", "per_page": 15}, timeout=30)
-        if r.status_code != 200:
-            raise ReelFehler(f"Pexels HTTP {r.status_code}")
-        for v in r.json().get("videos", []):
-            if v.get("duration", 0) < min_dauer:
-                continue
-            dateien = [f for f in v.get("video_files", []) if f.get("file_type") == "video/mp4"
-                       and (f.get("height") or 0) > (f.get("width") or 0) and 720 <= (f.get("width") or 0) <= 1080]
-            if dateien:
-                best = max(dateien, key=lambda f: f["width"])
-                d = s.get(best["link"], timeout=120, stream=True)
-                if d.status_code != 200:
-                    continue
-                with open(ziel, "wb") as f:
-                    for chunk in d.iter_content(1 << 20):
-                        f.write(chunk)
-                return Path(ziel)
-    except Exception as e:  # Netz/Format egal: Rückfall auf lokalen Hintergrund
-        log.warning("Pexels fehlgeschlagen: %s", e)
-    return None
+def blob_hintergrund_init(kw=108, kh=192):
+    """Vorberechnung für den bewegten Stil-B-Hintergrund (niedrige Auflösung, wird weich hochskaliert)."""
+    import numpy as np
+    yy, xx = np.mgrid[0:kh, 0:kw]
+    return {"x": xx / kw, "y": yy / kh}
+
+
+# (Farbe, Radius, Mittelpunkt x/y, Amplitude x/y, Tempo x/y, Phase): zartes Blau, Violett, Pfirsich, Mint
+BLOBS = [((120, 170, 255), 0.34, 0.25, 0.20, 0.22, 0.14, 0.11, 0.09, 0.0),
+         ((178, 150, 255), 0.30, 0.75, 0.35, 0.20, 0.16, 0.08, 0.12, 1.7),
+         ((255, 184, 150), 0.32, 0.30, 0.72, 0.22, 0.15, 0.10, 0.07, 3.1),
+         ((140, 215, 240), 0.28, 0.78, 0.82, 0.18, 0.13, 0.12, 0.10, 4.6),
+         ((205, 170, 255), 0.26, 0.50, 0.52, 0.25, 0.20, 0.07, 0.13, 5.9)]
+
+
+def blob_frame(t, g, milch=0.38):
+    """Sanft wandernde Farbflächen auf fast weißem Grund, darüber weiße Milchglas-Schicht -> RGBA-Bild."""
+    import numpy as np
+    basis = np.array([247, 248, 252], dtype=np.float32)
+    out = np.empty(g["x"].shape + (3,), dtype=np.float32)
+    out[:] = basis
+    for farbe, r, cx, cy, ax, ay, vx, vy, ph in BLOBS:
+        mx = cx + ax * math.sin(t * vx * 2 * math.pi / 3 + ph)
+        my = cy + ay * math.cos(t * vy * 2 * math.pi / 3 + ph * 1.3)
+        w = np.exp(-(((g["x"] - mx) / r) ** 2 + ((g["y"] - my) / (r * 0.75)) ** 2) * 1.6) * 0.85
+        out += w[..., None] * (np.array(farbe, dtype=np.float32) - basis)
+    out = np.clip(out * (1 - milch) + 255 * milch, 0, 255).astype(np.uint8)
+    klein = Image.fromarray(out, "RGB")
+    return klein.resize((W, H), Image.BICUBIC).convert("RGBA")
 
 
 def synth_musik(ziel, sekunden=48):
@@ -382,7 +382,8 @@ class Renderer:
         self.stil, self.segs, self.gesamt = stil, segmente, gesamt
         woerter = [w for s in segmente if s["art"] == "inhalt" for w in s["woerter"]]
         self.gruppen = untertitel_gruppen(woerter)
-        self.hg = weicher_hintergrund() if stil == "A" else None   # B: Clip kommt aus ffmpeg
+        self.hg = weicher_hintergrund() if stil == "A" else None   # B: bewegte Blobs (blob_frame)
+        self.blob = blob_hintergrund_init() if stil == "B" else None
         self._cache = {}
         self.sub_f = font("Inter", 84, 700)
         n = 0
@@ -452,7 +453,7 @@ class Renderer:
 
     def _grund(self, t):
         if self.hg is None:
-            return Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            return blob_frame(t, self.blob)
         ox, oy = int(80 + 60 * math.sin(t * 0.35)), int(120 + 90 * math.cos(t * 0.27))
         return self.hg.crop((ox, oy, ox + W, oy + H))
 
@@ -574,19 +575,14 @@ def pruefe_ausgabe(pfad):
     return f
 
 
-def hintergrund_eingabe(stil, clip, dauer):
-    if stil == "B":
-        if clip:
-            return ["-stream_loop", "-1", "-i", str(clip)], "[0:v]null"
-        # Ersatz ohne Pexels: lokal erzeugter bewegter Verlauf
-        return (["-f", "lavfi", "-i", f"gradients=s={W}x{H}:r={FPS}:d={dauer:.2f}:c0=0x6FA8FF:c1=0xB79BFF:c2=0x7FD3F0:"
-                 "nb_colors=3:speed=0.04:type=linear"], "[0:v]null")
+def hintergrund_eingabe(stil, dauer):
+    """Stil A: statischer heller Grund; Stil B: Hintergrund liegt schon im gepipten Frame (blob_frame)."""
     return ["-f", "lavfi", "-i", f"color=c=0xF5F6FB:s={W}x{H}:r={FPS}:d={dauer:.2f}"], "[0:v]null"
 
 
-def rendere(renderer, dauer, wav, musik, ziel, clip=None):
+def rendere(renderer, dauer, wav, musik, ziel):
     stil = renderer.stil
-    bg_args, bg_filter = hintergrund_eingabe(stil, clip, dauer)
+    bg_args, bg_filter = hintergrund_eingabe(stil, dauer)
     musik_vol = 0.063   # -24 dB
     cmd = ["ffmpeg", "-y", "-v", "error", *bg_args,
            "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
@@ -594,8 +590,7 @@ def rendere(renderer, dauer, wav, musik, ziel, clip=None):
         cmd += ["-i", str(wav)]
     cmd += ["-stream_loop", "-1", "-i", str(musik)]
     mi = 3 if wav else 2
-    abdunkeln = ",gblur=sigma=5,drawbox=x=0:y=0:w=iw:h=ih:color=white@0.58:t=fill" if stil == "B" else ""   # weiße Milchglas-Schicht
-    fc = (f"{bg_filter},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}{abdunkeln}[bg];"
+    fc = (f"{bg_filter},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}[bg];"
           f"[bg][1:v]overlay=shortest=1,format=yuv420p[v];"
           f"[{mi}:a]atrim=0:{dauer:.2f},asetpts=PTS-STARTPTS,afade=t=in:d=0.6,afade=t=out:st={dauer - 1.2:.2f}:d=1.2,"
           f"volume={musik_vol},aformat=sample_rates=44100:channel_layouts=stereo[m];")
@@ -624,7 +619,7 @@ def titelbild(video, ziel, t=0.1):
     return Path(ziel)
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, clip=None):
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil."""
     stil = dreh["stil"]
     out = Path(outdir)
@@ -643,17 +638,12 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     if gesamt > MAX_DAUER:
         raise ReelFehler(f"Reel {gesamt:.1f}s länger als {MAX_DAUER:.0f}s")
     dauer = max(gesamt, MIN_DAUER + 0.3)
-    if stil == "B" and clip is None:
-        q = config.get("pexels_suche") or ["office"]
-        clip = hole_pexels_clip(q[datum_index % len(q)], env, arbeit / "pexels.mp4", min_dauer=int(dauer))
-        if clip is None:
-            log.warning("Stil B: kein Pexels-Clip (Schlüssel fehlt/Fehler), nutze lokalen Ersatz-Hintergrund")
     musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
     video = out / f"{name}.mp4"
-    rendere(Renderer(stil, segs, dauer), dauer, wav, musik, video, clip)
+    rendere(Renderer(stil, segs, dauer), dauer, wav, musik, video)
     cover = titelbild(video, out / f"{name}_cover.jpg")
     fehler = pruefe_ausgabe(video)
     if fehler:
         raise ReelFehler("; ".join(fehler))
     shutil.rmtree(arbeit, ignore_errors=True)
-    return video, cover, {"dauer": dauer, "hintergrund": "pexels" if clip else ("lokal-ersatz" if stil == "B" else "-")}
+    return video, cover, {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf"}
