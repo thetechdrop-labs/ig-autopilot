@@ -38,8 +38,8 @@ def test_captionlaenge():
 
 
 def test_hashtags():
-    assert pruefen.pruefe_caption(" ".join(f"#t{i}" for i in range(30))) == []
-    assert pruefen.pruefe_caption(" ".join(f"#t{i}" for i in range(31)))
+    assert pruefen.pruefe_caption(" ".join(f"#t{i}" for i in range(5))) == []
+    assert pruefen.pruefe_caption(" ".join(f"#t{i}" for i in range(6)))
 
 
 def test_urls():

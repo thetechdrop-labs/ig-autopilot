@@ -9,7 +9,7 @@ from autopilot import erzeugen, karussell, pruefen, reel, run, takt, texte, them
 from autopilot.konfig import ROOT, lade_config
 from .fakes import FakeClaude
 
-CFG = {"modell_stark": "m-stark", "ziel_hashtags": 5, "sperrwoerter": ["rabatt"], "max_hashtags": 30}
+CFG = {"modell_stark": "m-stark", "ziel_hashtags": 5, "sperrwoerter": ["rabatt"], "max_hashtags": 5}
 THEMA = {"id": "tool-ollama", "thema": "Ollama", "fakten": "x"}
 
 

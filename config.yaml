@@ -118,7 +118,7 @@ handle: ""
 ai_kennzeichnung: true   # is_ai_generated setzen (synthetische Stimme/KI-Text)
 
 ziel_hashtags: 5
-max_hashtags: 30
+max_hashtags: 5
 
 sperrwoerter:
   - link in bio

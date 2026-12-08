@@ -6,7 +6,7 @@ import pytest
 from autopilot import texte
 from .fakes import FakeClaude, gate_antwort, noten
 
-CFG = {"modell": "m-klein", "modell_stark": "m-stark", "ziel_hashtags": 5, "sperrwoerter": ["rabatt"], "max_hashtags": 30}
+CFG = {"modell": "m-klein", "modell_stark": "m-stark", "ziel_hashtags": 5, "sperrwoerter": ["rabatt"], "max_hashtags": 5}
 THEMA = {"id": "xlookup", "thema": "XLOOKUP", "fakten": "x"}
 
 

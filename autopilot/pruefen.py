@@ -8,7 +8,7 @@ HARTE_TAGESGRENZE = 6
 API_KONTINGENT_MAX = 25   # Rückfall für config api_kontingent_max (Meta erlaubt deutlich mehr)
 KARUSSELL_MASS = (1080, 1350)
 MAX_CAPTION = 2200
-MAX_HASHTAGS_HART = 30
+MAX_HASHTAGS_HART = 5
 
 # Domain nur mit echter TLD aus fester Liste (Node.js, config.yaml, datei.txt bleiben erlaubt), Groß-/Kleinschreibung egal
 _TLDS = "com ai io net org de co app dev ly gg me so xyz info tv us uk eu link site page sh to cc fm tech".split()
@@ -68,7 +68,7 @@ def pruefe_video(pfad):
     return []
 
 
-def pruefe_caption(text, sperrwoerter=(), max_hashtags=30):
+def pruefe_caption(text, sperrwoerter=(), max_hashtags=5):
     f = []
     if len(text) > MAX_CAPTION:
         f.append(f"Caption {len(text)} Zeichen, höchstens {MAX_CAPTION}")
@@ -138,7 +138,7 @@ def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=N
             f += pruefe_bilder([post.cover], karussell=False)
     else:
         f.append(f"Unbekannte Art: {post.art}")
-    f += pruefe_caption(post.caption, config.get("sperrwoerter", []), config.get("max_hashtags", 30))
+    f += pruefe_caption(post.caption, config.get("sperrwoerter", []), config.get("max_hashtags", 5))
     f += pruefe_dublette(post.hook, eintraege)
     f += pruefe_tagesgrenze(datum, lese_log(log_pfad), config.get("tagesgrenze", HARTE_TAGESGRENZE),
                             [zaehle_posts(datum, list(fremd_eintraege))])

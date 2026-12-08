@@ -25,6 +25,8 @@ Tags rate the evidence behind a rule: `[high]` primary source or strong study, `
 - S7 Carousels average slightly more engagement than reels (0.55 % vs 0.52 %, brand accounts). [medium]
 - S8 Captions on screen always, word by word, large. [hypothesis]
 - S9 Competitor counts (likes, comments) are inflated by Comment-X funnels. Use them as hypotheses only. [hypothesis]
+- S10 Spoken words in the first 3 s beat music-only (10-s retention about +25 %, Emplifi, Facebook Reels). [medium]
+- S11 Max 5 targeted hashtags (Instagram limit since Dec 2025); keywords in the first caption line matter more than tags. [medium]
 
 ## 3. Hook formulas (pick 1, log as `hook_formel`)
 Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candidates, keep the strongest. Examples show form only; real numbers come from `fakten`. [hypothesis unless noted]
@@ -56,6 +58,7 @@ Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candid
 - 8-22 s the trick with a real detail (command, prompt, number)
 - 22-32 s proof or example (before/after, output)
 - 32-40 s payoff plus save or send reason
+- Test longer R1 reels (45-55 s) against 20-35 s; Socialinsider brand data favors 45-60 s (correlation only). [hypothesis]
 
 ### R2 Reel "AI news in 30 s" (about 30 %) [hypothesis]
 - 0-3 s hook: what is new, ideally with a number
@@ -117,6 +120,7 @@ Reason: interest in AI content dropped from 60 % to 26 % (eMarketer, snippet onl
 - K6 Light Apple style, large type, one accent color for the key word. [hypothesis]
 - K7 Proof as own screenshot or own rendered output, no third-party watermark. [high]
 - K8 Last slide: one-line summary + save or send reason + source as text. [hypothesis]
+- K9 Slide 2 needs its own hook: Instagram re-serves skipped carousels starting at slide 2 (Mosseri). [medium-high]
 
 ## 8. Gate rubric (score 1-10 each; pass = mean >= 7.5)
 Score six criteria; return them under the JSON keys in brackets. Give a one-line critique per criterion below 8. Name any hard-limit break (section 1) first in the critique; it must be fixed in the rewrite.

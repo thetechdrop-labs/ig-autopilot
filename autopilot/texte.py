@@ -225,7 +225,7 @@ def detail_fehler(thema, sichtbar):
                                          f"(z. B. {', '.join(tokens[:4])})"]
 
 
-def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=30, thema=None):
+def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None):
     """Liste von Fehlertexten (leer = ok). Mit `thema`: zusätzlich 5 Hook-Kandidaten und Einzelheiten aus den Fakten."""
     f = []
     if not isinstance(d, dict):
@@ -552,7 +552,7 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
     system, user = _prompt(stil, thema, nische, config.get("ziel_hashtags", 5), hook_art, pb, fmt, formel)
     user += ("\n" + remix) if remix else ""
     modelle = [config.get("modell_stark", "claude-sonnet-5-5"), config.get("modell", "claude-haiku-5-5")]
-    sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 30)
+    sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 5)
     d = _entwurf(client, config, root, modelle, system, user, drehbuch_schema(stil),
                  lambda x: pruefe_drehbuch(x, stil, sperr, mh, thema), _reparatur_prompt, thema, "reel", stil)
     d["stil"], d["thema_id"] = stil, thema["id"]
@@ -604,7 +604,7 @@ def _caption_fehler(d, sperrwoerter, max_hashtags):
     return f
 
 
-def pruefe_karussell(d, sperrwoerter=(), max_hashtags=30, thema=None):
+def pruefe_karussell(d, sperrwoerter=(), max_hashtags=5, thema=None):
     """Liste von Fehlertexten (leer = ok): 7-10 Folien, Hook höchstens 8 Wörter, je Folie höchstens 40 Wörter,
     letzte Folie mit Speichern/Teilen-Auslöser ohne Kommentar-Köder, Sperrwörter/Links überall."""
     if not isinstance(d, dict):
@@ -724,7 +724,7 @@ def drehbuch_karussell(thema, config, env, client=None, nische="", root=ROOT, ho
                                      pb, fmt, formel)
     user += ("\n" + remix) if remix else ""
     modelle = [config.get("modell_stark", "claude-sonnet-5-5")]
-    sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 30)
+    sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 5)
 
     def reparatur(u, d, probleme):
         return (u + "\n\nYour previous script:\n" + json.dumps(d, ensure_ascii=False)
