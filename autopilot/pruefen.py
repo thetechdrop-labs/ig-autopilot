@@ -4,7 +4,7 @@ import re
 import struct
 from pathlib import Path
 
-HARTE_TAGESGRENZE = 6
+HARTE_TAGESGRENZE = 7
 API_KONTINGENT_MAX = 25   # Rückfall für config api_kontingent_max (Meta erlaubt deutlich mehr)
 KARUSSELL_MASS = (1080, 1350)
 MAX_CAPTION = 2200

@@ -66,14 +66,14 @@ def test_dublette():
 
 
 def test_tagesgrenze():
-    log = [{"datum": "2026-12-07", "media_id": str(i)} for i in range(6)]
+    log = [{"datum": "2026-12-07", "media_id": str(i)} for i in range(7)]
     assert pruefen.pruefe_tagesgrenze("2026-12-07", log)
     assert pruefen.pruefe_tagesgrenze("2026-12-08", log) == []
-    assert pruefen.pruefe_tagesgrenze("2026-12-07", log[:5]) == []
+    assert pruefen.pruefe_tagesgrenze("2026-12-07", log[:6]) == []
 
 
 def test_tagesgrenze_hart_gedeckelt():
-    log = [{"datum": "d", "media_id": str(i)} for i in range(6)]
+    log = [{"datum": "d", "media_id": str(i)} for i in range(7)]
     assert pruefen.pruefe_tagesgrenze("d", log, grenze=99)
 
 
@@ -87,9 +87,9 @@ def test_pruefe_post_gesamt(tmp_path):
 
 def test_tagesgrenze_weitere_sichten_und_unklar():
     d = "2026-12-07"
-    assert pruefen.pruefe_tagesgrenze(d, [], weitere_nutzung=[6])
-    assert pruefen.pruefe_tagesgrenze(d, [], weitere_nutzung=[5]) == []
-    unklar = [{"datum": d, "media_id": None, "unklar": True, "fehler": "unklar: x"}] * 6
+    assert pruefen.pruefe_tagesgrenze(d, [], weitere_nutzung=[7])
+    assert pruefen.pruefe_tagesgrenze(d, [], weitere_nutzung=[6]) == []
+    unklar = [{"datum": d, "media_id": None, "unklar": True, "fehler": "unklar: x"}] * 7
     assert pruefen.pruefe_tagesgrenze(d, unklar)
 
 
@@ -108,8 +108,8 @@ def test_keine_domain(text):
     assert pruefen.pruefe_caption(text) == []
 
 
-def test_harte_obergrenze_sechs():
-    assert pruefen.HARTE_TAGESGRENZE == 6
-    log = [{"datum": "d", "media_id": str(i)} for i in range(5)]
+def test_harte_obergrenze_sieben():
+    assert pruefen.HARTE_TAGESGRENZE == 7
+    log = [{"datum": "d", "media_id": str(i)} for i in range(6)]
     assert pruefen.pruefe_tagesgrenze("d", log, grenze=99) == []
     assert pruefen.pruefe_tagesgrenze("d", log + [{"datum": "d", "media_id": "x"}], grenze=99)

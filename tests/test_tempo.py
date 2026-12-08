@@ -1,0 +1,67 @@
+"""A/B-Dimension tempo (Sprechtempo der Stimme): Wahl, Weitergabe, Log-Feld, Dauer-Grenzen."""
+import json
+
+from autopilot import erzeugen, medien, reel, run, strategie
+from autopilot.konfig import lade_config
+from .test_run import NoNet, projekt
+from .test_takt import ROOT
+
+
+def test_tempos_und_dimension():
+    assert reel.TEMPOS == {"normal": 0.87, "schnell": 0.77}
+    assert "tempo" in strategie.DIMENSIONEN
+
+
+def test_waehle_tempo_zyklisch_deterministisch():
+    cfg = lade_config(ROOT / "config.yaml")
+    assert cfg["tempos"] == ["normal", "schnell"]
+    folge = [erzeugen.waehle_tempo(cfg, n, []) for n in range(8)]
+    assert folge == [erzeugen.waehle_tempo(cfg, n, []) for n in range(8)]
+    assert folge.count("normal") == folge.count("schnell") == 4
+    assert erzeugen.waehle_tempo({"tempos": ["quatsch"]}, 3, []) == "normal"
+
+
+def test_waehle_tempo_leistung():
+    cfg = {"tempos": ["normal", "schnell"], "optimierung": {"min_posts": 2, "ausnutzen": 1.0, "kennzahl": "reach"}}
+    ins = [{"media_id": f"{v}{i}", "art": "reel", "tempo": v, "datum": "2026-12-01", "post_datum": "2026-11-20",
+            "metriken": {"reach": r}} for v, r in (("normal", 10), ("schnell", 50)) for i in range(2)]
+    assert erzeugen.waehle_tempo(cfg, 0, ins, "2026-12-09") == "schnell"
+
+
+def test_erzeuge_reel_tempo_und_zu_lang(tmp_path, monkeypatch):
+    for tempo, erwartet in ((None, 0.87), ("normal", 0.87), ("schnell", 0.77)):
+        gesehen = []
+        monkeypatch.setattr(reel, "baue_stimme", lambda segs, voice, wav, tempo=1.0: gesehen.append(tempo) or 70.0)
+        monkeypatch.setattr(reel, "lade_stimme", lambda *a, **k: None)
+        monkeypatch.setattr(reel, "segmente_aus", lambda d: [])
+        try:
+            reel.erzeuge_reel({"stil": "A"}, tmp_path, {}, {}, tempo=tempo)
+            assert False, "kein Fehler"
+        except reel.ReelFehler as e:
+            assert "länger" in str(e)
+        assert gesehen == [erwartet, round(erwartet - 0.1, 2)]   # zu lang: genau ein schnellerer Versuch
+
+
+def test_erzeuge_post_reicht_tempo_durch(tmp_path, monkeypatch):
+    gesehen = {}
+
+    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None):
+        gesehen["t"] = tempo
+        return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 50.0, "hintergrund": "blobs"}
+    monkeypatch.setattr(reel, "erzeuge_reel", fake)
+    log = tmp_path / "p.jsonl"
+    log.write_text("".join(json.dumps({"datum": "2026-12-01", "art": "reel", "hook": f"h{i}", "thema": f"x{i}"}) + "\n" for i in range(2)))
+    post = erzeugen.erzeuge_post("reel", lade_config(), env={}, log_pfade=[log], outdir=tmp_path)
+    assert post.tempo == gesehen["t"] and post.tempo in reel.TEMPOS
+
+
+def test_feld_tempo_im_log(tmp_path, monkeypatch):
+    root = projekt(tmp_path)
+    monkeypatch.setattr(medien.requests, "Session", NoNet)
+    monkeypatch.setattr(run, "InstagramClient", NoNet)
+    p = erzeugen.beispiel_post("reel", root / "out" / "b")
+    p.tempo = "schnell"
+    monkeypatch.setattr(erzeugen, "erzeuge_post", lambda *a, **k: p)
+    assert run.main(["--dry-run", "--art", "reel"], root=root, env={}) == 0
+    z = [json.loads(x) for x in (root / "out" / "posts.dry.jsonl").read_text().splitlines()]
+    assert z[0]["tempo"] == "schnell"

@@ -147,6 +147,7 @@ def _projekt(tmp_path, karussell=False):
     """Projekt mit echter config.yaml, Karussell explizit gesetzt (unabhaengig vom Wert in config.yaml)."""
     c = lade_config(ROOT / "config.yaml")
     c["karussell"] = {"an": karussell, "slot": "20:10"}
+    c["takt"] = {**c["takt"], "start": 3}   # Tests rechnen mit Ziel 3, unabhängig vom Live-Wert
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(c, allow_unicode=True), encoding="utf-8")
     return tmp_path
 
@@ -393,7 +394,7 @@ def test_api_kontingent_eigene_grenze_bei_takt_6(tmp_path):
     assert pruefen.pruefe_post(post, c, log_pfad, "2026-12-09", [], api_nutzung=10) == []     # 6. Post nicht blockiert
     f = pruefen.pruefe_post(post, c, log_pfad, "2026-12-09", [], api_nutzung=25)
     assert any("API-Kontingent" in x for x in f) and not any("Tagesgrenze" in x for x in f)
-    voll = [{"datum": "2026-12-09", "media_id": str(i)} for i in range(6)]
+    voll = [{"datum": "2026-12-09", "media_id": str(i)} for i in range(7)]
     assert any("Tagesgrenze" in x for x in pruefen.pruefe_post(post, c, log_pfad, "2026-12-09", voll))
 
 
@@ -512,11 +513,29 @@ def test_karussell_an_reel_slots_und_nicht_dran(tmp_path, monkeypatch):
         assert _lauf(tmp_path, f"n{i}", monkeypatch, env, "23:10", tag2) == []
 
 
-def test_karussell_an_hoechstens_6_und_5_reels():
+def test_karussell_an_hoechstens_7_und_6_reels():
     c = {**lade_config(ROOT / "config.yaml"), "karussell": {"an": True, "slot": KSLOT}}
     for ziel in (3, 5, 6):
-        h = takt.waehle_slots(c, [], [], "2026-12-09", min(ziel, 5), ohne=(KSLOT,))
-        assert KSLOT not in h and len(h) == min(ziel, 5) and len(set(h + [KSLOT])) <= 6
+        h = takt.waehle_slots(c, [], [], "2026-12-09", min(ziel, len(c["slots_utc"]) - 1), ohne=(KSLOT,))
+        assert KSLOT not in h and len(h) == ziel and len(set(h + [KSLOT])) <= 7
+
+
+def test_sieben_slots_pro_tag_2026_12_09_abstand_2h():
+    c = {**lade_config(ROOT / "config.yaml"), "karussell": {"an": True, "slot": KSLOT}}
+    assert c["slots_utc"] == ["02:10", "08:10", "11:10", "14:10", "17:10", "20:10", "23:10"]
+    reels = takt.waehle_slots(c, [], [], "2026-12-09", takt.tagesziel(c, [], "2026-12-09"), ohne=(KSLOT,))
+    alle = sorted(reels + [KSLOT])
+    assert len(reels) == 6 and len(alle) == 7 and alle == c["slots_utc"]
+    assert all(takt._abstand(a, b) >= takt.MIN_ABSTAND_MIN for a, b in zip(alle, alle[1:] + alle[:1]))
+
+
+def test_slot_0210_gehoert_zum_kalendertag():
+    from datetime import timezone
+    t = lambda d, h, m: datetime(2026, 12, d, h, m, tzinfo=timezone.utc)
+    assert takt.lauf_datum("02:10", t(9, 2, 15)) == "2026-12-09"
+    assert takt.lauf_datum("02:10", t(9, 3, 40)) == "2026-12-09"      # verspäteter Lauf bleibt am selben Tag
+    assert takt.lauf_datum("23:10", t(10, 0, 20)) == "2026-12-09"     # 23:10 nach Mitternacht = Vortag
+    assert takt.letzter_faelliger_slot(c_slots := lade_config(ROOT / "config.yaml")["slots_utc"], "02:25") == "02:10"
 
 
 def test_karussell_aus_slot_normal_reel(tmp_path, monkeypatch):

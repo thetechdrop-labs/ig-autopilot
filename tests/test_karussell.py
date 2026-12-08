@@ -193,8 +193,8 @@ def test_karussell_aus_ist_kein_karussell(tmp_path, monkeypatch):
     assert a == [("reel", "20:10")]
 
 
-def test_reel_menge_ohne_karussell_slot_und_gesamt_hoechstens_6(tmp_path, monkeypatch):
-    root = projekt(tmp_path)   # takt.start 6 -> Ziel 6, davon 5 Reels + 1 Karussell
+def test_reel_menge_ohne_karussell_slot_und_gesamt_hoechstens_7(tmp_path, monkeypatch):
+    root = projekt(tmp_path)   # takt.start 6 -> Ziel 6 Reels + 1 Karussell
     cfg = lade_config(root / "config.yaml")
     for t in range(7):
         tag = f"2026-12-{8 + t:02d}"
@@ -204,7 +204,7 @@ def test_reel_menge_ohne_karussell_slot_und_gesamt_hoechstens_6(tmp_path, monkey
             h, m = slot.split(":")
             lauf(root, f"{int(m)} {int(h)} * * *", a, monkeypatch=monkeypatch, tag=tag)
             arten += [x[0] for x in a]
-        assert arten.count("karussell") == 1 and arten.count("reel") == 5 and len(arten) <= 6, (tag, arten)
+        assert arten.count("karussell") == 1 and arten.count("reel") == 6 and len(arten) <= 7, (tag, arten)
 
 
 def test_karussell_fehler_ein_neuversuch_dann_reel(tmp_path, monkeypatch):
@@ -221,10 +221,10 @@ def test_karussell_fehler_fallback_nicht_ueber_tagesgrenze(tmp_path, monkeypatch
     (root / "log").mkdir()
     (root / "log" / "posts.jsonl").write_text("".join(
         json.dumps({"datum": "2026-12-08", "art": "reel", "media_id": f"m{i}", "slot": f"0{i}:10", "hook": f"h{i}"}) + "\n"
-        for i in range(6)))
+        for i in range(7)))
     a = []
     lauf(root, "10 20 * * *", a, [False], monkeypatch)
-    assert [x[0] for x in a] == ["karussell", "karussell"]   # kein Reel mehr: Tagesgrenze 6 erreicht
+    assert [x[0] for x in a] == ["karussell", "karussell"]   # kein Reel mehr: Tagesgrenze 7 erreicht
 
 
 def test_dispatch_ohne_art_ist_reel_und_art_bleibt(tmp_path, monkeypatch):

@@ -65,7 +65,7 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         log.error("%s: %s", art, eintrag["fehler"])
         return False
     eintrag.update({"hook": post.hook, "stil": post.stil, "stimme": post.stimme, "hook_art": post.hook_art,
-                    "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer, "laenge": getattr(post, "laenge", None), "design": post.design,
+                    "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer, "laenge": getattr(post, "laenge", None), "tempo": getattr(post, "tempo", None), "design": post.design,
                     "qualitaet": post.qualitaet,
                     "format": getattr(post, "format", None) or "unbekannt",
                     "struktur": getattr(post, "format", None) or "unbekannt",   # Format-Id (R1/R2/C1/C2) für strategie.py
@@ -254,8 +254,8 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
             if warnung:
                 print(f"::warning::{warnung}", flush=True)
             ziel = takt.tagesziel(config, ins, datum)
-            # Karussell-Slot: genau 1 Karussell; Reels (höchstens 5) nur auf den übrigen Slots, gesamt höchstens 6
-            heute = takt.waehle_slots(config, ins, posts, datum, min(ziel, 5) if kslot else ziel,
+            # Karussell-Slot: genau 1 Karussell; Reels nur auf den übrigen Slots, gesamt höchstens 7
+            heute = takt.waehle_slots(config, ins, posts, datum, min(ziel, len(slots) - 1) if kslot else ziel,
                                       ohne=(kslot,) if kslot else ())
             if kslot:
                 heute = sorted(heute + [kslot])

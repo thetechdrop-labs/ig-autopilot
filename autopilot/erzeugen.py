@@ -31,6 +31,7 @@ class Post:
     saeule: object = None
     dauer: object = None
     laenge: object = None    # Reel: "kurz" | "lang" (A/B Reel-Länge)
+    tempo: object = None     # Reel: "normal" | "schnell" (A/B Sprechtempo)
     design: object = None
     qualitaet: object = None  # Note des Qualitäts-Gates (Schnitt 1-10, 1 Nachkommastelle) oder None
     hook_formel: object = None  # Id aus dem Playbook (F1-F12) oder None ohne Playbook
@@ -86,6 +87,18 @@ def waehle_laenge(config, n, insights=(), datum=None):
     except Exception as e:
         log.warning("Längen-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
         return namen[(n // 3) % len(namen)]
+
+
+def waehle_tempo(config, n, insights=(), datum=None):
+    """Sprechtempo `normal`|`schnell` (config `tempos`, Rückfall beide): zyklisch über n // 2 (nicht an Länge n // 3 gekoppelt),
+    leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
+    namen = [x for x in (config.get("tempos") or list(reel.TEMPOS)) if x in reel.TEMPOS] or ["normal"]
+    datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        return optimierung.waehle("tempo", namen, n // 2, insights, config, datum, n, "reel")
+    except Exception as e:
+        log.warning("Tempo-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
+        return namen[(n // 2) % len(namen)]
 
 
 def waehle_design(config, art, n, insights):
@@ -239,6 +252,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
         v_stil, stimme, hook_art = waehle_varianten(config, n)
     stil = stil or v_stil
     laenge = waehle_laenge(config, n, insights)
+    tempo = waehle_tempo(config, n, insights)
     config = dict(config, stimme=stimme)
     dreh, thema = _mit_themenwechsel(
         lambda t: texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
@@ -251,11 +265,11 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     out = Path(outdir or Path(root) / "out" / "reel")
     (video, cover, info), design = _mit_design_rueckfall(
         lambda d: reel.erzeuge_reel(dreh, out, config, env, name=f"reel_{stil}_{thema['id']}", datum_index=n,
-                                    root=root, design=d, laenge=laenge), designs, design)
+                                    root=root, design=d, laenge=laenge, tempo=tempo), designs, design)
     log.info("Reel %s (%s): %.1fs, Hintergrund %s, Design %s", stil, thema["id"], info["dauer"], info["hintergrund"], design)
     return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover, ai_generated=ai, stil=stil,
                 thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
-                dauer=round(info["dauer"], 1), laenge=laenge, design=design, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
+                dauer=round(info["dauer"], 1), laenge=laenge, tempo=tempo, design=design, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
                     remix=remix_id if thema["id"] == remix_thema else None)
 
 

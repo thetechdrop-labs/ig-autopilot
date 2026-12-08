@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 W, H, FPS = 1080, 1920, 30
 MIN_DAUER, MAX_DAUER = 18.0, 40.0
+TEMPOS = {"normal": 0.87, "schnell": 0.77}   # A/B Sprechtempo (tempo < 1 = schneller; ca. +15 % / +30 %)
 MAX_DAUER_LANG = 62.0   # Variante laenge=lang (45-55 s Ziel)
 FONT_DIR = ROOT / "assets" / "fonts"
 # Heller Apple-Stil: Text #1D1D1F, Akzent Apple-Blau #0071E3, Glas-Karten; Schrift Inter (SF Pro nicht frei)
@@ -751,7 +752,7 @@ def titelbild(video, ziel, t=0.1):
     return Path(ziel)
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None):
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil."""
     max_dauer = MAX_DAUER_LANG if laenge == "lang" else MAX_DAUER
     stil = dreh["stil"]
@@ -764,10 +765,11 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     wav = None
     voice = lade_stimme(root, config)
     wav = arbeit / "voice.wav"
-    gesamt = baue_stimme(segs, voice, wav)
+    t0 = TEMPOS.get(tempo or "normal", TEMPOS["normal"])
+    gesamt = baue_stimme(segs, voice, wav, tempo=t0)   # Dauer und Untertitel-Zeiten kommen aus dem echten Audio
     if gesamt > max_dauer:
         log.info("Zu lang (%.1fs), zweiter Versuch mit schnellerer Stimme", gesamt)
-        gesamt = baue_stimme(segs, voice, wav, tempo=0.87)
+        gesamt = baue_stimme(segs, voice, wav, tempo=round(t0 - 0.1, 2))
     if gesamt > max_dauer:
         raise ReelFehler(f"Reel {gesamt:.1f}s länger als {max_dauer:.0f}s")
     dauer = max(gesamt, MIN_DAUER + 0.3)

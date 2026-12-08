@@ -56,7 +56,7 @@ def test_waehle_laenge_50_50_deterministisch():
 def test_erzeuge_post_reicht_laenge_durch(tmp_path, monkeypatch):
     gesehen = {}
 
-    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None):
+    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None):
         gesehen["reel"] = laenge
         return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 50.0, "hintergrund": "blobs"}
     monkeypatch.setattr(reel, "erzeuge_reel", fake)
