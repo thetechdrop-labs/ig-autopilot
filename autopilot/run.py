@@ -238,6 +238,11 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     else:
         # Slot bevorzugt aus dem cron-String (github.event.schedule als Env SCHEDULE), Uhrzeit nur als Rückfall
         slot = takt.slot_aus_cron(env.get("SCHEDULE")) if env.get("SCHEDULE") else None
+        if schedule and slot in slots:   # GitHub feuert schedule oft Stunden zu spät: dann den echten Slot nicht blockieren
+            spaet = takt.verspaetung_min(slot, jetzt.strftime("%H:%M"))
+            if spaet > takt.SCHEDULE_MAX_VERSPAETUNG_MIN:
+                print(f"::notice::Slot {slot} um {spaet} min verspätet (schedule), übersprungen", flush=True)
+                return 0
         slot = slot if slot in slots else takt.naechster_slot(slots, jetzt.strftime("%H:%M"))
     art = args.art or "reel"   # ohne --art = Reel; im Schedule-Lauf bestimmt der Slot die Art
     posts, fremd = [], []

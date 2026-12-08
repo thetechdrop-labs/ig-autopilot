@@ -281,6 +281,10 @@ def test_cron_zeilen_passen_zu_slots_utc():
 
 
 # --- Fix-Runde: Slot aus cron, Datum, Insights nur vor heute, Warnungen ---
+def _min(hhmm):
+    return int(hhmm[:2]) * 60 + int(hhmm[3:])
+
+
 def _cron(slot):
     return f"{int(slot[3:])} {int(slot[:2])} * * *"
 
@@ -290,16 +294,32 @@ def _schedule_env(slot=None):
     return {**env, "SCHEDULE": _cron(slot)} if slot else env
 
 
-def test_slot_aus_cron_trotz_verspaetung_ueber_90_min(tmp_path, monkeypatch):
+def test_schedule_zu_spaet_wird_uebersprungen(tmp_path, monkeypatch, capsys):
     root = _projekt(tmp_path)
     aufrufe = []
     monkeypatch.setattr(run, "verarbeite", lambda *a, **k: aufrufe.append(a) or True)
     tag = _tag(S0, dran=True)
-    jetzt = datetime.fromisoformat(tag + f"T{_plus(S0, 170)}:00+00:00")        # 170 Min zu spät
+    for min_ in (170, 720):
+        jetzt = datetime.fromisoformat(tag + "T00:00:00+00:00") + timedelta(minutes=_min(S0) + min_)
+        assert run.main([], root=root, env=_schedule_env(S0), client=object(), jetzt=jetzt) == 0
+    assert aufrufe == [] and "verspätet (schedule), übersprungen" in capsys.readouterr().out
+    jetzt = datetime.fromisoformat(tag + f"T{_plus(S0, 20)}:00+00:00")        # 20 Min zu spät läuft
     assert run.main([], root=root, env=_schedule_env(S0), client=object(), jetzt=jetzt) == 0
     assert len(aufrufe) == 1 and aufrufe[0][-2] == S0
-    # ohne cron-String nur Uhrzeit-Rückfall: zu spät = kein Slot
-    assert run.main([], root=root, env=_schedule_env(), client=object(), jetzt=jetzt) == 0
+
+
+def test_schedule_spaetslot_ueber_mitternacht_und_zu_spaet(tmp_path, monkeypatch):
+    root = _projekt(tmp_path)
+    letzter = CFG_SLOTS[-1]
+    aufrufe = []
+    monkeypatch.setattr(run, "verarbeite", lambda *a, **k: aufrufe.append(a) or True)
+    tag = _tag(letzter, dran=True)
+    basis = datetime.fromisoformat(tag + "T00:00:00+00:00")
+    jetzt = basis + timedelta(minutes=_min(letzter) + 55)      # 00:05, Vortag: läuft
+    assert run.main([], root=root, env=_schedule_env(letzter), client=object(), jetzt=jetzt) == 0
+    assert len(aufrufe) == 1
+    jetzt = basis + timedelta(days=1, hours=11, minutes=40)    # 11:40 Folgetag: übersprungen
+    assert run.main([], root=root, env=_schedule_env(letzter), client=object(), jetzt=jetzt) == 0
     assert len(aufrufe) == 1
 
 

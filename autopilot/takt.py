@@ -26,6 +26,7 @@ def slot_aus_cron(cron):
 
 
 MAX_VERSPAETUNG_MIN = 50  # externer Auslöser: später als so viele Minuten nach der Slot-Zeit wird übersprungen
+SCHEDULE_MAX_VERSPAETUNG_MIN = 90  # schedule-Lauf: GitHub verzögert gern, aber nicht Stunden (sonst blockiert er den echten Slot)
 
 
 def verspaetung_min(slot, hhmm):
