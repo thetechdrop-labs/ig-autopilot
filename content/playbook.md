@@ -46,6 +46,7 @@ Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candid
 | F11 stakes_question | question with something at stake | "What happens when your AI limit hits mid-task?" |
 | F12 relatable_pain | shared frustration at the worst moment | "The usage limit always hits right before the deadline." |
 
+- Weak (benchmark 08.12.): question hooks (F11, 0.36 vs 1.07 likes per 1,000 followers for number hooks; `frage` removed from `hook_arten`) and bare "3 things/steps" lists (F10 without a concrete number from `fakten`). Prefer F1, F2, F3.
 - F1, F2 from competitor pattern (number or price contrast). [hypothesis]
 - F5, F12 from owner's model reel (AI limit at the most emotional moment). [hypothesis]
 - F10: "10 AI tools" lists are likely saturated; only with a concrete aha. [hypothesis]

@@ -96,7 +96,7 @@ def test_varianten_entkoppelt():
     assert len({(x[0], x[1]) for x in v}) > 4          # Stil und Stimme nicht fest gekoppelt
     assert {x[1] for x in v} == {"am_adam", "am_michael", "bm_george"}
     assert [x[1] for x in v].count("am_adam") == 6
-    assert len({x[2] for x in v}) == 4 and set(x[2] for x in v) == set(texte.HOOK_ARTEN)
+    assert set(x[2] for x in v) == {"zahl", "ergebnis", "fehler"}   # config.inhalt.hook_arten ohne frage (08.12.)
 
 
 def test_prompt_enthaelt_hook_art():

@@ -30,7 +30,7 @@ takt:
 
 # Konkurrenz-Auswertung (Business Discovery, wöchentlich -> log/konkurrenz.jsonl; Handles ohne @)
 konkurrenz:
-  handles: [aiagently, dan_navaigate, mavgpt, godofprompt, aitrendz.xyz, theaisavvy, handlytech, techonfreak, tech_wizzdom, mpaige13]  # R8/R10 2026-12-07, Business/Creator-Status unbelegt
+  handles: [aiagently, mavgpt, godofprompt, aitrendz.xyz, theaisavvy, handlytech, techonfreak, tech_wizzdom, mpaige13]  # R8/R10 2026-12-07, Business/Creator-Status unbelegt
 
 # Karussell: genau 1 pro Tag im Slot `slot` (muss in slots_utc stehen), wenn `an`. Die Reels laufen dann auf den
 # übrigen Slots (Anzahl min(tagesziel, Slots - 1), insgesamt höchstens 7). Schedule-Läufe bestimmen die Art aus dem Slot;
@@ -44,7 +44,7 @@ karussell:
 inhalt:
   nische: "KI-Workflows, Englisch. Säulen: KI-Tools & Repos, Claude & Workflows, Prompts. Zahlen-Hooks und Tool-Listen funktionieren bei KI-Konten."
   saeulen: ["tools (AI tools and repos)", "claude (Claude and workflows)", "prompt (prompting)"]   # erstes Wort = Kurzname in themen.json
-  hook_arten: [zahl, frage, fehler, ergebnis]   # Namen aus texte.HOOK_ARTEN oder eigener Beschreibungstext
+  hook_arten: [zahl, ergebnis, fehler]   # Frage raus 08.12. (Konkurrenz: 0,36 gegen 1,07 Likes/1.000 Follower bei Ziffer);  Namen aus texte.HOOK_ARTEN oder eigener Beschreibungstext
   serie: "AI workflows, one tip at a time"
   kategorie: "AI workflows"   # Rückfall für die Titelbild-Kategorie (Säulen tools/claude/prompt haben eigene)
 
@@ -124,8 +124,8 @@ tempos: [normal, schnell]
 # (weiterprobieren; keine Variante wird gestrichen). Gleiches gilt für die Slots (takt.waehle_slots, je Slot
 # min_posts Posts mit Insights; vorher Rotation, damit alle Slots gleich oft drankommen). Zufall ist aus Datum+Slot abgeleitet (reproduzierbar).
 optimierung:
-  min_posts: 6
-  ausnutzen: 0.7
+  min_posts: 10   # 08.12. von 6 (bei n=6 wählt der Median nur zu 63-69 % die bessere Variante)
+  ausnutzen: 0.3   # 08.12. von 0.7, bis die Stichprobe trägt (frühestens nach 14 Tagen prüfen)
   kennzahl: views
 
 # Themenvorrat: unter min_vorrat unverwendeten Themen füllt der Workflow themen.yml per Claude + Websuche auf.

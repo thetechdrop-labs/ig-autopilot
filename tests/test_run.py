@@ -56,6 +56,7 @@ def test_echtlauf_gemockt_log_ohne_token(tmp_path, monkeypatch, caplog):
     assert len(z) == 1 and z[0]["media_id"] == "media7" and z[0]["container_id"] == "car"
     assert z[0]["art"] == "karussell" and z[0]["hook"] and z[0]["fehler"] is None
     assert TOKEN not in (root / "log" / "posts.jsonl").read_text() and TOKEN not in caplog.text
+    assert z[0]["caption"] and isinstance(z[0]["folien"], int) and z[0]["folien"] >= 2   # Caption und Folienzahl im Log
     # zweiter Lauf: Dublette -> Fehler im Log, kein Netz
     rc = run.main(["--art", "karussell", "--beispiel"], root=root, env={}, client=c, session=head)
     assert rc == 1

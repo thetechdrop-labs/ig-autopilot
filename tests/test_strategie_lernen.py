@@ -260,6 +260,7 @@ def test_ende_zu_ende_format_anteile_overlay_in_waehle_format(tmp_path, monkeypa
     vor = [texte.waehle_format(cfg, "reel", n) for n in range(80)]
     assert vor.count("R1") == 50 and vor.count("R2") == 30
     _repo(tmp_path)
+    cfg["optimierung"] = {**cfg["optimierung"], "min_posts": 6}   # Fixture hat 6 Posts je Format (Produktiv-Config: 10)
     antwort = {"aenderungen": [], "fazit_vorwoche": "ok", "regeln": [],
                "format_anteile": {"reel": {"R1": 0.7, "R2": 0.3, "R3": 0}}}
     assert st.lauf(cfg, tmp_path, "2026-12-14", {}, client=Fake(antwort), ausgabe=lambda x: None,

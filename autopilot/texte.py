@@ -27,9 +27,12 @@ MAX_WOERTER_HOOK_REEL = 10
 ANZ_HOOK_KANDIDATEN = 5
 # Qualitäts-Gate: Schnitt der 6 Noten (1-10). Unter GATE_ZIEL wird mit der Kritik neu geschrieben (höchstens
 # GATE_RUNDEN Runden); bleibt der beste Entwurf unter GATE_MINIMUM, versucht erzeuge_post einmal das nächste Thema.
-GATE_ZIEL, GATE_MINIMUM, GATE_RUNDEN = 7.5, 6.0, 2
+GATE_ZIEL, GATE_MINIMUM, GATE_RUNDEN = 7.5, 6.5, 2
 GATE_KRITERIEN = ("neuheit", "konkretheit", "nutzen", "hook", "teilbarkeit", "faktentreue")
 MAX_KRITIK = 400
+# Ausgabegrenze Drehbuch-Aufruf. Ein gültiges Drehbuch braucht rund 1.500-2.500 Tokens; 08.12. lagen 3 Aufrufe bei 6.000
+# (abgeschnitten), weil das Modell bei tool_choice auto vor dem Tool-Aufruf Fließtext schrieb (Wörter zählen).
+MAX_TOKENS_DREHBUCH = 8000
 
 # Playbook (content/playbook.md, Englisch): Regeln für Drehbuch, Gate und Themen. `## Learned rules` pflegt strategie.py.
 PLAYBOOK_PFAD = "content/playbook.md"
@@ -407,17 +410,21 @@ def logge_kosten(root, modul, antwort):
 
 
 def _anfrage(client, modell, system, user, stil="B", schema=None, tool="drehbuch", root=ROOT, modul="drehbuch",
-             max_tokens=6000):
+             max_tokens=MAX_TOKENS_DREHBUCH):
     """Tool-dict aus Tool-Use (tool_choice auto); ohne tool_use-Block der Antworttext (str)."""
     # Kein tool_choice "tool": claude-sonnet-5-5 lehnt es mit 400 ab (verschwendeter Call je Lauf). Stattdessen auto
     # plus Prompt-Pflicht; Text-JSON-Antworten fängt der Aufrufer (_json_aus_text, Reparatur-Schleife) ab.
     r = client.messages.create(
         model=modell, max_tokens=max_tokens, messages=[{"role": "user", "content": user}],
-        system=system + f"\nAntworte ausschließlich mit einem Aufruf des Tools {tool}.",
+        system=system + f"\nAntworte ausschließlich mit einem Aufruf des Tools {tool}. "
+                        "Schreibe keinen Text vor dem Aufruf: keine Analyse, kein Wörterzählen, keine Erklärung.",
         tools=[{"name": tool, "description": "Submit the finished result.",
                 "input_schema": schema or drehbuch_schema(stil)}],
         tool_choice={"type": "auto"})
     logge_kosten(root, modul, r)
+    if getattr(r, "stop_reason", None) == "max_tokens":
+        raise ValueError(f"Antwort bei max_tokens={max_tokens} abgeschnitten (stop_reason max_tokens, Modell {modell}): "
+                         "Ausgabe zu lang, kein vollständiges JSON")
     for b in r.content:
         if getattr(b, "type", "") == "tool_use" and isinstance(getattr(b, "input", None), dict):
             return b.input
