@@ -18,9 +18,9 @@ STILE = ("A", "B")
 MAX_WOERTER_SZENE = 18
 MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER = 50, 100   # grob 20-40 s Stimme inkl. Pausen; Länge prüft reel.py endgültig
 MIN_SZENEN, MAX_SZENEN = 4, 7
-# A/B Reel-Länge (Variante `laenge`): Wortgrenzen hook+sprechertext. Annahme 2,5 Wörter/s inkl. Pausen (Kokoro; kurz 50-100 W = 20-40 s):
-# lang 115-140 Wörter = ca. 46-56 s. Mit max. 18 Wörtern je Szene und 10 Hook-Wörtern braucht das 6-7 Szenen.
-LAENGEN = {"kurz": (MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER), "lang": (115, 140)}
+# A/B Reel-Länge (Variante `laenge`): Wortgrenzen hook+sprechertext. Gemessen 08.12.2026 (Dry-Run 48022211246):
+# 115 Wörter/7 Szenen = 65,5 s, also ca. 0,57 s je Wort inkl. Pausen; lang 90-105 Wörter = ca. 51-60 s, 6-7 Szenen.
+LAENGEN = {"kurz": (MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER), "lang": (90, 105)}
 def grenzen(laenge=None):
     return LAENGEN.get(laenge or "kurz", LAENGEN["kurz"])
 MAX_WOERTER_HOOK_REEL = 10

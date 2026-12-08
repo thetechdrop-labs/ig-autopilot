@@ -19,18 +19,18 @@ def _mit_woertern(n):
 
 def test_lang_grenzen():
     assert texte.grenzen("kurz") == (50, 100) and texte.grenzen(None) == (50, 100)
-    assert texte.grenzen("lang") == (115, 140)
+    assert texte.grenzen("lang") == (90, 105)
 
 
 def test_validierung_lang_und_kurz():
     d70, d125 = _mit_woertern(70), _mit_woertern(125)
-    # 125 Wörter auf 4 Szenen > 18 je Szene: Szenenzahl erhöhen
+    # 103 Wörter (7 x 14 + Hook 5): Szenenzahl erhöhen
     d125["szenen"] = (d125["szenen"] * 2)[:7]
     for i, s in enumerate(d125["szenen"]):
-        s["sprechertext"] = " ".join(f"w{j}" for j in range(17 if i < 6 else 18))
+        s["sprechertext"] = " ".join(f"w{j}" for j in range(14))
     d125["hook"] = "one two three four five"
     assert all("Sprechertext" not in x for x in texte.pruefe_drehbuch(d125, "B", laenge="lang"))
-    assert any("115-140" in x for x in texte.pruefe_drehbuch(d70, "B", laenge="lang"))
+    assert any("90-105" in x for x in texte.pruefe_drehbuch(d70, "B", laenge="lang"))
     assert all("Sprechertext" not in x for x in texte.pruefe_drehbuch(d70, "B", laenge="kurz"))
     assert any("50-100" in x for x in texte.pruefe_drehbuch(d125, "B", laenge="kurz"))
     assert any("50-100" in x for x in texte.pruefe_drehbuch(d125, "B"))
@@ -38,7 +38,7 @@ def test_validierung_lang_und_kurz():
 
 def test_prompt_nutzt_grenzen_der_variante():
     p_lang = texte._prompt("B", THEMA, "n", 5, laenge="lang")[1]
-    assert "115-140" in p_lang and "6 to 7" in p_lang
+    assert "90-105" in p_lang and "6 to 7" in p_lang
     p_kurz = texte._prompt("B", THEMA, "n", 5)[1]
     assert "50-100" in p_kurz and "4 to 7" in p_kurz
 
