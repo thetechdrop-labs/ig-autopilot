@@ -18,6 +18,11 @@ STILE = ("A", "B")
 MAX_WOERTER_SZENE = 18
 MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER = 50, 100   # grob 20-40 s Stimme inkl. Pausen; Länge prüft reel.py endgültig
 MIN_SZENEN, MAX_SZENEN = 4, 7
+# A/B Reel-Länge (Variante `laenge`): Wortgrenzen hook+sprechertext. Annahme 2,5 Wörter/s inkl. Pausen (Kokoro; kurz 50-100 W = 20-40 s):
+# lang 115-140 Wörter = ca. 46-56 s. Mit max. 18 Wörtern je Szene und 10 Hook-Wörtern braucht das 6-7 Szenen.
+LAENGEN = {"kurz": (MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER), "lang": (115, 140)}
+def grenzen(laenge=None):
+    return LAENGEN.get(laenge or "kurz", LAENGEN["kurz"])
 MAX_WOERTER_HOOK_REEL = 10
 ANZ_HOOK_KANDIDATEN = 5
 # Qualitäts-Gate: Schnitt der 6 Noten (1-10). Unter GATE_ZIEL wird mit der Kritik neu geschrieben (höchstens
@@ -225,7 +230,7 @@ def detail_fehler(thema, sichtbar):
                                          f"(z. B. {', '.join(tokens[:4])})"]
 
 
-def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None):
+def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None, laenge=None):
     """Liste von Fehlertexten (leer = ok). Mit `thema`: zusätzlich 5 Hook-Kandidaten und Einzelheiten aus den Fakten."""
     f = []
     if not isinstance(d, dict):
@@ -262,8 +267,9 @@ def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None):
             f.append(f"szene {i}: sprechertext fehlt")
         else:
             woerter += len(sp.split())
-    if not MIN_WOERTER_SPRECHER <= woerter <= MAX_WOERTER_SPRECHER:
-        f.append(f"Sprechertext {woerter} Wörter, erwartet {MIN_WOERTER_SPRECHER}-{MAX_WOERTER_SPRECHER}")
+    lo, hi = grenzen(laenge)
+    if not lo <= woerter <= hi:
+        f.append(f"Sprechertext {woerter} Wörter, erwartet {lo}-{hi}")
     # Sperrwörter, Links, Fremdzitate auch in Hook und Szenentexten (nicht nur in der Caption)
     sichtbar = [d.get("hook"), d.get("titel_hook")] + [x for s in sz if isinstance(s, dict)
                                                       for x in (s.get("bildtext"), s.get("sprechertext"))]
@@ -346,7 +352,9 @@ def _thema_block(thema):
 _FLOSKEL_REGEL = ("Forbidden phrases and similar empty hype: " + ", ".join(f"'{x}'" for x in FLOSKELN[:8]) + ". ")
 
 
-def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, formel=None):
+def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, formel=None, laenge=None):
+    lo, hi = grenzen(laenge)
+    smin = 6 if laenge == "lang" else MIN_SZENEN
     system = (
         "You write scripts for short faceless Instagram Reels in English that people save and send to friends. Niche: " + nische + ". "
         "Every line must carry substance: a concrete step, number, command, formula or prompt from the facts, never filler. "
@@ -369,14 +377,14 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
         "JSON schema: {\"stil\": \"" + stil + "\", \"thema_id\": \"" + thema["id"] + "\", "
         "\"hook_kandidaten\": [" + str(ANZ_HOOK_KANDIDATEN) + " strings], "
         f"\"hook\": spoken opening line (max {MAX_WOERTER_HOOK_REEL} words), \"titel_hook\": on-screen cover text (max 7 words), "
-        f"\"szenen\": [{MIN_SZENEN} to {MAX_SZENEN} objects " + "{\"bildtext\": max 12 words, " + "\"sprechertext\": 1-2 sentences, 8-" + str(MAX_WOERTER_SZENE) + " words, "
+        f"\"szenen\": [{smin} to {MAX_SZENEN} objects " + "{\"bildtext\": max 12 words, " + "\"sprechertext\": 1-2 sentences, 8-" + str(MAX_WOERTER_SZENE) + " words, "
         + "\"code\": optional formula/command (style A only)}], "
         "\"caption\": 1-2 sentences, no hashtags, no links, \"hashtags\": exactly " + str(ziel) + " strings like #excel}.\n"
         + (hook_formel_zeile(formel) if formel and playbook else
            f"Hook type for this reel: {HOOK_ARTEN.get(hook_art, hook_art)}. " if hook_art else "")
         + "Mark 1-2 key words in bildtext and titel_hook with *asterisks*. "
-        + f"Total spoken words (hook plus all sprechertext) between {MIN_WOERTER_SPRECHER + 6} and {MAX_WOERTER_SPRECHER - 6}; each sprechertext at most {MAX_WOERTER_SZENE} words (hard limit, count them, shorten sentences). "
-        f"Hard limits: every sprechertext at most {MAX_WOERTER_SZENE} words; hook plus all sprechertext together {MIN_WOERTER_SPRECHER}-{MAX_WOERTER_SPRECHER} words."
+        + f"Total spoken words (hook plus all sprechertext) between {lo + 6} and {hi - 6}; each sprechertext at most {MAX_WOERTER_SZENE} words (hard limit, count them, shorten sentences). "
+        f"Hard limits: every sprechertext at most {MAX_WOERTER_SZENE} words; hook plus all sprechertext together {lo}-{hi} words."
     )
     return system, user
 
@@ -416,12 +424,13 @@ def _anfrage(client, modell, system, user, stil="B", schema=None, tool="drehbuch
     return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
 
 
-def _reparatur_prompt(user, d, probleme):
+def _reparatur_prompt(user, d, probleme, laenge=None):
+    lo, hi = grenzen(laenge)
     return (user + "\n\nYour previous script:\n" + json.dumps(d, ensure_ascii=False)
             + "\n\nIt failed these checks:\n- " + "\n- ".join(probleme)
             + "\n\nFix only these points, shorten sentences, keep every limit "
               f"(each sprechertext at most {MAX_WOERTER_SZENE} words, hook plus all sprechertext "
-              f"{MIN_WOERTER_SPRECHER}-{MAX_WOERTER_SPRECHER} words). Return the complete corrected script.")
+              f"{lo}-{hi} words). Return the complete corrected script.")
 
 
 def _kritik_prompt(user, d, kritik):
@@ -536,7 +545,7 @@ def beispiel_drehbuch(stil, root=ROOT):
 
 
 def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT, hook_art=None, fmt=None, formel=None,
-                     remix=None):
+                     remix=None, laenge=None):
     """Drehbuch-Dict (modell_stark zuerst, modell nur Rückfall, mit Qualitäts-Gate). Ohne ANTHROPIC_API_KEY (und ohne
     client): Beispiel-JSON."""
     if stil not in STILE:
@@ -549,12 +558,13 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
         import anthropic
         client = anthropic.Anthropic(api_key=key)
     pb = lade_playbook(config, root)
-    system, user = _prompt(stil, thema, nische, config.get("ziel_hashtags", 5), hook_art, pb, fmt, formel)
+    system, user = _prompt(stil, thema, nische, config.get("ziel_hashtags", 5), hook_art, pb, fmt, formel, laenge)
     user += ("\n" + remix) if remix else ""
     modelle = [config.get("modell_stark", "claude-sonnet-5-5"), config.get("modell", "claude-haiku-5-5")]
     sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 5)
     d = _entwurf(client, config, root, modelle, system, user, drehbuch_schema(stil),
-                 lambda x: pruefe_drehbuch(x, stil, sperr, mh, thema), _reparatur_prompt, thema, "reel", stil)
+                 lambda x: pruefe_drehbuch(x, stil, sperr, mh, thema, laenge),
+                 lambda u, d0, pr: _reparatur_prompt(u, d0, pr, laenge), thema, "reel", stil)
     d["stil"], d["thema_id"] = stil, thema["id"]
     d["hook_formel"] = formel if (formel and pb) else None
     return d

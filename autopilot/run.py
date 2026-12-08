@@ -65,7 +65,7 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         log.error("%s: %s", art, eintrag["fehler"])
         return False
     eintrag.update({"hook": post.hook, "stil": post.stil, "stimme": post.stimme, "hook_art": post.hook_art,
-                    "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer, "design": post.design,
+                    "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer, "laenge": getattr(post, "laenge", None), "design": post.design,
                     "qualitaet": post.qualitaet,
                     "format": getattr(post, "format", None) or "unbekannt",
                     "struktur": getattr(post, "format", None) or "unbekannt",   # Format-Id (R1/R2/C1/C2) für strategie.py

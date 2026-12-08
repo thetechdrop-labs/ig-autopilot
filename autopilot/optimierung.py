@@ -42,7 +42,7 @@ def von_art(eintraege, art):
 
 
 def waehle(dimension, varianten, n, eintraege, config, datum, slot, art=None):
-    """Variante für `dimension` ("stil"|"stimme"|"hook_art"|"design"), mit `art` nur Insights dieser Art.
+    """Variante für `dimension` ("stil"|"stimme"|"hook_art"|"design"|"laenge"), mit `art` nur Insights dieser Art.
 
     Vorher (zu wenig Daten): zyklisch varianten[n % Länge]. Sobald jede Variante min_posts Posts mit Insights
     hat: mit Wahrscheinlichkeit `ausnutzen` die mit dem höchsten Median der Kennzahl, sonst zyklisch

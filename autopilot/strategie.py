@@ -54,7 +54,7 @@ LAYOUTS = ("liste", "schritte", "vergleich", "karte")
 INHALT_STR = ("nische", "serie", "kategorie")
 INHALT_LISTE = ("saeulen", "hook_arten")
 KENNZAHLEN = ("reach", "views", "saved", "shares")
-DIMENSIONEN = ("art", "design", "stil", "stimme", "hook_art", "saeule", "format", "struktur", "hook_formel", "trial")
+DIMENSIONEN = ("art", "design", "stil", "stimme", "laenge", "hook_art", "saeule", "format", "struktur", "hook_formel", "trial")
 
 
 def _zahl(v, lo, hi):

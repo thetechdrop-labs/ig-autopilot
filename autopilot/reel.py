@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 W, H, FPS = 1080, 1920, 30
 MIN_DAUER, MAX_DAUER = 18.0, 40.0
+MAX_DAUER_LANG = 62.0   # Variante laenge=lang (45-55 s Ziel)
 FONT_DIR = ROOT / "assets" / "fonts"
 # Heller Apple-Stil: Text #1D1D1F, Akzent Apple-Blau #0071E3, Glas-Karten; Schrift Inter (SF Pro nicht frei)
 # Design-Parameter (Vertrag mit config.designs): Farben hex, Schriftgrößen, Milchglas-Anteil, Karussell-Layout.
@@ -667,7 +668,8 @@ def ffprobe(pfad):
     return _probe_aus_text(r.stderr)
 
 
-def pruefe_ausgabe(pfad):
+def pruefe_ausgabe(pfad, max_dauer=None):
+    max_dauer = max_dauer or MAX_DAUER
     """Fehlerliste: Format laut Plan (1080x1920, 30 fps, H.264+AAC, 8-20 s) plus pruefen.pruefe_video."""
     f = pruefen.pruefe_video(pfad)
     if f:
@@ -686,8 +688,8 @@ def pruefe_ausgabe(pfad):
     if not a or a["codec_name"] != "aac":
         f.append("Ton fehlt/nicht AAC")
     dauer = float(info["format"]["duration"])
-    if not MIN_DAUER <= dauer <= MAX_DAUER:
-        f.append(f"Dauer {dauer:.1f}s außerhalb {MIN_DAUER:.0f}-{MAX_DAUER:.0f}s")
+    if not MIN_DAUER <= dauer <= max_dauer:
+        f.append(f"Dauer {dauer:.1f}s außerhalb {MIN_DAUER:.0f}-{max_dauer:.0f}s")
     return f
 
 
@@ -735,8 +737,9 @@ def titelbild(video, ziel, t=0.1):
     return Path(ziel)
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None):
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil."""
+    max_dauer = MAX_DAUER_LANG if laenge == "lang" else MAX_DAUER
     stil = dreh["stil"]
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
@@ -748,17 +751,17 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     voice = lade_stimme(root, config)
     wav = arbeit / "voice.wav"
     gesamt = baue_stimme(segs, voice, wav)
-    if gesamt > MAX_DAUER:
+    if gesamt > max_dauer:
         log.info("Zu lang (%.1fs), zweiter Versuch mit schnellerer Stimme", gesamt)
         gesamt = baue_stimme(segs, voice, wav, tempo=0.87)
-    if gesamt > MAX_DAUER:
-        raise ReelFehler(f"Reel {gesamt:.1f}s länger als {MAX_DAUER:.0f}s")
+    if gesamt > max_dauer:
+        raise ReelFehler(f"Reel {gesamt:.1f}s länger als {max_dauer:.0f}s")
     dauer = max(gesamt, MIN_DAUER + 0.3)
     musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
     video = out / f"{name}.mp4"
     rendere(Renderer(stil, segs, dauer, design), dauer, wav, musik, video)
     cover = titelbild(video, out / f"{name}_cover.jpg")
-    fehler = pruefe_ausgabe(video)
+    fehler = pruefe_ausgabe(video, max_dauer)
     if fehler:
         raise ReelFehler("; ".join(fehler))
     shutil.rmtree(arbeit, ignore_errors=True)

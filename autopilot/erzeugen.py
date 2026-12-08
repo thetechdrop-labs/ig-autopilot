@@ -30,6 +30,7 @@ class Post:
     hook_art: object = None
     saeule: object = None
     dauer: object = None
+    laenge: object = None    # Reel: "kurz" | "lang" (A/B Reel-Länge)
     design: object = None
     qualitaet: object = None  # Note des Qualitäts-Gates (Schnitt 1-10, 1 Nachkommastelle) oder None
     hook_formel: object = None  # Id aus dem Playbook (F1-F12) oder None ohne Playbook
@@ -73,6 +74,18 @@ def waehle_varianten_leistung(config, n, insights, datum=None):
     return (optimierung.waehle("stil", stile, n, insights, config, datum, n, "reel"),
             optimierung.waehle("stimme", stimmen, n, insights, config, datum, n, "reel"),
             optimierung.waehle("hook_art", arten, n // 2, insights, config, datum, n, "reel"))
+
+
+def waehle_laenge(config, n, insights=(), datum=None):
+    """Reel-Länge `kurz`|`lang` (config `laengen`, Rückfall beide): zyklisch über n // 3 (Block je Stil-Zyklus, nicht an Stimme gekoppelt),
+    leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
+    namen = [x for x in (config.get("laengen") or ["kurz", "lang"]) if x in texte.LAENGEN] or ["kurz"]
+    datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        return optimierung.waehle("laenge", namen, n // 3, insights, config, datum, n, "reel")
+    except Exception as e:
+        log.warning("Längen-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
+        return namen[(n // 3) % len(namen)]
 
 
 def waehle_design(config, art, n, insights):
@@ -225,10 +238,11 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
         log.warning("Leistungs-Rotation nicht möglich (%s): bisherige Rotation", type(e).__name__)
         v_stil, stimme, hook_art = waehle_varianten(config, n)
     stil = stil or v_stil
+    laenge = waehle_laenge(config, n, insights)
     config = dict(config, stimme=stimme)
     dreh, thema = _mit_themenwechsel(
         lambda t: texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
-                                         hook_art=hook_art, fmt=fmt, formel=formel, **rx(t)), thema, themen, alle, mindest, fmt)
+                                         hook_art=hook_art, fmt=fmt, formel=formel, laenge=laenge, **rx(t)), thema, themen, alle, mindest, fmt)
     logge_drehbuch(dreh, art)
     kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
     dreh.setdefault("handle", config.get("handle"))
@@ -237,11 +251,11 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     out = Path(outdir or Path(root) / "out" / "reel")
     (video, cover, info), design = _mit_design_rueckfall(
         lambda d: reel.erzeuge_reel(dreh, out, config, env, name=f"reel_{stil}_{thema['id']}", datum_index=n,
-                                    root=root, design=d), designs, design)
+                                    root=root, design=d, laenge=laenge), designs, design)
     log.info("Reel %s (%s): %.1fs, Hintergrund %s, Design %s", stil, thema["id"], info["dauer"], info["hintergrund"], design)
     return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover, ai_generated=ai, stil=stil,
                 thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
-                dauer=round(info["dauer"], 1), design=design, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
+                dauer=round(info["dauer"], 1), laenge=laenge, design=design, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
                     remix=remix_id if thema["id"] == remix_thema else None)
 
 
