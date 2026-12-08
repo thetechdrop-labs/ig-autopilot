@@ -2,6 +2,7 @@ name: themen
 on:
   schedule:
     - cron: "0 4 * * 0"
+    - cron: "0 4 * * 3"
   workflow_dispatch:
     inputs:
       erzwingen:
@@ -32,6 +33,7 @@ jobs:
       - name: Lauf
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           THEMEN_ERZWINGEN: ${{ inputs.erzwingen && 'ja' || 'nein' }}
         run: python -m autopilot.run --themen-auffuellen
       - name: Sichern
@@ -39,7 +41,7 @@ jobs:
         run: |
           git config user.name ig-autopilot
           git config user.email ig-autopilot@users.noreply.github.com
-          for f in themen.json log/kosten.jsonl; do
+          for f in themen.json log/kosten.jsonl log/trends.jsonl; do
             [ -e "$f" ] && git add "$f"
           done || true
           git diff --cached --quiet && exit 0

@@ -16,3 +16,11 @@ def feste_themen(monkeypatch):
     monkeypatch.setattr(texte, "lade_themen", lambda pfad=None: ("Nische", themen))
     monkeypatch.setattr(optimierung, "lade_insights", lambda pfad=None: [])
     return themen
+
+
+@pytest.fixture(autouse=True)
+def _ohne_github_trends(monkeypatch):
+    """Kein echter GitHub-Aufruf in Tests (echte config.yaml hat trends.an); eigene Tests setzen trends_modul neu."""
+    import types
+    from autopilot import themen_auffuellen
+    monkeypatch.setattr(themen_auffuellen, "trends_modul", types.SimpleNamespace(sammle=lambda *a, **k: []))

@@ -27,6 +27,7 @@ ERWARTET = {
     "log/muster.json": ["konkurrenz.yml"],
     "log/muster-verlauf.jsonl": ["konkurrenz.yml"],
     "log/vorbilder.json": ["vorbilder.yml"],
+    "log/trends.jsonl": ["themen.yml"],
 }
 
 

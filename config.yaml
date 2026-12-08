@@ -115,6 +115,21 @@ optimierung:
 themen:
   min_vorrat: 21
 
+# GitHub-Trends (autopilot/trends.py): Repos rund um Claude/KI-Agenten als Themenquelle für themen_auffuellen.
+# Schnappschuss je Lauf in log/trends.jsonl, Rang nach Sternzuwachs pro Tag. Token aus Env GITHUB_TOKEN/GH_TOKEN.
+# suchen: q = GitHub-Suchausdruck, feld = created|pushed, tage = Zeitfenster.
+trends:
+  an: true
+  min_sterne: 200
+  top_n: 8
+  suchen:
+    - {q: "topic:claude-code", feld: created, tage: 60}
+    - {q: "topic:claude-code", feld: pushed, tage: 14}
+    - {q: "topic:claude-skills", feld: created, tage: 60}
+    - {q: "topic:agent-skills", feld: created, tage: 60}
+    - {q: "topic:mcp-server", feld: created, tage: 60}
+    - {q: '"claude code" in:name,description,readme', feld: created, tage: 60}
+
 # Leer: Handle wird nicht ins Video eingeblendet.
 handle: ""
 ai_kennzeichnung: true   # is_ai_generated setzen (synthetische Stimme/KI-Text)
