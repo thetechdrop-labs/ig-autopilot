@@ -29,8 +29,9 @@ FONT_DIR = ROOT / "assets" / "fonts"
 # Reels nutzen akzent/ink/grau/weiss/hintergrund/schrift_titel/schrift_text/milch; verlauf_* und layout_karussell nur das Karussell.
 DESIGN_STANDARD = {"akzent": "#0071E3", "ink": "#1D1D1F", "grau": "#6E6E73", "weiss": "#FFFFFF", "hintergrund": "#F7F8FC",
                    "verlauf_oben": "#F7F8FC", "verlauf_unten": "#DCE6FF", "schrift_titel": 108, "schrift_text": 64,
-                   "milch": 0.38, "layout_karussell": "liste"}
+                   "milch": 0.38, "layout_karussell": "liste", "look": "hell"}
 LAYOUTS = ("liste", "schritte", "vergleich", "karte")
+LOOKS = ("hell", "glow")   # glow: dunkles Neon-Design mit Maskottchen (autopilot/glow.py), nur Reels; Karussell nutzt die Farben
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}")
 _ZAHL = {"schrift_titel": (70, 130), "schrift_text": (40, 80), "milch": (0.2, 0.6)}
 
@@ -44,8 +45,8 @@ def design_voll(design=None):
         if k in _ZAHL:
             if isinstance(v, (int, float)) and not isinstance(v, bool) and _ZAHL[k][0] <= v <= _ZAHL[k][1]:
                 d[k] = v
-        elif k == "layout_karussell":
-            if v in LAYOUTS:
+        elif k in ("layout_karussell", "look"):
+            if v in (LAYOUTS if k == "layout_karussell" else LOOKS):
                 d[k] = v
         elif isinstance(v, str) and _HEX.fullmatch(v):
             d[k] = v.upper()
@@ -428,8 +429,9 @@ class Renderer:
         self.acc, self.ink, self.grau = (rgb(self.design[k]) for k in ("akzent", "ink", "grau"))
         woerter = [w for s in segmente if s["art"] == "inhalt" for w in s["woerter"]]
         self.gruppen = untertitel_gruppen(woerter)
-        self.hg = weicher_hintergrund(self.design) if stil == "A" else None   # B: bewegte Blobs (blob_frame)
-        self.blob = blob_hintergrund_init() if stil == "B" else None
+        glow = self.design["look"] == "glow"
+        self.hg = weicher_hintergrund(self.design) if stil == "A" and not glow else None   # B: bewegte Blobs (blob_frame)
+        self.blob = blob_hintergrund_init() if stil == "B" and not glow else None
         self._cache = {}
         self.sub_f = font("Inter", 84, 700)
         n = 0
@@ -437,7 +439,12 @@ class Renderer:
             if s["art"] == "inhalt":
                 n += 1
                 s["nr"] = n
-            self._vorbereiten(s)
+            if not glow:
+                self._vorbereiten(s)
+        self.glow = None
+        if glow:
+            from .glow import GlowRenderer
+            self.glow = GlowRenderer(self)
 
     def _vorbereiten(self, s):
         if s["art"] == "intro":
@@ -504,6 +511,8 @@ class Renderer:
         return self.hg.crop((ox, oy, ox + W, oy + H))
 
     def frame(self, t):
+        if self.glow:
+            return self.glow.frame(t)
         s = self.seg_bei(t)
         lt = max(0.0, t - s["start"])
         img = self._grund(t)
@@ -562,16 +571,21 @@ class Renderer:
         if int(lt * 2) % 2 == 0:
             d.rectangle([letzte[0] + 4, letzte[1] + 6, letzte[0] + 4 + cw * 0.6, letzte[1] + 58], fill=self.acc)
 
-    def _untertitel(self, img, t):
+    def _sub_wahl(self, t):
+        """(Gruppe, Index des aktiven Worts) zur Zeit t oder None."""
         for g in self.gruppen:
             if g[0][1] - 0.02 <= t < g[-1][2] + 0.15:
-                aktiv = max((i for i, w in enumerate(g) if w[1] <= t), default=0)
-                key = ("sub", tuple(w[0] for w in g), aktiv)
-                if key not in self._cache:
-                    self._cache[key] = untertitel_ebene([w[0] for w in g], aktiv, self.sub_f, self.design)
-                e = self._cache[key]
-                img.alpha_composite(e, (0, int(SUB_Y - e.height / 2)))
-                return
+                return g, max((i for i, w in enumerate(g) if w[1] <= t), default=0)
+
+    def _untertitel(self, img, t):
+        wahl = self._sub_wahl(t)
+        if wahl:
+            g, aktiv = wahl
+            key = ("sub", tuple(w[0] for w in g), aktiv)
+            if key not in self._cache:
+                self._cache[key] = untertitel_ebene([w[0] for w in g], aktiv, self.sub_f, self.design)
+            e = self._cache[key]
+            img.alpha_composite(e, (0, int(SUB_Y - e.height / 2)))
 
 
 def umbrechen_zeichen(text, cols):

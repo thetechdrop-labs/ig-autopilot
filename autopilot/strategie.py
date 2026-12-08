@@ -51,6 +51,7 @@ _HANDLE = re.compile(r"[a-z0-9._]{1,30}")
 _AT = re.compile(r"@\w")
 FARBEN = ("akzent", "ink", "grau", "weiss", "hintergrund", "verlauf_oben", "verlauf_unten")
 LAYOUTS = ("liste", "schritte", "vergleich", "karte")
+LOOKS = ("hell", "glow")
 INHALT_STR = ("nische", "serie", "kategorie")
 INHALT_LISTE = ("saeulen", "hook_arten")
 KENNZAHLEN = ("reach", "views", "saved", "shares")
@@ -109,6 +110,9 @@ def _design_fehler(d):
         elif k == "layout_karussell":
             if v not in LAYOUTS:
                 f.append("layout_karussell ungültig")
+        elif k == "look":
+            if v not in LOOKS:
+                f.append("look ungültig")
         else:
             f.append(f"{k}: unbekannter Design-Schlüssel")
     return f
@@ -614,8 +618,8 @@ SYSTEM = (
     "patterns (format, hook type, structure) but never content or wording of other accounts. Finance and health "
     "topics are allowed but without individual investment or healing promises. Only these keys may be changed: "
     "designs.<name>.<akzent|ink|grau|weiss|hintergrund|verlauf_oben|verlauf_unten|schrift_titel|schrift_text|milch|"
-    "layout_karussell> (at most 4 extra designs, colors as #rrggbb, schrift_titel 70-130, schrift_text 40-80, "
-    "milch 0.2-0.6, layout_karussell one of liste/schritte/vergleich/karte), stile (list of A/B), stimmen "
+    "layout_karussell|look> (at most 4 extra designs, colors as #rrggbb, schrift_titel 70-130, schrift_text 40-80, "
+    "milch 0.2-0.6, layout_karussell one of liste/schritte/vergleich/karte, look hell/glow), stile (list of A/B), stimmen "
     "(existing voices only), inhalt.nische|serie|kategorie (text up to 200 chars), inhalt.saeulen|hook_arten "
     "(up to 8 short texts), karussell.slot (existing slot), optimierung.ausnutzen (0.5-0.9), "
     "konkurrenz.handles (up to 15, lowercase). Nothing else. Optionally format_anteile ({{reel: {{R1,R2,R3}}, karussell: {{C1,C2}}}}, "

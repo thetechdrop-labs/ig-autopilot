@@ -67,7 +67,7 @@ format_anteile:
 
 # Designs für Reels und Karussell (rotieren wie Stil/Stimme, danach leistungsabhängig). `standard` ist der heutige
 # Look und wird im Code erzwungen; fehlende Schlüssel einer Variante gelten als Standardwert.
-# Farben #rrggbb; schrift_titel 70-130, schrift_text 40-80, milch 0.2-0.6; layout_karussell: liste|schritte|vergleich|karte.
+# Farben #rrggbb; schrift_titel 70-130, schrift_text 40-80, milch 0.2-0.6; layout_karussell: liste|schritte|vergleich|karte; look: hell|glow (glow = dunkles Neon-Design mit Maskottchen, Reels).
 designs:
   standard:
     akzent: "#0071E3"
@@ -81,6 +81,7 @@ designs:
     schrift_text: 64
     milch: 0.38
     layout_karussell: liste
+    look: hell
   kontrast:
     akzent: "#D6246E"
     ink: "#000000"
@@ -93,6 +94,20 @@ designs:
     schrift_text: 68
     milch: 0.5
     layout_karussell: schritte
+    look: hell
+  glow:
+    akzent: "#FF8A3D"
+    ink: "#FFFFFF"
+    grau: "#969696"
+    weiss: "#1C1C20"
+    hintergrund: "#08080A"
+    verlauf_oben: "#08080A"
+    verlauf_unten: "#16110E"
+    schrift_titel: 112
+    schrift_text: 64
+    milch: 0.38
+    layout_karussell: liste
+    look: glow
 
 # Stile im Wechsel (A Favorit, B läuft zum Vergleich): stile[Anzahl bisheriger Reels im Log % Länge].
 stile: [A, B, A]

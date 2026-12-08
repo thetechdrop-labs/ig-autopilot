@@ -154,3 +154,50 @@ def test_rotation_je_art(tmp_path, feste_themen):
     c = FakeClaude([texte.beispiel_karussell()])
     post = erzeugen.erzeuge_post("karussell", cfg, env={}, log_pfade=[log], outdir=tmp_path / "k", client=c)
     assert post.design == "standard"        # n=0 für Karussell -> erstes Design
+
+
+# --- Design glow (look=glow): Maskottchen, Untertitel-Box, Fortschritt ---
+def _glow_frames():
+    r, n = _renderer("B", reel.lade_designs(lade_config())["glow"])
+    assert r.glow is not None
+    return r, n, [r.frame(i * 3.0 + dt) for i in range(n) for dt in (0.1, 1.4)]
+
+
+def test_glow_design_in_config_und_look_validiert():
+    d = reel.lade_designs(lade_config())
+    assert d["glow"]["look"] == "glow" and d["standard"]["look"] == "hell" and "glow" in d
+    assert reel.design_voll({"look": "quatsch"})["look"] == "hell"
+    from autopilot import strategie
+    assert strategie.bereinige({"designs": {"glow": {"look": "glow", "akzent": "#ff8a3d"}}}, {})[0]["designs"]["glow"]["look"] == "glow"
+    assert strategie.bereinige({"designs": {"g": {"look": "x"}}}, {})[0] == {}
+
+
+def test_glow_frames_format_und_sicherer_rand():
+    r, n, fr = _glow_frames()
+    assert all(f.size == (reel.W, reel.H) and f.mode == "RGBA" for f in fr)
+    for f in fr:   # unterer IG-Rand (ab y=1560) bleibt leer: nur Hintergrund (dunkel, Sterne max 190), keine Textfarbe/Box
+        assert f.crop((0, 1560, reel.W, reel.H)).convert("L").getextrema()[1] < 200
+    assert len({hashlib.md5(f.tobytes()).hexdigest() for f in fr}) == len(fr)
+
+
+def test_glow_clawd_animiert_und_untertitel_aktives_wort():
+    r, n, _ = _glow_frames()
+    a, b = r.frame(0.1), r.frame(0.35)   # Intro: Clawd läuft -> Bild ändert sich
+    assert a.tobytes() != b.tobytes()
+    i1 = r.frame(3.0 + 0.6)               # erstes Wort aktiv
+    i2 = r.frame(3.0 + 1.2)               # zweites Wort aktiv
+    box = (0, 1230, reel.W, 1370)
+    assert i1.crop(box).tobytes() != i2.crop(box).tobytes()
+    assert i1.crop(box).convert("L").getextrema()[1] == 255   # weiße Box des aktiven Worts
+
+
+def test_glow_rueckfall_auf_standard_bei_renderfehler(tmp_path, monkeypatch):
+    designs = reel.lade_designs(lade_config())
+    aufrufe = []
+
+    def rendern(d):
+        aufrufe.append(d["look"])
+        if d["look"] == "glow":
+            raise RuntimeError("kaputt")
+        return "ok"
+    assert erzeugen._mit_design_rueckfall(rendern, designs, "glow") == ("ok", "standard") and aufrufe == ["glow", "hell"]
