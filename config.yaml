@@ -119,7 +119,7 @@ themen:
 # Schnappschuss je Lauf in log/trends.jsonl, Rang nach Sternzuwachs pro Tag. Token aus Env GITHUB_TOKEN/GH_TOKEN.
 # suchen: q = GitHub-Suchausdruck, feld = created|pushed, tage = Zeitfenster.
 trends:
-  an: true
+  an: false   # aus bis Spam-Filter (Fake-Sterne, z. B. 493k bei neuem Repo, Probelauf 08.12.)
   min_sterne: 200
   top_n: 8
   suchen:
