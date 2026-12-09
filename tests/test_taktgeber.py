@@ -47,7 +47,7 @@ class Sess:
 
 def test_main_wartet_und_loest_aus():
     s, schlaf = Sess(), []
-    env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "x"}
+    env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "x", "ANSTOESSE": "nein"}
     rc = taktgeber.main([], env, t(10, 0), schlaf.append, s, posten=[])
     assert rc == 0 and schlaf == [3600 + 11 * 60]
     assert '"slot"' in s.calls[0] and '"11:10"' in s.calls[0] and '"taktgeber"' in s.calls[1]
@@ -55,7 +55,7 @@ def test_main_wartet_und_loest_aus():
 
 
 def test_main_faellig_schon_gepostet_und_zuletzt():
-    env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "x"}
+    env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "x", "ANSTOESSE": "nein"}
     s = Sess()
     taktgeber.main([], env, t(11, 20), lambda w: None, s, posten=[{"datum": "2026-12-08", "slot": "11:10"}])
     assert '"14:10"' in s.calls[0]
@@ -67,6 +67,91 @@ def test_main_faellig_schon_gepostet_und_zuletzt():
 def test_main_aus():
     s = Sess()
     assert taktgeber.main([], {"TAKTGEBER_AN": "nein"}, t(10, 0), None, s) == 0 and not s.calls
+
+
+def tt(tag, h, m):
+    return datetime(2026, 12, tag, h, m, tzinfo=timezone.utc)   # 2026-12-13 ist Sonntag
+
+
+def arten(jetzt, frei=30, mv=21):
+    return [a for a, _ in taktgeber.faellige_anstoesse(jetzt, frei, mv)]
+
+
+def test_anstoss_logik():
+    assert arten(tt(9, 4, 0)) == ["waechter"]
+    assert arten(tt(9, 5, 0)) == ["waechter", "insights"]
+    assert arten(tt(9, 5, 0), frei=5) == ["waechter", "themen", "insights"]
+    assert arten(tt(13, 5, 0), frei=5) == ["waechter", "strategie", "themen", "insights"]   # strategie vor themen
+    assert arten(tt(9, 5, 0), frei=None) == ["waechter", "insights"]
+    assert "strategie" not in arten(tt(9, 8, 0))
+    assert "strategie" not in arten(tt(13, 3, 49))
+    assert "strategie" in arten(tt(13, 3, 50))
+
+
+class Sess2(Sess):
+    def __init__(self, laeufe=None, status=200):
+        super().__init__()
+        self.laeufe, self.status, self.gets = laeufe or {}, status, []
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        self.gets.append((url, params))
+        art = url.split("/workflows/")[1].split(".yml")[0]
+        outer = self
+
+        class R:
+            status_code = outer.status
+
+            def json(self):
+                return {"workflow_runs": outer.laeufe.get(art, [])}
+        return R()
+
+
+def test_anstossen_einmal_je_tag_per_api():
+    s = Sess2({"insights": [{"conclusion": "success"}], "themen": [{"conclusion": "cancelled"}]})
+    got = taktgeber.anstossen("o/r", "x", {}, tt(9, 6, 0), s, frei=3)
+    assert got == ["waechter", "themen"]          # insights lief heute, themen nur abgebrochen
+    assert all(p["created"] == ">=2026-12-09" for _, p in s.gets)
+    assert len(s.calls) == 2
+
+
+def test_main_anstoesse_nach_slot_und_exitcode(monkeypatch):
+    monkeypatch.setattr("autopilot.themen_auffuellen.freie_themen", lambda root, heute=None: [])
+    env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "x"}
+    s = Sess2()
+    assert taktgeber.main([], env, t(10, 0), lambda w: None, s, posten=[]) == 0
+    typen = [__import__("json").loads(c)["event_type"] for c in s.calls]
+    assert typen == ["slot", "waechter", "themen", "insights", "taktgeber"]
+
+    class Halb(Sess2):   # Anstoss-Dispatches scheitern (Status 500), slot und taktgeber ok
+        def post(self, url, headers=None, data=None, timeout=None):
+            self.calls.append(data)
+
+            class R:
+                status_code = 204 if any(k in data for k in ('"slot"', '"taktgeber"')) else 500
+            return R()
+    s = Halb()
+    assert taktgeber.main([], env, t(10, 0), lambda w: None, s, posten=[]) == 0
+    assert '"slot"' in s.calls[0] and '"taktgeber"' in s.calls[-1]
+
+    class Wirft(Sess2):
+        def get(self, *a, **k):
+            raise OSError("netz")
+    assert taktgeber.main([], env, t(10, 0), lambda w: None, Wirft(), posten=[]) == 0
+
+
+def test_anstossen_api_fehler_nicht_anstossen():
+    s = Sess2(status=500)
+    assert taktgeber.anstossen("o/r", "x", {}, tt(9, 6, 0), s, frei=3) == ["waechter"]
+
+
+def test_anstossen_fehler_stoert_nicht():
+    class Kaputt:
+        def post(self, *a, **k):
+            raise OSError("netz")
+
+        def get(self, *a, **k):
+            raise OSError("netz")
+    assert taktgeber.anstossen("o/r", "x", {}, tt(9, 6, 0), Kaputt(), frei=3) == []
 
 
 FFMPEG_TEXT = """Input #0, mov,mp4, from 'x.mp4':

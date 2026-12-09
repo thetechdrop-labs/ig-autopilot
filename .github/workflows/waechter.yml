@@ -2,6 +2,8 @@ name: waechter
 on:
   schedule:
     - cron: "45 * * * *"
+  repository_dispatch:
+    types: [waechter]
   workflow_dispatch:
 
 concurrency:
@@ -33,12 +35,13 @@ jobs:
           POSTEN_AN: ${{ vars.POSTEN_AN }}
         run: python -m autopilot.waechter
       - name: Taktgeber anstossen (falls keiner laeuft)
-        if: ${{ always() && vars.TAKTGEBER_AN != 'nein' }}
+        if: ${{ always() && vars.TAKTGEBER_AN != 'nein' && github.event_name != 'repository_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          n=$(gh api "repos/${{ github.repository }}/actions/workflows/taktgeber.yml/runs?status=in_progress&per_page=1" --jq .total_count || echo "?")
-          echo "Taktgeber-Laeufe in_progress: $n"
-          if [ "$n" = "0" ]; then
+          a=$(gh api "repos/${{ github.repository }}/actions/workflows/taktgeber.yml/runs?status=in_progress&per_page=1" --jq .total_count || echo "?")
+          b=$(gh api "repos/${{ github.repository }}/actions/workflows/taktgeber.yml/runs?status=queued&per_page=1" --jq .total_count || echo "?")
+          echo "Taktgeber-Laeufe in_progress: $a, queued: $b"
+          if [ "$a" = "0" ] && [ "$b" = "0" ]; then
             gh api -X POST "repos/${{ github.repository }}/dispatches" -f event_type=taktgeber && echo "Taktgeber angestossen"
           fi

@@ -49,6 +49,67 @@ def dispatch(repo, token, event_type, payload=None, session=requests):
     return r.status_code == 204
 
 
+def faellige_anstoesse(jetzt, frei, min_vorrat):
+    """Kandidaten (art, einmal_je_tag). waechter: immer; strategie: sonntags ab 03:50 UTC (vor themen); themen: Vorrat < min_vorrat;
+    insights: ab 05:00 UTC. Das 1x je Tag prueft `lief_heute`."""
+    hm = jetzt.strftime("%H:%M")
+    out = [("waechter", False)]
+    if jetzt.weekday() == 6 and hm >= "03:50":
+        out.append(("strategie", True))   # sonntags vor themen
+    if frei is not None and frei < min_vorrat:
+        out.append(("themen", True))
+    if hm >= "05:00":
+        out.append(("insights", True))
+    return out
+
+
+def lief_heute(repo, token, art, jetzt, session=requests):
+    """True/False: gab es heute (UTC) einen nicht abgebrochenen Lauf von <art>.yml? API-Fehler -> None."""
+    try:
+        r = session.get(f"https://api.github.com/repos/{repo}/actions/workflows/{art}.yml/runs",
+                        params={"created": f">={jetzt.strftime('%Y-%m-%d')}", "per_page": 20},
+                        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}, timeout=30)
+        if r.status_code != 200:
+            return None
+        return any(x.get("conclusion") != "cancelled" for x in r.json().get("workflow_runs", []))
+    except Exception:
+        return None
+
+
+def anstossen(repo, token, env, jetzt, session=requests, root=ROOT, frei=None, min_vorrat=21):
+    """Stoesst waechter/themen/insights/strategie an. Jeder Fehler wird nur geloggt (Slot-Dispatch laeuft unabhaengig)."""
+    try:
+        if frei is None:
+            try:
+                from .themen_auffuellen import freie_themen
+                frei = len(freie_themen(root, jetzt.date()))
+                min_vorrat = (lade_config(overlay=False).get("themen") or {}).get("min_vorrat", 21)
+            except Exception as e:
+                print(f"::warning::Themenvorrat nicht lesbar ({type(e).__name__})")
+        todo = faellige_anstoesse(jetzt, frei, min_vorrat)
+    except Exception as e:
+        print(f"::warning::Anstoss-Planung fehlgeschlagen ({type(e).__name__})")
+        return []
+    getan = []
+    for art, einmal in todo:
+        try:
+            if einmal:
+                lief = lief_heute(repo, token, art, jetzt, session)
+                if lief is None:
+                    print(f"::warning::{art}: Lauf-Abfrage fehlgeschlagen, nicht angestossen")
+                    continue
+                if lief:
+                    continue
+            if dispatch(repo, token, art, {}, session):
+                print(f"{art}-Dispatch ok")
+                getan.append(art)
+            else:
+                print(f"::warning::{art}-Dispatch fehlgeschlagen")
+        except Exception as e:
+            print(f"::warning::{art}-Anstoss Fehler ({type(e).__name__})")
+    return getan
+
+
 def main(argv=None, env=None, jetzt=None, schlafe=time.sleep, session=requests, posten=None):
     argv = sys.argv[1:] if argv is None else argv
     env = os.environ if env is None else env
@@ -94,6 +155,8 @@ def main(argv=None, env=None, jetzt=None, schlafe=time.sleep, session=requests, 
             payload = {"zuletzt": f"{takt.lauf_datum(slot, jetzt)}|{slot}"}
         else:
             print("::warning::slot-Dispatch fehlgeschlagen")
+    if env.get("ANSTOESSE") != "nein":
+        anstossen(repo, token, env, jetzt, session, root=ROOT)
     ok = dispatch(repo, token, "taktgeber", payload, session)
     print("Kette weiter" if ok else "::error::Kette-Dispatch fehlgeschlagen")
     return 0 if ok else 1

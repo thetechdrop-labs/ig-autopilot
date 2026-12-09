@@ -288,6 +288,15 @@ def verwendete_ids(log_pfad):
     return {e.get("thema") for e in pruefen.lese_log(log_pfad) if e.get("thema")}
 
 
+def freie_themen(root, heute=None):
+    """Freie v2-Themen (unverwendet, nicht abgelaufen) aus root/themen.json."""
+    heute = heute or date.today()
+    root = Path(root)
+    daten = json.loads((root / "themen.json").read_text(encoding="utf-8"))
+    verwendet = verwendete_ids(root / "log" / "posts.jsonl")
+    return [t for t in daten["themen"] if t["id"] not in verwendet and ist_v2(t) and not abgelaufen(t, heute)]
+
+
 def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=False, heute=None):
     """Ergänzt themen.json; gibt Anzahl neuer Themen zurück. Ohne ANTHROPIC_API_KEY: RuntimeError.
     Vorrat = freie v2-Themen (ohne version = v1 zählt nicht). erzwingen (oder env THEMEN_ERZWINGEN=ja): MAX_NEU Themen
@@ -299,8 +308,7 @@ def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=Fals
     min_vorrat = cfg.get("min_vorrat", 21)
     pfad = root / "themen.json"
     daten = json.loads(pfad.read_text(encoding="utf-8"))
-    verwendet = verwendete_ids(root / "log" / "posts.jsonl")
-    frei = [t for t in daten["themen"] if t["id"] not in verwendet and ist_v2(t) and not abgelaufen(t, heute)]
+    frei = freie_themen(root, heute)
     if len(frei) >= min_vorrat and not erzwingen:
         log.info("Vorrat ok: %d unverwendete Themen (min %d)", len(frei), min_vorrat)
         return 0

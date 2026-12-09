@@ -23,6 +23,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read   # Lauf-Abfrage fuer die 1x-je-Tag-Anstoesse
 
 jobs:
   taktgeber:

@@ -2,6 +2,8 @@ name: strategie
 on:
   schedule:
     - cron: "50 3 * * 0"   # nach konkurrenz (03:30), vor themen (04:00)
+  repository_dispatch:
+    types: [strategie]
   workflow_dispatch:
     inputs:
       dry_run:
