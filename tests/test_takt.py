@@ -647,3 +647,12 @@ def test_scout_nur_urls_laedt_nichts(tmp_path):
     assert idx == [{"code": "TOPxyz", "handle": "k", "faktor": 10.0, "likes": 100, "kommentare": None, "zeit": None,
                     "permalink": "https://www.instagram.com/reel/TOPxyz/", "media_url": "https://cdn/top"}]
     assert not list((tmp_path / "v").glob("*.mp4")) and (tmp_path / "v" / "urls.json").exists()
+
+
+def test_scout_min_likes_absolut(tmp_path):
+    medien = [{"media_product_type": "REELS", "like_count": n, "permalink": f"https://www.instagram.com/reel/R{n}abc/",
+               "media_url": f"https://cdn/{n}"} for n in (20000, 9999, 50000, 50000)]
+    medien[3]["media_product_type"] = "FEED"
+    idx = konkurrenz.lade_videos([("k", {"media": {"data": medien}})], tmp_path / "v", nur_liste=True, min_likes=10000,
+                                 maximal=400)
+    assert [i["likes"] for i in idx] == [50000, 20000]

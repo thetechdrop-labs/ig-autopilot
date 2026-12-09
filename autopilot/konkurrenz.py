@@ -38,7 +38,21 @@ def ausreisser(roh, faktor=3.0):
     return sorted(treffer, key=lambda t: -t[1])
 
 
-def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS, nur_liste=False):
+def nach_likes(roh, min_likes):
+    """Reels mit absolut mindestens `min_likes` Likes, meiste Likes zuerst: (handle, faktor zum Median, medium)."""
+    import statistics
+    treffer = []
+    for h, daten in roh:
+        medien = ((daten.get("media") or {}).get("data")) or []
+        likes = [m["like_count"] for m in medien if isinstance(m.get("like_count"), int)]
+        med = statistics.median(likes) if likes else 0
+        treffer += [(h, round(m["like_count"] / med, 2) if med else None, m) for m in medien
+                    if m.get("media_product_type") == "REELS" and isinstance(m.get("like_count"), int)
+                    and m["like_count"] >= min_likes and m.get("media_url")]
+    return sorted(treffer, key=lambda t: -t[2]["like_count"])
+
+
+def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS, nur_liste=False, min_likes=0):
     """Nur Scout: Ausreißer-Videos der API-Antwort für die lokale Auswertung (nie in eigenen Posts).
     `extra`: weitere (quelle, faktor, medium), z. B. Hashtag-Top. Mit `nur_liste` (Standard im Workflow,
     Repo ist öffentlich): keine Videos laden, nur `urls.json` mit media_url (kurzlebig) schreiben; der
@@ -49,7 +63,8 @@ def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS, n
     ziel = Path(ziel)
     ziel.mkdir(parents=True, exist_ok=True)
     index, gesehen = [], set()
-    kandidaten = ausreisser(roh, faktor) + [t for t in extra if t[2].get("media_url")]
+    basis = nach_likes(roh, min_likes) if min_likes else ausreisser(roh, faktor)
+    kandidaten = basis + [t for t in extra if t[2].get("media_url")]
     for h, verh, m in kandidaten:
         if len(index) >= maximal:
             break
@@ -144,6 +159,7 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     p.add_argument("--nur-urls", action="store_true", help="nur Scout: statt Videos nur urls.json schreiben")
     p.add_argument("--hashtags", default="", help="nur Scout: kommagetrennt, Top-Medien je Hashtag -> log/scout-hashtags.jsonl")
     p.add_argument("--faktor", type=float, default=3.0, help="nur Scout: Ausreißer ab faktor x Median Likes")
+    p.add_argument("--min-likes", type=int, default=0, help="nur Scout: statt Faktor alle Reels ab so vielen Likes")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -172,7 +188,8 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     log.info("Konkurrenz: %d von %d Handles ok", len(zeilen), len(handles))
     extra = hashtags_sammeln(client, args.hashtags, datum, root, args.dry_run) if scout and args.hashtags.strip() else []
     if scout and args.videos and (zeilen or extra):
-        lade_videos(roh, args.videos, faktor=args.faktor, extra=extra, maximal=MAX_VIDEOS_SCOUT, nur_liste=args.nur_urls)
+        lade_videos(roh, args.videos, faktor=args.faktor, extra=extra, maximal=MAX_VIDEOS_SCOUT, nur_liste=args.nur_urls,
+                    min_likes=args.min_likes)
     if zeilen and not args.dry_run and not scout and env.get("MUSTER_AN") == "ja":
         try:
             from . import muster

@@ -20,6 +20,10 @@ on:
         description: "Nur Scout: Ausreißer ab Faktor x Median Likes"
         type: string
         default: "3"
+      min_likes:
+        description: "Nur Scout: statt Faktor alle Reels ab so vielen Likes (0 = aus)"
+        type: string
+        default: "0"
 
 concurrency:
   group: konkurrenz
@@ -54,10 +58,11 @@ jobs:
           VIDEOS: ${{ github.event_name == 'workflow_dispatch' && inputs.videos && inputs.handles != '' }}
           HASHTAGS: ${{ github.event_name == 'workflow_dispatch' && inputs.hashtags || '' }}
           FAKTOR: ${{ github.event_name == 'workflow_dispatch' && inputs.faktor || '3' }}
+          MIN_LIKES: ${{ github.event_name == 'workflow_dispatch' && inputs.min_likes || '0' }}
         run: |
           args=""
           [ "$VIDEOS" = "true" ] && args="--videos out/scout-videos --nur-urls"
-          python -m autopilot.konkurrenz --handles "$HANDLES" --hashtags "$HASHTAGS" --faktor "$FAKTOR" $args
+          python -m autopilot.konkurrenz --handles "$HANDLES" --hashtags "$HASHTAGS" --faktor "$FAKTOR" --min-likes "$MIN_LIKES" $args
       - name: Scout-URL-Liste
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.videos && inputs.handles != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
