@@ -87,9 +87,11 @@ def lade_playbook(config, root=ROOT):
     if not text:
         print(f"::warning::Playbook {rel} ist leer: Prompts ohne Playbook", flush=True)
         return ""
-    kopf, sep, lern = text.partition(PLAYBOOK_LERNREGELN)
+    # nur die Überschriftzeile teilt (Zeilenanfang, nichts dahinter); Erwähnungen im Fließtext schneiden den Kopf nicht ab
+    m = re.search(r"(?m)^" + re.escape(PLAYBOOK_LERNREGELN) + r"[ \t]*$", text)
+    kopf, lern = (text[:m.start()], text[m.end():]) if m else (text, "")
     kopf = kopf.strip()[:MAX_PLAYBOOK_ZEICHEN]
-    return kopf + (("\n\n" + PLAYBOOK_LERNREGELN + lern.rstrip()[:MAX_LERNREGELN_ZEICHEN]) if sep else "")
+    return kopf + (("\n\n" + PLAYBOOK_LERNREGELN + lern.rstrip()[:MAX_LERNREGELN_ZEICHEN]) if m else "")
 
 
 def playbook_block(playbook):

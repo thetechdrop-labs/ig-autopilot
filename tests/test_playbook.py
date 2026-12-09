@@ -98,3 +98,22 @@ def test_thema_bevorzugt_format_eignung():
          {"id": "b", "version": 2, "viral_score": 7, "saeule": "tools", "format_eignung": ["C1"]}]
     assert erzeugen.waehle_thema(t, [], fmt="C1")["id"] == "b"
     assert erzeugen.waehle_thema(t, [])["id"] == "a"
+
+
+def test_echtes_playbook_alle_abschnitte_im_prompt():
+    import re
+    from pathlib import Path
+    echt = (Path(texte.ROOT) / texte.PLAYBOOK_PFAD).read_text(encoding="utf-8")
+    pb = texte.lade_playbook({}, texte.ROOT)
+    for ueb in re.findall(r"(?m)^## .+$", echt):
+        assert ueb.strip() in pb, ueb
+    assert "Learning: outlier" in pb and "Hook" in pb
+    assert len(pb) >= len(echt) * 0.95
+
+
+def test_erwaehnung_im_fliesstext_teilt_nicht(tmp_path):
+    r = tmp_path
+    (r / "content").mkdir()
+    (r / "content" / "playbook.md").write_text("# T\nsee ## Learned rules below\n\n## 1. Rules\n- KOPF-REGEL\n\n## Learned rules\n- LERN-REGEL", encoding="utf-8")
+    pb = texte.lade_playbook(CFG, r)
+    assert "KOPF-REGEL" in pb and "LERN-REGEL" in pb
