@@ -127,6 +127,7 @@ optimierung:
   min_posts: 10   # 08.12. von 6 (bei n=6 wählt der Median nur zu 63-69 % die bessere Variante)
   ausnutzen: 0.3   # 08.12. von 0.7, bis die Stichprobe trägt (frühestens nach 14 Tagen prüfen)
   kennzahl: views
+  kennzahl_reel: watch_anteil   # 09.12. Reels lernen aus Watch-Time/Dauer (stabiler bei kleinem Reach); Rückfall: kennzahl
 
 # Themenvorrat: unter min_vorrat unverwendeten Themen füllt der Workflow themen.yml per Claude + Websuche auf.
 themen:

@@ -34,12 +34,18 @@ def _rate(zaehler, reach):
         return None
 
 
-def kennzahlen(m):
-    """Raten auf Reach je Post: sends (API-Feld shares), likes, saves; watch_time nur falls geliefert, sonst None."""
+def kennzahlen(m, dauer=None):
+    """Raten auf Reach je Post: sends (API-Feld shares), likes, saves; watch_time (ms) nur falls geliefert, sonst None;
+    watch_anteil = watch_time / (dauer * 1000), None ohne Watch-Time oder Dauer."""
     m = m or {}
     reach = m.get("reach")
+    watch = m.get("ig_reels_avg_watch_time")
+    try:
+        anteil = round(float(watch) / (float(dauer) * 1000), 4) if watch is not None and dauer else None
+    except (TypeError, ValueError):
+        anteil = None
     return {"sends_reach": _rate(m.get("shares"), reach), "likes_reach": _rate(m.get("likes"), reach),
-            "saves_reach": _rate(m.get("saved"), reach), "watch_time": m.get("ig_reels_avg_watch_time")}
+            "saves_reach": _rate(m.get("saved"), reach), "watch_time": watch, "watch_anteil": anteil}
 
 
 def gruppiere_format(eintraege):
@@ -62,7 +68,7 @@ def sammle(client, posts_pfad, heute=None):
             log.warning("Insights für %s fehlgeschlagen: %s", p["media_id"], type(e).__name__)
             continue
         eintraege.append({"typ": "media", "datum": heute, "media_id": p["media_id"], "post_datum": p["datum"],
-                          "metriken": m, "kennzahlen": kennzahlen(m),
+                          "metriken": m, "kennzahlen": kennzahlen(m, p.get("dauer")), "dauer": p.get("dauer"),
                           "format": p.get("format") or "unbekannt", "stil": p.get("stil"), "stimme": p.get("stimme"),
                           "hook_art": p.get("hook_art"), "thema": p.get("thema"),
                           "art": p.get("art"), "design": p.get("design"),

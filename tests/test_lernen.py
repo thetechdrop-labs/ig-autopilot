@@ -13,7 +13,7 @@ TOKEN = "IGFAKE-TOKEN-1234567890"
 
 def test_kennzahlen_raten_auf_reach():
     k = insights.kennzahlen({"reach": 1000, "shares": 50, "likes": 100, "saved": 20})
-    assert k == {"sends_reach": 0.05, "likes_reach": 0.1, "saves_reach": 0.02, "watch_time": None}
+    assert k == {"sends_reach": 0.05, "likes_reach": 0.1, "saves_reach": 0.02, "watch_time": None, "watch_anteil": None}
     assert insights.kennzahlen({"reach": 0, "shares": 5})["sends_reach"] is None
     assert insights.kennzahlen({"reach": 10, "shares": 1, "ig_reels_avg_watch_time": 7.5})["watch_time"] == 7.5
 

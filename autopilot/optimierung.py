@@ -16,6 +16,20 @@ def _zahl(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
+def kennzahl_wert(e, kennzahl):
+    """Zahl der Kennzahl aus `metriken`, sonst aus den abgeleiteten `kennzahlen` (z. B. watch_anteil); sonst None."""
+    for q in ("metriken", "kennzahlen"):
+        w = (e.get(q) or {}).get(kennzahl)
+        if _zahl(w):
+            return w
+    return None
+
+
+def kennzahl_fuer(o, art):
+    """Kennzahl für die Art: Reels nutzen `kennzahl_reel` (Rückfall `kennzahl`)."""
+    return (o.get("kennzahl_reel") if art == "reel" else None) or o["kennzahl"]
+
+
 def letzte_je_media(eintraege, kennzahl="views", datum=None):
     """Neuester Insights-Eintrag je media_id. Zeilen ohne Zahl für die Kennzahl zählen nicht; mit `datum` nur
     Posts, die dann mindestens MIN_ALTER_TAGE alt sind (post_datum aus dem Post-Log)."""
@@ -24,7 +38,7 @@ def letzte_je_media(eintraege, kennzahl="views", datum=None):
     for e in eintraege:
         if e.get("typ", "media") != "media" or not e.get("media_id"):
             continue
-        if not _zahl((e.get("metriken") or {}).get(kennzahl)):
+        if kennzahl_wert(e, kennzahl) is None:
             continue
         if heute is not None:
             try:
@@ -51,10 +65,11 @@ def waehle(dimension, varianten, n, eintraege, config, datum, slot, art=None):
     varianten = list(dict.fromkeys(varianten))
     o = {**DEFAULTS, **(config.get("optimierung") or {})}
     werte = defaultdict(list)
-    for e in letzte_je_media(von_art(eintraege, art) if art else eintraege, o["kennzahl"], datum):
+    kz = kennzahl_fuer(o, art)
+    for e in letzte_je_media(von_art(eintraege, art) if art else eintraege, kz, datum):
         wert = e.get(dimension) or ("standard" if dimension == "design" else None)   # Einträge vor der Design-Dimension
         if wert in varianten:
-            werte[wert].append(e["metriken"][o["kennzahl"]])
+            werte[wert].append(kennzahl_wert(e, kz))
     if any(len(werte[v]) < o["min_posts"] for v in varianten):
         return zyklisch
     if random.Random(f"{datum}|{slot}|{dimension}").random() < o["ausnutzen"]:

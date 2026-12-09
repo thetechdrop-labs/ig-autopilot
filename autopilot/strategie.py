@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 import yaml
 from pathlib import Path
 
-from . import pruefen
+from . import optimierung, pruefen
 from .konfig import ROOT, lade_config
 
 log = logging.getLogger(__name__)
@@ -54,7 +54,7 @@ LAYOUTS = ("liste", "schritte", "vergleich", "karte")
 LOOKS = ("hell", "glow")
 INHALT_STR = ("nische", "serie", "kategorie")
 INHALT_LISTE = ("saeulen", "hook_arten")
-KENNZAHLEN = ("reach", "views", "saved", "shares")
+KENNZAHLEN = ("reach", "views", "saved", "shares", "watch_anteil")
 DIMENSIONEN = ("art", "design", "stil", "stimme", "laenge", "tempo", "hook_art", "saeule", "format", "struktur", "hook_formel", "trial")
 
 
@@ -257,9 +257,7 @@ def _tief(basis, oben):
 # ---------- Daten ----------
 
 def _metrik(e, k):
-    m = e.get("metriken") or {}
-    v = m.get(k)
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    return optimierung.kennzahl_wert(e, k)
 
 
 def lade_posten(root, posts=None, insights=None):
@@ -302,7 +300,7 @@ def varianten(posten, min_n):
                 continue
             m = {"n": len(zs)}
             for k in KENNZAHLEN:
-                w = [z[k] for z in zs if z[k] is not None]
+                w = [z[k] for z in zs if z.get(k) is not None]
                 m[k] = statistics.median(w) if w else None
             out.setdefault(d, {})[wert] = m
     return {d: v for d, v in out.items() if len(v) >= 2}

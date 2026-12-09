@@ -125,7 +125,7 @@ def tagesziel(config, insights, datum):
         except (KeyError, ValueError, TypeError):
             continue
         if 0 <= w < fertig:
-            wochen[w].append(e["metriken"][t["kennzahl"]])
+            wochen[w].append(optimierung.kennzahl_wert(e, t["kennzahl"]))
     med = [statistics.median(wochen[w]) if len(wochen[w]) >= t["min_posts_woche"] else None for w in range(fertig)]
     for w in range(1, fertig):
         if med[w] is None or med[w - 1] is None:
@@ -154,7 +154,7 @@ def slot_mediane(config, insights, posts_log, kennzahl):
     for e in optimierung.letzte_je_media(optimierung.von_art(insights, "reel"), kennzahl):
         s = slot_von.get(e["media_id"])
         if s in werte:
-            werte[s].append(e["metriken"][kennzahl])
+            werte[s].append(optimierung.kennzahl_wert(e, kennzahl))
     return werte
 
 
