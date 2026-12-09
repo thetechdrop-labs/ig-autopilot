@@ -589,8 +589,12 @@ def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, desig
     return e
 
 
+TITEL_GROESSEN = {"kurz": (240, 210, 180, 160), "lang": (140, 120, 100)}   # Titelbild Frame 0 je hooktext
+
+
 class Renderer:
-    def __init__(self, stil, segmente, gesamt, design=None, untertitel="gruppe"):
+    def __init__(self, stil, segmente, gesamt, design=None, untertitel="gruppe", hooktext=None):
+        self.hooktext = hooktext
         self.stil, self.segs, self.gesamt = stil, segmente, gesamt
         self.untertitel = untertitel if untertitel in UNTERTITEL_VARIANTEN else "gruppe"
         self.design = design_voll(design)
@@ -644,10 +648,14 @@ class Renderer:
         e = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(e)
         d.text((W / 2, 300), s["kategorie"], font=font("Inter", 46, 600), fill=self.acc, anchor="mm")
-        for gr in (140, 120, 100):
-            t = text_ebene(s["bild"], font("Inter", gr, 700), 900, self.ink, None, self.acc, zeilenhoehe=1.05)
-            if t.height <= 3 * int(gr * 1.05) + 40:
+        for gr in TITEL_GROESSEN["kurz" if self.hooktext == "kurz" else "lang"]:   # kurz: groß (kleinste Stufe 160 > lang 140), bis 3 Zeilen
+            zh = 1.15 if self.hooktext == "kurz" else 1.05   # kurz: mehr Zeilenhöhe, damit Unterlängen (g) nicht abgeschnitten werden
+            t = text_ebene(s["bild"], font("Inter", gr, 700), 900, self.ink, None, self.acc, zeilenhoehe=zh)
+            f = font("Inter", gr, 700)
+            if (t.height <= min(3 * int(gr * zh) + 40, 560)           # bis 3 Zeilen, zwischen Kategorie (y 300) und Karte (y 960)
+                    and all(f.getlength(w) <= 880 for w in s["bild"].replace("*", "").split())):   # kein Wort breiter als die Ebene
                 break
+        self.titel_groesse = gr
         e.alpha_composite(t, (int((W - t.width) / 2), int(650 - t.height / 2)))
         k = liste_karte(s["punkte"], 52, 42, 99, hmax=470, design=self.design)
         e.alpha_composite(k, (90 - GM, 960 - GM))
@@ -933,7 +941,7 @@ def titelbild(video, ziel, t=0.1):
     return Path(ziel)
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None):
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil."""
     max_dauer = MAX_DAUER_LANG if laenge == "lang" else MAX_DAUER
     stil = dreh["stil"]
@@ -956,7 +964,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     dauer = max(gesamt, MIN_DAUER + 0.3)
     musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
     video = out / f"{name}.mp4"
-    rendere(Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe"), dauer, wav, musik, video)
+    rendere(Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext), dauer, wav, musik, video)
     cover = titelbild(video, out / f"{name}_cover.jpg")
     fehler = pruefe_ausgabe(video, max_dauer)
     if fehler:

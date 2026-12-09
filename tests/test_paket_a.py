@@ -211,7 +211,7 @@ def test_parse_erzwingen(capsys):
 def test_erzeuge_post_erzwingen_nur_dry_run(tmp_path, monkeypatch):
     gesehen = {}
 
-    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None):
+    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None):
         gesehen.update(design=design, laenge=laenge, tempo=tempo)
         return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 50.0, "hintergrund": "blobs"}
     monkeypatch.setattr(reel, "erzeuge_reel", fake)

@@ -55,7 +55,7 @@ LOOKS = ("hell", "glow")
 INHALT_STR = ("nische", "serie", "kategorie")
 INHALT_LISTE = ("saeulen", "hook_arten")
 KENNZAHLEN = ("reach", "views", "saved", "shares", "watch_anteil")
-DIMENSIONEN = ("art", "design", "stil", "stimme", "laenge", "tempo", "hook_art", "saeule", "format", "struktur", "hook_formel", "trial", "untertitel", "beat", "einstieg")
+DIMENSIONEN = ("art", "design", "stil", "stimme", "laenge", "tempo", "hook_art", "saeule", "format", "struktur", "hook_formel", "trial", "untertitel", "beat", "einstieg", "hooktext")
 
 
 def _zahl(v, lo, hi):

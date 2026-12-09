@@ -66,7 +66,7 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         return False
     eintrag.update({"hook": post.hook, "stil": post.stil, "stimme": post.stimme, "hook_art": post.hook_art,
                     "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer, "laenge": getattr(post, "laenge", None), "tempo": getattr(post, "tempo", None), "design": post.design,
-                    "untertitel": getattr(post, "untertitel", None), "beat": getattr(post, "beat", None), "beats_ok": getattr(post, "beats_ok", None),
+                    "untertitel": getattr(post, "untertitel", None), "beat": getattr(post, "beat", None), "hooktext": getattr(post, "hooktext", None), "beats_ok": getattr(post, "beats_ok", None),
                     "qualitaet": post.qualitaet,
                     "caption": post.caption,
                     **({"folien": len(post.medien)} if art == "karussell" else {}),

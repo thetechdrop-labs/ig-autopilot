@@ -29,6 +29,7 @@ Tags rate the evidence behind a rule: `[high]` primary source or strong study, `
 - S11 Max 5 targeted hashtags (Instagram limit since Dec 2025); keywords in the first caption line matter more than tags. [medium]
 - S12 Instagram shows reels less that are mostly text, low resolution, watermarked, muted, bordered or reposted (Mosseri, Ranking Explained, 2023-05-31). Every reel beat needs a visual besides text (code, own screenshot, diagram, mascot); on-screen text short. [high]
 - UI mockup beats (generic app window, status chip SLOW > FOUND 3 > FIXED, prompt typing, yes/no dialog, list with badges; no third-party logos or screenshots): A/B `beat` mockup vs text. [hypothesis]
+- Scene-1 on-screen hook text <= 4 words, large, visible from frame 0 (instead of up to 12 words). Seen in 7 of 16 funnel-free scout reels, 3 accounts; confounded with title cards, n small. A/B hooktext kurz|lang, metric watch_anteil. [hypothesis]
 - S13 Keywords and hashtags go in the caption, never in comments (Instagram, How Search Works, 2021-08-25). [high]
 
 ## 3. Hook formulas (pick 1, log as `hook_formel`)
@@ -50,10 +51,7 @@ Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candid
 | F12 relatable_pain | shared frustration at the worst moment | "The usage limit always hits right before the deadline." |
 
 - Weak (benchmark 08.12.): question hooks (F11, 0.36 vs 1.07 likes per 1,000 followers for number hooks; `frage` removed from `hook_arten`) and bare "3 things/steps" lists (F10 without a concrete number from `fakten`). Prefer F1, F2, F3.
-- F1, F2 from competitor pattern (number or price contrast). [hypothesis]
-- F5, F12 from owner's model reel (AI limit at the most emotional moment). [hypothesis]
-- "Intuition break" hook ("You need 10 tries, not 1,000"): candidate for R4. [hypothesis]
-- F10: "10 AI tools" lists are likely saturated; only with a concrete aha. [hypothesis]
+- Hook sources [hypothesis]: F1, F2 competitor number or price contrast; F5, F12 owner's model reel (AI limit at the most emotional moment); "intuition break" ("You need 10 tries, not 1,000") for R4; F10 "10 AI tools" lists likely saturated, only with a concrete aha.
 
 ## 4. Structures per format (log as `format` and `struktur`)
 ### R1 Reel "Problem > Trick > Proof > Payoff" (about 50 % of reels) [hypothesis]
@@ -152,8 +150,7 @@ Anchor rules:
 - Blocklist phrase found: hook_strength max 5. [hypothesis]
 
 ## 9. Learning method (read only, for context)
-- Outlier = post / median of its own format; >= 3x is a winner, >= 5x strong; compare only like formats; stable base after about 20 posts. [medium]
-- Winner remix within 7 days: new hook, new angle, same structure, never word for word. [hypothesis]
+- Learning: outlier = post / median of own format (>= 3x winner, >= 5x strong; like formats only; stable base after about 20 posts) [medium]. Winner remix within 7 days: new hook, new angle, same structure, never word for word [hypothesis].
 
 ## Learned rules
 <!-- Maintained only by the weekly strategy (strategie.py). Max 15 rules, each max 200 characters, each with evidence (n >= 6, median vs comparison), max 2 new per week. Do not edit by hand or from script generation. -->

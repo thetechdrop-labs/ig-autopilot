@@ -172,7 +172,7 @@ def test_wahl_unbekannt_und_ausnutzen():
 def _post(tmp_path, monkeypatch, env, dry=True, fmt=None, n_log=0, feld=None, art="reel"):
     gesehen = {}
 
-    def fake(dreh, out, config, env_, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None):
+    def fake(dreh, out, config, env_, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None):
         gesehen.update(laenge=laenge, untertitel=untertitel)
         return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 30.0, "hintergrund": "blobs"}
     monkeypatch.setattr(reel, "erzeuge_reel", fake)
