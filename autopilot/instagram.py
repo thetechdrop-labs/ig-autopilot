@@ -253,6 +253,19 @@ class InstagramClient:
                             " (Wiederholung ohne children)" if kinder else "", e)
         return None
 
+    def business_discovery_weiter(self, username, after, limit=50):
+        """Nächste Medien-Seite (lesend) nach Cursor `after` aus media.paging.cursors.after. Fehler -> None."""
+        if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username or "") or not re.fullmatch(r"[A-Za-z0-9_=-]{1,400}", after or ""):
+            return None
+        basis = "caption,like_count,comments_count,timestamp,media_type,media_product_type,permalink,media_url,thumbnail_url"
+        fields = ("business_discovery.username(%s){media.after(%s).limit(%d){%s}}"
+                  % (username, after, max(1, min(int(limit), 50)), basis))
+        try:
+            return ((self._get(self.user_id, {"fields": fields}).get("business_discovery") or {}).get("media"))
+        except InstagramError as e:
+            log.warning("Business Discovery Folgeseite für %s fehlgeschlagen: %s", username, e)
+            return None
+
     def hashtag_top(self, tag, limit=50):
         """Top-Medien eines Hashtags (lesend; Meta: höchstens 30 verschiedene Hashtags je 7 Tage).
         Fehler wirft InstagramError (z. B. code 10 = Recht fehlt), damit der Aufrufer abbrechen kann."""

@@ -664,3 +664,32 @@ def test_scout_codes_auch_ohne_likes(tmp_path):
     idx = konkurrenz.lade_videos([("k", {"media": {"data": medien}})], tmp_path / "v", nur_liste=True,
                                  codes=["CCCCC3", "AAAAA1"], maximal=400)
     assert sorted(i["code"] for i in idx) == ["AAAAA1", "CCCCC3"]
+
+
+def test_scout_seiten_laedt_aeltere_medien():
+    class C:
+        def __init__(self):
+            self.weiter = []
+
+        def business_discovery(self, h, limit=25):
+            return {"followers_count": 1, "media": {"data": [{"permalink": "https://x/reel/AAAAA1/"}],
+                                                    "paging": {"cursors": {"after": "CUR1"}}}}
+
+        def business_discovery_weiter(self, h, after, limit=50):
+            self.weiter.append(after)
+            if after == "CUR1":
+                return {"data": [{"permalink": "https://x/reel/BBBBB2/"}], "paging": {"cursors": {"after": "CUR2"}}}
+            return {"data": []}
+    c, roh = C(), []
+    zeilen, fehler = konkurrenz.sammle(c, ["k"], "2026-12-09", roh, limit=50, seiten=4)
+    assert c.weiter == ["CUR1", "CUR2"] and not fehler
+    assert [m["permalink"] for m in roh[0][1]["media"]["data"]] == ["https://x/reel/AAAAA1/", "https://x/reel/BBBBB2/"]
+    assert len(zeilen[0]["medien"]) == 2
+
+
+def test_business_discovery_weiter_felder():
+    s = FakeSession({("GET", "/42"): [FakeResp(body={"business_discovery": {"media": {"data": [{"caption": "x"}]}}})]})
+    c = InstagramClient("EAAFAKE", "42", session=s, sleep=lambda _: None)
+    assert c.business_discovery_weiter("foo", "QVFabc", 50) == {"data": [{"caption": "x"}]}
+    assert "media.after(QVFabc).limit(50)" in s.calls[0][2]["params"]["fields"]
+    assert c.business_discovery_weiter("foo", "bad cursor!", 50) is None

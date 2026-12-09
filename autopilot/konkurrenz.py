@@ -115,7 +115,7 @@ def zeile(handle, daten, datum):
                         "caption": (m.get("caption") or "")[:MAX_CAPTION]} for m in medien]}
 
 
-def sammle(client, handles, datum, roh=None, limit=25):
+def sammle(client, handles, datum, roh=None, limit=25, seiten=1):
     """(Zeilen, Fehlerliste). Ein Handle ohne Antwort oder mit Ausnahme bricht nichts ab.
     `roh` (Liste, optional): bekommt die unveränderten Antworten (mit URLs) nur für muster.py im selben Lauf."""
     zeilen, fehler = [], []
@@ -130,6 +130,14 @@ def sammle(client, handles, datum, roh=None, limit=25):
             fehler.append(f"{h}: {grund}")
             log.warning("Konkurrenz %s: %s", h, grund)
             continue
+        media = daten.get("media") or {}
+        for _ in range(max(1, int(seiten)) - 1):  # nur Scout: ältere Medien seitenweise nachladen
+            after = ((media.get("paging") or {}).get("cursors") or {}).get("after")
+            weiter = client.business_discovery_weiter(h, after, limit) if after else None
+            if not weiter or not weiter.get("data"):
+                break
+            media = {"data": (media.get("data") or []) + weiter["data"], "paging": weiter.get("paging")}
+            daten = {**daten, "media": media}
         zeilen.append(zeile(h, daten, datum))
         if roh is not None:
             roh.append((h, daten))
@@ -167,6 +175,7 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     p.add_argument("--hashtags", default="", help="nur Scout: kommagetrennt, Top-Medien je Hashtag -> log/scout-hashtags.jsonl")
     p.add_argument("--faktor", type=float, default=3.0, help="nur Scout: Ausreißer ab faktor x Median Likes")
     p.add_argument("--min-likes", type=int, default=0, help="nur Scout: statt Faktor alle Reels ab so vielen Likes")
+    p.add_argument("--seiten", type=int, default=1, help="nur Scout: Medien-Seiten zu 50 je Konto (höchstens 4)")
     p.add_argument("--codes", default="", help="nur Scout: kommagetrennte Reel-Kurzcodes, ersetzt Faktor und Likes")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
@@ -188,7 +197,8 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
         client = InstagramClient(env["IG_TOKEN"], env["IG_USER_ID"])
     datum = (jetzt or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
     roh = []
-    zeilen, fehler = sammle(client, handles, datum, roh, limit=50 if scout else 25)
+    zeilen, fehler = sammle(client, handles, datum, roh, limit=50 if scout else 25,
+                           seiten=min(max(args.seiten, 1), 4) if scout else 1)
     name = "scout" if scout else "konkurrenz"
     ziel = root / "out" / f"{name}.dry.jsonl" if args.dry_run else root / "log" / f"{name}.jsonl"
     for z in zeilen:
