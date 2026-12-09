@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "30 3 * * 0"
   workflow_dispatch:
+    inputs:
+      handles:
+        description: "Einmaliger Scout: Handles kommagetrennt (leer = config.yaml)"
+        type: string
+        default: ""
 
 concurrency:
   group: konkurrenz
@@ -33,13 +38,14 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           MUSTER_AN: ${{ vars.MUSTER_AN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: python -m autopilot.konkurrenz
+          HANDLES: ${{ github.event_name == 'workflow_dispatch' && inputs.handles || '' }}
+        run: python -m autopilot.konkurrenz --handles "$HANDLES"
       - name: Sichern
         if: ${{ always() }}
         run: |
           git config user.name ig-autopilot
           git config user.email ig-autopilot@users.noreply.github.com
-          for f in log/konkurrenz.jsonl log/muster.json log/muster-verlauf.jsonl log/kosten.jsonl; do
+          for f in log/konkurrenz.jsonl log/scout.jsonl log/muster.json log/muster-verlauf.jsonl log/kosten.jsonl; do
             [ -e "$f" ] && git add "$f"
           done || true
           git diff --cached --quiet && exit 0

@@ -542,3 +542,22 @@ def test_karussell_aus_slot_normal_reel(tmp_path, monkeypatch):
     tag = _tag(S0, dran=True)
     a = _lauf(tmp_path, "aus", monkeypatch, _schedule_env(S0), S0, tag, karussell=False)
     assert len(a) == 1 and a[0][0] == "reel"
+
+
+def test_konkurrenz_scout_handles_eigene_datei(tmp_path):
+    root = _projekt(tmp_path)
+    (root / "config.yaml").write_text("konkurrenz:\n  handles: [gut]\n")
+    gefragt = []
+
+    class C:
+        def business_discovery(self, h):
+            gefragt.append(h)
+            return bd_antwort(h)["business_discovery"]
+
+    rc = konkurrenz.main(["--handles", "@neu1, neu2,neu1,bö$e"], root=root, env={"MUSTER_AN": "ja"}, client=C())
+    assert rc == 0 and gefragt == ["neu1", "neu2"]          # Duplikat und ungültiger Handle raus, config ignoriert
+    z = [json.loads(x) for x in (root / "log" / "scout.jsonl").read_text().splitlines()]
+    assert [x["handle"] for x in z] == ["neu1", "neu2"]
+    assert not (root / "log" / "konkurrenz.jsonl").exists()
+    assert konkurrenz.main(["--handles", ""], root=root, env={}, client=C()) == 0   # leer = config.yaml
+    assert (root / "log" / "konkurrenz.jsonl").exists()

@@ -1,8 +1,10 @@
-"""python -m autopilot.konkurrenz [--dry-run]: andere Konten per Business Discovery auswerten -> log/konkurrenz.jsonl.
+"""python -m autopilot.konkurrenz [--dry-run] [--handles a,b]: andere Konten per Business Discovery auswerten -> log/konkurrenz.jsonl.
+Mit --handles (einmaliger Scout-Lauf): nur diese Handles, Ziel log/scout.jsonl, kein Musterkatalog.
 Je Handle eine Zeile. Fehler je Handle werden protokolliert; Exit 1 nur, wenn ALLE Handles scheitern."""
 import argparse
 import logging
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,11 +52,17 @@ def sammle(client, handles, datum, roh=None):
 def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     p = argparse.ArgumentParser(prog="autopilot.konkurrenz")
     p.add_argument("--dry-run", action="store_true", help="nach out/konkurrenz.dry.jsonl statt log/")
+    p.add_argument("--handles", default="", help="kommagetrennt; statt config.yaml, Ziel log/scout.jsonl")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     root = Path(root)
-    handles = [str(h).lstrip("@") for h in ((lade_config(root / "config.yaml").get("konkurrenz") or {}).get("handles") or [])]
+    scout = bool(args.handles.strip())
+    if scout:
+        handles = [h.strip().lstrip("@") for h in args.handles.split(",") if h.strip()]
+        handles = list(dict.fromkeys(h for h in handles if re.fullmatch(r"[A-Za-z0-9._]{1,30}", h)))[:60]
+    else:
+        handles = [str(h).lstrip("@") for h in ((lade_config(root / "config.yaml").get("konkurrenz") or {}).get("handles") or [])]
     if not handles:
         log.info("Keine Handles in config.yaml (konkurrenz.handles)")
         return 0
@@ -66,11 +74,12 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     datum = (jetzt or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
     roh = []
     zeilen, fehler = sammle(client, handles, datum, roh)
-    ziel = root / "out" / "konkurrenz.dry.jsonl" if args.dry_run else root / "log" / "konkurrenz.jsonl"
+    name = "scout" if scout else "konkurrenz"
+    ziel = root / "out" / f"{name}.dry.jsonl" if args.dry_run else root / "log" / f"{name}.jsonl"
     for z in zeilen:
         schreibe_log(ziel, z)
     log.info("Konkurrenz: %d von %d Handles ok", len(zeilen), len(handles))
-    if zeilen and not args.dry_run and env.get("MUSTER_AN") == "ja":
+    if zeilen and not args.dry_run and not scout and env.get("MUSTER_AN") == "ja":
         try:
             from . import muster
             muster.lauf(roh, datum, root, env)
