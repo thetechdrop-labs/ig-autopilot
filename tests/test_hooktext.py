@@ -8,9 +8,9 @@ from .test_texte import THEMA, v2
 def test_waehle_hooktext_50_50_deterministisch():
     cfg = lade_config()
     assert cfg["hooktexte"] == ["kurz", "lang"]
-    folge = [erzeugen.waehle_hooktext(cfg, n, []) for n in range(12)]
-    assert folge == [erzeugen.waehle_hooktext(cfg, n, []) for n in range(12)]
-    assert folge.count("kurz") == folge.count("lang") == 6
+    folge = [erzeugen.waehle_hooktext(cfg, n, []) for n in range(16)]   # Zyklus 8 (n // 4)
+    assert folge == [erzeugen.waehle_hooktext(cfg, n, []) for n in range(16)]
+    assert folge.count("kurz") == folge.count("lang") == 8
     assert erzeugen.waehle_hooktext({"hooktexte": ["quatsch"]}, 3, []) == "lang"
 
 
@@ -42,7 +42,7 @@ def test_dimension_in_auswertung():
 
 
 def test_titelgroesse_kurz_groesser_als_lang_echter_renderer():
-    for titel in ("Claude forgets everything", "Your prompts are wrong", "Stop *prompting* like this"):
+    for titel in ("Fix *bugs* fast", "Stop *this* now", "Fix it *now*"):
         gr = {}
         for ht, tt in (("kurz", titel), ("lang", titel + " and here is what to do instead")):
             dreh = {"titel_hook": tt, "hook": "x", "kategorie": "AI", "serie": "s", "handle": "@h",
@@ -92,3 +92,94 @@ def test_rueckfall_auf_lang_bei_drehbuchfehler(tmp_path, monkeypatch):
     post = erzeugen.erzeuge_post("reel", cfg, env={}, log_pfade=[log], outdir=tmp_path, stil="B")
     assert aufrufe == ["kurz", "lang"]
     assert post.hooktext == "lang" == seen["ht"]
+
+
+def _zyklische_dimensionen(cfg):
+    return {
+        "tempo": lambda n: erzeugen.waehle_tempo(cfg, n, []),
+        "laenge": lambda n: erzeugen.waehle_laenge(cfg, n, []),
+        "hooktext": lambda n: erzeugen.waehle_hooktext(cfg, n, []),
+        "untertitel": lambda n: erzeugen.waehle_untertitel(cfg, n, []),
+        "beat": lambda n: erzeugen.waehle_beat(cfg, n, []),
+    }
+
+
+def test_hooktext_tempo_alle_vier_paare():
+    cfg = lade_config()
+    paare = {(erzeugen.waehle_tempo(cfg, n, []), erzeugen.waehle_hooktext(cfg, n, [])) for n in range(24)}
+    assert paare == {(t, h) for t in ("normal", "schnell") for h in ("kurz", "lang")}
+
+
+def test_keine_zwei_zyklischen_dimensionen_gekoppelt():
+    import itertools
+    cfg = lade_config()
+    dims = _zyklische_dimensionen(cfg)
+    folgen = {k: [f(n) for n in range(24)] for k, f in dims.items()}
+    for a, b in itertools.combinations(folgen, 2):
+        paare = set(zip(folgen[a], folgen[b]))
+        assert len(paare) == len(set(folgen[a])) * len(set(folgen[b])) == 4, (a, b, paare)
+
+
+def test_hooktext_rotation_rueckfall_pfad_wie_normaler_pfad(monkeypatch):
+    from autopilot import optimierung
+    def kaputt(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(optimierung, "waehle", kaputt)
+    cfg = lade_config()
+    monkeypatch.undo()
+    normal = [erzeugen.waehle_hooktext(cfg, n, []) for n in range(24)]
+    monkeypatch.setattr(optimierung, "waehle", kaputt)
+    assert [erzeugen.waehle_hooktext(cfg, n, []) for n in range(24)] == normal
+
+
+def _renderer_mit_titel(titel, ht):
+    dreh = {"titel_hook": titel, "hook": "x", "kategorie": "AI", "serie": "s", "handle": "@h",
+            "szenen": [{"bildtext": "a", "sprechertext": "b"}]}
+    segs = reel.segmente_aus(dreh)
+    for i, s in enumerate(segs):
+        s["start"], s["woerter"] = i * 2.0, [("w", i * 2.0, i * 2.0 + 1, 0)]
+    r = reel.Renderer("B", segs, 6.0, hooktext=ht)
+    return r, next(s for s in segs if s["art"] == "intro")
+
+
+def test_titel_langes_wort_kurz_faellt_auf_lang_stufen_zurueck():
+    for titel in ("Troubleshooting *Claude*", "Automatically *documented*"):
+        r, intro = _renderer_mit_titel(titel, "kurz")
+        assert r.titel_groesse <= 140, (titel, r.titel_groesse)
+        assert intro["ebene"].size == (reel.W, reel.H)
+        f = reel.font("Inter", r.titel_groesse, 700)
+        assert all(f.getlength(w) <= 976 for w in titel.replace("*", "").split())
+
+
+def test_hooktext_je_drehbuch_gewaehlter_entwurf(tmp_path, monkeypatch):
+    """Drehbuch 1 mit kurz (Note < mindest), Thema 2 scheitert mit kurz und lang-Rückfall (Note 4), Drehbuch 1 gewinnt: kurz."""
+    cfg = lade_config()
+    cfg["hooktexte"] = ["kurz"]
+    thema_ids, aufrufe = [], []
+    echt = texte.erzeuge_drehbuch
+
+    def fake(stil, thema, *a, **kw):
+        h = kw.get("hooktext")
+        aufrufe.append((thema["id"], h))
+        if len(thema_ids) == 0:
+            thema_ids.append(thema["id"])
+            d = echt(stil, thema, *a, **kw)
+            d["qualitaet"] = 5.0
+            return d
+        if h == "kurz":
+            raise texte.DrehbuchFehler("nie 4 Wörter")
+        d = echt(stil, thema, *a, **kw)
+        d["qualitaet"] = 4.0
+        return d
+    monkeypatch.setattr(texte, "erzeuge_drehbuch", fake)
+    seen = {}
+
+    def fake_reel(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None):
+        seen["ht"] = hooktext
+        return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 30.0, "hintergrund": "blobs"}
+    monkeypatch.setattr(reel, "erzeuge_reel", fake_reel)
+    log = tmp_path / "p.jsonl"
+    log.write_text("")
+    post = erzeugen.erzeuge_post("reel", cfg, env={}, log_pfade=[log], outdir=tmp_path, stil="B")
+    assert [h for _, h in aufrufe] == ["kurz", "kurz", "lang"], aufrufe
+    assert post.hooktext == "kurz" == seen["ht"]

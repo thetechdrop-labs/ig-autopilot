@@ -134,15 +134,16 @@ UNTERTITEL = ("gruppe", "zeile")
 
 
 def waehle_hooktext(config, n, insights=(), datum=None):
-    """Hook-Text Szene 1 `kurz`|`lang` (config `hooktexte`): zyklisch (n // 2 + 1), gegen Länge n // 3 und Tempo n // 2 verschoben,
+    """Hook-Text Szene 1 `kurz`|`lang` (config `hooktexte`): zyklisch über n // 4 (Block je 4 Reels), damit gegen Tempo n // 2, Länge n // 3,
+    Untertitel n % 2 und Beat (n + 1) // 2 über einen Zyklus alle Paare vorkommen (keine vollständige Kopplung),
     leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
     namen = [x for x in (config.get("hooktexte") or list(texte.HOOKTEXTE)) if x in texte.HOOKTEXTE] or ["lang"]
     datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     try:
-        return optimierung.waehle("hooktext", namen, n // 2 + 1, insights, config, datum, n, "reel")
+        return optimierung.waehle("hooktext", namen, n // 4, insights, config, datum, n, "reel")
     except Exception as e:
         log.warning("Hooktext-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
-        return namen[(n // 2 + 1) % len(namen)]
+        return namen[(n // 4) % len(namen)]
 BEATS = ("text", "mockup")
 
 
@@ -350,22 +351,24 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     if fmt == "R4":
         beat, laenge = None, "kurz"
     config = dict(config, stimme=stimme)
-    ht = {"wert": hooktext}
+    ht_je = {}   # id(Drehbuch) -> hooktext, mit dem genau dieses Drehbuch entstanden ist
 
     def schreibe(t):
+        def ruf(h):
+            d = texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
+                                       hook_art=hook_art, fmt=fmt, formel=formel, laenge=laenge, beat=beat, hooktext=h, **rx(t))
+            ht_je[id(d)] = h
+            return d
         try:
-            return texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
-                                          hook_art=hook_art, fmt=fmt, formel=formel, laenge=laenge, beat=beat, hooktext=ht["wert"], **rx(t))
+            return ruf(hooktext)
         except texte.DrehbuchFehler as e:
-            if ht["wert"] != "kurz":
+            if hooktext != "kurz":
                 raise
             log.warning("Drehbuch mit hooktext=kurz gescheitert (%s): einmal neu mit lang", str(e)[:120])
-            ht["wert"] = "lang"   # Rückfall; wird mit lang geloggt
-            return texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
-                                          hook_art=hook_art, fmt=fmt, formel=formel, laenge=laenge, beat=beat, hooktext="lang", **rx(t))
+            return ruf("lang")   # Rückfall nur für dieses Drehbuch
 
     dreh, thema = _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt)
-    hooktext = ht["wert"]
+    hooktext = ht_je.get(id(dreh), hooktext)   # hooktext des gewählten Drehbuchs (geloggt und gerendert)
     logge_drehbuch(dreh, art)
     beats_ok = None
     if fmt == "R4" or beat == "mockup":

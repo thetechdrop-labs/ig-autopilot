@@ -648,8 +648,10 @@ class Renderer:
         e = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(e)
         d.text((W / 2, 300), s["kategorie"], font=font("Inter", 46, 600), fill=self.acc, anchor="mm")
-        for gr in TITEL_GROESSEN["kurz" if self.hooktext == "kurz" else "lang"]:   # kurz: groß (kleinste Stufe 160 > lang 140), bis 3 Zeilen
-            zh = 1.15 if self.hooktext == "kurz" else 1.05   # kurz: mehr Zeilenhöhe, damit Unterlängen (g) nicht abgeschnitten werden
+        stufen = [("kurz", g) for g in TITEL_GROESSEN["kurz"]] if self.hooktext == "kurz" else []
+        stufen += [("lang", g) for g in TITEL_GROESSEN["lang"]]   # kurz: passt keine große Stufe (langes Wort), weiter mit lang-Stufen
+        for art, gr in stufen:
+            zh = 1.15 if art == "kurz" else 1.05   # kurz: mehr Zeilenhöhe, damit Unterlängen (g) nicht abgeschnitten werden
             t = text_ebene(s["bild"], font("Inter", gr, 700), 900, self.ink, None, self.acc, zeilenhoehe=zh)
             f = font("Inter", gr, 700)
             if (t.height <= min(3 * int(gr * zh) + 40, 560)           # bis 3 Zeilen, zwischen Kategorie (y 300) und Karte (y 960)
