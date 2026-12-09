@@ -15,6 +15,60 @@ from .run import schreibe_log
 
 log = logging.getLogger("autopilot")
 MAX_CAPTION = 300
+MAX_VIDEOS = 40
+MAX_BYTES = 80 * 1024 * 1024
+
+
+def ausreisser(roh, faktor=3.0):
+    """Reels mit Likes >= faktor x Median der Likes des eigenen Kontos (nur Medien mit Like-Zahl).
+    Liste (handle, verhältnis, medium), höchstes Verhältnis zuerst."""
+    import statistics
+    treffer = []
+    for h, daten in roh:
+        medien = ((daten.get("media") or {}).get("data")) or []
+        likes = [m["like_count"] for m in medien if isinstance(m.get("like_count"), int)]
+        if len(likes) < 5:
+            continue
+        med = statistics.median(likes) or 1
+        for m in medien:
+            if (m.get("media_product_type") == "REELS" and isinstance(m.get("like_count"), int)
+                    and m["like_count"] >= faktor * med and m.get("media_url")):
+                treffer.append((h, round(m["like_count"] / med, 2), m))
+    return sorted(treffer, key=lambda t: -t[1])
+
+
+def lade_videos(roh, ziel, get=None):
+    """Nur Scout: Ausreißer-Videos über die media_url der Business-Discovery-Antwort laden
+    (zur lokalen Auswertung als Workflow-Artefakt, nie in eigenen Posts). Index ohne URLs."""
+    import json
+    import requests
+    get = get or (lambda url: requests.get(url, timeout=60, stream=True))
+    ziel = Path(ziel)
+    ziel.mkdir(parents=True, exist_ok=True)
+    index = []
+    for h, verh, m in ausreisser(roh)[:MAX_VIDEOS]:
+        code = (m.get("permalink") or "").rstrip("/").rsplit("/", 1)[-1]
+        if not re.fullmatch(r"[A-Za-z0-9_-]{5,40}", code):
+            continue
+        try:
+            r = get(m["media_url"])
+            r.raise_for_status()
+            daten, n = bytearray(), 0
+            for teil in r.iter_content(1 << 16):
+                n += len(teil)
+                if n > MAX_BYTES:
+                    raise ValueError("zu groß")
+                daten.extend(teil)
+            (ziel / f"{code}.mp4").write_bytes(bytes(daten))
+        except Exception as e:
+            log.warning("Scout-Video %s: %s", code, type(e).__name__)
+            continue
+        index.append({"code": code, "handle": h, "faktor": verh, "likes": m.get("like_count"),
+                      "kommentare": m.get("comments_count"), "zeit": m.get("timestamp"),
+                      "permalink": m.get("permalink")})
+    (ziel / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1))
+    log.info("Scout-Videos: %d geladen", len(index))
+    return index
 
 
 def zeile(handle, daten, datum):
@@ -53,6 +107,7 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     p = argparse.ArgumentParser(prog="autopilot.konkurrenz")
     p.add_argument("--dry-run", action="store_true", help="nach out/konkurrenz.dry.jsonl statt log/")
     p.add_argument("--handles", default="", help="kommagetrennt; statt config.yaml, Ziel log/scout.jsonl")
+    p.add_argument("--videos", default="", help="nur mit --handles: Ausreißer-Videos in diesen Ordner laden")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -79,6 +134,8 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     for z in zeilen:
         schreibe_log(ziel, z)
     log.info("Konkurrenz: %d von %d Handles ok", len(zeilen), len(handles))
+    if scout and args.videos and zeilen:
+        lade_videos(roh, args.videos)
     if zeilen and not args.dry_run and not scout and env.get("MUSTER_AN") == "ja":
         try:
             from . import muster

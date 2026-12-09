@@ -561,3 +561,26 @@ def test_konkurrenz_scout_handles_eigene_datei(tmp_path):
     assert not (root / "log" / "konkurrenz.jsonl").exists()
     assert konkurrenz.main(["--handles", ""], root=root, env={}, client=C()) == 0   # leer = config.yaml
     assert (root / "log" / "konkurrenz.jsonl").exists()
+
+
+def test_scout_ausreisser_videos(tmp_path):
+    medien = [{"media_product_type": "REELS", "like_count": 10, "permalink": f"https://www.instagram.com/reel/A{i}xyz/",
+               "media_url": f"https://cdn/x{i}"} for i in range(6)]
+    medien.append({"media_product_type": "REELS", "like_count": 100, "comments_count": 4,
+                   "permalink": "https://www.instagram.com/reel/TOPxyz/", "media_url": "https://cdn/top"})
+    medien.append({"media_product_type": "FEED", "like_count": 500, "permalink": "https://www.instagram.com/p/BILDx/"})
+    roh = [("konto", {"media": {"data": medien}})]
+    assert [(h, m["permalink"]) for h, _, m in konkurrenz.ausreisser(roh)] == [("konto", "https://www.instagram.com/reel/TOPxyz/")]
+
+    class R:
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, n):
+            yield b"mp4"
+
+    geholt = []
+    idx = konkurrenz.lade_videos(roh, tmp_path / "v", get=lambda u: geholt.append(u) or R())
+    assert geholt == ["https://cdn/top"] and idx[0]["code"] == "TOPxyz" and idx[0]["faktor"] == 10.0
+    assert (tmp_path / "v" / "TOPxyz.mp4").read_bytes() == b"mp4"
+    assert "cdn" not in (tmp_path / "v" / "index.json").read_text()
