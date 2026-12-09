@@ -12,6 +12,14 @@ on:
         description: "Nur Scout: Ausreißer-Videos als Artefakt (1 Tag) laden"
         type: boolean
         default: false
+      hashtags:
+        description: "Nur Scout: Hashtags kommagetrennt (Top-Medien, max. 30)"
+        type: string
+        default: ""
+      faktor:
+        description: "Nur Scout: Ausreißer ab Faktor x Median Likes"
+        type: string
+        default: "3"
 
 concurrency:
   group: konkurrenz
@@ -25,7 +33,7 @@ jobs:
   konkurrenz:
     if: github.event_name == 'workflow_dispatch' || vars.KONKURRENZ_AN != 'nein'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -44,10 +52,12 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           HANDLES: ${{ github.event_name == 'workflow_dispatch' && inputs.handles || '' }}
           VIDEOS: ${{ github.event_name == 'workflow_dispatch' && inputs.videos && inputs.handles != '' }}
+          HASHTAGS: ${{ github.event_name == 'workflow_dispatch' && inputs.hashtags || '' }}
+          FAKTOR: ${{ github.event_name == 'workflow_dispatch' && inputs.faktor || '3' }}
         run: |
           args=""
           [ "$VIDEOS" = "true" ] && args="--videos out/scout-videos"
-          python -m autopilot.konkurrenz --handles "$HANDLES" $args
+          python -m autopilot.konkurrenz --handles "$HANDLES" --hashtags "$HASHTAGS" --faktor "$FAKTOR" $args
       - name: Scout-Videos
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.videos && inputs.handles != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -61,7 +71,7 @@ jobs:
         run: |
           git config user.name ig-autopilot
           git config user.email ig-autopilot@users.noreply.github.com
-          for f in log/konkurrenz.jsonl log/scout.jsonl log/muster.json log/muster-verlauf.jsonl log/kosten.jsonl; do
+          for f in log/konkurrenz.jsonl log/scout.jsonl log/scout-hashtags.jsonl log/muster.json log/muster-verlauf.jsonl log/kosten.jsonl; do
             [ -e "$f" ] && git add "$f"
           done || true
           git diff --cached --quiet && exit 0

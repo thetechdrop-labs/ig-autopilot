@@ -550,17 +550,17 @@ def test_konkurrenz_scout_handles_eigene_datei(tmp_path):
     gefragt = []
 
     class C:
-        def business_discovery(self, h):
-            gefragt.append(h)
+        def business_discovery(self, h, limit=25):
+            gefragt.append((h, limit))
             return bd_antwort(h)["business_discovery"]
 
     rc = konkurrenz.main(["--handles", "@neu1, neu2,neu1,bö$e"], root=root, env={"MUSTER_AN": "ja"}, client=C())
-    assert rc == 0 and gefragt == ["neu1", "neu2"]          # Duplikat und ungültiger Handle raus, config ignoriert
+    assert rc == 0 and gefragt == [("neu1", 50), ("neu2", 50)]   # Duplikat und ungültiger Handle raus, config ignoriert
     z = [json.loads(x) for x in (root / "log" / "scout.jsonl").read_text().splitlines()]
     assert [x["handle"] for x in z] == ["neu1", "neu2"]
     assert not (root / "log" / "konkurrenz.jsonl").exists()
     assert konkurrenz.main(["--handles", ""], root=root, env={}, client=C()) == 0   # leer = config.yaml
-    assert (root / "log" / "konkurrenz.jsonl").exists()
+    assert (root / "log" / "konkurrenz.jsonl").exists() and gefragt[-1] == ("gut", 25)
 
 
 def test_scout_ausreisser_videos(tmp_path):
@@ -584,3 +584,54 @@ def test_scout_ausreisser_videos(tmp_path):
     assert geholt == ["https://cdn/top"] and idx[0]["code"] == "TOPxyz" and idx[0]["faktor"] == 10.0
     assert (tmp_path / "v" / "TOPxyz.mp4").read_bytes() == b"mp4"
     assert "cdn" not in (tmp_path / "v" / "index.json").read_text()
+
+
+def test_scout_hashtags_abbruch_bei_ablehnung_und_download(tmp_path):
+    root = _projekt(tmp_path)
+    from autopilot.instagram import InstagramError
+
+    class C:
+        def __init__(self):
+            self.tags = []
+
+        def business_discovery(self, h, limit=25):
+            return bd_antwort(h)["business_discovery"]
+
+        def hashtag_top(self, t):
+            self.tags.append(t)
+            if t == "verboten":
+                raise InstagramError("x", status=400, code=10)
+            return [{"media_type": "VIDEO", "like_count": 9, "permalink": f"https://www.instagram.com/reel/H{t}x1/",
+                     "media_url": "https://cdn/h"}, {"media_type": "IMAGE", "permalink": "https://www.instagram.com/p/Bild1/"}]
+
+    c = C()
+    extra = konkurrenz.hashtags_sammeln(c, "#claudeai, aitools,verboten,danach,b$d", "2026-12-09", root)
+    assert c.tags == ["claudeai", "aitools", "verboten"] and len(extra) == 2      # Abbruch nach Ablehnung
+    z = [json.loads(x) for x in (root / "log" / "scout-hashtags.jsonl").read_text().splitlines()]
+    assert [x["hashtag"] for x in z] == ["claudeai", "aitools"] and "cdn" not in json.dumps(z)
+
+    class R:
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, n):
+            yield b"v"
+
+    idx = konkurrenz.lade_videos([], tmp_path / "v", get=lambda u: R(), extra=extra + extra, maximal=400)
+    assert [i["handle"] for i in idx] == ["#claudeai", "#aitools"]               # Duplikate raus
+
+
+def test_business_discovery_limit_50_mit_rueckfall(monkeypatch):
+    from autopilot.instagram import InstagramClient, InstagramError
+    c = InstagramClient("EAAFAKE", "42")
+    gesehen = []
+
+    def get(path, params):
+        gesehen.append(params["fields"])
+        if "limit(50)" in params["fields"]:
+            raise InstagramError("zu viel", status=400, code=1)
+        return {"business_discovery": {"username": "x"}}
+
+    monkeypatch.setattr(c, "_get", get)
+    assert c.business_discovery("x", 50) == {"username": "x"}
+    assert len(gesehen) == 3 and "limit(25)" in gesehen[-1]

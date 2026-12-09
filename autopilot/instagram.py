@@ -233,23 +233,38 @@ class InstagramClient:
             out[m] = self._metric(f"{self.user_id}/insights", m, {"period": "day", "metric_type": "total_value"})
         return out
 
-    def business_discovery(self, username):
+    def business_discovery(self, username, limit=25):
         """Versuch: Mit Instagram Login evtl. nicht verfügbar. Fehler -> None.
         Bild-URLs (media_url, thumbnail_url, children) sind kurzlebig; scheitert der Abruf mit children,
-        einmal ohne children wiederholen (lesend)."""
+        einmal ohne children wiederholen (lesend); bei limit > 25 zuletzt noch mit 25."""
         if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username or ""):
             log.warning("Business Discovery: ungültiger Handle")
             return None
+        limit = max(1, min(int(limit), 50))
         basis = "caption,like_count,comments_count,timestamp,media_type,media_product_type,permalink,media_url,thumbnail_url"
-        for kinder in (",children{media_url,media_type}", ""):
-            fields = ("business_discovery.username(%s){username,followers_count,media_count,media.limit(25){%s%s}}"
-                      % (username, basis, kinder))
+        versuche = [(",children{media_url,media_type}", limit), ("", limit)] + ([("", 25)] if limit > 25 else [])
+        for kinder, n in versuche:
+            fields = ("business_discovery.username(%s){username,followers_count,media_count,media.limit(%d){%s%s}}"
+                      % (username, n, basis, kinder))
             try:
                 return self._get(self.user_id, {"fields": fields}).get("business_discovery")
             except InstagramError as e:
                 log.warning("Business Discovery für %s fehlgeschlagen%s: %s", username,
                             " (Wiederholung ohne children)" if kinder else "", e)
         return None
+
+    def hashtag_top(self, tag, limit=50):
+        """Top-Medien eines Hashtags (lesend; Meta: höchstens 30 verschiedene Hashtags je 7 Tage).
+        Fehler wirft InstagramError (z. B. code 10 = Recht fehlt), damit der Aufrufer abbrechen kann."""
+        if not re.fullmatch(r"[A-Za-z0-9_]{1,60}", tag or ""):
+            raise ValueError("ungültiger Hashtag")
+        such = self._get("ig_hashtag_search", {"user_id": self.user_id, "q": tag}).get("data") or []
+        if not such:
+            return []
+        body = self._get(f"{such[0]['id']}/top_media", {
+            "user_id": self.user_id, "limit": max(1, min(int(limit), 50)),
+            "fields": "id,caption,like_count,comments_count,timestamp,media_type,permalink,media_url"})
+        return body.get("data") or []
 
     # --- Kommentare (Recht instagram_manage_comments) ---
     def kommentare(self, media_id):

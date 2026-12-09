@@ -16,6 +16,7 @@ from .run import schreibe_log
 log = logging.getLogger("autopilot")
 MAX_CAPTION = 300
 MAX_VIDEOS = 40
+MAX_VIDEOS_SCOUT = 400
 MAX_BYTES = 80 * 1024 * 1024
 
 
@@ -37,19 +38,24 @@ def ausreisser(roh, faktor=3.0):
     return sorted(treffer, key=lambda t: -t[1])
 
 
-def lade_videos(roh, ziel, get=None):
-    """Nur Scout: Ausreißer-Videos über die media_url der Business-Discovery-Antwort laden
-    (zur lokalen Auswertung als Workflow-Artefakt, nie in eigenen Posts). Index ohne URLs."""
+def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS):
+    """Nur Scout: Ausreißer-Videos über die media_url der API-Antwort laden (zur lokalen Auswertung
+    als Workflow-Artefakt, nie in eigenen Posts). `extra`: weitere (quelle, faktor, medium), z. B. Hashtag-Top.
+    Index ohne URLs."""
     import json
     import requests
     get = get or (lambda url: requests.get(url, timeout=60, stream=True))
     ziel = Path(ziel)
     ziel.mkdir(parents=True, exist_ok=True)
-    index = []
-    for h, verh, m in ausreisser(roh)[:MAX_VIDEOS]:
+    index, gesehen = [], set()
+    kandidaten = ausreisser(roh, faktor) + [t for t in extra if t[2].get("media_url")]
+    for h, verh, m in kandidaten:
+        if len(index) >= maximal:
+            break
         code = (m.get("permalink") or "").rstrip("/").rsplit("/", 1)[-1]
-        if not re.fullmatch(r"[A-Za-z0-9_-]{5,40}", code):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{5,40}", code) or code in gesehen:
             continue
+        gesehen.add(code)
         try:
             r = get(m["media_url"])
             r.raise_for_status()
@@ -82,13 +88,13 @@ def zeile(handle, daten, datum):
                         "caption": (m.get("caption") or "")[:MAX_CAPTION]} for m in medien]}
 
 
-def sammle(client, handles, datum, roh=None):
+def sammle(client, handles, datum, roh=None, limit=25):
     """(Zeilen, Fehlerliste). Ein Handle ohne Antwort oder mit Ausnahme bricht nichts ab.
     `roh` (Liste, optional): bekommt die unveränderten Antworten (mit URLs) nur für muster.py im selben Lauf."""
     zeilen, fehler = [], []
     for h in handles:
         try:
-            daten = client.business_discovery(h)
+            daten = client.business_discovery(h, limit) if limit != 25 else client.business_discovery(h)
         except Exception as e:
             daten, grund = None, type(e).__name__
         else:
@@ -103,11 +109,35 @@ def sammle(client, handles, datum, roh=None):
     return zeilen, fehler
 
 
+def hashtags_sammeln(client, hashtags, datum, root, dry_run=False):
+    """Scout: Top-Medien je Hashtag (höchstens 30). Erste Ablehnung durch Meta (z. B. code 10) beendet die Schleife.
+    Log ohne URLs; Rückgabe [(\"#tag\", None, medium)] der Videos für den Download."""
+    tags = list(dict.fromkeys(t.strip().lstrip("#").lower() for t in hashtags.split(",")
+                              if re.fullmatch(r"#?[A-Za-z0-9_]{1,60}", t.strip())))[:30]
+    ziel = root / "out" / "scout-hashtags.dry.jsonl" if dry_run else root / "log" / "scout-hashtags.jsonl"
+    extra = []
+    for t in tags:
+        try:
+            medien = client.hashtag_top(t)
+        except Exception as e:
+            print(f"::warning::Hashtag-Suche abgebrochen bei #{t}: {type(e).__name__} {getattr(e, 'code', '')}")
+            break
+        schreibe_log(ziel, {"datum": datum, "hashtag": t, "medien": [
+            {"typ": m.get("media_type"), "zeit": m.get("timestamp"), "likes": m.get("like_count"),
+             "kommentare": m.get("comments_count"), "permalink": m.get("permalink"),
+             "caption": (m.get("caption") or "")[:MAX_CAPTION]} for m in medien]})
+        extra += [("#" + t, None, m) for m in medien if m.get("media_type") == "VIDEO"]
+        log.info("Hashtag #%s: %d Top-Medien", t, len(medien))
+    return extra
+
+
 def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     p = argparse.ArgumentParser(prog="autopilot.konkurrenz")
     p.add_argument("--dry-run", action="store_true", help="nach out/konkurrenz.dry.jsonl statt log/")
     p.add_argument("--handles", default="", help="kommagetrennt; statt config.yaml, Ziel log/scout.jsonl")
     p.add_argument("--videos", default="", help="nur mit --handles: Ausreißer-Videos in diesen Ordner laden")
+    p.add_argument("--hashtags", default="", help="nur Scout: kommagetrennt, Top-Medien je Hashtag -> log/scout-hashtags.jsonl")
+    p.add_argument("--faktor", type=float, default=3.0, help="nur Scout: Ausreißer ab faktor x Median Likes")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -128,14 +158,15 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
         client = InstagramClient(env["IG_TOKEN"], env["IG_USER_ID"])
     datum = (jetzt or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
     roh = []
-    zeilen, fehler = sammle(client, handles, datum, roh)
+    zeilen, fehler = sammle(client, handles, datum, roh, limit=50 if scout else 25)
     name = "scout" if scout else "konkurrenz"
     ziel = root / "out" / f"{name}.dry.jsonl" if args.dry_run else root / "log" / f"{name}.jsonl"
     for z in zeilen:
         schreibe_log(ziel, z)
     log.info("Konkurrenz: %d von %d Handles ok", len(zeilen), len(handles))
-    if scout and args.videos and zeilen:
-        lade_videos(roh, args.videos)
+    extra = hashtags_sammeln(client, args.hashtags, datum, root, args.dry_run) if scout and args.hashtags.strip() else []
+    if scout and args.videos and (zeilen or extra):
+        lade_videos(roh, args.videos, faktor=args.faktor, extra=extra, maximal=MAX_VIDEOS_SCOUT)
     if zeilen and not args.dry_run and not scout and env.get("MUSTER_AN") == "ja":
         try:
             from . import muster
