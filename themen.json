@@ -358,6 +358,180 @@
       "score_grund": "Small but universally relatable fix with a copyable line.",
       "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
       "version": 2
+    },
+    {
+      "id": "claude-code-autocompact-400k",
+      "saeule": "claude",
+      "thema": "Claude Code now compacts long chats at 400K, not 1M",
+      "fakten": "- On current models with a native 1M context window, the default auto-compact setting is called auto and sits at 400K tokens.\n- Compaction runs at about 367K tokens, so a session summarizes itself well before the full window is used.\n- The stated reason: lower cost for long sessions, because later requests carry a smaller conversation.\n- You may see a notice saying the session now autocompacts near 400k instead of 1m.\n- To opt out for the model you are using, run /autocompact 1m. To return to the default, run /autocompact auto.\n- A prompt titled Autocompact now defaults to 400k tokens may appear. Closing it changes no setting, so you are on 400K anyway.\n- Surprise: older Claude Code versions before v2.1.334 still use the larger window.",
+      "nutzen": "Check which window your session uses and decide per project: keep 400K for cheaper long sessions, or switch to 1M when Claude must compare many files side by side.",
+      "ueberraschung": "A 1M context model does not actually run to 1M by default anymore. Closing the popup silently keeps the 400K default.",
+      "teilgrund": "Send this to the teammate who wonders why Claude Code suddenly forgets details halfway through a big refactor.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-15",
+      "viral_score": 8,
+      "score_grund": "Fresh default change that silently affects every heavy Claude Code user, with an exact command to control it.",
+      "quelle": "https://code.claude.com/docs/en/model-config",
+      "version": 2
+    },
+    {
+      "id": "magnitude-gpu-ram-ssd-engine",
+      "saeule": "tools",
+      "thema": "Magnitude: run bigger open models by using your SSD as a third memory tier",
+      "fakten": "- Magnitude is an open-source inference engine, Apache 2.0, free to use with no token costs, and nothing leaves your machine.\n- It spreads a model into tiers: GPU VRAM holds the shared layers and most-used experts, system RAM holds the next tier, and the NVMe SSD holds the rest.\n- On every token it predicts upcoming experts and prefetches them from SSD to RAM to VRAM before the GPU needs them.\n- It tunes kernels automatically on your actual chip when you download a model.\n- Runs on Apple Silicon, NVIDIA, AMD, Intel or just a CPU, on macOS, Linux and Windows (desktop app, headless CLI or Docker).\n- Limit to state honestly: VRAM must fit at least the active experts of the model. A faster NVMe SSD speeds up anything that spills to disk.\n- Surprise: the design targets sparse mixture-of-experts models, where only part of the model is active per token.",
+      "nutzen": "Understand why a model larger than your graphics memory can still run locally, and check whether your own GPU, RAM and SSD combo qualifies before downloading tens of GB.",
+      "ueberraschung": "The bottleneck trick is not a smaller model but prefetching: the next experts are already moving up the tiers while the GPU computes.",
+      "teilgrund": "Send this to the friend with a gaming PC who thinks local AI needs a 48 GB card.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-18",
+      "viral_score": 7,
+      "score_grund": "Trending open-source repo with a clear, visual tier idea and a concrete honesty caveat; overlaps slightly with earlier local-model topics.",
+      "quelle": "https://github.com/magnitudedev/magnitude",
+      "version": 2
+    },
+    {
+      "id": "claude-code-week-model-search-review-md",
+      "saeule": "claude",
+      "thema": "Claude Code this week: REVIEW.md in folders, model search, MCP from the terminal",
+      "fakten": "- v2.1.334: the /model list gets a search box once it runs past 25 models.\n- v2.1.334: /code-review now follows REVIEW.md files in folders above a committed change when it runs local reviews. So review rules can live next to the code they cover.\n- v2.1.334 also lets mod panes fill the full terminal.\n- v2.1.335: you can add remote MCP servers straight from your terminal.\n- v2.1.335: /model and /effort now tab-complete.\n- v2.1.335: file paths in the output are clickable and open beside the chat.\n- v2.1.335: a new hook can catch interrupts.\n- Surprise: review instructions can now be placed per folder instead of one global file.",
+      "nutzen": "Put a short REVIEW.md in the folder that needs special review rules, then run /code-review and see it picked up.",
+      "ueberraschung": "Review rules now follow the folder structure, so the payments folder can have stricter checks than the docs folder.",
+      "teilgrund": "Send this to the dev on your team who keeps pasting the same review checklist into every Claude chat.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-15",
+      "viral_score": 7,
+      "score_grund": "Concrete, practical release notes with one genuinely new workflow trick (folder-level REVIEW.md).",
+      "quelle": "https://www.havoptic.com/whats-new/claude-code",
+      "version": 2
+    },
+    {
+      "id": "claude-code-cloud-scheduled-tasks-cron",
+      "saeule": "claude",
+      "thema": "Claude Code on the web: scheduled tasks can now run once or on a cron schedule",
+      "fakten": "- The New scheduled task dialog in Claude Code on the web gained One-time and Custom in the frequency menu.\n- A cloud Claude Code task can now run once or on a cron schedule.\n- Rewind in a cloud session now asks for confirmation first, because there is no Undo there. A Dont show again option exists.\n- Sessions on self-hosted environments show the environment and machine names and IDs in /status, with a copy button for each ID.\n- Surprise: a Custom frequency means you can write your own cron expression instead of picking from a fixed list.",
+      "nutzen": "Set up a one-off or recurring cloud task, for example a weekly dependency check, without keeping your laptop open.",
+      "ueberraschung": "The cloud Rewind has no Undo, which is why it now asks before it rolls anything back.",
+      "teilgrund": "Send this to the dev who still runs a cron job on a laptop that sleeps all night.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-15",
+      "viral_score": 6,
+      "score_grund": "Clear new capability with practical use, but limited to web and paid users.",
+      "quelle": "https://releasebot.io/updates/anthropic",
+      "version": 2
+    },
+    {
+      "id": "prompt-fallback-sentence-hallucination",
+      "saeule": "prompt",
+      "thema": "Stop made-up answers: give Claude an exact sentence to say when it does not know",
+      "fakten": "- Anthropic-style guidance: explicitly give permission to say I do not know when information is missing.\n- A worked pattern for a document task: ask for the three biggest risks, and for each one a supporting quote from the report.\n- Add a rule: if the report does not support a risk, leave it out.\n- Add a fallback: if the report lacks the information to judge, answer with a fixed sentence such as: The report doesn't say.\n- The fixed fallback sentence is the trick. Claude gets an easy, allowed way out instead of guessing.\n- Test from the same guide: hand your prompt to a colleague who knows nothing about the task. If they would be confused, so is the model.\n- Surprise: you are not asking for accuracy, you are making honesty the cheapest answer.",
+      "nutzen": "Add three lines to any document or research prompt: quote support, drop unsupported items, and one exact fallback sentence.",
+      "ueberraschung": "Permission alone helps, but a pre-written fallback sentence gives the model a concrete exit and makes gaps easy to spot.",
+      "teilgrund": "Send this to the colleague who pastes reports into Claude and trusts every number it returns.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "Highly reusable three-line pattern against the most feared AI problem, easy to save and test.",
+      "quelle": "https://godofprompt.ai/blog/anthropic-prompting-guide/",
+      "version": 2
+    },
+    {
+      "id": "prompt-symptom-fix-table",
+      "saeule": "prompt",
+      "thema": "Match the prompt symptom to the fix: a five-row cheat sheet",
+      "fakten": "- Makes up information: explicitly give permission to say I do not know when uncertain.\n- Response too generic: add specificity, examples, or an explicit request for comprehensive output.\n- Format inconsistent: add examples (few-shot) or use prefilling to control the start of the response.\n- Need a specific output format: examples, prefilling, or explicit format instructions.\n- Need step-by-step reasoning: extended thinking or chain of thought.\n- Start with ONE example. Only add more if the output still does not match.\n- Examples shine when the format is easier to show than describe, when you need a tone, or when the task has subtle patterns.\n- Surprise: more examples are the second step, not the first.",
+      "nutzen": "Next time an answer disappoints, name the symptom first, then apply only the matching fix instead of rewriting the whole prompt.",
+      "ueberraschung": "Most bad answers have one matching fix. Rewriting everything is usually unnecessary.",
+      "teilgrund": "Send this to anyone who answers a weak AI reply by typing a longer prompt.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Compact diagnostic table is ideal for saves; some advice (prefilling) may vary by model version, so framed as a starting point.",
+      "quelle": "https://claude.com/resources/articles/best-practices-for-prompt-engineering",
+      "version": 2
+    },
+    {
+      "id": "claude-code-keys-bash-branch-context",
+      "saeule": "claude",
+      "thema": "Six Claude Code shortcuts most people never use",
+      "fakten": "- ! at the start of a line switches to bash mode and runs a shell command.\n- @ mentions a file or folder so Claude reads exactly that.\n- A backslash followed by Enter inserts a line break instead of sending.\n- Esc interrupts Claude mid-response.\n- /context shows a visual of your context-window usage. /context all shows more.\n- /compact accepts a focus argument, so you can say what the summary should keep.\n- /branch [name] forks the conversation at this point (alias /fork), so you can try a risky idea without losing the main thread.\n- /clear starts a fresh conversation but keeps project memory.\n- Surprise: forking beats undoing, because the original thread stays intact.",
+      "nutzen": "Use /context before a long task, /compact with a focus when it gets full, and /branch before any experiment.",
+      "ueberraschung": "/compact takes a focus, so you decide what survives the summary.",
+      "teilgrund": "Send this to the friend who just started Claude Code and still types everything into one endless chat.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Classic save-worthy cheat sheet with a few real hidden gems; shortcut lists are well-proven for AI accounts.",
+      "quelle": "https://awesomeclaude.ai/code-cheatsheet",
+      "version": 2
+    },
+    {
+      "id": "markitdown-cli-files-to-markdown",
+      "saeule": "tools",
+      "thema": "Turn any PDF or slide deck into Markdown for an LLM with one terminal line",
+      "fakten": "- MarkItDown is Microsoft's Python library and CLI that converts files into Markdown.\n- Install all formats: pip install 'markitdown[all]'.\n- Convert to a file: markitdown report.pdf -o report.md.\n- It also reads from a pipe: cat report.pdf | markitdown.\n- Image descriptions are optional: pass an LLM client and model name so images (also those inside slides) get described and added to the Markdown. That step needs a model.\n- For scanned files, install the markitdown-ocr plugin and enable plugins.\n- A Docker route exists: docker run --rm -i markitdown:latest < file.pdf > output.md.\n- Surprise: the same tool can sit between your files and any chat, so prompts get clean text instead of messy PDF paste.",
+      "nutzen": "Convert your messy PDFs and Office files to Markdown first, then give the clean file to Claude or a local model.",
+      "ueberraschung": "Pasting a raw PDF mangles tables and headings. Converting first keeps the structure.",
+      "teilgrund": "Send this to the person who keeps copying tables out of PDFs into a chat window.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Free, official-quality tool with a one-line command and an immediate everyday use case.",
+      "quelle": "https://dev.to/arshtechpro/markitdown-microsofts-tool-for-converting-almost-anything-to-markdown-5hf5",
+      "version": 2
+    },
+    {
+      "id": "leann-search-your-claude-history",
+      "saeule": "tools",
+      "thema": "LEANN: search your own exported Claude chats locally",
+      "fakten": "- LEANN is an open-source RAG tool. Its README claims 97% storage savings versus traditional vector databases, while running fast, accurate and 100% private on your personal device.\n- It is an MLSys 2026 paper project.\n- It has a ready-made example for Claude chat history. Basic usage: python -m apps.claude_rag --export-path my_claude_conversations.json.\n- It also accepts the ZIP archive from a Claude export directly.\n- Add --query to search right away, for example: --query machine learning advice.\n- --separate-messages processes individual messages for fine-grained search.\n- Point it at a folder of exports with --export-path ./claude_exports/ and cap size with --max-items 1000.\n- Surprise: your old chats become a private, searchable knowledge base without a cloud service.",
+      "nutzen": "Export your Claude conversations and build a local index so you can find that one answer from months ago.",
+      "ueberraschung": "The 97% figure is the project's own claim for storage, and it comes from recomputing instead of storing everything.",
+      "teilgrund": "Send this to the person who vaguely remembers a perfect Claude answer but cannot find which chat it was in.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Relatable pain point plus an open-source answer with exact commands; savings figure is the README's claim, so it is stated that way.",
+      "quelle": "https://github.com/starpit/LEANN",
+      "version": 2
+    },
+    {
+      "id": "claude-code-markdown-file-team-command",
+      "saeule": "claude",
+      "thema": "One markdown file in your repo becomes a slash command for the whole team",
+      "fakten": "- A file at .claude/commands/deploy.md creates a /deploy command.\n- So does .claude/skills/deploy/SKILL.md. Custom commands have merged into skills.\n- Skills add supporting files and invocation control on top of the plain command.\n- A simple example: a review.md file with a one-line description in its front matter and the instruction to review the staged and unstaged changes.\n- Because the file lives in the repo, everyone on the team gets the same command.\n- /rewind accepts a turn number to return to a specific turn.\n- Surprise: no code, no plugin. A markdown file is the whole command.",
+      "nutzen": "Turn your most repeated prompt into a committed markdown command so nobody on your team retypes it.",
+      "ueberraschung": "The prompt you paste every day can become a shared command in about one minute, just by saving a text file.",
+      "teilgrund": "Send this to the teammate who keeps a secret notes file of prompts they paste into Claude Code.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Practical and simple, but partly overlaps with existing Skills content, so the angle is team sharing.",
+      "quelle": "https://continuumcode.ai/guides/claude-code-slash-commands/",
+      "version": 2
     }
   ]
 }
