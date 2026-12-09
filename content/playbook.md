@@ -27,6 +27,8 @@ Tags rate the evidence behind a rule: `[high]` primary source or strong study, `
 - S9 Competitor counts (likes, comments) are inflated by Comment-X funnels. Use them as hypotheses only. [hypothesis]
 - S10 Spoken words in the first 3 s beat music-only (10-s retention about +25 %, Emplifi, Facebook Reels). [medium]
 - S11 Max 5 targeted hashtags (Instagram limit since Dec 2025); keywords in the first caption line matter more than tags. [medium]
+- S12 Instagram shows reels less that are mostly text, low resolution, watermarked, muted, bordered or reposted (Mosseri, Ranking Explained, 2023-05-31). Every reel beat needs a visual besides text (code, own screenshot, diagram, mascot); on-screen text short. [high]
+- S13 Keywords and hashtags go in the caption, never in comments (Instagram, How Search Works, 2021-08-25). [high]
 
 ## 3. Hook formulas (pick 1, log as `hook_formel`)
 Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candidates, keep the strongest. Examples show form only; real numbers come from `fakten`. [hypothesis unless noted]
