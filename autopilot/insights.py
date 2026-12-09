@@ -57,7 +57,7 @@ def sammle(client, posts_pfad, heute=None):
     eintraege = []
     for p in faellige_posts(pruefen.lese_log(posts_pfad), heute):
         try:
-            m = client.media_insights(p["media_id"])
+            m = client.media_insights(p["media_id"], reel=p.get("art") == "reel")
         except Exception as e:
             log.warning("Insights für %s fehlgeschlagen: %s", p["media_id"], type(e).__name__)
             continue

@@ -33,6 +33,8 @@ def pick_host(token, override=None):
 
 # Metriknamen laut Media-Insights-Doku (Reels/Feed): reach, views, likes, comments, saved, shares.
 MEDIA_METRICS = ["reach", "views", "likes", "comments", "saved", "shares"]
+# Nur Reels: durchschnittliche Wiedergabezeit in Millisekunden (Karussells kennen die Metrik nicht).
+REEL_METRICS = ["ig_reels_avg_watch_time"]
 # Konto: follower_count nur mit period=day; reach/views als total_value.
 ACCOUNT_METRICS_TOTAL = ["reach", "views", "accounts_engaged"]
 
@@ -202,17 +204,19 @@ class InstagramClient:
             log.warning("Metrik %s nicht abrufbar: %s", metric, e)
             return None
 
-    def media_insights(self, media_id):
-        """Ein Sammelabruf (metric=a,b,...); fehlt eine Metrik oder scheitert der Aufruf: Einzelabruf je Metrik."""
-        out = {m: None for m in MEDIA_METRICS}
+    def media_insights(self, media_id, reel=False):
+        """Ein Sammelabruf (metric=a,b,...); fehlt eine Metrik oder scheitert der Aufruf: Einzelabruf je Metrik.
+        reel=True fragt zusätzlich REEL_METRICS ab."""
+        metriken = MEDIA_METRICS + (REEL_METRICS if reel else [])
+        out = {m: None for m in metriken}
         try:
-            body = self._get(f"{media_id}/insights", {"metric": ",".join(MEDIA_METRICS)})
+            body = self._get(f"{media_id}/insights", {"metric": ",".join(metriken)})
             for item in body.get("data") or []:
                 if item.get("name") in out:
                     out[item["name"]] = self._value(item)
         except InstagramError as e:
             log.warning("Sammelabruf Insights fehlgeschlagen, Einzelabrufe: %s", e)
-        for m in MEDIA_METRICS:
+        for m in metriken:
             if out[m] is None:
                 out[m] = self._metric(f"{media_id}/insights", m)
         return out

@@ -1,4 +1,4 @@
-from autopilot.instagram import MEDIA_METRICS
+from autopilot.instagram import MEDIA_METRICS, REEL_METRICS
 import logging
 
 import pytest
@@ -91,6 +91,16 @@ def test_media_insights_sammelabruf_ein_aufruf():
     c, s = client({("GET", "/m1/insights"): [FakeResp(body=body)]})
     r = c.media_insights("m1")
     assert len(s.calls) == 1 and r["views"] == 1 and r["shares"] == 5
+    assert "ig_reels_avg_watch_time" not in r
+
+
+def test_media_insights_reel_mit_watch_time():
+    """Reels fragen die Wiedergabezeit im selben Sammelabruf mit ab."""
+    body = {"data": [{"name": m, "values": [{"value": i}]} for i, m in enumerate(MEDIA_METRICS + REEL_METRICS)]}
+    c, s = client({("GET", "/m1/insights"): [FakeResp(body=body)]})
+    r = c.media_insights("m1", reel=True)
+    assert len(s.calls) == 1 and "ig_reels_avg_watch_time" in s.calls[0][2]["params"]["metric"]
+    assert r["ig_reels_avg_watch_time"] == len(MEDIA_METRICS)
 
 
 def test_account_insights():

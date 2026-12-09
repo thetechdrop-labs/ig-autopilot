@@ -91,7 +91,7 @@ def test_waehle_alte_eintraege_ohne_art_und_design_zaehlen_als_reel_standard():
 
 def test_insights_kopiert_art_und_design():
     class C:
-        def media_insights(self, mid):
+        def media_insights(self, mid, reel=False):
             return {"views": 1}
 
         def account_insights(self):

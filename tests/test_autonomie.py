@@ -26,7 +26,7 @@ class FakeIG:
     def __init__(self):
         self.abgefragt = []
 
-    def media_insights(self, mid):
+    def media_insights(self, mid, reel=False):
         self.abgefragt.append(mid)
         if mid == "kaputt":
             raise RuntimeError(TOKEN)

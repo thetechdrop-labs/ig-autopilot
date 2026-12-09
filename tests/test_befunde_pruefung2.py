@@ -182,7 +182,7 @@ def test_remix_hinweis_im_prompt(monkeypatch, tmp_path):
 # 11
 def test_insights_markiert_trial_und_strategie_wertet_aus():
     class C:
-        def media_insights(self, mid):
+        def media_insights(self, mid, reel=False):
             return {"reach": 100}
 
         def account_insights(self):

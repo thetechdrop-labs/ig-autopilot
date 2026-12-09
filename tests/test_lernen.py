@@ -25,7 +25,7 @@ def test_sammle_format_und_gruppen(tmp_path):
         {"datum": "2026-12-02", "media_id": "b"}]) + "\n")
 
     class C:
-        def media_insights(self, mid):
+        def media_insights(self, mid, reel=False):
             return {"reach": 100, "shares": 5, "likes": 10, "saved": 2}
 
         def account_insights(self):
