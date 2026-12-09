@@ -192,3 +192,45 @@ def test_kurz_hook_3_woerter_bleibt_in_kurz_stufe_und_im_platz():
         t = reel.text_ebene(titel, reel.font("Inter", r.titel_groesse, 700), 900, r.ink, None, r.acc, zeilenhoehe=1.15)
         oben = int(650 - t.height / 2)
         assert oben >= 330 and oben + t.height <= 955, (titel, oben, t.height)
+
+
+def test_titel_unueberbreites_wort_verkleinert_unter_100():
+    for ht in ("kurz", "lang"):
+        r, _ = _renderer_mit_titel("Supercalifragilistic*expialidocious*", ht)
+        f = reel.font("Inter", r.titel_groesse, 700)
+        assert r.titel_groesse < 100 and f.getlength("Supercalifragilisticexpialidocious") <= 880, (ht, r.titel_groesse)
+
+
+def test_glow_design_ohne_hooktext(tmp_path, monkeypatch):
+    cfg = lade_config()
+    cfg["hooktexte"] = ["kurz"]
+    aufrufe, seen = [], {}
+    echt = texte.erzeuge_drehbuch
+
+    def fake(*a, **kw):
+        aufrufe.append(kw.get("hooktext"))
+        return echt(*a, **kw)
+    monkeypatch.setattr(texte, "erzeuge_drehbuch", fake)
+
+    def fake_reel(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None):
+        seen["ht"] = hooktext
+        return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 30.0, "hintergrund": "blobs"}
+    monkeypatch.setattr(reel, "erzeuge_reel", fake_reel)
+    log = tmp_path / "p.jsonl"
+    log.write_text("")
+    for design, soll in (("glow", None), ("standard", "kurz")):
+        aufrufe.clear()
+        monkeypatch.setattr(erzeugen, "waehle_design", lambda *a, _d=design, **k: _d)
+        post = erzeugen.erzeuge_post("reel", cfg, env={}, log_pfade=[log], outdir=tmp_path, stil="B")
+        assert post.hooktext == soll == seen["ht"] and set(aufrufe) == {soll}, (design, aufrufe)
+
+
+def test_hooktext_verteilung_ueber_standard_kontrast_ausgewogen():
+    cfg = lade_config()
+    z = {"kurz": 0, "lang": 0}
+    for n in range(24):
+        if n % 3 != 2:   # Design-Rotation standard, kontrast, glow (glow hat keinen hooktext)
+            z[erzeugen.waehle_hooktext(cfg, n, [])] += 1
+    assert z == {"kurz": 8, "lang": 8}, z
+    paare = {(n % 3, erzeugen.waehle_hooktext(cfg, n, [])) for n in range(24)}   # Design x hooktext: alle 6 Paare
+    assert len(paare) == 6

@@ -592,6 +592,7 @@ def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, desig
 # Titel-Ebene ist bei y 650 zentriert; unten endet sie vor der Karte (y 960, Rand 10 px -> y 950), also Halbhöhe <= 300 -> Höhe <= 600
 # (oben dann y >= 350, unter der Kategorie bei y 300). 3 Zeilen bei 160 px messen 588 px.
 TITEL_HOEHE_MAX = 600
+TITEL_NOTSTUFEN = (88, 76, 64, 52, 44, 36)   # unter der kleinsten Stufe weiter verkleinern, bis jedes Wort <= 880 px passt (sonst abgeschnitten)
 TITEL_GROESSEN = {"kurz": (240, 210, 180, 160), "lang": (140, 120, 100)}   # Titelbild Frame 0 je hooktext
 
 
@@ -652,13 +653,14 @@ class Renderer:
         d = ImageDraw.Draw(e)
         d.text((W / 2, 300), s["kategorie"], font=font("Inter", 46, 600), fill=self.acc, anchor="mm")
         stufen = [("kurz", g) for g in TITEL_GROESSEN["kurz"]] if self.hooktext == "kurz" else []
-        stufen += [("lang", g) for g in TITEL_GROESSEN["lang"]]   # kurz: passt keine große Stufe (langes Wort), weiter mit lang-Stufen
+        stufen += [("lang", g) for g in TITEL_GROESSEN["lang"] + TITEL_NOTSTUFEN]   # kurz: passt keine große Stufe (langes Wort), weiter mit lang-Stufen
         for art, gr in stufen:
             zh = 1.15 if art == "kurz" else 1.05   # kurz: mehr Zeilenhöhe, damit Unterlängen (g) nicht abgeschnitten werden
             t = text_ebene(s["bild"], font("Inter", gr, 700), 900, self.ink, None, self.acc, zeilenhoehe=zh)
             f = font("Inter", gr, 700)
-            if (t.height <= min(3 * int(gr * zh) + 40, TITEL_HOEHE_MAX)   # bis 3 Zeilen
-                    and all(f.getlength(w) <= 880 for w in s["bild"].replace("*", "").split())):   # kein Wort breiter als die Ebene
+            hoch = t.height <= min(3 * int(gr * zh) + 40, TITEL_HOEHE_MAX)   # bis 3 Zeilen
+            breit = all(f.getlength(w) <= 880 for w in s["bild"].replace("*", "").split())   # kein Wort breiter als die Ebene
+            if breit and (hoch or gr <= TITEL_GROESSEN["lang"][-1]):   # ab der kleinsten lang-Stufe zählt nur noch die Breite
                 break
         self.titel_groesse = gr
         e.alpha_composite(t, (int((W - t.width) / 2), int(650 - t.height / 2)))

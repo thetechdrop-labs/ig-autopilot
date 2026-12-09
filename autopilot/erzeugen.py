@@ -342,7 +342,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     hooktext = waehle_hooktext(config, n, insights) if fmt in ("R1", "R2") else None   # R4/Karussell: eigener Titel
     if erz.get("hooktext") in texte.HOOKTEXTE:
         hooktext = erz["hooktext"]
-    if fmt == "R4":
+    if fmt == "R4" or design == "glow":   # glow-Design hat eigene feste Titelgrößen: kein hooktext-Test (null, Verhalten wie lang)
         hooktext = None
     if erz.get("untertitel") in UNTERTITEL:
         untertitel = erz["untertitel"]

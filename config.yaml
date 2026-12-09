@@ -122,7 +122,7 @@ tempos: [normal, schnell]
 untertitel: [gruppe, zeile]
 # Bild-Beat der Szenen (A/B, nur Format R1/R2): text = bisherige Szenen, mockup = UI-Mockup je Szene. Wechsel je 2 Reels.
 beats: [text, mockup]
-# Hook-Text Szene 1 (A/B, nur Reels R1/R2): kurz = höchstens 4 Wörter, groß, ab Frame 0; lang = bisher (Titel bis 7, Bildtext bis 12 Wörter). Wechsel je 2 Reels (n // 2 + 1), danach leistungsabhängig.
+# Hook-Text Szene 1 (A/B, nur Reels R1/R2): kurz = höchstens 4 Wörter, groß, ab Frame 0; lang = bisher (Titel bis 7, Bildtext bis 12 Wörter). Wechsel je 4 Reels (n // 4), danach leistungsabhängig. Design glow ausgenommen (feste Titelgrößen): dort hooktext null, Verhalten wie lang.
 hooktexte: [kurz, lang]
 # Hook-Arten wechseln alle 2 Reels (siehe texte.HOOK_ARTEN)
 # Leistungsabhängige Rotation: Sobald JEDE Variante (Stil, Stimme, Hook-Art) mindestens min_posts Posts mit
