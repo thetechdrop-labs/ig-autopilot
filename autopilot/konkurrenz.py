@@ -9,7 +9,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .instagram import InstagramClient
+from .instagram import RETRY_CODES, InstagramClient
 from .konfig import ROOT, lade_config
 from .run import schreibe_log
 
@@ -123,6 +123,11 @@ def sammle(client, handles, datum, roh=None, limit=25, seiten=1):
         try:
             daten = client.business_discovery(h, limit) if limit != 25 else client.business_discovery(h)
         except Exception as e:
+            if getattr(e, "code", None) in RETRY_CODES:
+                rest = handles[handles.index(h):]
+                fehler += [f"{x}: Meta-Ratenlimit" for x in rest]
+                log.warning("Meta-Ratenlimit (code %s): Abbruch, %d Handles offen", e.code, len(rest))
+                break
             daten, grund = None, type(e).__name__
         else:
             grund = "keine Antwort (Konto nicht Business/Creator oder Abruf abgelehnt)"
@@ -133,7 +138,11 @@ def sammle(client, handles, datum, roh=None, limit=25, seiten=1):
         media = daten.get("media") or {}
         for _ in range(max(1, int(seiten)) - 1):  # nur Scout: ältere Medien seitenweise nachladen
             after = ((media.get("paging") or {}).get("cursors") or {}).get("after")
-            weiter = client.business_discovery_weiter(h, after, limit) if after else None
+            try:
+                weiter = client.business_discovery_weiter(h, after, limit) if after else None
+            except Exception as e:
+                log.warning("Folgeseiten %s abgebrochen: %s", h, type(e).__name__)
+                weiter = None
             if not weiter or not weiter.get("data"):
                 break
             media = {"data": (media.get("data") or []) + weiter["data"], "paging": weiter.get("paging")}

@@ -693,3 +693,26 @@ def test_business_discovery_weiter_felder():
     assert c.business_discovery_weiter("foo", "QVFabc", 50) == {"data": [{"caption": "x"}]}
     assert "media.after(QVFabc).limit(50)" in s.calls[0][2]["params"]["fields"]
     assert c.business_discovery_weiter("foo", "bad cursor!", 50) is None
+
+
+def test_scout_ratenlimit_bricht_ab():
+    from autopilot.instagram import InstagramError
+
+    class C:
+        n = 0
+
+        def business_discovery(self, h, limit=25):
+            self.n += 1
+            raise InstagramError("limit", status=403, code=4)
+    c = C()
+    zeilen, fehler = konkurrenz.sammle(c, ["a", "b", "c"], "2026-12-09", [], limit=50)
+    assert c.n == 1 and zeilen == [] and len(fehler) == 3
+
+
+def test_business_discovery_limit_wirft():
+    import pytest
+    from autopilot.instagram import InstagramError
+    s = FakeSession({("GET", "/42"): [FakeResp(status=403, body={"error": {"code": 4, "message": "limit"}})] * 20})
+    c = InstagramClient("EAAFAKE", "42", session=s, sleep=lambda _: None)
+    with pytest.raises(InstagramError):
+        c.business_discovery("foo", 50)

@@ -249,6 +249,8 @@ class InstagramClient:
             try:
                 return self._get(self.user_id, {"fields": fields}).get("business_discovery")
             except InstagramError as e:
+                if e.code in RETRY_CODES:
+                    raise  # App-Limit: weitere Varianten und Konten scheitern genauso
                 log.warning("Business Discovery für %s fehlgeschlagen%s: %s", username,
                             " (Wiederholung ohne children)" if kinder else "", e)
         return None
@@ -263,6 +265,8 @@ class InstagramClient:
         try:
             return ((self._get(self.user_id, {"fields": fields}).get("business_discovery") or {}).get("media"))
         except InstagramError as e:
+            if e.code in RETRY_CODES:
+                raise
             log.warning("Business Discovery Folgeseite für %s fehlgeschlagen: %s", username, e)
             return None
 
