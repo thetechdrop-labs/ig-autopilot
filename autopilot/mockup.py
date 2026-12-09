@@ -1,6 +1,7 @@
 """UI-Mockup-Beats (Szenenfeld `ui`): gezeichnete, generische App-Fenster (prompt, liste, dialog, tacho, terminal, karte, split,
 handy) mit Status-Chip oben links. Keine Marken, Logos oder Screenshots. Statische Teile je (Szene, Phase vor/nach Trigger)
 in renderer._cache; je Frame nur bewegte Teile. Andockpunkt: beat.zeichne -> zeichne(img, s, lt, t, renderer) -> bool."""
+import logging
 import math
 import re
 
@@ -8,6 +9,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from . import reel
 from .beat import ease_out, tween
+
+log = logging.getLogger(__name__)
 
 TYPEN = ["prompt", "liste", "dialog", "tacho", "terminal", "karte", "split", "handy"]
 BADGES = ["high", "med", "ok"]
@@ -65,29 +68,34 @@ def _txt(x, maxlen, maxwoerter=None):
     return x
 
 
+def _nein(grund):
+    log.info("ui verworfen: %s", grund)
+    return None
+
+
 def _ui_pruefen(ui, erlaubt, trigger_woerter):
-    """Gibt das bereinigte ui-Dict zurück oder None."""
+    """Gibt das bereinigte ui-Dict zurück oder None (Grund per log.info)."""
     if not isinstance(ui, dict) or ui.get("typ") not in TYPEN:
-        return None
+        return _nein('typ ungueltig')
     typ = ui["typ"]
     z = ui.get("zeilen")
     if not isinstance(z, list) or not 1 <= len(z) <= 4:
-        return None
+        return _nein('zeilen ungueltig')
     zeilen = [_txt(x, 32) for x in z]
     if any(x is None for x in zeilen):
-        return None
+        return _nein('zeile ungueltig')
     mind = {"tacho": 2, "karte": 3, "split": 2, "handy": 2}.get(typ, 1)
     if len(zeilen) < mind:
-        return None
+        return _nein('zu wenig zeilen')
     out = {"typ": typ, "zeilen": zeilen}
     if ui.get("status") is not None:
         st = _txt(ui["status"], 14, 2)
         if st is None:
-            return None
+            return _nein('status ungueltig')
         out["status"] = st
     titel = _txt(ui.get("titel"), 28, 3) if ui.get("titel") is not None else TITEL_GENERISCH
     if titel is None:
-        return None
+        return _nein('titel ungueltig')
     if any(b in titel.lower() for b in SPERRLISTE):
         titel = TITEL_GENERISCH
     out["titel"] = titel
@@ -95,7 +103,7 @@ def _ui_pruefen(ui, erlaubt, trigger_woerter):
         k = _txt(ui["kapitel"], 30, 3)
         if k is not None and k.count("*") in (0, 2):
             if any(b in k.lower() for b in SPERRLISTE):
-                return None
+                return _nein('kapitel markenname')
             out["kapitel"] = k
     if typ == "liste" and isinstance(ui.get("badges"), list) and len(ui["badges"]) <= 4 and all(b in BADGES for b in ui["badges"]):
         out["badges"] = list(ui["badges"])
@@ -106,7 +114,7 @@ def _ui_pruefen(ui, erlaubt, trigger_woerter):
     sichtbar += zeilen[1:] if typ == "karte" else zeilen
     for t in sichtbar:   # H8: keine erfundenen Zahlen
         if not _zahlen(t) <= erlaubt:
-            return None
+            return _nein('zahl nicht im Text')
     return out
 
 
@@ -127,6 +135,7 @@ def pruefe(dreh, thema=None):
             try:
                 ui = _ui_pruefen(s["ui"], erlaubt, woerter)
             except Exception:
+                log.info("ui verworfen: Fehler bei Pruefung")
                 ui = None
             if ui is None:
                 s.pop("ui", None)

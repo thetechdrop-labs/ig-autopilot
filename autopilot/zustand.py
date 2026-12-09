@@ -3,6 +3,7 @@
 `SCHEMA` geht in den Drehbuch-Prompt, `pruefe` verwirft ungültige oder nicht belegte Zustände (nie Exception), `zeichne` wird von
 `beat.zeichne` aufgerufen (img RGBA in place, True nur wenn gezeichnet). Statische Teile je (Szene, Zustand) liegen im
 `renderer._cache["zst"]` (nur die laufende Szene), je Frame werden nur Tween-Teile gezeichnet; Glow nur in gecachten Ebenen."""
+import logging
 import math
 import random
 import re
@@ -11,6 +12,8 @@ from PIL import Image, ImageDraw
 
 from .beat import ease_out, tween
 from .reel import H, W, font, rgb, sauber
+
+log = logging.getLogger(__name__)
 
 TYPEN = ("zaehler", "raster", "balken", "zeile", "fluss", "score")
 Y0, Y1 = 280, 1180            # Zeichenbereich (Ebenen werden darauf zugeschnitten)
@@ -164,17 +167,21 @@ def pruefe(dreh, thema=None):
     for s in szenen:
         if "zustand" not in s:
             continue
+        grund = "ungueltig"
         try:
             z = _bereinigt(s["zustand"])
             if z and any(round(float(v), 6) != 0 and round(float(v), 6) not in pool for v in _zahlenfelder(z)):
                 z = None
+                grund = "zahl nicht im Text"
             if z and "trigger" in z and _wort(z["trigger"]) not in {_wort(w) for w in str(s.get("sprechertext", "")).split()}:
                 del z["trigger"]   # Rückfall Szenenmitte
         except Exception:
             z = None
+            grund = "Fehler bei Pruefung"
         if z:
             s["zustand"] = z
         else:
+            log.info("zustand verworfen: %s", grund)
             del s["zustand"]
     return dreh
 

@@ -320,6 +320,15 @@ def _json_aus_text(text):
     raise ValueError(f"kein gültiges JSON-Objekt: {letzter}")
 
 
+def beat_zeile(beat):
+    """Prompt-Zeile zum Bild-Beat ('' ausser bei beat == "mockup")."""
+    if beat != "mockup":
+        return ""
+    return ("Visual beats: every content scene MUST include a `ui` object: a generic app mockup (prompt, list, dialog, gauge, "
+            "terminal, card, split, phone) whose state changes on a spoken trigger word; status chip max 2 words; numbers only "
+            "if they appear in the spoken text or facts; no brand names.\n")
+
+
 def szene_zusatz(fmt=None, beat=None):
     """Zusätzliche Schema-Properties je Szene (Bild-Beats): `zustand.SCHEMA` bei Format R4, `mockup.SCHEMA` bei beat == "mockup".
     Fehlt ein Modul (oder wirft der Import), kommt {} (Haken, kein Inhalt)."""
@@ -364,6 +373,8 @@ def drehbuch_schema(stil, fmt=None, beat=None):
         szene["properties"]["liste"] = {"type": "array", "minItems": 2, "maxItems": 4,
                                         "items": {"type": "string", "maxLength": 28}}
     szene["properties"].update(szene_zusatz(fmt, beat))
+    if beat == "mockup" and "ui" in szene["properties"]:
+        szene["required"] = szene["required"] + ["ui"]
     return {"type": "object", "properties": {
         "stil": {"type": "string", "enum": [stil]},
         "thema_id": {"type": "string"},
@@ -391,7 +402,7 @@ def _thema_block(thema):
 _FLOSKEL_REGEL = ("Forbidden phrases and similar empty hype: " + ", ".join(f"'{x}'" for x in FLOSKELN[:8]) + ". ")
 
 
-def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, formel=None, laenge=None):
+def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, formel=None, laenge=None, beat=None):
     lo, hi = grenzen(laenge)
     smin = 6 if laenge == "lang" else MIN_SZENEN
     system = (
@@ -402,6 +413,7 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
     )
     user = (
         format_zeile(fmt)
+        + beat_zeile(beat)
         + f"Style {stil}: {STIL_BESCHREIBUNG[stil]}\n"
         + _thema_block(thema) + "\n"
         "Mandatory arc, one beat per scene (several scenes may share a beat): "
@@ -601,7 +613,7 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
         import anthropic
         client = anthropic.Anthropic(api_key=key)
     pb = lade_playbook(config, root)
-    system, user = _prompt(stil, thema, nische, config.get("ziel_hashtags", 5), hook_art, pb, fmt, formel, laenge)
+    system, user = _prompt(stil, thema, nische, config.get("ziel_hashtags", 5), hook_art, pb, fmt, formel, laenge, beat)
     user += ("\n" + remix) if remix else ""
     modelle = [config.get("modell_stark", "claude-sonnet-5-5"), config.get("modell", "claude-haiku-5-5")]
     sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 5)

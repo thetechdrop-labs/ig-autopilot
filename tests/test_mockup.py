@@ -108,3 +108,30 @@ def test_clawd_ui_nicht_in_untertitelzone_und_ohne_ui_unveraendert():
     assert img.size == (reel.W, reel.H)
     s2 = dict(s, ui=None)
     r.glow._clawd(Image.new("RGBA", (reel.W, reel.H)), s2, s2["start"] + 1)   # Weg wie heute ("point"), keine Exception
+
+
+def test_prompt_zeile_nur_bei_mockup():
+    from autopilot import texte
+    thema = {"id": "t", "thema": "x", "fakten": "y"}
+    assert "`ui`" in texte._prompt("B", thema, "n", 5, beat="mockup")[1]
+    assert "`ui`" not in texte._prompt("B", thema, "n", 5)[1]
+    assert "`ui`" not in texte._prompt("B", thema, "n", 5, fmt="R4", beat="zustand")[1]
+
+
+def test_schema_required_nur_bei_mockup():
+    from autopilot import texte
+    def req(**kw):
+        return texte.drehbuch_schema("B", **kw)["properties"]["szenen"]["items"]["required"]
+    assert "ui" in req(beat="mockup")
+    assert "ui" not in req()
+    assert "ui" not in req(fmt="R4")
+
+
+def test_pruefe_loggt_grund(caplog):
+    import logging
+    dreh = {"hook": "h", "szenen": [{"sprechertext": "run it now", "bildtext": "b", "ui": {"typ": "nix", "zeilen": ["a"]}},
+                                    {"sprechertext": "run it now", "bildtext": "b", "ui": {"typ": "prompt", "zeilen": ["999 fake"]}}]}
+    with caplog.at_level(logging.INFO):
+        mockup.pruefe(dreh)
+    assert "ui verworfen: typ ungueltig" in caplog.text and "ui verworfen: zahl nicht im Text" in caplog.text
+    assert all("ui" not in s for s in dreh["szenen"])
