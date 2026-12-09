@@ -589,6 +589,9 @@ def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, desig
     return e
 
 
+# Titel-Ebene ist bei y 650 zentriert; unten endet sie vor der Karte (y 960, Rand 10 px -> y 950), also Halbhöhe <= 300 -> Höhe <= 600
+# (oben dann y >= 350, unter der Kategorie bei y 300). 3 Zeilen bei 160 px messen 588 px.
+TITEL_HOEHE_MAX = 600
 TITEL_GROESSEN = {"kurz": (240, 210, 180, 160), "lang": (140, 120, 100)}   # Titelbild Frame 0 je hooktext
 
 
@@ -654,7 +657,7 @@ class Renderer:
             zh = 1.15 if art == "kurz" else 1.05   # kurz: mehr Zeilenhöhe, damit Unterlängen (g) nicht abgeschnitten werden
             t = text_ebene(s["bild"], font("Inter", gr, 700), 900, self.ink, None, self.acc, zeilenhoehe=zh)
             f = font("Inter", gr, 700)
-            if (t.height <= min(3 * int(gr * zh) + 40, 560)           # bis 3 Zeilen, zwischen Kategorie (y 300) und Karte (y 960)
+            if (t.height <= min(3 * int(gr * zh) + 40, TITEL_HOEHE_MAX)   # bis 3 Zeilen
                     and all(f.getlength(w) <= 880 for w in s["bild"].replace("*", "").split())):   # kein Wort breiter als die Ebene
                 break
         self.titel_groesse = gr

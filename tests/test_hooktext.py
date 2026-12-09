@@ -183,3 +183,12 @@ def test_hooktext_je_drehbuch_gewaehlter_entwurf(tmp_path, monkeypatch):
     post = erzeugen.erzeuge_post("reel", cfg, env={}, log_pfade=[log], outdir=tmp_path, stil="B")
     assert [h for _, h in aufrufe] == ["kurz", "kurz", "lang"], aufrufe
     assert post.hooktext == "kurz" == seen["ht"]
+
+
+def test_kurz_hook_3_woerter_bleibt_in_kurz_stufe_und_im_platz():
+    for titel in ("Claude forgets *everything*", "Claude forgets everything", "Fix *bugs* fast"):
+        r, _ = _renderer_mit_titel(titel, "kurz")
+        assert r.titel_groesse >= 160, (titel, r.titel_groesse)
+        t = reel.text_ebene(titel, reel.font("Inter", r.titel_groesse, 700), 900, r.ink, None, r.acc, zeilenhoehe=1.15)
+        oben = int(650 - t.height / 2)
+        assert oben >= 330 and oben + t.height <= 955, (titel, oben, t.height)
