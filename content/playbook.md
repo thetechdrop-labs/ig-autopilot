@@ -28,6 +28,7 @@ Tags rate the evidence behind a rule: `[high]` primary source or strong study, `
 - S10 Spoken words in the first 3 s beat music-only (10-s retention about +25 %, Emplifi, Facebook Reels). [medium]
 - S11 Max 5 targeted hashtags (Instagram limit since Dec 2025); keywords in the first caption line matter more than tags. [medium]
 - S12 Instagram shows reels less that are mostly text, low resolution, watermarked, muted, bordered or reposted (Mosseri, Ranking Explained, 2023-05-31). Every reel beat needs a visual besides text (code, own screenshot, diagram, mascot); on-screen text short. [high]
+- UI mockup beats (generic app window, status chip SLOW > FOUND 3 > FIXED, prompt typing, yes/no dialog, list with badges; no third-party logos or screenshots): A/B `beat` mockup vs text. [hypothesis]
 - S13 Keywords and hashtags go in the caption, never in comments (Instagram, How Search Works, 2021-08-25). [high]
 
 ## 3. Hook formulas (pick 1, log as `hook_formel`)
@@ -51,6 +52,7 @@ Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candid
 - Weak (benchmark 08.12.): question hooks (F11, 0.36 vs 1.07 likes per 1,000 followers for number hooks; `frage` removed from `hook_arten`) and bare "3 things/steps" lists (F10 without a concrete number from `fakten`). Prefer F1, F2, F3.
 - F1, F2 from competitor pattern (number or price contrast). [hypothesis]
 - F5, F12 from owner's model reel (AI limit at the most emotional moment). [hypothesis]
+- "Intuition break" hook ("You need 10 tries, not 1,000"): candidate for R4. [hypothesis]
 - F10: "10 AI tools" lists are likely saturated; only with a concrete aha. [hypothesis]
 
 ## 4. Structures per format (log as `format` and `struktur`)
@@ -76,6 +78,12 @@ Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candid
 - setup: everyday AI frustration meets a high-stakes moment
 - gag, then the same gag again, bigger
 - end card with own short slogan
+
+### R4 Reel "State animator" (about 35 %, A/B vs R1) [hypothesis]
+25-35 s. Big problem as counter or grid > intuition break ("you think X, it is only Y") > smallest case > scale-up.
+- Every scene has one `zustand` visual (counter, grid, bars, line, flow, score before/after) that changes on a spoken trigger word.
+- Numbers only from `fakten`.
+- Source pattern: owner's model reels (puzzle/step animation), mechanic seen twice.
 
 ### C1 Carousel "AI news with our take" (4 of 7 days) [hypothesis]
 Strongest format evidence in our niche, but vendor case only. 7-10 slides.
