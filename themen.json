@@ -532,6 +532,214 @@
       "score_grund": "Practical and simple, but partly overlaps with existing Skills content, so the angle is team sharing.",
       "quelle": "https://continuumcode.ai/guides/claude-code-slash-commands/",
       "version": 2
+    },
+    {
+      "id": "claude-design-standalone-closes-dec-14",
+      "saeule": "claude",
+      "thema": "Claude Design's old site closes Dec 14: move your projects now",
+      "fakten": "- The standalone Claude Design site closes on December 14, 2026.\n- Design itself is not going away: it now lives inside Claude as an artifact type, on every plan including Free.\n- Since December 1, 2026 you can start a design from any Claude conversation, the same way you make other artifacts.\n- For each project you want to keep, choose Move to Claude. It turns into a Design artifact.\n- Chats and comments from the old site do not come along.\n- If the Move option has not reached your account by the week of December 14, download a ZIP instead of waiting.\n- Design systems need moving too; owners who cannot move them should download ZIPs.",
+      "nutzen": "Save every old Claude Design project in time: move or ZIP it, and copy out the chats and comments you still need.",
+      "ueberraschung": "The tool survives, but your chats and comments do not move with the project. Only the project itself does.",
+      "teilgrund": "Send this to the designer or founder teammate who still keeps prototypes in the old Claude Design site.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-14",
+      "viral_score": 7,
+      "score_grund": "A hard deadline plus data loss risk (chats and comments) makes it urgent and very sendable.",
+      "quelle": "https://www.aicodex.to/articles/claude-design-moves-into-claude",
+      "version": 2
+    },
+    {
+      "id": "claude-code-plugin-install-from-git",
+      "saeule": "claude",
+      "thema": "Claude Code can now install a plugin from a git address in one command",
+      "fakten": "- Claude Code 2.1.337, released December 4, 2026, adds /plugin install in the terminal.\n- You type or paste a git SSH address, a web git address, or the short owner/repo form.\n- The plugin installs and you can use it right away.\n- The day before, 2.1.336 (December 3) let organizations push hooks and a status line from the Enterprise Admin Console.\n- The changelog tracker lists 17 Claude Code releases in the last 30 days.\n- Surprise: three address formats work, including the short owner/repo form.",
+      "nutzen": "Install a plugin you found on GitHub with one terminal command instead of hunting through menus.",
+      "ueberraschung": "Three address styles work, so a bare owner/repo is enough to install and use a plugin.",
+      "teilgrund": "Send this to the teammate who keeps copying plugin folders by hand.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-18",
+      "viral_score": 7,
+      "score_grund": "Fresh, concrete one-liner that saves real steps for anyone using Claude Code plugins.",
+      "quelle": "https://agentvera.dev/en/agent-changelog/",
+      "version": 2
+    },
+    {
+      "id": "claude-apple-watch-voice-app",
+      "saeule": "claude",
+      "thema": "Claude now talks from your wrist: Apple Watch app on every plan",
+      "fakten": "- Anthropic launched a Claude app for Apple Watch on December 1, 2026.\n- It works by voice: start a new voice session or continue an existing discussion.\n- In the watch app settings you can choose a model, pick a voice, change the language and tweak speaking speed.\n- During a chat you can approve actions, mute or adjust volume, or end the conversation.\n- It is available on all plans, including free plans.",
+      "nutzen": "Set up voice chats with Claude on your watch, choose model, voice and speed, and continue a chat you started elsewhere.",
+      "ueberraschung": "You can approve actions from the watch mid-conversation, and the free plan is included.",
+      "teilgrund": "Send this to the friend with an Apple Watch who still thinks Claude is desktop-only.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-15",
+      "viral_score": 6,
+      "score_grund": "Easy to grasp and works on the free plan, but a smaller practical impact than workflow tricks.",
+      "quelle": "https://www.macrumors.com/2026/12/01/claude-app-apple-watch/",
+      "version": 2
+    },
+    {
+      "id": "rust-blender-mcp-21-tools",
+      "saeule": "tools",
+      "thema": "Blender MCP in Rust: 200 calls in one round trip, with undo and rollback",
+      "fakten": "- A new trending repo, rust-blender-mcp, is a Blender MCP server written in Rust (AI daily digest, December 9, 2026).\n- It offers 21 typed tools covering modeling, materials, UVs, baking, animation, rendering and export.\n- A batch tool can run up to 200 calls per round trip.\n- Changes are transactional, with single-step undo and rollback.\n- Python execution sits behind a guarded policy or can be disabled entirely.\n- Surprise: you can turn off arbitrary Python so an agent can only use the typed tools.",
+      "nutzen": "Understand how to give an AI agent safe, batchable control of a 3D app, and what to look for in any MCP server before you connect it.",
+      "ueberraschung": "The safest setting is no Python at all: the agent only gets typed tools, and every change can be rolled back.",
+      "teilgrund": "Send this to the 3D artist or tinkerer who wants an agent to build scenes without wrecking their file.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-23",
+      "viral_score": 6,
+      "score_grund": "Concrete numbers and a safety angle are shareable, though the audience is niche.",
+      "quelle": "https://github.com/diclogic/ai-daily-digest/issues/238",
+      "version": 2
+    },
+    {
+      "id": "pageindex-vectorless-rag",
+      "saeule": "tools",
+      "thema": "PageIndex: question a long PDF with no vector database",
+      "fakten": "- PageIndex is an open-source, MIT-licensed project that does RAG without a vector database and without chunking.\n- Step 1: it builds a hierarchical tree index from a long document.\n- Step 2: an LLM reasons over that tree to decide which sections to read (tree search).\n- Classic vector RAG retrieves by semantic similarity; PageIndex retrieves by LLM reasoning over the tree.\n- The project reports 98.7% on FinanceBench and shows vector RAG at 50%. These are the project's own benchmark claims.\n- Its Nov '26 update, PageIndex Agent, adds OCR-free multimodal retrieval with line-level citations for every answer.\n- The README says it was inspired by AlphaGo.",
+      "nutzen": "Know when a long, well-structured document needs a reasoning-based index instead of embeddings, and try the repo on one report.",
+      "ueberraschung": "The retrieval step is not a similarity search at all. The model navigates the document like a human skimming a table of contents.",
+      "teilgrund": "Send this to the dev who is tuning chunk sizes for a RAG bot and getting wrong sections back.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Strong contrarian hook (RAG without vectors) with a clear number, flagged honestly as self-reported.",
+      "quelle": "https://github.com/VectifyAI/PageIndex",
+      "version": 2
+    },
+    {
+      "id": "unsloth-start-claude-code-local",
+      "saeule": "tools",
+      "thema": "Point Claude Code at a local model with one Unsloth command",
+      "fakten": "- Unsloth Studio is a web UI and desktop app that runs GGUF and MLX models locally.\n- It can build datasets from PDFs and spreadsheets, train and export models.\n- It serves an OpenAI-compatible API.\n- The command unsloth start points Claude Code, Codex or OpenCode at a local model.\n- Launch the UI after install with unsloth studio.\n- By the project's own figures, training is about 2x faster with around 70 percent less VRAM.\n- Licenses: the core library is Apache-2.0, Studio is AGPL-3.0.",
+      "nutzen": "Run an agentic coding tool against a model on your own machine without hand-wiring API settings.",
+      "ueberraschung": "The agent tools talk to your local model through a compatible API, so one start command replaces the manual setup.",
+      "teilgrund": "Send this to the friend who wants to try Claude Code workflows without sending code to a cloud model.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Combines two hot ideas, local models and coding agents, in one command people can try tonight.",
+      "quelle": "https://www.mrtechking.com/unsloth-github/",
+      "version": 2
+    },
+    {
+      "id": "plan-mode-one-sentence-rule",
+      "saeule": "claude",
+      "thema": "The one-sentence rule for when to skip Claude Code's plan mode",
+      "fakten": "- Enter plan mode by pressing Shift+Tab until the status bar shows plan mode, or start with claude --permission-mode plan.\n- The flow is: explore, plan, then implement.\n- When you approve the plan or press Shift+Tab, Claude leaves plan mode and codes and tests against the plan.\n- Plan mode adds overhead, so do not use it for everything.\n- Docs rule of thumb: if you could describe the diff in one sentence, skip the plan.\n- Planning pays off when you are unsure of the approach, the change touches several files, or you do not know the code.",
+      "nutzen": "Decide in five seconds whether a task needs plan mode, instead of using it always or never.",
+      "ueberraschung": "The official advice is to skip planning for small changes. More planning is not always better.",
+      "teilgrund": "Send this to the teammate who either plans every typo fix or lets Claude rewrite five files blind.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "A simple, memorable decision rule from the official docs, useful but not mind-blowing.",
+      "quelle": "https://taku.ai/blog/claude-code-best-practices",
+      "version": 2
+    },
+    {
+      "id": "claude-stops-when-it-looks-done",
+      "saeule": "claude",
+      "thema": "Claude stops when work looks done: hand it a check it can run",
+      "fakten": "- Anthropic's Claude Code docs say Claude stops when the work looks done, not when it is proven right.\n- Give it a check to run (a test, a build, a linter). Claude does the work, runs the check, reads the result and iterates until it passes.\n- After Claude's check passes, run /verify yourself to confirm the change against the running app.\n- A Stop hook can block Claude from finishing.\n- Surprise: Claude Code overrides the hook and ends the turn after 8 consecutive blocks.\n- The docs open their best practices with this tip, ahead of planning.",
+      "nutzen": "Add a pass/fail command to your next prompt so Claude loops until it is really done.",
+      "ueberraschung": "A blocking Stop hook is not infinite: after 8 blocks in a row, Claude Code ends the turn anyway.",
+      "teilgrund": "Send this to the developer who keeps receiving half-working code from Claude and fixing it by hand.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Reframes a common frustration into one actionable habit, plus a surprising 8-block limit.",
+      "quelle": "https://code.claude.com/docs/en/best-practices",
+      "version": 2
+    },
+    {
+      "id": "claude-code-drop-keep-going-lines",
+      "saeule": "claude",
+      "thema": "Delete the 'keep going, don't be lazy' line from your Claude Code prompts",
+      "fakten": "- Anthropic's Claude Code best practices list prompt habits that no longer help.\n- 'Keep going, loop until done, don't be lazy': current models usually carry on through an agreed task without being told.\n- Lines like that are more likely to cause over-work than to fix a stall.\n- Most current models have a 1M-token window and the conversation is compacted automatically before it fills.\n- You can still pay for context you do not need.\n- Subagents remain great for parallel work, noisy output and independent review, but each one costs extra tokens.\n- To check that your CLAUDE.md loaded, run /context all in a session.",
+      "nutzen": "Trim old prompt boilerplate, spend fewer tokens and check in one command that your instructions actually loaded.",
+      "ueberraschung": "Pep-talk lines can make Claude over-work, and the docs say running out of context is now rare.",
+      "teilgrund": "Send this to the friend whose CLAUDE.md is full of motivational all-caps rules.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Counter-intuitive 'delete this' tip straight from the docs that many users have in their prompts.",
+      "quelle": "https://code.claude.com/docs/en/best-practices",
+      "version": 2
+    },
+    {
+      "id": "prompt-style-mirrors-output-style",
+      "saeule": "prompt",
+      "thema": "Your prompt's formatting leaks into Claude's answer: stop the bullet walls",
+      "fakten": "- Anthropic's prompting guide says the formatting style of your prompt may influence Claude's response style.\n- So a prompt full of bullets tends to get bullets back. Write yours in plain paragraphs.\n- Tell Claude what to do instead of what not to do: ask for paragraphs rather than banning bullets.\n- The guide's sample prompt to minimize markdown says to avoid lists unless the items are truly discrete or the user asks for a list.\n- Own version to paste: 'Answer in flowing paragraphs. Use a list only for truly separate items.'",
+      "nutzen": "Get readable prose from Claude by changing how you write the prompt and by phrasing the format as a positive instruction.",
+      "ueberraschung": "The shape of your prompt is itself an instruction, whether you meant it or not.",
+      "teilgrund": "Send this to the coworker who pastes Claude answers into emails and keeps deleting bullet points.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Relatable pain, a two-line fix and a non-obvious cause make it highly saveable.",
+      "quelle": "https://github.com/johnzfitch/claude-wiki/blob/master/10-Prompting-Guides/build-with-claude-prompt-engineering-claude-prompting-best-practices.md",
+      "version": 2
+    },
+    {
+      "id": "prompt-audit-your-own-examples",
+      "saeule": "prompt",
+      "thema": "Ask Claude to audit your examples before it copies them",
+      "fakten": "- Anthropic's prompting guide recommends 3 to 5 examples for best results.\n- Good examples are relevant: they mirror your actual use case closely.\n- You can ask Claude to evaluate your examples for relevance and diversity.\n- You can also ask Claude to generate additional examples based on your initial set.\n- Own prompt to paste: 'Here are 3 examples. Before using them, tell me what is missing in relevance or variety, then write 2 more that cover edge cases.'\n- Surprise: the model that learns from the examples can also critique them.",
+      "nutzen": "Build a stronger example set in one extra turn and avoid Claude copying accidental patterns from your samples.",
+      "ueberraschung": "You do not have to guess whether your examples are good enough. Claude can review the set and extend it.",
+      "teilgrund": "Send this to the friend whose Claude outputs all sound like the one example they pasted.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Practical, copy-paste prompt with a small but real aha from the official guide.",
+      "quelle": "https://github.com/johnzfitch/claude-wiki/blob/master/10-Prompting-Guides/build-with-claude-prompt-engineering-claude-prompting-best-practices.md",
+      "version": 2
+    },
+    {
+      "id": "prompt-set-the-bar-for-code-review",
+      "saeule": "prompt",
+      "thema": "Code review prompts: replace 'only important issues' with a concrete bar",
+      "fakten": "- Anthropic's prompting guide has a section on code review harnesses.\n- If you want the model to filter its own findings in a single pass, be concrete about where the bar is.\n- Avoid qualitative words like 'important'.\n- The guide's example bar: report bugs that could cause incorrect behavior, a test failure or a misleading result.\n- Skip only nits such as pure style or naming preferences.\n- Related tips: 'if in doubt, use [tool]' makes Claude over-trigger tools, and a lower effort setting can calm an over-aggressive model.\n- Think of Claude as a brilliant but new employee who lacks your norms.",
+      "nutzen": "Rewrite your review prompt with a measurable bar and get fewer vague or missing findings.",
+      "ueberraschung": "The word 'important' means nothing to the model until you define what counts, so a precise bar beats a polite adjective.",
+      "teilgrund": "Send this to the tech lead whose AI reviewer either nitpicks everything or says 'looks good'.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Clear before/after formula for a common use case, though limited to developers.",
+      "quelle": "https://doc.jarvisuni.com/claude/api/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+      "version": 2
     }
   ]
 }
