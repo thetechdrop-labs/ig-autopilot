@@ -52,7 +52,14 @@ def nach_likes(roh, min_likes):
     return sorted(treffer, key=lambda t: -t[2]["like_count"])
 
 
-def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS, nur_liste=False, min_likes=0):
+def nach_codes(roh, codes):
+    """Reels, deren Kurzcode in `codes` steht (z. B. nach Views aus dem Reels-Grid gewählt), auch ohne Like-Zahl."""
+    codes = set(codes)
+    return [(h, None, m) for h, daten in roh for m in (((daten.get("media") or {}).get("data")) or [])
+            if m.get("media_url") and (m.get("permalink") or "").rstrip("/").rsplit("/", 1)[-1] in codes]
+
+
+def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS, nur_liste=False, min_likes=0, codes=()):
     """Nur Scout: Ausreißer-Videos der API-Antwort für die lokale Auswertung (nie in eigenen Posts).
     `extra`: weitere (quelle, faktor, medium), z. B. Hashtag-Top. Mit `nur_liste` (Standard im Workflow,
     Repo ist öffentlich): keine Videos laden, nur `urls.json` mit media_url (kurzlebig) schreiben; der
@@ -63,7 +70,7 @@ def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS, n
     ziel = Path(ziel)
     ziel.mkdir(parents=True, exist_ok=True)
     index, gesehen = [], set()
-    basis = nach_likes(roh, min_likes) if min_likes else ausreisser(roh, faktor)
+    basis = nach_codes(roh, codes) if codes else nach_likes(roh, min_likes) if min_likes else ausreisser(roh, faktor)
     kandidaten = basis + [t for t in extra if t[2].get("media_url")]
     for h, verh, m in kandidaten:
         if len(index) >= maximal:
@@ -160,6 +167,7 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     p.add_argument("--hashtags", default="", help="nur Scout: kommagetrennt, Top-Medien je Hashtag -> log/scout-hashtags.jsonl")
     p.add_argument("--faktor", type=float, default=3.0, help="nur Scout: Ausreißer ab faktor x Median Likes")
     p.add_argument("--min-likes", type=int, default=0, help="nur Scout: statt Faktor alle Reels ab so vielen Likes")
+    p.add_argument("--codes", default="", help="nur Scout: kommagetrennte Reel-Kurzcodes, ersetzt Faktor und Likes")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -189,7 +197,8 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     extra = hashtags_sammeln(client, args.hashtags, datum, root, args.dry_run) if scout and args.hashtags.strip() else []
     if scout and args.videos and (zeilen or extra):
         lade_videos(roh, args.videos, faktor=args.faktor, extra=extra, maximal=MAX_VIDEOS_SCOUT, nur_liste=args.nur_urls,
-                    min_likes=args.min_likes)
+                    min_likes=args.min_likes,
+                    codes=[c for c in re.split(r"[,\s]+", args.codes) if re.fullmatch(r"[A-Za-z0-9_-]{5,40}", c)])
     if zeilen and not args.dry_run and not scout and env.get("MUSTER_AN") == "ja":
         try:
             from . import muster

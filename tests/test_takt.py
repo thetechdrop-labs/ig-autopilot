@@ -656,3 +656,11 @@ def test_scout_min_likes_absolut(tmp_path):
     idx = konkurrenz.lade_videos([("k", {"media": {"data": medien}})], tmp_path / "v", nur_liste=True, min_likes=10000,
                                  maximal=400)
     assert [i["likes"] for i in idx] == [50000, 20000]
+
+
+def test_scout_codes_auch_ohne_likes(tmp_path):
+    medien = [{"media_product_type": "REELS", "like_count": None, "permalink": f"https://www.instagram.com/reel/{c}/",
+               "media_url": f"https://cdn/{c}"} for c in ("AAAAA1", "BBBBB2", "CCCCC3")]
+    idx = konkurrenz.lade_videos([("k", {"media": {"data": medien}})], tmp_path / "v", nur_liste=True,
+                                 codes=["CCCCC3", "AAAAA1"], maximal=400)
+    assert sorted(i["code"] for i in idx) == ["AAAAA1", "CCCCC3"]
