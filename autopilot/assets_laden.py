@@ -1,5 +1,5 @@
 """Lädt Schriften (OFL) und Kokoro-82M (ONNX) nach assets/. Nur diese Quellen:
-github.com/google/fonts (raw.githubusercontent.com), offizielles Release thewh1teagle/kokoro-onnx (model-files-v1.0).
+github.com/google/fonts (raw.githubusercontent.com), offizielles Release thewh1teagle/kokoro-onnx (model-files-v1.1).
 Aufruf: python -m autopilot.assets_laden   (idempotent, überspringt vorhandene Dateien)"""
 from pathlib import Path
 
@@ -8,7 +8,7 @@ import requests
 from .konfig import ROOT
 
 GF = "https://raw.githubusercontent.com/google/fonts/main/ofl"
-KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
+KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1"
 DATEIEN = {
     "fonts/Inter.ttf": f"{GF}/inter/Inter%5Bopsz%2Cwght%5D.ttf",
     "fonts/JetBrainsMono.ttf": f"{GF}/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",

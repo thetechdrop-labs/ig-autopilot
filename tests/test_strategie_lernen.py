@@ -12,7 +12,7 @@ FUSS = "\n## Anhang\n- bleibt\n"
 KOMMENTAR = "<!-- Nur Strategie pflegt das. -->\n"
 PB = KOPF + "## Learned rules\n" + KOMMENTAR + FUSS
 BASIS = {"sperrwoerter": ["rabatt"], "optimierung": {"min_posts": 6}, "slots_utc": ["08:10"], "stimmen": ["a"],
-         "format_anteile": {"reel": {"R1": 0.5, "R2": 0.3, "R3": 0.2}, "karussell": {"C1": 0.6, "C2": 0.4}}}
+         "format_anteile": {"reel": {"R1": 0.5, "R2": 0.3, "R3": 0.2, "R4": 0}, "karussell": {"C1": 0.6, "C2": 0.4}}}
 
 
 def _p(fmt, reach, i, **kw):
@@ -107,14 +107,14 @@ def test_rollback_playbook():
 # ---------- Format-Anteile ----------
 
 def _fa(**kw):
-    return {"reel": {"R1": 0.6, "R2": 0.2, "R3": 0.2}} if not kw else kw
+    return {"reel": {"R1": 0.6, "R2": 0.2, "R3": 0.2, "R4": 0}} if not kw else kw
 
 
 def test_format_anteile_whitelist():
     s, v = st.bereinige({"format_anteile": _fa()}, BASIS)
     assert s == {"format_anteile": _fa()} and not v
-    for bad in ({"reel": {"R1": 0.9, "R2": 0.1, "R3": 0.0}}, {"reel": {"R1": 0.5, "R2": 0.3}},
-                {"reel": {"R1": 0.5, "R2": 0.3, "R3": 0.3}}, {"foto": {"X": 1}}, {"reel": {"R1": "a", "R2": 0.3, "R3": 0.2}}):
+    for bad in ({"reel": {"R1": 0.9, "R2": 0.1, "R3": 0.0, "R4": 0}}, {"reel": {"R1": 0.5, "R2": 0.3}},
+                {"reel": {"R1": 0.5, "R2": 0.3, "R3": 0.3, "R4": 0}}, {"foto": {"X": 1}}, {"reel": {"R1": "a", "R2": 0.3, "R3": 0.2}}):
         assert st.bereinige({"format_anteile": bad}, BASIS)[0] == {}, bad
     assert st.bereinige({"karussell": {"an": True}}, BASIS)[0] == {}   # bleibt verboten
 
@@ -124,9 +124,9 @@ def test_format_anteile_verschiebung():
     neu, ok, nein = st.wende_format_an(_fa(), ov, BASIS, _posten(), 6)
     assert ok and neu["format_anteile"] == _fa() and ov == {}
     # Schritt zu groß
-    assert st.wende_format_an({"reel": {"R1": 0.7, "R2": 0.1, "R3": 0.2}}, ov, BASIS, _posten(), 6)[1] is None
+    assert st.wende_format_an({"reel": {"R1": 0.7, "R2": 0.1, "R3": 0.2, "R4": 0}}, ov, BASIS, _posten(), 6)[1] is None
     # falsche Richtung (R2 schwächer, bekommt mehr)
-    r = st.wende_format_an({"reel": {"R1": 0.4, "R2": 0.4, "R3": 0.2}}, ov, BASIS, _posten(), 6)
+    r = st.wende_format_an({"reel": {"R1": 0.4, "R2": 0.4, "R3": 0.2, "R4": 0}}, ov, BASIS, _posten(), 6)
     assert r[1] is None and "nicht belegt" in r[2][0]
     # zu wenig Daten
     assert st.wende_format_an(_fa(), ov, BASIS, _posten(n1=3), 6)[1] is None
@@ -201,7 +201,7 @@ def _repo(tmp_path, mit_outlier=True, mit_playbook=True):
 
 
 ANTWORT = {"aenderungen": [], "fazit_vorwoche": "ok", "regeln": [_regel()],
-           "format_anteile": {"reel": {"R1": 0.6, "R2": 0.2, "R3": 0.2}}}
+           "format_anteile": {"reel": {"R1": 0.6, "R2": 0.2, "R3": 0.2, "R4": 0}}}
 
 
 def test_lauf_schreibt_regel_format_und_playbook(tmp_path):
@@ -258,19 +258,19 @@ def test_ende_zu_ende_format_anteile_overlay_in_waehle_format(tmp_path, monkeypa
     woche = [texte.waehle_format(cfg, "karussell", datum=f"2026-12-{7 + i:02d}") for i in range(7)]
     assert woche.count("C1") == 4 and woche.count("C2") == 3
     vor = [texte.waehle_format(cfg, "reel", n) for n in range(80)]
-    assert vor.count("R1") == 50 and vor.count("R2") == 30
+    assert vor.count("R1") == 28 and vor.count("R2") == 24 and vor.count("R4") == 28   # R4 ab 09.12.
     _repo(tmp_path)
     cfg["optimierung"] = {**cfg["optimierung"], "min_posts": 6}   # Fixture hat 6 Posts je Format (Produktiv-Config: 10)
     antwort = {"aenderungen": [], "fazit_vorwoche": "ok", "regeln": [],
-               "format_anteile": {"reel": {"R1": 0.7, "R2": 0.3, "R3": 0}}}
+               "format_anteile": {"reel": {"R1": 0.4, "R2": 0.25, "R3": 0, "R4": 0.35}}}
     assert st.lauf(cfg, tmp_path, "2026-12-14", {}, client=Fake(antwort), ausgabe=lambda x: None,
                    git=lambda a: "") == "geaendert"
     monkeypatch.delenv("IG_OHNE_STRATEGIE")   # conftest schaltet das Overlay sonst ab
     neu = konfig.lade_config(tmp_path / "config.yaml")   # Overlay strategie.yaml daneben
-    assert neu["format_anteile"]["reel"] == {"R1": 0.7, "R2": 0.3, "R3": 0}
+    assert neu["format_anteile"]["reel"] == {"R1": 0.4, "R2": 0.25, "R3": 0, "R4": 0.35}
     assert neu["format_anteile"]["karussell"] == cfg["format_anteile"]["karussell"]
-    reels = [texte.waehle_format(neu, "reel", n) for n in range(10)]
-    assert reels.count("R1") == 7 and reels.count("R2") == 3 and "R3" not in reels
+    reels = [texte.waehle_format(neu, "reel", n) for n in range(20)]
+    assert reels.count("R1") == 8 and reels.count("R2") == 5 and reels.count("R4") == 7 and "R3" not in reels
 
 
 def test_run_logeintrag_wird_von_strategie_gelesen(tmp_path, monkeypatch):
@@ -317,3 +317,13 @@ def test_outlier_enthaelt_hook_formel(tmp_path):
     res = lernen.schreibe_outlier(tmp_path, "2026-12-11")
     assert res and all(r["hook_formel"] == "price_anchor" for r in res)
     assert "hook_formel" in (tmp_path / "log" / "outlier.jsonl").read_text()
+
+
+def test_format_anteile_fehlender_schluessel_wird_mit_0_aufgefuellt():
+    """Altdaten ohne später ergänztes Format (R4): auffüllen statt verwerfen; Summe muss weiter 1 sein."""
+    alt = {"reel": {"R1": 0.6, "R2": 0.2, "R3": 0.2}}
+    s, v = st.bereinige({"format_anteile": alt}, BASIS)
+    assert s == {"format_anteile": _fa()} and not v
+    assert st.bereinige({"format_anteile": {"reel": {"R1": 0.5, "R2": 0.3}}}, BASIS)[0] == {}   # Summe 0.8: weiter verworfen
+    neu, ok, nein = st.wende_format_an(alt, {}, BASIS, _posten(), 6)
+    assert ok and neu["format_anteile"] == _fa()

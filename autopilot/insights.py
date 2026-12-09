@@ -2,10 +2,12 @@
 import logging
 from datetime import date, datetime, timedelta, timezone
 
-from . import pruefen
+from . import optimierung, pruefen
 
 log = logging.getLogger(__name__)
 MAX_ALTER_TAGE = 21
+# Dimensionsfelder des Posts, die in die Insights-Zeilen gehören (eine Liste in optimierung.DIM_FELDER)
+DIM_FELDER = ("art", "trial") + optimierung.DIM_FELDER
 
 
 def faellige_posts(posts, heute):
@@ -73,7 +75,9 @@ def sammle(client, posts_pfad, heute=None):
                           "hook_art": p.get("hook_art"), "thema": p.get("thema"),
                           "art": p.get("art"), "design": p.get("design"),
                           "qualitaet": p.get("qualitaet"), "struktur": p.get("struktur") or p.get("format"),
-                          "hook_formel": p.get("hook_formel"), "trial": bool(p.get("trial"))})
+                          "hook_formel": p.get("hook_formel"), "trial": bool(p.get("trial")),
+                          **{d: p.get(d) for d in DIM_FELDER if d not in ("trial", "format", "struktur", "art")},
+                          })
     try:
         konto = client.account_insights()
     except Exception as e:

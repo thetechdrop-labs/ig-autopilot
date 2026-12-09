@@ -12,6 +12,33 @@ DEFAULTS = {"min_posts": 6, "ausnutzen": 0.7, "kennzahl": "views"}
 MIN_ALTER_TAGE = 7  # jüngere Posts haben noch keine aussagekräftigen Werte
 
 
+# Einzige Liste der Dimensionsfelder von Posts/Insights (insights.py importiert sie; ergaenze_aus_posts heilt alle)
+DIM_FELDER = ("saeule", "format", "struktur", "hook_formel", "design", "stil", "stimme", "laenge", "tempo", "hook_art",
+              "untertitel", "beat", "einstieg")
+
+
+def min_alter_tage(config, art):
+    """Mindestalter in Tagen: Reels `optimierung.min_alter_tage_reel` (Default MIN_ALTER_TAGE), Karussell fest MIN_ALTER_TAGE."""
+    if art == "reel":
+        try:
+            return max(0, int((config.get("optimierung") or {}).get("min_alter_tage_reel", MIN_ALTER_TAGE)))
+        except (TypeError, ValueError):
+            pass
+    return MIN_ALTER_TAGE
+
+
+def ergaenze_aus_posts(insights, posts):
+    """Fehlende/None-Dimensionsfelder je media_id aus den Post-Log-Einträgen auffüllen (heilt Altdaten). Neue Liste."""
+    je_media = {p["media_id"]: p for p in posts if isinstance(p, dict) and p.get("media_id")}
+    out = []
+    for e in insights:
+        p = je_media.get(e.get("media_id")) if isinstance(e, dict) else None
+        if p:
+            e = {**e, **{d: p[d] for d in DIM_FELDER if e.get(d) is None and p.get(d) is not None}}
+        out.append(e)
+    return out
+
+
 def _zahl(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
@@ -30,7 +57,7 @@ def kennzahl_fuer(o, art):
     return (o.get("kennzahl_reel") if art == "reel" else None) or o["kennzahl"]
 
 
-def letzte_je_media(eintraege, kennzahl="views", datum=None):
+def letzte_je_media(eintraege, kennzahl="views", datum=None, min_alter=MIN_ALTER_TAGE):
     """Neuester Insights-Eintrag je media_id. Zeilen ohne Zahl für die Kennzahl zählen nicht; mit `datum` nur
     Posts, die dann mindestens MIN_ALTER_TAGE alt sind (post_datum aus dem Post-Log)."""
     heute = date.fromisoformat(datum) if datum else None
@@ -42,7 +69,7 @@ def letzte_je_media(eintraege, kennzahl="views", datum=None):
             continue
         if heute is not None:
             try:
-                if (heute - date.fromisoformat(e["post_datum"])).days < MIN_ALTER_TAGE:
+                if (heute - date.fromisoformat(e["post_datum"])).days < min_alter:
                     continue
             except (KeyError, ValueError, TypeError):
                 continue
@@ -66,7 +93,7 @@ def waehle(dimension, varianten, n, eintraege, config, datum, slot, art=None):
     o = {**DEFAULTS, **(config.get("optimierung") or {})}
     werte = defaultdict(list)
     kz = kennzahl_fuer(o, art)
-    for e in letzte_je_media(von_art(eintraege, art) if art else eintraege, kz, datum):
+    for e in letzte_je_media(von_art(eintraege, art) if art else eintraege, kz, datum, min_alter_tage(config, art)):
         wert = e.get(dimension) or ("standard" if dimension == "design" else None)   # Einträge vor der Design-Dimension
         if wert in varianten:
             werte[wert].append(kennzahl_wert(e, kz))
