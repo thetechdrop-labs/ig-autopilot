@@ -9,7 +9,7 @@ on:
         type: string
         default: ""
       videos:
-        description: "Nur Scout: Ausreißer-Videos als Artefakt (1 Tag) laden"
+        description: "Nur Scout: URL-Liste der Ausreißer als Artefakt (1 Tag, nur JSON, keine Videos)"
         type: boolean
         default: false
       hashtags:
@@ -56,14 +56,14 @@ jobs:
           FAKTOR: ${{ github.event_name == 'workflow_dispatch' && inputs.faktor || '3' }}
         run: |
           args=""
-          [ "$VIDEOS" = "true" ] && args="--videos out/scout-videos"
+          [ "$VIDEOS" = "true" ] && args="--videos out/scout-videos --nur-urls"
           python -m autopilot.konkurrenz --handles "$HANDLES" --hashtags "$HASHTAGS" --faktor "$FAKTOR" $args
-      - name: Scout-Videos
+      - name: Scout-URL-Liste
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.videos && inputs.handles != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: scout-videos
-          path: out/scout-videos/
+          name: scout-urls
+          path: out/scout-videos/urls.json
           retention-days: 1
           if-no-files-found: ignore
       - name: Sichern

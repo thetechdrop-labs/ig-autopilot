@@ -38,10 +38,11 @@ def ausreisser(roh, faktor=3.0):
     return sorted(treffer, key=lambda t: -t[1])
 
 
-def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS):
-    """Nur Scout: Ausreißer-Videos über die media_url der API-Antwort laden (zur lokalen Auswertung
-    als Workflow-Artefakt, nie in eigenen Posts). `extra`: weitere (quelle, faktor, medium), z. B. Hashtag-Top.
-    Index ohne URLs."""
+def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS, nur_liste=False):
+    """Nur Scout: Ausreißer-Videos der API-Antwort für die lokale Auswertung (nie in eigenen Posts).
+    `extra`: weitere (quelle, faktor, medium), z. B. Hashtag-Top. Mit `nur_liste` (Standard im Workflow,
+    Repo ist öffentlich): keine Videos laden, nur `urls.json` mit media_url (kurzlebig) schreiben; der
+    Download passiert lokal. Ohne `nur_liste`: Videos laden, `index.json` ohne URLs."""
     import json
     import requests
     get = get or (lambda url: requests.get(url, timeout=60, stream=True))
@@ -56,6 +57,12 @@ def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS):
         if not re.fullmatch(r"[A-Za-z0-9_-]{5,40}", code) or code in gesehen:
             continue
         gesehen.add(code)
+        eintrag = {"code": code, "handle": h, "faktor": verh, "likes": m.get("like_count"),
+                   "kommentare": m.get("comments_count"), "zeit": m.get("timestamp"),
+                   "permalink": m.get("permalink")}
+        if nur_liste:
+            index.append({**eintrag, "media_url": m["media_url"]})
+            continue
         try:
             r = get(m["media_url"])
             r.raise_for_status()
@@ -69,10 +76,8 @@ def lade_videos(roh, ziel, get=None, faktor=3.0, extra=(), maximal=MAX_VIDEOS):
         except Exception as e:
             log.warning("Scout-Video %s: %s", code, type(e).__name__)
             continue
-        index.append({"code": code, "handle": h, "faktor": verh, "likes": m.get("like_count"),
-                      "kommentare": m.get("comments_count"), "zeit": m.get("timestamp"),
-                      "permalink": m.get("permalink")})
-    (ziel / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1))
+        index.append(eintrag)
+    (ziel / ("urls.json" if nur_liste else "index.json")).write_text(json.dumps(index, ensure_ascii=False, indent=1))
     log.info("Scout-Videos: %d geladen", len(index))
     return index
 
@@ -136,6 +141,7 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     p.add_argument("--dry-run", action="store_true", help="nach out/konkurrenz.dry.jsonl statt log/")
     p.add_argument("--handles", default="", help="kommagetrennt; statt config.yaml, Ziel log/scout.jsonl")
     p.add_argument("--videos", default="", help="nur mit --handles: Ausreißer-Videos in diesen Ordner laden")
+    p.add_argument("--nur-urls", action="store_true", help="nur Scout: statt Videos nur urls.json schreiben")
     p.add_argument("--hashtags", default="", help="nur Scout: kommagetrennt, Top-Medien je Hashtag -> log/scout-hashtags.jsonl")
     p.add_argument("--faktor", type=float, default=3.0, help="nur Scout: Ausreißer ab faktor x Median Likes")
     args = p.parse_args(argv)
@@ -166,7 +172,7 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     log.info("Konkurrenz: %d von %d Handles ok", len(zeilen), len(handles))
     extra = hashtags_sammeln(client, args.hashtags, datum, root, args.dry_run) if scout and args.hashtags.strip() else []
     if scout and args.videos and (zeilen or extra):
-        lade_videos(roh, args.videos, faktor=args.faktor, extra=extra, maximal=MAX_VIDEOS_SCOUT)
+        lade_videos(roh, args.videos, faktor=args.faktor, extra=extra, maximal=MAX_VIDEOS_SCOUT, nur_liste=args.nur_urls)
     if zeilen and not args.dry_run and not scout and env.get("MUSTER_AN") == "ja":
         try:
             from . import muster

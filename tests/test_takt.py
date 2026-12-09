@@ -635,3 +635,15 @@ def test_business_discovery_limit_50_mit_rueckfall(monkeypatch):
     monkeypatch.setattr(c, "_get", get)
     assert c.business_discovery("x", 50) == {"username": "x"}
     assert len(gesehen) == 3 and "limit(25)" in gesehen[-1]
+
+
+def test_scout_nur_urls_laedt_nichts(tmp_path):
+    medien = [{"media_product_type": "REELS", "like_count": 10, "permalink": f"https://www.instagram.com/reel/A{i}xyz/",
+               "media_url": f"https://cdn/x{i}"} for i in range(6)]
+    medien.append({"media_product_type": "REELS", "like_count": 100, "permalink": "https://www.instagram.com/reel/TOPxyz/",
+                   "media_url": "https://cdn/top"})
+    idx = konkurrenz.lade_videos([("k", {"media": {"data": medien}})], tmp_path / "v",
+                                 get=lambda u: (_ for _ in ()).throw(AssertionError("kein Download")), nur_liste=True)
+    assert idx == [{"code": "TOPxyz", "handle": "k", "faktor": 10.0, "likes": 100, "kommentare": None, "zeit": None,
+                    "permalink": "https://www.instagram.com/reel/TOPxyz/", "media_url": "https://cdn/top"}]
+    assert not list((tmp_path / "v").glob("*.mp4")) and (tmp_path / "v" / "urls.json").exists()
