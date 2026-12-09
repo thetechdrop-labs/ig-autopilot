@@ -6,7 +6,7 @@ import random
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
-from . import reel
+from . import beat, reel
 from .reel import H, W, font, rgb, text_ebene
 
 BG, LINIE, GLOW_K = (8, 8, 10), (255, 255, 255), 1.0
@@ -88,18 +88,43 @@ def lesezeichen(dr):
 # ---- Clawd ----
 def clawd_raster(pose):
     g = [list(r) for r in ["..bbbbbbbbb..", "..bbbbbbbbb..", "..bebbbbbeb..", "bbbebbbbbebbb", "bbbbbbbbbbbbb", "..bbbbbbbbb..", "..bbbbbbbbb.."]]
-    if pose == "point":   # Arm hoch
-        g[3][11] = g[3][12] = g[4][11] = g[4][12] = "."
-        for r in (1, 2, 3, 4):
-            g[r][12] = "b"
-        g[4][11] = "b"
+    if pose in ("point", "lupe", "jubel"):   # Arm hoch (jubel: beide, lupe: rechts)
+        arme = {"point": (12,), "lupe": (12,), "jubel": (0, 12)}[pose]
+        for c in arme:
+            side = 1 if c == 0 else 11
+            g[3][c] = g[3][side] = g[4][c] = g[4][side] = "."
+            for r in (1, 2, 3, 4):
+                g[r][c] = "b"
+            g[4][side] = "b"
     beine = {"walk1": [(2, 2), (4, 2), (8, 1), (10, 1)], "walk2": [(2, 1), (4, 1), (8, 2), (10, 2)],
-             "point": [(2, 2), (4, 2), (8, 2), (10, 2)], "sit": [(2, 1), (4, 1), (8, 1), (10, 1)]}[pose]
+             "point": [(2, 2), (4, 2), (8, 2), (10, 2)], "sit": [(2, 1), (4, 1), (8, 1), (10, 1)]}
+    beine["lupe"] = beine["jubel"] = beine["ratlos"] = beine["point"]
     out = g + [["."] * 13 for _ in range(2)]
-    for c, h in beine:
+    for c, h in beine[pose]:
         for k in range(h):
             out[7 + k][c] = "b"
+    if pose == "lupe":      # Lupe über dem erhobenen Arm: Ring 4x4 (l), Glas (g), Griff (h)
+        oben = [["."] * 13 for _ in range(4)]
+        for r, row in enumerate(["..ll.", ".lggl", ".lggl", "..llh"]):
+            for c, ch in enumerate(row):
+                oben[r][8 + c] = ch
+        out = oben + out
+    elif pose == "jubel":   # Arme über den Kopf, Funken
+        oben = [["."] * 13 for _ in range(2)]
+        oben[0][3] = oben[0][9] = oben[1][4] = oben[1][8] = "y"
+        out = oben + out
+    elif pose == "ratlos":  # Fragezeichen über dem Kopf (q)
+        frage = [".qqq.", "q...q", "...q.", "..q..", ".....", "..q.."]
+        oben = [["."] * 13 for _ in range(7)]
+        for r, row in enumerate(frage):
+            for c, ch in enumerate(row):
+                oben[r][4 + c] = ch
+        out = oben + out
     return out
+
+
+_FARBEN = {"b": CLAWD + (255,), "e": (10, 10, 12, 255), "l": (200, 230, 255, 255), "g": (120, 170, 210, 140),
+           "h": (150, 96, 64, 255), "q": (240, 240, 244, 255), "y": (255, 214, 10, 255)}
 
 
 _CLAWD = {}
@@ -109,12 +134,13 @@ def clawd_teile(pose, px, spiegeln):
     """(Sprite RGBA, Glow-Fleck RGB mit Rand CLAWD_RAND); je Pose einmal berechnet."""
     key = (pose, px, spiegeln)
     if key not in _CLAWD:
-        sp = Image.new("RGBA", (13, 9), (0, 0, 0, 0))
-        for r, row in enumerate(clawd_raster(pose)):
+        ras = clawd_raster(pose)
+        sp = Image.new("RGBA", (len(ras[0]), len(ras)), (0, 0, 0, 0))
+        for r, row in enumerate(ras):
             for c, ch in enumerate(row):
                 if ch != ".":
-                    sp.putpixel((c, r), CLAWD + (255,) if ch == "b" else (10, 10, 12, 255))
-        sp = sp.resize((13 * px, 9 * px), Image.NEAREST)
+                    sp.putpixel((c, r), _FARBEN[ch])
+        sp = sp.resize((sp.width * px, sp.height * px), Image.NEAREST)
         if spiegeln:
             sp = ImageOps.mirror(sp)
         lay = Image.new("RGB", (sp.width + 2 * CLAWD_RAND, sp.height + 2 * CLAWD_RAND), (0, 0, 0))
@@ -222,6 +248,13 @@ class GlowRenderer:
                 d.text((W / 2, 930), n, font=font("Inter", 190, 900), fill=self.acc, anchor="mm")
         return img.convert("RGBA")
 
+    def _szene_beat(self, s):
+        """Basis einer Bild-Beat-Szene: nur Hintergrund + kleine Etiketten-Pille mit dem Bildtext oben."""
+        img = self.bg.copy()
+        e = beat.chip_ebene(s.get("bild", ""), self.r.design, 40)
+        img.alpha_composite(e, (int((W - e.width) / 2), 220))
+        return img
+
     @staticmethod
     def _text(img, e, y):
         img.paste(e, (int((W - e.width) / 2), y), e)
@@ -251,9 +284,15 @@ class GlowRenderer:
         r = self.r
         s = r.seg_bei(t)
         i = r.segs.index(s)
-        if self.basis[0] != i:
-            self.basis = (i, self._szene(s))
+        lt = max(0.0, t - s["start"])
+        schluessel = (i, bool(s.get("beat_fehler")))
+        if self.basis[0] != schluessel:
+            self.basis = (schluessel, self._szene_beat(s) if beat.hat_beat(s) else self._szene(s))
         img = self.basis[1].copy()
+        if beat.hat_beat(s) and not beat.zeichne(img, s, lt, t, self):   # Fehler: Basis neu mit der heutigen Szene
+            schluessel = (i, True)
+            self.basis = (schluessel, self._szene(s))
+            img = self.basis[1].copy()
         img.alpha_composite(self.prog)
         d = ImageDraw.Draw(img)
         frac = max(0.0, min(1.0, t / r.gesamt))
@@ -267,9 +306,11 @@ class GlowRenderer:
         wahl = r._sub_wahl(t) if s["art"] == "inhalt" else None
         if wahl:
             g, aktiv = wahl
-            key = ("glow-sub", tuple(w[0] for w in g), aktiv)
+            zeile = getattr(r, "untertitel", "gruppe") == "zeile"
+            key = ("glow-sub", zeile, tuple(w[0] for w in g), aktiv) + (tuple(w[3] for w in g) if zeile else ())
             if key not in r._cache:
-                r._cache[key] = untertitel_ebene([w[0] for w in g], aktiv, self.sub_f, r.design)
+                r._cache[key] = (reel.untertitel_zeile([(w[0], w[3]) for w in g], aktiv, self.sub_f, r.design) if zeile
+                                 else untertitel_ebene([w[0] for w in g], aktiv, self.sub_f, r.design))
             img.alpha_composite(r._cache[key], (0, SUB_Y - 60))
         return img
 
@@ -283,7 +324,27 @@ class GlowRenderer:
             x = 90 + (p if rechts else 2 * weg - p)
             schritt = int(lt / 0.18)
             zeichne_clawd(img, x, 1040 - 4 * (schritt % 2), "walk1" if schritt % 2 == 0 else "walk2", px, spiegeln=not rechts)
+        elif s["art"] == "inhalt" and self._clawd_ui(img, s, lt):
+            pass
         elif s["art"] == "inhalt":  # zeigt auf den Text (Arm links, zum Text hin), wippt langsam
             zeichne_clawd(img, W - 90 - 13 * 12, 1060 + 6 * math.sin(lt * 4), "point", 12, spiegeln=True)
         else:                       # sitzt am Lesezeichen
             zeichne_clawd(img, 700, 860 + 3 * math.sin(lt * 3), "sit", 16)
+
+    def _clawd_ui(self, img, s, lt):
+        """Szene mit `ui`: Pose nach Typ und Zustand, unten rechts neben dem Fenster, über der Untertitel-Zone. True wenn gezeichnet."""
+        if not s.get("ui") or s.get("zustand") or s.get("beat_fehler"):
+            return False
+        try:
+            from . import mockup
+            pose = mockup.pose(s, lt)
+        except Exception:
+            return False
+        if not pose:
+            return False
+        px = 11
+        ras = clawd_raster(pose)
+        x = 990 - len(ras[0]) * px
+        y = 1186 - len(ras) * px + 5 * math.sin(lt * 4)
+        zeichne_clawd(img, x, y, pose, px, spiegeln=pose in ("point", "lupe"))
+        return True

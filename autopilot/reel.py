@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import pruefen
+from . import beat, pruefen
 from .konfig import ROOT
 
 log = logging.getLogger(__name__)
@@ -202,16 +202,105 @@ def lade_stimme(root, config):
     return Stimme(_VOICE[str(d)], name, "en-gb" if name.startswith("b") else "en-us")
 
 
+_PUNKT = set(",.;:!?…—–-\"'()[]")
+
+
+def _phonem_laenge(wort, phonemize=None):
+    """Erwartete Phonem-Länge eines Textworts: Zeichen des Phonem-Strings ohne Leerzeichen/Satzzeichen (phonemize: wort -> str),
+    Rückfall Buchstaben-/Ziffernzahl (mindestens 1)."""
+    if phonemize:
+        try:
+            n = sum(1 for c in phonemize(wort) if not c.isspace() and c not in _PUNKT)
+            if n:
+                return n
+        except Exception:
+            pass
+    return max(1, sum(1 for c in wort if c.isalnum()))
+
+
+def phonem_wortzeiten(timings, text, versatz=0.0, dauer=None, phonemize=None):
+    """Phonem-Timings (Objekte mit .phoneme/.start/.end, Sekunden im ungetrimmten Audio) auf die Wörter von sauber(text).split()
+    abbilden. Gleiche Wortzahl: Wortgrenzen sind die Leerzeichen im Phonem-String. Abweichende Wortzahl (espeak zieht zusammen
+    oder teilt, z. B. "this one", "20%", "5x"): die Phonem-Timings (ohne Leerzeichen/Satzzeichen) sind die Zeitleiste, die Textwörter
+    werden nach erwarteter Phonem-Länge (phonemize je Wort) darauf verteilt; Wortstarts rasten an Phonem-Wortgrenzen ein, wenn eine
+    innerhalb ±1 Phonem liegt. Rückgabe [(wort, t0, t1)] relativ zum Satzstart (um `versatz` verschoben, in [0, dauer], monoton,
+    lückenlos) oder None nur bei leeren Timings."""
+    ws = sauber(text).split()
+    if not timings or not ws:
+        return None
+    gruppen, akt = [], []
+    for tm in timings:
+        if tm.phoneme == " ":
+            if akt:
+                gruppen.append(akt)
+            akt = []
+        else:
+            akt.append(tm)
+    if akt:
+        gruppen.append(akt)
+    grenze = dauer if dauer is not None else float("inf")
+
+    def klemme(x):
+        return float(min(grenze, max(0.0, x - versatz)))
+    if len(gruppen) == len(ws):
+        starts = [klemme(g[0].start) for g in gruppen]
+        ende = klemme(gruppen[-1][-1].end)
+    else:
+        seq, gstart = [], set()
+        for tm in timings:
+            if tm.phoneme == " ":
+                gstart.add(len(seq))
+            elif tm.phoneme not in _PUNKT:
+                seq.append(tm)
+        if not seq:
+            return None
+        log.info("Phonem-Wortzeiten: %d Phonem-Wörter, %d Textwörter: Verteilung nach Phonem-Länge", len(gruppen), len(ws))
+        gstart.add(0)
+        n = len(seq)
+        lang = [_phonem_laenge(w, phonemize) for w in ws]
+        gesamt, cum, idx = sum(lang), 0, [0]
+        for li in lang[:-1]:
+            cum += li
+            b = round(cum / gesamt * n)
+            nah = [g for g in gstart if abs(g - b) <= 1 and 0 < g < n]
+            if nah:
+                b = min(nah, key=lambda g: (abs(g - b), g))
+            idx.append(min(n - 1, max(idx[-1], b)))
+        starts = [klemme(seq[b].start) for b in idx]
+        ende = klemme(seq[-1].end)
+    starts[0] = 0.0
+    for i in range(1, len(starts)):
+        starts[i] = max(starts[i], starts[i - 1])   # monoton
+    ende = max(ende, starts[-1])
+    enden = starts[1:] + [ende]
+    return list(zip(ws, starts, enden))
+
+
 def synth_satz(voice, text, tempo=1.0):
+    """(int16-Audio, Samplerate, Wortzeiten). Wortzeiten: [(wort, t0, t1)] relativ zum Satzstart (Phonem-Timings des
+    Kokoro-Modells mit `duration`-Ausgang) oder None (Modell ohne Timings, leere Timings): dann wortzeiten()."""
     import numpy as np
-    samples, sr = voice.kokoro.create(text, voice=voice.name, speed=1.0 / tempo, lang=voice.sprache)
+    zeiten = []
+    if hasattr(voice.kokoro, "create_timed"):
+        samples, sr, zeiten = voice.kokoro.create_timed(text, voice=voice.name, speed=1.0 / tempo, lang=voice.sprache)
+    else:
+        samples, sr = voice.kokoro.create(text, voice=voice.name, speed=1.0 / tempo, lang=voice.sprache)
     if not len(samples):
         raise ReelFehler(f"Kokoro lieferte kein Audio für: {text!r}")
     a = (np.clip(samples, -1, 1) * 32767).astype(np.int16)
     idx = np.flatnonzero(np.abs(a.astype(np.int32)) > 400)
+    von = 0
     if idx.size:
-        a = a[max(0, idx[0] - 600): idx[-1] + 900]
-    return a, sr
+        von = max(0, idx[0] - 600)
+        a = a[von: idx[-1] + 900]
+    try:
+        tok = getattr(voice.kokoro, "tokenizer", None)
+        ph = (lambda w: tok.phonemize(w, voice.sprache)) if tok is not None and hasattr(tok, "phonemize") else None
+        wz = phonem_wortzeiten(zeiten, text, von / sr, len(a) / sr, ph)
+    except Exception as e:
+        log.info("Phonem-Wortzeiten nicht möglich (%s): Silbenschätzung", type(e).__name__)
+        wz = None
+    return a, sr, wz
 
 
 def saetze(text):
@@ -225,9 +314,9 @@ def baue_stimme(segmente, voice, wav_pfad, tempo=1.0):
     for seg in segmente:
         seg["start"], seg["woerter"] = t, []
         for s in saetze(seg["sprech"]):
-            a, sr = synth_satz(voice, s, tempo)
+            a, sr, wz = synth_satz(voice, s, tempo)
             d = len(a) / sr
-            seg["woerter"] += wortzeiten(s, t, d)
+            seg["woerter"] += [(w, t + t0, t + t1) for w, t0, t1 in wz] if wz else wortzeiten(s, t, d)
             stuecke.append((t, a))
             t += d + SATZ_PAUSE
         t += SZENEN_PAUSE - SATZ_PAUSE
@@ -252,7 +341,8 @@ def segmente_aus(dreh):
              "punkte": [s["bildtext"] for s in dreh["szenen"]]}]
     for s in dreh["szenen"]:
         segs.append({"bild": s["bildtext"], "sprech": s.get("sprechertext", ""), "code": s.get("code"),
-                     "liste": s.get("liste"), "art": "inhalt"})
+                     "liste": s.get("liste"), "art": "inhalt",
+                     "zustand": s.get("zustand"), "ui": s.get("ui")})
     segs.append({"bild": "Save this *for later*", "sprech": "Save this for later.", "code": None, "liste": None, "art": "outro",
                  "handle": dreh.get("handle")})
     return segs
@@ -397,6 +487,82 @@ def untertitel_gruppen(woerter, n=3, max_zeichen=17):
     return gr
 
 
+UNTERTITEL_VARIANTEN = ("gruppe", "zeile")
+ZEILE_FONT, ZEILE_PAD, ZEILE_GAP, ZEILE_MAX_B, ZEILE_HOEHE = 68, 14, 14, 900, 100
+
+
+def _norm_wort(w):
+    return re.sub(r"[^a-z0-9]", "", w.lower())
+
+
+def markierte_woerter(seg):
+    """Normalisierte Schlüsselwörter einer Szene: mit *Sternchen* markierte Wörter aus Bildtext und Sprechertext."""
+    out = set()
+    for q in (seg.get("bild"), seg.get("sprech")):
+        if isinstance(q, str):
+            out |= {_norm_wort(w) for w, m in tokens(q) if m}
+    out.discard("")
+    return out
+
+
+def zeile_breite(woerter, f=None):
+    """Breite einer Untertitel-Zeile (Wörter in Boxen) für Strings oder (wort, ...)-Tupel."""
+    f = f or font("Inter", ZEILE_FONT, 700)
+    ws = [f.getlength(w if isinstance(w, str) else w[0]) + 2 * ZEILE_PAD for w in woerter]
+    return sum(ws) + ZEILE_GAP * (len(ws) - 1)
+
+
+def untertitel_gruppen_zeile(woerter, n=5, max_breite=ZEILE_MAX_B):
+    """Gruppen für die Variante `zeile`: bis n Wörter, Breite höchstens max_breite (68 px Inter Bold), neue Gruppe bei Satzende."""
+    f = font("Inter", ZEILE_FONT, 700)
+    gr, cur = [], []
+    for w in woerter:
+        if cur and zeile_breite(cur + [w], f) > max_breite:
+            gr.append(cur)
+            cur = []
+        cur.append(w)
+        if len(cur) >= n or w[0][-1] in ".!?":
+            gr.append(cur)
+            cur = []
+    if cur:
+        gr.append(cur)
+    return gr
+
+
+def untertitel_zeile(gruppe, aktiv, f, design=None):
+    """Variante `zeile` (Entwurf V2, Zeile mit Box): Wörter in einer Zeile ohne Pille; aktives Wort in gefüllter Box
+    (glow: weiß mit dunkler Schrift; hell: Akzent mit weißer Schrift), übrige grau, Schlüsselwörter in Akzentfarbe.
+    gruppe: Liste von Wort oder (Wort, schluessel). Ebene 1080 x (100 + 120), Box-Oberkante bei y 60 (gleiche Lage wie glow.untertitel_ebene)."""
+    from PIL import ImageFilter
+    dz = design_voll(design)
+    glow = dz["look"] == "glow"
+    acc = rgb(dz["akzent"])
+    grau = (160, 160, 160) if glow else rgb(dz["grau"])
+    items = [(g, False) if isinstance(g, str) else (g[0], bool(g[1])) for g in gruppe]
+    f = font("Inter", ZEILE_FONT, 700)
+    ws = [f.getlength(t) + 2 * ZEILE_PAD for t, _ in items]
+    gesamt = sum(ws) + ZEILE_GAP * (len(ws) - 1)
+    e = Image.new("RGBA", (W, ZEILE_HOEHE + 120), (0, 0, 0, 0))
+    x0, y = (W - gesamt) / 2, 60
+    if glow:   # weicher Schein hinter der aktiven Box
+        gl, x = Image.new("RGBA", e.size, (0, 0, 0, 0)), x0
+        for i, w in enumerate(ws):
+            if i == aktiv:
+                ImageDraw.Draw(gl).rounded_rectangle([x, y, x + w, y + ZEILE_HOEHE], 26, fill=acc + (110,))
+            x += w + ZEILE_GAP
+        e.alpha_composite(gl.filter(ImageFilter.GaussianBlur(20)))
+    d, x = ImageDraw.Draw(e), x0
+    for i, ((t, key), w) in enumerate(zip(items, ws)):
+        if i == aktiv:
+            d.rounded_rectangle([x, y, x + w, y + ZEILE_HOEHE], 26, fill=(255, 255, 255) if glow else acc)
+            col = (8, 8, 10) if glow else (255, 255, 255)
+        else:
+            col = acc if key else grau
+        d.text((x + ZEILE_PAD, y + ZEILE_HOEHE / 2), t, font=f, fill=col, anchor="lm")
+        x += w + ZEILE_GAP
+    return e
+
+
 def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, design=None):
     """Glas-Karte mit nummerierter Liste; n_sicht Zeilen sichtbar (Platz für alle reserviert). Rand GM."""
     dz = design_voll(design)
@@ -424,12 +590,21 @@ def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, desig
 
 
 class Renderer:
-    def __init__(self, stil, segmente, gesamt, design=None):
+    def __init__(self, stil, segmente, gesamt, design=None, untertitel="gruppe"):
         self.stil, self.segs, self.gesamt = stil, segmente, gesamt
+        self.untertitel = untertitel if untertitel in UNTERTITEL_VARIANTEN else "gruppe"
         self.design = design_voll(design)
         self.acc, self.ink, self.grau = (rgb(self.design[k]) for k in ("akzent", "ink", "grau"))
         woerter = [w for s in segmente if s["art"] == "inhalt" for w in s["woerter"]]
-        self.gruppen = untertitel_gruppen(woerter)
+        if self.untertitel == "zeile":   # Wörter als (wort, t0, t1, schluessel)
+            woerter = []
+            for s in segmente:
+                if s["art"] == "inhalt":
+                    mk = markierte_woerter(s)
+                    woerter += [(w[0], w[1], w[2], _norm_wort(w[0]) in mk) for w in s["woerter"]]
+            self.gruppen = untertitel_gruppen_zeile(woerter)
+        else:
+            self.gruppen = untertitel_gruppen(woerter)
         glow = self.design["look"] == "glow"
         self.hg = weicher_hintergrund(self.design) if stil == "A" and not glow else None   # B: bewegte Blobs (blob_frame)
         self.blob = blob_hintergrund_init() if stil == "B" and not glow else None
@@ -525,6 +700,11 @@ class Renderer:
             if "handle_e" in s:
                 pop(img, s["handle_e"], W / 2, 1010, max(0.0, lt - 0.3))
             return img
+        if beat.hat_beat(s):   # Bild-Beat (Paket B/C); bei Fehler bisherige Szene
+            if beat.zeichne(img, s, lt, t, self):
+                self._untertitel(img, t)
+                return img
+            img = self._grund(t)
         if self.stil == "A":
             if s["liste"]:
                 pop(img, s["ebene"], W / 2, 540, lt)
@@ -582,9 +762,10 @@ class Renderer:
         wahl = self._sub_wahl(t)
         if wahl:
             g, aktiv = wahl
-            key = ("sub", tuple(w[0] for w in g), aktiv)
+            key = ("sub", self.untertitel, tuple(w[0] for w in g), aktiv) + (tuple(w[3] for w in g) if self.untertitel == "zeile" else ())
             if key not in self._cache:
-                self._cache[key] = untertitel_ebene([w[0] for w in g], aktiv, self.sub_f, self.design)
+                self._cache[key] = (untertitel_zeile([(w[0], w[3]) for w in g], aktiv, self.sub_f, self.design) if self.untertitel == "zeile"
+                                    else untertitel_ebene([w[0] for w in g], aktiv, self.sub_f, self.design))
             e = self._cache[key]
             img.alpha_composite(e, (0, int(SUB_Y - e.height / 2)))
 
@@ -752,7 +933,7 @@ def titelbild(video, ziel, t=0.1):
     return Path(ziel)
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None):
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil."""
     max_dauer = MAX_DAUER_LANG if laenge == "lang" else MAX_DAUER
     stil = dreh["stil"]
@@ -775,7 +956,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     dauer = max(gesamt, MIN_DAUER + 0.3)
     musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
     video = out / f"{name}.mp4"
-    rendere(Renderer(stil, segs, dauer, design), dauer, wav, musik, video)
+    rendere(Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe"), dauer, wav, musik, video)
     cover = titelbild(video, out / f"{name}_cover.jpg")
     fehler = pruefe_ausgabe(video, max_dauer)
     if fehler:

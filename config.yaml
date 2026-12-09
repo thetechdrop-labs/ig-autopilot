@@ -61,9 +61,10 @@ format_anteile:
     C1: 0.5714285714   # 4/7
     C2: 0.4285714286   # 3/7
   reel:
-    R1: 0.625          # 50:30 normiert
-    R2: 0.375
+    R1: 0.35           # R4 ab 09.12. A/B gegen R1 (Vorbilder -5/-12)
+    R2: 0.30
     R3: 0
+    R4: 0.35
 
 # Designs für Reels und Karussell (rotieren wie Stil/Stimme, danach leistungsabhängig). `standard` ist der heutige
 # Look und wird im Code erzwungen; fehlende Schlüssel einer Variante gelten als Standardwert.
@@ -117,6 +118,10 @@ stimmen: [am_adam, am_michael, am_adam, bm_george]
 laengen: [kurz, lang]
 # Sprechtempo der Stimme (A/B): normal = tempo 0.87 (ca. +15 % schneller), schnell = tempo 0.77 (ca. +30 %); Wechsel je 2 Reels, danach leistungsabhängig.
 tempos: [normal, schnell]
+# Untertitel-Variante (A/B): gruppe = 1-3 Wörter auf Pille, zeile = Zeile bis 5 Wörter, aktives Wort in Box (Entwurf Zeile mit Box). Wechsel je Reel.
+untertitel: [gruppe, zeile]
+# Bild-Beat der Szenen (A/B, nur Format R1/R2): text = bisherige Szenen, mockup = UI-Mockup je Szene. Wechsel je 2 Reels.
+beats: [text, mockup]
 # Hook-Arten wechseln alle 2 Reels (siehe texte.HOOK_ARTEN)
 # Leistungsabhängige Rotation: Sobald JEDE Variante (Stil, Stimme, Hook-Art) mindestens min_posts Posts mit
 # Insights (log/insights.jsonl) hat, wird mit Wahrscheinlichkeit `ausnutzen` die Variante mit dem höchsten Median
@@ -127,6 +132,7 @@ optimierung:
   min_posts: 10   # 08.12. von 6 (bei n=6 wählt der Median nur zu 63-69 % die bessere Variante)
   ausnutzen: 0.3   # 08.12. von 0.7, bis die Stichprobe trägt (frühestens nach 14 Tagen prüfen)
   kennzahl: views
+  min_alter_tage_reel: 2   # Watch-Anteil ist nach 2 Tagen stabil; Insights holen Posts ab Tag 2
   kennzahl_reel: watch_anteil   # 09.12. Reels lernen aus Watch-Time/Dauer (stabiler bei kleinem Reach); Rückfall: kennzahl
 
 # Themenvorrat: unter min_vorrat unverwendeten Themen füllt der Workflow themen.yml per Claude + Websuche auf.

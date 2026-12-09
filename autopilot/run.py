@@ -58,7 +58,7 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         else:
             # Rotation nur aus dem echten Log: Dry-Run verschiebt sie nicht
             post = erzeugen.erzeuge_post(art, config, root=root, env=env, log_pfade=[check_log], stil=args.stil,
-                                         outdir=out / art)
+                                         outdir=out / art, dry_run=bool(args.dry_run))
     except Exception as e:  # Drehbuch, Reel, ffmpeg usw.
         eintrag["fehler"] = f"Erzeugen fehlgeschlagen: {type(e).__name__}: {e}"[:500]
         schreibe_log(log_pfad, eintrag)
@@ -66,6 +66,7 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         return False
     eintrag.update({"hook": post.hook, "stil": post.stil, "stimme": post.stimme, "hook_art": post.hook_art,
                     "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer, "laenge": getattr(post, "laenge", None), "tempo": getattr(post, "tempo", None), "design": post.design,
+                    "untertitel": getattr(post, "untertitel", None), "beat": getattr(post, "beat", None), "beats_ok": getattr(post, "beats_ok", None),
                     "qualitaet": post.qualitaet,
                     "caption": post.caption,
                     **({"folien": len(post.medien)} if art == "karussell" else {}),

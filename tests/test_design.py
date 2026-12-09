@@ -135,7 +135,7 @@ def _post_log(tmp_path, art, n):
 def test_render_fehler_mit_variante_faellt_auf_standard(tmp_path, monkeypatch):
     gesehen = []
 
-    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None):
+    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None):
         gesehen.append(design)
         if design != reel.DESIGN_STANDARD:
             raise RuntimeError("kaputtes Design")

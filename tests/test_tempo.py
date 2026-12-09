@@ -45,7 +45,7 @@ def test_erzeuge_reel_tempo_und_zu_lang(tmp_path, monkeypatch):
 def test_erzeuge_post_reicht_tempo_durch(tmp_path, monkeypatch):
     gesehen = {}
 
-    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None):
+    def fake(dreh, out, config, env, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None):
         gesehen["t"] = tempo
         return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 50.0, "hintergrund": "blobs"}
     monkeypatch.setattr(reel, "erzeuge_reel", fake)

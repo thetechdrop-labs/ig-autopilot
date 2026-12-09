@@ -3,6 +3,7 @@
 Drehbuch-JSON: stil, thema_id, hook, titel_hook, szenen[{bildtext, sprechertext?, code?}], caption, hashtags.
 In bildtext/titel_hook markieren *Sternchen* Schlüsselwörter (Marker in der Optik, nie im Ton).
 """
+import importlib
 import json
 import logging
 import re
@@ -45,6 +46,7 @@ FORMAT_ANWEISUNG = {   # Ids wie im Playbook, Abschnitt 4 (Struktur steht dort)
     "C2": "Carousel format C2 'Save this': a reference worth saving (exact prompts, formulas, steps or a before/after pair). Use the structure of C2 in the playbook if present.",
     "R1": "Reel format R1 'Problem > Trick > Proof > Payoff': follow the mandatory arc exactly.",
     "R2": "Reel format R2 'AI news in 30 s': what is new, what it changes for the viewer, one use case, the source named as plain text (no link). Beats: hook, what's new, why it matters, use it.",
+    "R4": "Reel format R4 'State animator': big problem shown as a counter or grid > intuition break ('you think X, it is only Y') > smallest case > scale-up. Every scene has a `zustand` visual whose value changes on a spoken trigger word; numbers only from the facts. 25-35 s.",
     "R3": "Reel format R3 'Mini sketch': a short two-voice dialogue with a joke mechanic, still carrying one concrete detail from the facts.",
 }
 FORMAT_MIX_STANDARD = {"karussell": {"C1": 4 / 7, "C2": 3 / 7}, "reel": {"R1": 0.625, "R2": 0.375}}
@@ -318,7 +320,40 @@ def _json_aus_text(text):
     raise ValueError(f"kein gültiges JSON-Objekt: {letzter}")
 
 
-def drehbuch_schema(stil):
+def szene_zusatz(fmt=None, beat=None):
+    """Zusätzliche Schema-Properties je Szene (Bild-Beats): `zustand.SCHEMA` bei Format R4, `mockup.SCHEMA` bei beat == "mockup".
+    Fehlt ein Modul (oder wirft der Import), kommt {} (Haken, kein Inhalt)."""
+    out = {}
+    for bedingung, modul in ((fmt == "R4", "zustand"), (beat == "mockup", "mockup")):
+        if not bedingung:
+            continue
+        try:
+            m = importlib.import_module(f"autopilot.{modul}")
+            out.update(getattr(m, "SCHEMA", None) or {})
+        except ImportError:
+            log.info("Szenen-Zusatz %s nicht verfügbar", modul)
+        except Exception as e:
+            log.warning("Szenen-Zusatz %s fehlgeschlagen (%s: %s)", modul, type(e).__name__, str(e)[:120])
+    return out
+
+
+def pruefe_zusatz(dreh, thema=None):
+    """Bild-Beat-Felder prüfen (lazy zustand.pruefe / mockup.pruefe); ungültige Felder entfernt das Modul (verwerfen statt
+    Neuversuch). Fehlendes Modul oder Fehler: nichts ändern, nie eine Exception."""
+    for modul in ("zustand", "mockup"):
+        try:
+            m = importlib.import_module(f"autopilot.{modul}")
+            f = getattr(m, "pruefe", None)
+            if f:
+                f(dreh, thema)
+        except ImportError:
+            log.info("Szenen-Prüfung %s nicht verfügbar", modul)
+        except Exception as e:
+            log.warning("Szenen-Prüfung %s fehlgeschlagen (%s: %s)", modul, type(e).__name__, str(e)[:120])
+    return dreh
+
+
+def drehbuch_schema(stil, fmt=None, beat=None):
     """JSON-Schema des Drehbuchs (Tool-Eingabe); Feinprüfung bleibt pruefe_drehbuch."""
     szene = {"type": "object", "properties": {
         "bildtext": {"type": "string", "description": "on-screen text, max 12 words, *asterisks* around 1-2 key words"},
@@ -328,6 +363,7 @@ def drehbuch_schema(stil):
         szene["properties"]["code"] = {"type": "string", "description": "optional prompt, command or formula typed in the terminal"}
         szene["properties"]["liste"] = {"type": "array", "minItems": 2, "maxItems": 4,
                                         "items": {"type": "string", "maxLength": 28}}
+    szene["properties"].update(szene_zusatz(fmt, beat))
     return {"type": "object", "properties": {
         "stil": {"type": "string", "enum": [stil]},
         "thema_id": {"type": "string"},
@@ -552,7 +588,7 @@ def beispiel_drehbuch(stil, root=ROOT):
 
 
 def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT, hook_art=None, fmt=None, formel=None,
-                     remix=None, laenge=None):
+                     remix=None, laenge=None, beat=None):
     """Drehbuch-Dict (modell_stark zuerst, modell nur Rückfall, mit Qualitäts-Gate). Ohne ANTHROPIC_API_KEY (und ohne
     client): Beispiel-JSON."""
     if stil not in STILE:
@@ -569,11 +605,12 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
     user += ("\n" + remix) if remix else ""
     modelle = [config.get("modell_stark", "claude-sonnet-5-5"), config.get("modell", "claude-haiku-5-5")]
     sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 5)
-    d = _entwurf(client, config, root, modelle, system, user, drehbuch_schema(stil),
+    d = _entwurf(client, config, root, modelle, system, user, drehbuch_schema(stil, fmt, beat),
                  lambda x: pruefe_drehbuch(x, stil, sperr, mh, thema, laenge),
                  lambda u, d0, pr: _reparatur_prompt(u, d0, pr, laenge), thema, "reel", stil)
     d["stil"], d["thema_id"] = stil, thema["id"]
     d["hook_formel"] = formel if (formel and pb) else None
+    pruefe_zusatz(d, thema)
     return d
 
 

@@ -188,7 +188,7 @@ def _prompt(anzahl, vorhandene, sperrwoerter, inspiration=(), inhalt=None, heute
         "\"aktuell_bis\": ISO date until which the news is fresh (news only, else omit), "
         f"\"viral_score\": integer 1-10, honest rating of novelty, usefulness, surprise and shareability (items below {MIN_SCORE} are dropped), "
         "\"score_grund\": one sentence why, "
-        "\"format_eignung\": list with the formats that fit best, from C1 (carousel news), C2 (carousel save), R1 (reel problem-trick-proof-payoff), R2 (reel news in 30 s) "
+        "\"format_eignung\": list with the formats that fit best, from C1 (carousel news), C2 (carousel save), R1 (reel problem-trick-proof-payoff), R2 (reel news in 30 s), R4 (reel state animator: a number or counting puzzle with a clear intuition break) "
         "(news items: C1 and R2; evergreen prompts, formulas and steps: C2 and R1), "
         "\"quelle\": https URL of the source page}.\n"
         "Already existing titles (do not repeat): " + "; ".join(vorhandene)

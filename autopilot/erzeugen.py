@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 import struct
 from collections import Counter
 from dataclasses import dataclass, field
@@ -37,6 +38,9 @@ class Post:
     hook_formel: object = None  # Id aus dem Playbook (F1-F12) oder None ohne Playbook
     format: object = None     # Format aus config.format_anteile (R1/R2/R3, C1/C2) -> Log-Feld `format`
     remix: object = None      # media_id des Gewinners, falls dieser Post ein Outlier-Remix ist
+    untertitel: object = None  # Reel: Untertitel-Variante (nur per erzwingen im Dry-Run, sonst None)
+    beat: object = None        # Reel: Bild-Beat-Variante (nur per erzwingen im Dry-Run, sonst None)
+    beats_ok: object = None    # Reel: Anzahl überlebender Beat-Szenen (R4: zustand, beat=mockup: ui), sonst None
 
 
 def _eintraege(log_pfade, art):
@@ -55,6 +59,30 @@ def waehle_stil(config, eintraege):
     """Stil des nächsten Reels: stile[Anzahl bisheriger Reels % Anzahl Stile]."""
     stile = config.get("stile") or list(texte.STILE)
     return stile[len(eintraege) % len(stile)]
+
+
+ERZWINGEN_SCHLUESSEL = ("format", "design", "stil", "laenge", "tempo", "untertitel", "beat", "einstieg")
+_ERZWINGEN_WERT = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def parse_erzwingen(text, dry_run):
+    """`format=R4,beat=mockup` -> dict. Nur im Dry-Run wirksam (sonst {} + ::warning::). Unbekannte Schlüssel und Werte
+    außerhalb [A-Za-z0-9_-] werden verworfen."""
+    text = (text or "").strip()
+    if not text:
+        return {}
+    if not dry_run:
+        print("::warning::ERZWINGEN wird nur im Dry-Run ausgewertet und ignoriert", flush=True)
+        return {}
+    out = {}
+    for teil in text.split(","):
+        k, _, v = teil.partition("=")
+        k, v = k.strip(), v.strip()
+        if k in ERZWINGEN_SCHLUESSEL and _ERZWINGEN_WERT.match(v):
+            out[k] = v
+        else:
+            log.warning("ERZWINGEN: Eintrag verworfen (%s)", k[:20])
+    return out
 
 
 def waehle_varianten(config, n):
@@ -99,6 +127,33 @@ def waehle_tempo(config, n, insights=(), datum=None):
     except Exception as e:
         log.warning("Tempo-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
         return namen[(n // 2) % len(namen)]
+
+
+UNTERTITEL = ("gruppe", "zeile")
+BEATS = ("text", "mockup")
+
+
+def waehle_untertitel(config, n, insights=(), datum=None):
+    """Untertitel-Variante `gruppe`|`zeile` (config `untertitel`): zyklisch n % 2, leistungsabhängig wie die anderen Varianten."""
+    namen = [x for x in (config.get("untertitel") or list(UNTERTITEL)) if x in UNTERTITEL] or ["gruppe"]
+    datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        return optimierung.waehle("untertitel", namen, n, insights, config, datum, n, "reel")
+    except Exception as e:
+        log.warning("Untertitel-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
+        return namen[n % len(namen)]
+
+
+def waehle_beat(config, n, insights=(), datum=None):
+    """Bild-Beat `text`|`mockup` (config `beats`): zyklisch (n + 1) // 2 (gegen Tempo n // 2 und Untertitel n % 2 verschoben,
+    damit alle Paare vorkommen), leistungsabhängig wie die anderen Varianten."""
+    namen = [x for x in (config.get("beats") or list(BEATS)) if x in BEATS] or ["text"]
+    datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        return optimierung.waehle("beat", namen, (n + 1) // 2, insights, config, datum, n, "reel")
+    except Exception as e:
+        log.warning("Beat-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
+        return namen[((n + 1) // 2) % len(namen)]
 
 
 def waehle_design(config, art, n, insights):
@@ -186,7 +241,7 @@ def logge_drehbuch(dreh, art):
     log.info("::endgroup::")
 
 
-def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outdir=None, client=None):
+def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outdir=None, client=None, dry_run=False):
     """Reel oder Karussell: Thema + Varianten wählen, Drehbuch (Claude oder Beispiel), rendern."""
     if art not in ("reel", "karussell"):
         raise ValueError(f"Unbekannte Art: {art}")
@@ -196,8 +251,10 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     n = len(eintraege)
     try:  # nie ein Post-Ausfall wegen insights.jsonl: sonst bisherige Rotation
         insights = optimierung.lade_insights(Path(root) / "log" / "insights.jsonl")
+        insights = optimierung.ergaenze_aus_posts(insights, alle)
     except Exception:
         insights = []
+    erz = parse_erzwingen(env.get("ERZWINGEN"), dry_run)
     nische_datei, themen = texte.lade_themen(Path(root) / "themen.json")
     inh = texte.inhalt(config, nische_datei)
     datum = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -206,11 +263,16 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     except Exception as e:
         log.warning("Format-Mix nicht möglich (%s): ohne Format", type(e).__name__)
         fmt = None
+    ef = erz.get("format")
+    if ef and (ef[0] == ("R" if art == "reel" else "C")):   # Reel nur R*, Karussell nur C*
+        fmt = ef
+    else:
+        erz = {k: v for k, v in erz.items() if k != "format"}
     formel = texte.waehle_hook_formel(fmt, n)
     thema = waehle_thema(themen, alle, fmt=fmt)
     remix_id, remix_text, remix_thema = None, None, None
     try:   # Outlier-Remix: nie ein Post-Ausfall wegen gewinner.jsonl
-        gew = lernen.waehle_remix(root, datum, art, config, alle)
+        gew = None if erz.get("format") else lernen.waehle_remix(root, datum, art, config, alle)   # erzwungenes Format gewinnt
         gt = next((t for t in themen if gew and t["id"] == gew.get("thema")), None)
         if gew and gt:
             remix_id, remix_thema, thema, fmt = gew["media_id"], gt["id"], gt, gew["format"]
@@ -225,6 +287,8 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     mindest = texte._gate_werte(config)[1]
     designs = reel.lade_designs(config)
     design = waehle_design(config, art, n, insights)
+    if erz.get("design") in designs:
+        design = erz["design"]
     kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
     ai = bool(config.get("ai_kennzeichnung", True))
     if art == "karussell":
@@ -253,11 +317,33 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     stil = stil or v_stil
     laenge = waehle_laenge(config, n, insights)
     tempo = waehle_tempo(config, n, insights)
+    if erz.get("stil") in texte.STILE:
+        stil = erz["stil"]
+    if erz.get("laenge") in texte.LAENGEN:
+        laenge = erz["laenge"]
+    if erz.get("tempo") in reel.TEMPOS:
+        tempo = erz["tempo"]
+    untertitel = waehle_untertitel(config, n, insights)
+    beat = waehle_beat(config, n, insights) if fmt in ("R1", "R2") else None   # R4 hat eigene `zustand`-Beats
+    if erz.get("untertitel") in UNTERTITEL:
+        untertitel = erz["untertitel"]
+    if erz.get("beat") in BEATS:
+        beat = erz["beat"]
+    if fmt == "R4":
+        beat, laenge = None, "kurz"
     config = dict(config, stimme=stimme)
     dreh, thema = _mit_themenwechsel(
         lambda t: texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
-                                         hook_art=hook_art, fmt=fmt, formel=formel, laenge=laenge, **rx(t)), thema, themen, alle, mindest, fmt)
+                                         hook_art=hook_art, fmt=fmt, formel=formel, laenge=laenge, beat=beat, **rx(t)), thema, themen, alle, mindest, fmt)
     logge_drehbuch(dreh, art)
+    beats_ok = None
+    if fmt == "R4" or beat == "mockup":
+        feld = "zustand" if fmt == "R4" else "ui"
+        beats_ok = sum(1 for s in dreh.get("szenen", []) if isinstance(s, dict) and s.get(feld))
+        if beats_ok == 0:
+            log.warning("Kein Beat mit `%s` im Drehbuch übrig (format %s, beat %s)", feld, fmt, beat)
+            if fmt != "R4":
+                beat = None
     kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
     dreh.setdefault("handle", config.get("handle"))
     dreh.setdefault("kategorie", kategorie)
@@ -265,11 +351,11 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     out = Path(outdir or Path(root) / "out" / "reel")
     (video, cover, info), design = _mit_design_rueckfall(
         lambda d: reel.erzeuge_reel(dreh, out, config, env, name=f"reel_{stil}_{thema['id']}", datum_index=n,
-                                    root=root, design=d, laenge=laenge, tempo=tempo), designs, design)
+                                    root=root, design=d, laenge=laenge, tempo=tempo, untertitel=untertitel), designs, design)
     log.info("Reel %s (%s): %.1fs, Hintergrund %s, Design %s", stil, thema["id"], info["dauer"], info["hintergrund"], design)
     return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover, ai_generated=ai, stil=stil,
                 thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
-                dauer=round(info["dauer"], 1), laenge=laenge, tempo=tempo, design=design, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
+                dauer=round(info["dauer"], 1), laenge=None if fmt == "R4" else laenge, tempo=tempo, design=design, untertitel=untertitel, beat=beat, beats_ok=beats_ok, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
                     remix=remix_id if thema["id"] == remix_thema else None)
 
 

@@ -30,6 +30,10 @@ on:
         type: choice
         options: [dry-run, nur-container, echt, token-check]
         default: dry-run
+      erzwingen:
+        description: "Nur Dry-Run: Varianten erzwingen, z. B. format=R4,beat=mockup,untertitel=zeile,design=glow"
+        type: string
+        default: ''
 
 concurrency:
   group: post
@@ -76,6 +80,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           SLOT: ${{ github.event.client_payload.slot }}
           TRIAL_AN: ${{ vars.TRIAL_AN }}
+          ERZWINGEN: ${{ inputs.erzwingen || '' }}
         run: |
           args=""
           [ -n "$ART" ] && args="$args --art $ART"

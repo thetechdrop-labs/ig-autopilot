@@ -28,7 +28,7 @@ MAX_LISTE = 8
 MAX_DESIGNS = 4
 MAX_HANDLES = 15
 # format_anteile: {gruppe: {format_id: anteil}}, je Gruppe Summe 1, Anteil in [0, ANTEIL_MAX], Schritt/Woche <= ANTEIL_SCHRITT
-FORMAT_GRUPPEN = {"reel": ("R1", "R2", "R3"), "karussell": ("C1", "C2")}
+FORMAT_GRUPPEN = {"reel": ("R1", "R2", "R3", "R4"), "karussell": ("C1", "C2")}
 ANTEIL_MAX, ANTEIL_SCHRITT = 0.8, 0.1
 PLAYBOOK = "content/playbook.md"
 ABSCHNITT = "## Learned rules"   # einziger Teil des Playbooks, den dieses Modul schreibt
@@ -55,7 +55,7 @@ LOOKS = ("hell", "glow")
 INHALT_STR = ("nische", "serie", "kategorie")
 INHALT_LISTE = ("saeulen", "hook_arten")
 KENNZAHLEN = ("reach", "views", "saved", "shares", "watch_anteil")
-DIMENSIONEN = ("art", "design", "stil", "stimme", "laenge", "tempo", "hook_art", "saeule", "format", "struktur", "hook_formel", "trial")
+DIMENSIONEN = ("art", "design", "stil", "stimme", "laenge", "tempo", "hook_art", "saeule", "format", "struktur", "hook_formel", "trial", "untertitel", "beat", "einstieg")
 
 
 def _zahl(v, lo, hi):
@@ -116,6 +116,14 @@ def _design_fehler(d):
         else:
             f.append(f"{k}: unbekannter Design-Schlüssel")
     return f
+
+
+def _fa_auffuellen(g, w):
+    """Altdaten (Overlay/Antwort ohne später ergänzte Formate wie R4): fehlende Schlüssel der Gruppe mit 0 auffüllen."""
+    ids = FORMAT_GRUPPEN.get(g)
+    if ids and isinstance(w, dict) and w and set(w) < set(ids):
+        return {**{k: 0 for k in ids}, **w}
+    return w
 
 
 def bereinige(overlay, basis):
@@ -231,6 +239,7 @@ def bereinige(overlay, basis):
                 verworfen.append(f"format_anteile.{g}: nicht erlaubt")
                 continue
             f = []
+            w = _fa_auffuellen(g, w)
             if not isinstance(w, dict) or set(w) != set(ids):
                 f.append(f"genau die Schlüssel {', '.join(ids)} erwartet")
             elif not all(_zahl(x, 0, ANTEIL_MAX) for x in w.values()):
@@ -567,6 +576,7 @@ def wende_format_an(fa, overlay, basis, posten, min_n):
         return overlay, None, []
     if not isinstance(fa, dict) or not fa:
         return overlay, None, ["format_anteile: Mapping erwartet"]
+    fa = {g: _fa_auffuellen(g, w) for g, w in fa.items()}
     sauber, verw = bereinige({"format_anteile": fa}, basis)
     if verw or sauber.get("format_anteile") != fa:
         return overlay, None, ["format_anteile: " + ("; ".join(verw) or "ungültig")]
@@ -609,6 +619,8 @@ SCHEMA = {"type": "object", "properties": {
         k: {"type": "number"} for k in ids}} for g, ids in FORMAT_GRUPPEN.items()}},
     "fazit_vorwoche": {"type": "string"}}, "required": ["aenderungen", "fazit_vorwoche"]}
 
+FORMATE_TEXT = ", ".join(f"{g}: {{{','.join(ids)}}}" for g, ids in FORMAT_GRUPPEN.items())
+
 SYSTEM = (
     "You are the weekly strategy agent of a faceless Instagram account about AI workflows. Goal: more reach "
     "(reach), shares (sends) and saves. Propose at most {n} small, independently measurable changes. "
@@ -620,7 +632,7 @@ SYSTEM = (
     "milch 0.2-0.6, layout_karussell one of liste/schritte/vergleich/karte, look hell/glow), stile (list of A/B), stimmen "
     "(existing voices only), inhalt.nische|serie|kategorie (text up to 200 chars), inhalt.saeulen|hook_arten "
     "(up to 8 short texts), karussell.slot (existing slot), optimierung.ausnutzen (0.5-0.9), "
-    "konkurrenz.handles (up to 15, lowercase). Nothing else. Optionally format_anteile ({{reel: {{R1,R2,R3}}, karussell: {{C1,C2}}}}, "
+    "konkurrenz.handles (up to 15, lowercase). Nothing else. Optionally format_anteile ({{{formate}}}, "
     "each group sums to 1, share 0-0.8, shift at most 0.1 per format per week, only towards formats with the "
     "higher reach median) counts as one change. Optionally propose up to {m} learned rules (field regeln): each needs dimension, wert, vergleich and "
     "kennzahl from our OWN posts (n >= 6 per side, higher median); the code re-checks the numbers. Competitor "
@@ -816,7 +828,7 @@ def lauf(config, root, heute, env, client=None, git=git_lauf, dry_run=False, aus
         prompt = baue_prompt(heute, vari, gewirkt, alt, muster, [_fremd(x) for x in _abschnitte(md)[-4:]],
                              lade_vorbilder(root), lernen, lese_regeln(playbook) if regeln_an else None)
         res, ein, aus = _anfrage(client, config.get("modell_stark", "claude-sonnet-5-5"),
-                                 SYSTEM.format(n=limit, m=MAX_NEU), prompt)
+                                 SYSTEM.format(n=limit, m=MAX_NEU, formate=FORMATE_TEXT), prompt)
         if not dry_run:
             with open(root / "log" / "kosten.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps({"datum": heute, "modul": "strategie", "input": ein, "output": aus}) + "\n")
