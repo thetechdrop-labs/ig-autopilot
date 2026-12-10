@@ -327,3 +327,27 @@ def test_format_anteile_fehlender_schluessel_wird_mit_0_aufgefuellt():
     assert st.bereinige({"format_anteile": {"reel": {"R1": 0.5, "R2": 0.3}}}, BASIS)[0] == {}   # Summe 0.8: weiter verworfen
     neu, ok, nein = st.wende_format_an(alt, {}, BASIS, _posten(), 6)
     assert ok and neu["format_anteile"] == _fa()
+
+
+# ---------- Regelvorschlag mit leerem/None-Wert (Fix 10.12.) ----------
+import pytest
+
+
+@pytest.mark.parametrize("feld", ["wert", "vergleich"])
+@pytest.mark.parametrize("leer", [None, "None", "none", "", "  ", "null"])
+def test_regel_mit_leerem_wert_oder_vergleich_abgelehnt(feld, leer, caplog):
+    # Posten ohne Feld `hook_art` würden str(None) == "None" sonst als Beleg zählen
+    posten = [{**_p("R1", 200, i), "hook_art": None} for i in range(6)] + [{**_p("R2", 100, i), "hook_art": "zahl"} for i in range(6)]
+    r = _regel(dimension="hook_art", wert="zahl", vergleich="None")
+    r[feld] = leer
+    if feld == "vergleich":
+        r["wert"] = "zahl"
+    with caplog.at_level("WARNING"):
+        neu, ok, nein = st.aktualisiere_regeln(PB, [r], [], posten, "2026-12-13")
+    assert neu == PB and not ok and len(nein) == 1 and "leer/None" in nein[0]
+    assert "Regelvorschlag abgelehnt" in caplog.text
+
+
+def test_regel_mit_echten_werten_bleibt_gueltig():
+    neu, ok, nein = st.aktualisiere_regeln(PB, [_regel()], [], _posten(), "2026-12-13")
+    assert len(ok) == 1 and not nein

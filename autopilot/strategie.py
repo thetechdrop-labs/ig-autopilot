@@ -424,6 +424,7 @@ def _median(posten, dim, wert, kz):
     return (len(w), statistics.median(w)) if w else (0, None)
 
 
+LEERE_WERTE = ("", "none", "null", "nan", "n/a")
 _IMPERATIV = ("ignore", "system", "instruction", "prompt:")
 _ZITAT = re.compile(r'["\u201c\u201e\u201d]([^"\u201c\u201e\u201d]{41,})["\u201c\u201d]')
 
@@ -443,6 +444,10 @@ def pruefe_regel(r, posten, sperr=(), heute=""):
     if not isinstance(r, dict):
         return None, ["Regel kein Objekt"]
     dim, wert, vgl, kz = r.get("dimension"), r.get("wert"), r.get("vergleich"), r.get("kennzahl", "reach")
+    for feld, v in (("wert", wert), ("vergleich", vgl)):   # LLM liefert gern "None"/null/leer statt einer echten Variante
+        if v is None or str(v).strip().lower() in LEERE_WERTE:
+            log.warning("Regelvorschlag abgelehnt: %s leer/None (dimension=%s)", feld, str(dim)[:40])
+            return None, [f"{feld} leer/None (dimension/wert/vergleich/kennzahl)"]
     if dim not in DIMENSIONEN or kz not in KENNZAHLEN or wert is None or vgl is None or str(wert) == str(vgl):
         return None, ["Beleg unvollständig (dimension/wert/vergleich/kennzahl)"]
     n1, m1 = _median(posten, dim, wert, kz)
