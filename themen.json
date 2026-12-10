@@ -740,6 +740,75 @@
       "score_grund": "Clear before/after formula for a common use case, though limited to developers.",
       "quelle": "https://doc.jarvisuni.com/claude/api/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
       "version": 2
+    },
+    {
+      "id": "claude-explore-page-shared-artifacts",
+      "saeule": "claude",
+      "thema": "Claude Explore: find and remix artifacts your colleagues already built",
+      "fakten": "- Dec 9, 2026: Anthropic launched a Claude Explore page to discover artifacts made by colleagues and adapt them to your own work.\n- Artifacts are the documents, dashboards and small apps people create by describing what they want to Claude.\n- To share one, tick the 'Show on Explore' option while publishing the artifact.\n- Explore only shows work that other people in the company can already access.\n- Company admins can feature certain artifacts so popular ones are easier to find.\n- A separate public page lets anyone browse examples, such as a group card teammates can sign and a 'kudos garden' for applauding a colleague.\n- Beta on web and desktop; available worldwide except the EU and the UK.",
+      "nutzen": "Before building a new dashboard or tracker with Claude, check Explore for a colleague's version, adapt it, and publish your own with 'Show on Explore'.",
+      "ueberraschung": "The aim is to stop teams from building the same artifact twice, and Explore never exposes anything a colleague could not already open.",
+      "teilgrund": "Send it to the teammate who keeps rebuilding the same tracker or dashboard in Claude: someone may already have made it.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-23",
+      "viral_score": 6,
+      "score_grund": "Fresh release with a clear workplace use and share target, but it is beta and not available in the EU or UK.",
+      "quelle": "https://techcrunch.com/2026/12/09/claudes-new-explore-page-will-let-you-find-artifacts-created-by-your-colleagues/",
+      "version": 2
+    },
+    {
+      "id": "claude-code-worktreeinclude-env",
+      "saeule": "claude",
+      "thema": "Parallel Claude Code sessions lose your .env: one file fixes it",
+      "fakten": "- Run isolated parallel sessions with the --worktree flag, e.g. claude --worktree feature-auth; each worktree is its own checkout and branch.\n- Aha: a fresh worktree has no gitignored files, so your .env does not come along.\n- Fix: add a .worktreeinclude file that lists the gitignored files to carry into every new worktree.\n- Only files that match a pattern AND are gitignored are copied, so tracked files are never duplicated.\n- It applies to every worktree Claude Code creates with git: --worktree sessions, subagent worktrees and parallel sessions in the desktop app.\n- Add .claude/worktrees/ to your .gitignore so worktree contents do not show up as untracked files in your main checkout.\n- Trap at exit: gitignored files do not count as changes, so you can lose them when a worktree is cleaned up. Copy out what you need.",
+      "nutzen": "Set up two parallel Claude Code sessions today that keep their .env, with .worktreeinclude and a .gitignore line, and know what is lost on cleanup.",
+      "ueberraschung": "A worktree is a fresh checkout of tracked files only, so secrets and config silently vanish, and the same rule can delete them at cleanup.",
+      "teilgrund": "Send it to the dev who runs two Claude Code sessions in one repo and wonders why the app breaks in the second one.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Concrete, copyable fix for a real pain point most Claude Code users hit once they go parallel.",
+      "quelle": "https://code.claude.com/docs/en/worktrees",
+      "version": 2
+    },
+    {
+      "id": "claude-prefill-400-error",
+      "saeule": "prompt",
+      "thema": "The old 'start Claude's answer for it' trick now returns an error",
+      "fakten": "- Old trick: prefill, meaning you write the first part of Claude's reply (like an opening brace for JSON) and Claude continues from it.\n- Starting with Claude 4.6 models and Claude Mythos Preview, prefilled responses on the last assistant turn are no longer supported.\n- Requests with a prefilled assistant message to these models return a 400 error.\n- Earlier models still support prefills, and assistant messages elsewhere in the conversation are not affected.\n- Anthropic's reason: model intelligence and instruction following have advanced so far that most prefill use cases no longer need it.\n- JSON or YAML format: use structured outputs, which constrain Claude to a given schema.\n- Classification: use tools with an enum field holding your valid labels, or structured outputs.\n- Otherwise: tell Claude the format in plain words, ask for output in XML tags, or use tool calling.",
+      "nutzen": "Find any prefill in your scripts or saved prompts and swap it for structured outputs, an enum tool or a plain format instruction before a model upgrade breaks it.",
+      "ueberraschung": "A trick found in older tutorials now fails outright on newer models, and Anthropic says most uses no longer need it at all.",
+      "teilgrund": "Send it to the dev whose script worked last month and now throws a 400 after switching to a newer Claude model.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "A concrete 'your old tip is dead' break with clear replacements, but it is mostly relevant to API users.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+      "version": 2
+    },
+    {
+      "id": "effort-is-not-a-length-dial",
+      "saeule": "prompt",
+      "thema": "Effort is not a length dial: low effort won't shorten Claude's answer",
+      "fakten": "- Anthropic's Opus 5 guide: the effort setting controls how much the model thinks, not how much it says.\n- Lowering effort can reduce thinking volume without reliably shortening the visible response, so use prompt wording for length.\n- Low and medium effort give strong quality at a fraction of the tokens and latency of higher settings.\n- Guidance: start at the default (high), then use low and medium wherever quality holds, and step up to xhigh for demanding coding and agentic work.\n- Opus 5 thinks by default; you can switch thinking off only at effort high or below.\n- Thinking off combined with xhigh or max returns a 400 error.\n- Anthropic's advice to cut cost: keep thinking on and lower effort. For most tasks, thinking on at low effort beats thinking off at similar cost.",
+      "nutzen": "Control cost with the effort level, control length with explicit wording in the prompt, and stop turning thinking off to save money.",
+      "ueberraschung": "Turning effort down does not make answers shorter, and turning thinking off is usually worse than low effort at a similar cost.",
+      "teilgrund": "Send it to the teammate who lowers effort to get shorter answers or switches thinking off to save tokens.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "A non-obvious setting misunderstanding backed by an official guide, with a clear do-this-instead rule.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5",
+      "version": 2
     }
   ]
 }
