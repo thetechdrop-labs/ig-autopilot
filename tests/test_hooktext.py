@@ -234,3 +234,64 @@ def test_hooktext_verteilung_ueber_standard_kontrast_ausgewogen():
     assert z == {"kurz": 8, "lang": 8}, z
     paare = {(n % 3, erzeugen.waehle_hooktext(cfg, n, [])) for n in range(24)}   # Design x hooktext: alle 6 Paare
     assert len(paare) == 6
+
+
+# ---------- A/B-Kopplung: Hook-Art gegen alle anderen rotierenden Dimensionen (Fix 10.12.) ----------
+def _alle_rotierenden(cfg):
+    d = _zyklische_dimensionen(cfg)
+    d["hook_art"] = lambda n: erzeugen.waehle_varianten(cfg, n)[2]
+    d["stil"] = lambda n: erzeugen.waehle_varianten(cfg, n)[0]
+    d["stimme"] = lambda n: erzeugen.waehle_varianten(cfg, n)[1]
+    return d
+
+
+# Bekannte Restkopplungen außerhalb des Hook-Art-Fixes (nur gelistet, nicht Teil dieses Fixes): Stimme (n % 4) gegen
+# Tempo/Untertitel/Beat/Länge sowie Länge gegen Untertitel (Stimme [am_adam, am_michael, am_adam, bm_george] hängt an n % 4).
+# Diese Paare werden hier bewusst nicht geprüft; Fix steht aus (eigener Auftrag).
+_BEKANNT = {frozenset(p) for p in [("stimme", "tempo"), ("stimme", "untertitel"), ("stimme", "beat"),
+                                    ("stimme", "laenge"), ("laenge", "untertitel")]}
+
+
+def _zyklus(cfg):
+    return 24 * len(cfg["inhalt"]["hook_arten"])
+
+
+def test_paarweise_kopplung_gleich_haeufig_ueber_vollen_zyklus():
+    import itertools
+    from collections import Counter
+    cfg = lade_config()
+    z = _zyklus(cfg)
+    assert z == 72
+    folgen = {k: [f(n) for n in range(z)] for k, f in _alle_rotierenden(cfg).items()}
+    assert "hook_art" in folgen and len(set(folgen["hook_art"])) == 3
+    for a, b in itertools.combinations(folgen, 2):
+        if frozenset((a, b)) in _BEKANNT:
+            continue
+        paare = Counter(zip(folgen[a], folgen[b]))
+        ca, cb = Counter(folgen[a]), Counter(folgen[b])
+        assert set(paare) == {(x, y) for x in ca for y in cb}, ("Paar fehlt", a, b)
+        # erwartete Häufigkeit aus den Gewichten (Stile [A, B, A] zählen doppelt): P(x, y) = P(x) * P(y)
+        for (x, y), c in paare.items():
+            assert c * z == ca[x] * cb[y], ("gekoppelt", a, b, x, y, c)
+
+
+def test_tempo_hook_art_hooktext_alle_kombinationen_gleich_oft():
+    from collections import Counter
+    cfg = lade_config()
+    z = _zyklus(cfg)
+    c = Counter((erzeugen.waehle_tempo(cfg, n, []), erzeugen.waehle_varianten(cfg, n)[2], erzeugen.waehle_hooktext(cfg, n, []))
+                for n in range(z))
+    assert len(c) == 2 * 3 * 2 and set(c.values()) == {z // 12}
+
+
+def test_hook_art_index_robust_gegen_2_und_4_arten():
+    from collections import Counter
+    for k in (2, 3, 4):
+        z = 24 * 4 * 3
+        c = Counter((n // 2 % 2, erzeugen.hook_art_index(n) % k, n // 4 % 2) for n in range(z))
+        assert len(c) == 2 * k * 2 and len(set(c.values())) == 1, k
+
+
+def test_alle_hook_arten_schon_in_12_reels():
+    cfg = lade_config()
+    assert {erzeugen.waehle_varianten(cfg, n)[2] for n in range(12)} == set(cfg["inhalt"]["hook_arten"])

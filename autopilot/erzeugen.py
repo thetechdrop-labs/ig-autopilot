@@ -86,12 +86,21 @@ def parse_erzwingen(text, dry_run):
     return out
 
 
+def hook_art_index(n):
+    """Zyklusposition der Hook-Art: Block je 4 Reels (n // 4), je 24 Reels um einen Block versetzt (n // 24).
+    Vorher n // 2 im Takt von Tempo (n // 2): bei 2 oder 4 Hook-Arten völlig gekoppelt, mit 3 Arten an den Stil-Zyklus
+    (n % 3) gekoppelt (Stil B nie mit Hook-Art 2). Block 4 deckt Tempo, Untertitel und Beat ab (alle 3 Arten schon in 12 Reels),
+    der Versatz entkoppelt von Hooktext (n // 4), Stil (n % 3) und Länge (n // 3): jede Paarung kommt über einen Zyklus
+    (72 Reels bei 3 Arten) gleich oft vor, Tempo x Hook-Art x Hooktext jede Kombination gleich oft."""
+    return n // 4 + n // 24
+
+
 def waehle_varianten(config, n):
-    """(stil, stimme, hook_art) für das n-te Reel. Zyklen 3/4/4 mit Hook-Wechsel alle 2 Reels: nicht gekoppelt."""
+    """(stil, stimme, hook_art) für das n-te Reel. Hook-Art wechselt blockweise (hook_art_index), nicht im Takt von Tempo/Stil."""
     stile = config.get("stile") or list(texte.STILE)
     stimmen = config.get("stimmen") or [config.get("stimme", "am_adam")]
     arten = list(texte.inhalt(config)["hook_arten"])
-    return stile[n % len(stile)], stimmen[n % len(stimmen)], arten[(n // 2) % len(arten)]
+    return stile[n % len(stile)], stimmen[n % len(stimmen)], arten[hook_art_index(n) % len(arten)]
 
 
 def waehle_varianten_leistung(config, n, insights, datum=None):
@@ -100,10 +109,10 @@ def waehle_varianten_leistung(config, n, insights, datum=None):
     stile = config.get("stile") or list(texte.STILE)
     stimmen = config.get("stimmen") or [config.get("stimme", "am_adam")]
     arten = list(texte.inhalt(config)["hook_arten"])
-    # Hook-Art wechselt im Zyklus alle 2 Reels: Zyklusposition als n übergeben
+    # Hook-Art: Zyklusposition hook_art_index(n) statt n (siehe dort)
     return (optimierung.waehle("stil", stile, n, insights, config, datum, n, "reel"),
             optimierung.waehle("stimme", stimmen, n, insights, config, datum, n, "reel"),
-            optimierung.waehle("hook_art", arten, n // 2, insights, config, datum, n, "reel"))
+            optimierung.waehle("hook_art", arten, hook_art_index(n), insights, config, datum, n, "reel"))
 
 
 def waehle_laenge(config, n, insights=(), datum=None):
@@ -119,7 +128,7 @@ def waehle_laenge(config, n, insights=(), datum=None):
 
 
 def waehle_tempo(config, n, insights=(), datum=None):
-    """Sprechtempo `normal`|`schnell` (config `tempos`, Rückfall beide): zyklisch über n // 2 (nicht an Länge n // 3 gekoppelt),
+    """Sprechtempo `normal`|`schnell` (config `tempos`, Rückfall beide): zyklisch über n // 2 (nicht an Länge n // 3 und Hook-Art gekoppelt),
     leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
     namen = [x for x in (config.get("tempos") or list(reel.TEMPOS)) if x in reel.TEMPOS] or ["normal"]
     datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -307,7 +316,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     ai = bool(config.get("ai_kennzeichnung", True))
     if art == "karussell":
         arten = list(inh["hook_arten"])
-        hook_art = optimierung.waehle("hook_art", arten, n // 2, insights, config,
+        hook_art = optimierung.waehle("hook_art", arten, hook_art_index(n), insights, config,
                                       datetime.now(timezone.utc).strftime("%Y-%m-%d"), n, "karussell")
         dreh, thema = _mit_themenwechsel(
             lambda t: texte.drehbuch_karussell(t, config, env, client=client, nische=inh["nische"], root=root,
