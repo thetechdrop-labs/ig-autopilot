@@ -50,7 +50,8 @@ jobs:
   post:
     if: github.event_name == 'workflow_dispatch' || vars.POSTEN_AN != 'nein'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45: schlimmster Pfad ca. 32 min (Erzeugen, 2x480 s Pages-Wartezeit mit einem Neubau, Trial-Reel-Container und Fallback)
+    timeout-minutes: 45
     env:
       # Schedule: leer, die Art bestimmt dann der Slot (run.py); Dispatch: reel (Default) oder karussell
       ART: ${{ inputs.art || '' }}

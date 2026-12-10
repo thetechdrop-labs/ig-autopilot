@@ -46,6 +46,7 @@ def origin_log(root, env, datei="posts.jsonl"):
 
 def verarbeite(art, args, config, env, root, client, datum, session=None, slot=None, zeit=None, status=None):
     """Ein Post. True bei Erfolg; `status["unklar"]` wird gesetzt, wenn der Ausgang offen ist (dann kein Neuversuch)."""
+    status = {} if status is None else status
     out = root / "out"
     log_pfad = out / "posts.dry.jsonl" if args.dry_run else root / "log" / "posts.jsonl"
     check_log = root / "log" / "posts.jsonl"
@@ -100,7 +101,7 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
             return client.create_reel_container(urls[0], post.caption, cover_url=urls[1] if post.cover else None,
                                                 ai_generated=post.ai_generated)
         medien.warte_bis_oeffentlich([(u, ctype if i < len(post.medien) else "image/jpeg") for i, u in enumerate(urls)],
-                                     config, env, session=session)
+                                     config, env, session=session, merker=status, sha=medien.LETZTE_SHA)
         if art == "karussell":
             kinder = [client.create_image_container(u, is_carousel_item=True,
                                                     alt_text=(post.alt_texte[i] if i < len(post.alt_texte) else None))
@@ -280,10 +281,10 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     zeit = jetzt.strftime("%H:%M")
     status = {}
     ok = verarbeite(art, args, config, env, root, client, datum, session, slot, zeit, status=status)
-    if art == "karussell" and not ok and schedule and not status.get("unklar"):
+    if art == "karussell" and not ok and schedule and not status.get("unklar") and not status.get("pages_tot"):
         log.warning("Karussell fehlgeschlagen: ein Neuversuch")
         ok = verarbeite(art, args, config, env, root, client, datum, session, slot, zeit, status=status)
-        if not ok and not status.get("unklar") and not pruefen.pruefe_tagesgrenze(
+        if not ok and not status.get("unklar") and not status.get("pages_tot") and not pruefen.pruefe_tagesgrenze(
                 datum, posts + fremd, config.get("tagesgrenze", pruefen.HARTE_TAGESGRENZE)):
             log.warning("Karussell erneut fehlgeschlagen: Reel im Karussell-Slot")
             ok = verarbeite("reel", args, config, env, root, client, datum, session, slot, zeit, status=status)

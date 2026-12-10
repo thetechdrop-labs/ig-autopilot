@@ -9,6 +9,7 @@ from pathlib import Path
 import requests
 
 BRANCH = "medien"
+LETZTE_SHA = None   # Commit des Medien-Pushes dieses Laufs (fuer den Abbruch eines haengenden Pages-Deploys)
 
 
 class MedienError(Exception):
@@ -42,6 +43,8 @@ def _git(args, cwd):
 
 def publish_media(local_paths, datum, config, env, repo_dir=None, dry_run=False):
     """Kopiert nach medien/<datum>/ im Branch `medien`, commit + push. Nur in Actions."""
+    global LETZTE_SHA
+    LETZTE_SHA = None
     urls = pages_urls(local_paths, datum, config, env)
     if dry_run:
         return urls
@@ -67,6 +70,7 @@ def publish_media(local_paths, datum, config, env, repo_dir=None, dry_run=False)
         for versuch in range(3):
             try:
                 _git(["push", "origin", f"HEAD:{BRANCH}"], wt)
+                LETZTE_SHA = _git(["rev-parse", "HEAD"], wt).strip()
                 break
             except MedienError:
                 if versuch == 2:
@@ -99,9 +103,10 @@ def wait_until_public(url, content_type, timeout_s=600, poll_s=15, session=None,
 WARTE_S = 480   # je Wartephase; 2 Phasen + Neubau bleiben mit Erzeugen und IG-Container unter timeout-minutes 30
 
 
-def pages_neu_bauen(config, env, session=None):
+def pages_neu_bauen(config, env, session=None, sha=None):
     """Fordert einen neuen Pages-Build an (POST /pages/builds, braucht `pages: write`). Vorher best effort: haengenden
-    Deploy des letzten Builds abbrechen (sonst "in progress deployment"). True, wenn der Build angenommen wurde."""
+    Deploy abbrechen (sonst "in progress deployment"), und zwar den des eigenen Medien-Commits `sha`, ohne sha den des
+    letzten Builds. True, wenn der Build angenommen wurde."""
     token = env.get("GITHUB_TOKEN")
     if not token:
         print("::warning::Pages-Neubau nicht moeglich (GITHUB_TOKEN fehlt)", flush=True)
@@ -112,10 +117,12 @@ def pages_neu_bauen(config, env, session=None):
     s = session or requests
     try:
         try:
-            r = s.get(f"{base}/builds/latest", headers=kopf, timeout=30)
-            sha = (r.json() or {}).get("commit") if r.status_code == 200 else None
+            if not (sha and re.fullmatch(r"[0-9a-f]{7,64}", sha)):
+                r = s.get(f"{base}/builds/latest", headers=kopf, timeout=30)
+                sha = (r.json() or {}).get("commit") if r.status_code == 200 else None
             if sha and re.fullmatch(r"[0-9a-f]{7,64}", sha):
-                s.post(f"{base}/deployments/{sha}/cancel", headers=kopf, timeout=30)
+                r = s.post(f"{base}/deployments/{sha}/cancel", headers=kopf, timeout=30)
+                print(f"Pages-Deploy {sha[:7]} abbrechen: HTTP {r.status_code}", flush=True)
         except Exception as e:   # Abbrechen ist nur ein Versuch
             print(f"::warning::Pages-Deploy nicht abgebrochen ({type(e).__name__})", flush=True)
         r = s.post(f"{base}/builds", headers=kopf, timeout=30)
@@ -128,15 +135,23 @@ def pages_neu_bauen(config, env, session=None):
 
 
 def warte_bis_oeffentlich(items, config, env, session=None, api_session=None, timeout_s=WARTE_S, poll_s=15,
-                          sleep=time.sleep):
+                          sleep=time.sleep, merker=None, sha=None):
     """Wartet je (url, content_type) bis oeffentlich. Bei der ersten Zeitueberschreitung (z. B. 404, weil der Pages-Deploy
-    haengt) wird genau einmal ein Pages-Build angefordert und erneut gewartet; danach MedienError."""
-    neu_gebaut = False
+    haengt) wird hoechstens einmal je Lauf ein Pages-Build angefordert und erneut gewartet; danach MedienError.
+    `merker` (dict, gilt fuer den ganzen Lauf inkl. Karussell-Neuversuch): "neubau" = Neubau verbraucht,
+    "pages_tot" = Pages auch danach nicht erreichbar (run.py macht dann keinen Neuversuch mehr)."""
+    merker = {} if merker is None else merker
     for url, ctype in items:
         try:
             wait_until_public(url, ctype, timeout_s, poll_s, session, sleep)
         except MedienError:
-            if neu_gebaut or not pages_neu_bauen(config, env, api_session):
+            if merker.get("neubau") or not pages_neu_bauen(config, env, api_session, sha):
+                merker["neubau"] = True
+                merker["pages_tot"] = True
                 raise
-            neu_gebaut = True
-            wait_until_public(url, ctype, timeout_s, poll_s, session, sleep)
+            merker["neubau"] = True
+            try:
+                wait_until_public(url, ctype, timeout_s, poll_s, session, sleep)
+            except MedienError:
+                merker["pages_tot"] = True
+                raise
