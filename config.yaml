@@ -112,9 +112,9 @@ designs:
 
 # Stile im Wechsel (A Favorit, B läuft zum Vergleich): stile[Anzahl bisheriger Reels im Log % Länge].
 stile: [A, B, A]
-# Stimmen (Kokoro): eigener Zyklus (4 vs 3 Stile), adam am häufigsten, damit Stil und Stimme nicht gekoppelt sind.
+# Stimmen (Kokoro): adam am häufigsten (Gewicht 2 von 4). Rotation erzeugen.stimme_index = n + n // 8 (n % 4 mit Versatz je 8 Reels), damit Stimme nicht an Stil, Tempo, Untertitel, Beat, Länge, Hook-Art gekoppelt ist (voller Zyklus 288 Reels, tests/test_hooktext.py).
 stimmen: [am_adam, am_michael, am_adam, bm_george]
-# Reel-Länge (A/B, Playbook R1): kurz = 50-100 Wörter (20-40 s), lang = 115-140 Wörter (ca. 45-55 s); Wechsel je 3 Reels, danach leistungsabhängig.
+# Reel-Länge (A/B, Playbook R1): kurz = 50-100 Wörter (20-40 s), lang = 115-140 Wörter (ca. 45-55 s); Rotation erzeugen.laenge_index = n // 3 + n // 4 (Wechsel etwa alle 3-4 Reels, unabhängig von Untertitel/Stil/Stimme), danach leistungsabhängig.
 laengen: [kurz, lang]
 # Sprechtempo der Stimme (A/B): normal = tempo 0.87 (ca. +15 % schneller), schnell = tempo 0.77 (ca. +30 %); Wechsel je 2 Reels, danach leistungsabhängig.
 tempos: [normal, schnell]
@@ -124,7 +124,7 @@ untertitel: [gruppe, zeile]
 beats: [text, mockup]
 # Hook-Text Szene 1 (A/B, nur Reels R1/R2): kurz = höchstens 4 Wörter, groß, ab Frame 0; lang = bisher (Titel bis 7, Bildtext bis 12 Wörter). Wechsel je 4 Reels (n // 4), danach leistungsabhängig. Design glow ausgenommen (feste Titelgrößen): dort hooktext null, Verhalten wie lang.
 hooktexte: [kurz, lang]
-# Hook-Arten wechseln alle 2 Reels (siehe texte.HOOK_ARTEN)
+# Hook-Arten: Rotation erzeugen.hook_art_index = n // 4 + n // 24 (Block je 4 Reels, Versatz je 24), nicht im Takt von Tempo/Stil/Hooktext (siehe texte.HOOK_ARTEN)
 # Leistungsabhängige Rotation: Sobald JEDE Variante (Stil, Stimme, Hook-Art) mindestens min_posts Posts mit
 # Insights (log/insights.jsonl) hat, wird mit Wahrscheinlichkeit `ausnutzen` die Variante mit dem höchsten Median
 # von `kennzahl` gewählt (reach, views, likes, comments, saved, shares), sonst der bisherige Zyklus

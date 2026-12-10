@@ -91,9 +91,22 @@ def hook_art_index(n):
     """Zyklusposition der Hook-Art: Block je 4 Reels (n // 4), je 24 Reels um einen Block versetzt (n // 24).
     Vorher n // 2 im Takt von Tempo (n // 2): bei 2 oder 4 Hook-Arten völlig gekoppelt, mit 3 Arten an den Stil-Zyklus
     (n % 3) gekoppelt (Stil B nie mit Hook-Art 2). Block 4 deckt Tempo, Untertitel und Beat ab (alle 3 Arten schon in 12 Reels),
-    der Versatz entkoppelt von Hooktext (n // 4), Stil (n % 3) und Länge (n // 3): jede Paarung kommt über einen Zyklus
+    der Versatz entkoppelt von Hooktext (n // 4), Stil (n % 3) und Länge: jede Paarung kommt über einen Zyklus
     (72 Reels bei 3 Arten) gleich oft vor, Tempo x Hook-Art x Hooktext jede Kombination gleich oft."""
     return n // 4 + n // 24
+
+
+def stimme_index(n):
+    """Zyklusposition der Stimme: n % 4 mit Versatz um 1 je 8 Reels. Vorher n % 4 allein: bei Stimmen [adam, michael, adam, george] hing
+    die Stimme voll an Tempo, Untertitel und Beat (adam immer "gruppe"). Der Versatz kippt die Parität je 8 Reels, so dass jede
+    Paarung mit allen anderen Dimensionen im Verhältnis der Gewichte vorkommt (voller Zyklus 576 Reels, geprüft im Kopplungstest)."""
+    return n + n // 8
+
+
+def laenge_index(n):
+    """Zyklusposition der Länge: n // 3 + n // 4. Vorher n // 3 allein: Wechsel je 3 Reels bei Untertitel n % 2 ergab 2:1 statt
+    gleich oft. Der n // 4-Term (Block je 4) macht Länge unabhängig von Untertitel, Tempo, Beat, Hooktext, Stil und Stimme."""
+    return n // 3 + n // 4
 
 
 def waehle_varianten(config, n):
@@ -101,7 +114,7 @@ def waehle_varianten(config, n):
     stile = config.get("stile") or list(texte.STILE)
     stimmen = config.get("stimmen") or [config.get("stimme", "am_adam")]
     arten = list(texte.inhalt(config)["hook_arten"])
-    return stile[n % len(stile)], stimmen[n % len(stimmen)], arten[hook_art_index(n) % len(arten)]
+    return stile[n % len(stile)], stimmen[stimme_index(n) % len(stimmen)], arten[hook_art_index(n) % len(arten)]
 
 
 def waehle_varianten_leistung(config, n, insights, datum=None):
@@ -112,24 +125,24 @@ def waehle_varianten_leistung(config, n, insights, datum=None):
     arten = list(texte.inhalt(config)["hook_arten"])
     # Hook-Art: Zyklusposition hook_art_index(n) statt n (siehe dort)
     return (optimierung.waehle("stil", stile, n, insights, config, datum, n, "reel"),
-            optimierung.waehle("stimme", stimmen, n, insights, config, datum, n, "reel"),
+            optimierung.waehle("stimme", stimmen, stimme_index(n), insights, config, datum, n, "reel"),
             optimierung.waehle("hook_art", arten, hook_art_index(n), insights, config, datum, n, "reel"))
 
 
 def waehle_laenge(config, n, insights=(), datum=None):
-    """Reel-Länge `kurz`|`lang` (config `laengen`, Rückfall beide): zyklisch über n // 3 (Block je Stil-Zyklus, nicht an Stimme gekoppelt),
+    """Reel-Länge `kurz`|`lang` (config `laengen`, Rückfall beide): zyklisch über laenge_index (n // 3 + n // 4, nicht an Stil, Stimme oder Untertitel gekoppelt),
     leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
     namen = [x for x in (config.get("laengen") or ["kurz", "lang"]) if x in texte.LAENGEN] or ["kurz"]
     datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     try:
-        return optimierung.waehle("laenge", namen, n // 3, insights, config, datum, n, "reel")
+        return optimierung.waehle("laenge", namen, laenge_index(n), insights, config, datum, n, "reel")
     except Exception as e:
         log.warning("Längen-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
-        return namen[(n // 3) % len(namen)]
+        return namen[laenge_index(n) % len(namen)]
 
 
 def waehle_tempo(config, n, insights=(), datum=None):
-    """Sprechtempo `normal`|`schnell` (config `tempos`, Rückfall beide): zyklisch über n // 2 (nicht an Länge n // 3 und Hook-Art gekoppelt),
+    """Sprechtempo `normal`|`schnell` (config `tempos`, Rückfall beide): zyklisch über n // 2 (nicht an Länge, Stimme und Hook-Art gekoppelt),
     leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
     namen = [x for x in (config.get("tempos") or list(reel.TEMPOS)) if x in reel.TEMPOS] or ["normal"]
     datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -144,7 +157,7 @@ UNTERTITEL = ("gruppe", "zeile")
 
 
 def waehle_hooktext(config, n, insights=(), datum=None):
-    """Hook-Text Szene 1 `kurz`|`lang` (config `hooktexte`): zyklisch über n // 4 (Block je 4 Reels), damit gegen Tempo n // 2, Länge n // 3,
+    """Hook-Text Szene 1 `kurz`|`lang` (config `hooktexte`): zyklisch über n // 4 (Block je 4 Reels), damit gegen Tempo n // 2, Länge (laenge_index),
     Untertitel n % 2 und Beat (n + 1) // 2 über einen Zyklus alle Paare vorkommen (keine vollständige Kopplung),
     leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
     namen = [x for x in (config.get("hooktexte") or list(texte.HOOKTEXTE)) if x in texte.HOOKTEXTE] or ["lang"]

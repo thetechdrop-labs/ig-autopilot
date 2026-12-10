@@ -245,15 +245,13 @@ def _alle_rotierenden(cfg):
     return d
 
 
-# Bekannte Restkopplungen außerhalb des Hook-Art-Fixes (nur gelistet, nicht Teil dieses Fixes): Stimme (n % 4) gegen
-# Tempo/Untertitel/Beat/Länge sowie Länge gegen Untertitel (Stimme [am_adam, am_michael, am_adam, bm_george] hängt an n % 4).
-# Diese Paare werden hier bewusst nicht geprüft; Fix steht aus (eigener Auftrag).
-_BEKANNT = {frozenset(p) for p in [("stimme", "tempo"), ("stimme", "untertitel"), ("stimme", "beat"),
-                                    ("stimme", "laenge"), ("laenge", "untertitel")]}
-
-
 def _zyklus(cfg):
-    return 24 * len(cfg["inhalt"]["hook_arten"])
+    """Voller Zyklus aller rotierenden Dimensionen: 288 Reels (Stil 3, Stimme 4 mit Versatz je 8, Hook-Art 24 x 3, Länge n // 3 + n // 4)."""
+    return 288
+
+
+def folgen_namen(cfg):
+    return list(_alle_rotierenden(cfg))
 
 
 def test_paarweise_kopplung_gleich_haeufig_ueber_vollen_zyklus():
@@ -261,12 +259,10 @@ def test_paarweise_kopplung_gleich_haeufig_ueber_vollen_zyklus():
     from collections import Counter
     cfg = lade_config()
     z = _zyklus(cfg)
-    assert z == 72
+    assert z == 288 and len(folgen_namen(cfg)) == 8
     folgen = {k: [f(n) for n in range(z)] for k, f in _alle_rotierenden(cfg).items()}
     assert "hook_art" in folgen and len(set(folgen["hook_art"])) == 3
     for a, b in itertools.combinations(folgen, 2):
-        if frozenset((a, b)) in _BEKANNT:
-            continue
         paare = Counter(zip(folgen[a], folgen[b]))
         ca, cb = Counter(folgen[a]), Counter(folgen[b])
         assert set(paare) == {(x, y) for x in ca for y in cb}, ("Paar fehlt", a, b)
