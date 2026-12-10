@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 W, H, FPS = 1080, 1920, 30
 MIN_DAUER, MAX_DAUER = 18.0, 40.0
+KUERZUNG_TEMPO = 0.9   # Neusynthese bei zu langem Reel: tempo x 0,9 (relativ, ca. +11 % schneller); bleibt armneutral, s. erzeuge_reel
 TEMPOS = {"normal": 0.87, "schnell": 0.77}   # A/B Sprechtempo (tempo < 1 = schneller; ca. +15 % / +30 %)
 MAX_DAUER_LANG = 62.0   # Variante laenge=lang (45-55 s Ziel)
 FONT_DIR = ROOT / "assets" / "fonts"
@@ -1038,8 +1039,11 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     t0 = TEMPOS.get(tempo or "normal", TEMPOS["normal"])
     gesamt = baue_stimme(segs, voice, wav, tempo=t0)   # Dauer und Untertitel-Zeiten kommen aus dem echten Audio
     if gesamt > max_dauer:
-        log.info("Zu lang (%.1fs), zweiter Versuch mit schnellerer Stimme", gesamt)
-        gesamt = baue_stimme(segs, voice, wav, tempo=round(t0 - 0.1, 2))
+        # Relativ statt absolut (-0,1): sonst fiele "normal" (0,87) exakt auf 0,77 = "schnell" und die A/B-Arme verwischen.
+        # Mit x 0,9 bleibt das Verhältnis der Arme (0,87/0,77) auch nach der Kürzung gleich; das echte Tempo steht in info["tempo_wert"].
+        t0 = round(t0 * KUERZUNG_TEMPO, 3)
+        log.info("Zu lang (%.1fs), zweiter Versuch mit schnellerer Stimme (tempo %.3f)", gesamt, t0)
+        gesamt = baue_stimme(segs, voice, wav, tempo=t0)
     if gesamt > max_dauer:
         raise ReelFehler(f"Reel {gesamt:.1f}s länger als {max_dauer:.0f}s")
     dauer = max(gesamt, MIN_DAUER + 0.3)
@@ -1051,4 +1055,4 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     if fehler:
         raise ReelFehler("; ".join(fehler))
     shutil.rmtree(arbeit, ignore_errors=True)
-    return video, cover, {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf"}
+    return video, cover, {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf", "tempo_wert": t0}

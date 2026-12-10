@@ -33,6 +33,7 @@ class Post:
     dauer: object = None
     laenge: object = None    # Reel: "kurz" | "lang" (A/B Reel-Länge)
     tempo: object = None     # Reel: "normal" | "schnell" (A/B Sprechtempo)
+    tempo_wert: object = None  # Reel: tatsächlich verwendetes Tempo (Zahl, nach Kürzung ein anderer als TEMPOS[tempo]); `tempo` bleibt der Arm
     design: object = None
     qualitaet: object = None  # Note des Qualitäts-Gates (Schnitt 1-10, 1 Nachkommastelle) oder None
     hook_formel: object = None  # Id aus dem Playbook (F1-F12) oder None ohne Playbook
@@ -398,7 +399,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     log.info("Reel %s (%s): %.1fs, Hintergrund %s, Design %s", stil, thema["id"], info["dauer"], info["hintergrund"], design)
     return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover, ai_generated=ai, stil=stil,
                 thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
-                dauer=round(info["dauer"], 1), laenge=None if fmt == "R4" else laenge, tempo=tempo, design=design, untertitel=untertitel, beat=beat, hooktext=hooktext, beats_ok=beats_ok, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
+                dauer=round(info["dauer"], 1), laenge=None if fmt == "R4" else laenge, tempo=tempo, tempo_wert=info.get("tempo_wert"), design=design, untertitel=untertitel, beat=beat, hooktext=hooktext, beats_ok=beats_ok, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
                     remix=remix_id if thema["id"] == remix_thema else None)
 
 

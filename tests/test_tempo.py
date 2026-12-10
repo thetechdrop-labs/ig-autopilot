@@ -1,6 +1,8 @@
 """A/B-Dimension tempo (Sprechtempo der Stimme): Wahl, Weitergabe, Log-Feld, Dauer-Grenzen."""
 import json
 
+import pytest
+
 from autopilot import erzeugen, medien, reel, run, strategie
 from autopilot.konfig import lade_config
 from .test_run import NoNet, projekt
@@ -39,7 +41,7 @@ def test_erzeuge_reel_tempo_und_zu_lang(tmp_path, monkeypatch):
             assert False, "kein Fehler"
         except reel.ReelFehler as e:
             assert "länger" in str(e)
-        assert gesehen == [erwartet, round(erwartet - 0.1, 2)]   # zu lang: genau ein schnellerer Versuch
+        assert gesehen == [erwartet, round(erwartet * 0.9, 3)]   # zu lang: genau ein schnellerer Versuch (relativ x 0,9, armneutral)
 
 
 def test_erzeuge_post_reicht_tempo_durch(tmp_path, monkeypatch):
@@ -65,3 +67,43 @@ def test_feld_tempo_im_log(tmp_path, monkeypatch):
     assert run.main(["--dry-run", "--art", "reel"], root=root, env={}) == 0
     z = [json.loads(x) for x in (root / "out" / "posts.dry.jsonl").read_text().splitlines()]
     assert z[0]["tempo"] == "schnell"
+
+
+def test_kuerzung_armneutral_und_tempo_wert(tmp_path, monkeypatch):
+    # Nach der Kürzung fällt "normal" nicht auf das Tempo von "schnell", das Verhältnis der Arme bleibt gleich.
+    werte = {}
+    for arm in ("normal", "schnell"):
+        gesehen = []
+        monkeypatch.setattr(reel, "baue_stimme", lambda segs, voice, wav, tempo=1.0, g=gesehen: g.append(tempo) or 70.0)
+        monkeypatch.setattr(reel, "lade_stimme", lambda *a, **k: None)
+        monkeypatch.setattr(reel, "segmente_aus", lambda d: [])
+        with pytest.raises(reel.ReelFehler):
+            reel.erzeuge_reel({"stil": "A"}, tmp_path, {}, {}, tempo=arm)
+        werte[arm] = gesehen[1]
+    assert werte["normal"] != reel.TEMPOS["schnell"] and werte["normal"] > werte["schnell"]
+    assert abs(werte["normal"] / werte["schnell"] - reel.TEMPOS["normal"] / reel.TEMPOS["schnell"]) < 0.01
+
+
+def test_tempo_wert_in_info_und_im_log(tmp_path, monkeypatch):
+    root = projekt(tmp_path)
+    monkeypatch.setattr(medien.requests, "Session", NoNet)
+    monkeypatch.setattr(run, "InstagramClient", NoNet)
+    p = erzeugen.beispiel_post("reel", root / "out" / "b")
+    p.tempo, p.tempo_wert = "normal", 0.783
+    monkeypatch.setattr(erzeugen, "erzeuge_post", lambda *a, **k: p)
+    assert run.main(["--dry-run", "--art", "reel"], root=root, env={}) == 0
+    z = [json.loads(x) for x in (root / "out" / "posts.dry.jsonl").read_text().splitlines()]
+    assert z[0]["tempo"] == "normal" and z[0]["tempo_wert"] == 0.783
+
+
+def test_erzeuge_reel_info_enthaelt_tempo_wert(tmp_path, monkeypatch):
+    monkeypatch.setattr(reel, "lade_stimme", lambda *a, **k: None)
+    monkeypatch.setattr(reel, "segmente_aus", lambda d: [])
+    monkeypatch.setattr(reel, "baue_stimme", lambda segs, voice, wav, tempo=1.0: 30.0)
+    monkeypatch.setattr(reel, "waehle_musik", lambda *a: tmp_path / "m")
+    monkeypatch.setattr(reel, "rendere", lambda *a: None)
+    monkeypatch.setattr(reel, "Renderer", lambda *a, **k: None)
+    monkeypatch.setattr(reel, "titelbild", lambda v, z, t=0.1: z)
+    monkeypatch.setattr(reel, "pruefe_ausgabe", lambda *a: [])
+    _, _, info = reel.erzeuge_reel({"stil": "A"}, tmp_path, {}, {}, tempo="schnell")
+    assert info["tempo_wert"] == reel.TEMPOS["schnell"]
