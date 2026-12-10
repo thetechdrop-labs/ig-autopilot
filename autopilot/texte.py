@@ -26,6 +26,7 @@ HOOKTEXTE = {"kurz": 4, "lang": None}   # A/B hooktext: max. Wörter von Titel (
 def grenzen(laenge=None):
     return LAENGEN.get(laenge or "kurz", LAENGEN["kurz"])
 MAX_WOERTER_HOOK_REEL = 10
+MAX_WOERTER_TITEL = 12   # titel_hook (Titelbild): Schema verlangt 7; bis 12 Wörter hält reel.py die Karte sicher unter KARTE_ENDE_MAX (Test), darüber Reparatur-Anfrage
 ANZ_HOOK_KANDIDATEN = 5
 # Qualitäts-Gate: Schnitt der 6 Noten (1-10). Unter GATE_ZIEL wird mit der Kritik neu geschrieben (höchstens
 # GATE_RUNDEN Runden); bleibt der beste Entwurf unter GATE_MINIMUM, versucht erzeuge_post einmal das nächste Thema.
@@ -257,6 +258,8 @@ def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None, laenge
     woerter = len(ohne_marker(d.get("hook") or "").split())
     if woerter > MAX_WOERTER_HOOK_REEL:
         f.append(f"hook über {MAX_WOERTER_HOOK_REEL} Wörter")
+    if isinstance(d.get("titel_hook"), str) and zaehle_woerter(d["titel_hook"]) > MAX_WOERTER_TITEL:
+        f.append(f"titel_hook über {MAX_WOERTER_TITEL} Wörter")
     mx = HOOKTEXTE.get(hooktext)
     if mx:
         for name, wert in (("titel_hook", d.get("titel_hook")), ("szene 1 bildtext", (sz[0] or {}).get("bildtext") if isinstance(sz[0], dict) else None)):

@@ -67,9 +67,10 @@ def lade_designs(config):
     return {"standard": dict(DESIGN_STANDARD), **out}
 GM = 50        # Rand um Glas-Karten für den weichen Schatten
 SUB_Y = 1380   # Mitte des Untertitelblocks; Sicherheitsränder 90 links/rechts, 220 oben, 380 unten
-SUB_Y_INTRO = 1500   # Mitte des Untertitelblocks im Intro, unter der Karte (Unterkante höchstens y 1420); einzeilige Box endet bei y 1568, unten bleiben 320 px frei
+SUB_Y_INTRO = 1500   # Mitte des Untertitelblocks im Intro, unter der Karte (Unterkante immer <= KARTE_ENDE_MAX 1420; Pille beginnt bei y 1433, Box bei y 1450); einzeilige Box endet bei y 1568, unten bleiben 320 px frei
 SUB_MAX_ZEICHEN_INTRO = 13   # Intro-Gruppen kürzer als im Inhalt, damit die Pille einzeilig bleibt (zwei Zeilen reichten über die Sicherheitszone)
-KARTE_ENDE_ZIEL, KARTE_ENDE_MAX = 1385, 1420   # Unterkante der Inhaltskarte im Titelbild: Ziel (Karte rückt hoch), harte Grenze (bei höchstem Titel)
+KARTE_ENDE_ZIEL, KARTE_ENDE_MAX = 1385, 1420   # Unterkante der Inhaltskarte im Titelbild: Ziel (Karte rückt hoch), harte Grenze (wird erzwungen, siehe _titelbild)
+KARTE_TXT_MIN = 24     # Untergrenze der Kartenschrift, wenn die Grenze sonst nicht hält (Normalfall 42, bei langen Punkten bis 28; reicht auch 24 nicht, wird der Titel eine Stufe kleiner)
 TITEL_OBEN_MIN = 340   # Titel beginnt frühestens hier (unter der Kategorie bei y 300)
 SERIE_Y_INTRO = 240    # Serien-Zeile oben (innerhalb der 220-px-Oberkante), unten gehört der Platz dem Untertitel
 SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.14, 0.40, 0.10, 0.70
@@ -569,8 +570,10 @@ def untertitel_zeile(gruppe, aktiv, f, design=None):
     return e
 
 
-def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, design=None):
-    """Glas-Karte mit nummerierter Liste; n_sicht Zeilen sichtbar (Platz für alle reserviert). Rand GM."""
+def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, design=None, min_txt=None):
+    """Glas-Karte mit nummerierter Liste; n_sicht Zeilen sichtbar (Platz für alle reserviert). Rand GM.
+    Mit hmax schrumpft die Schrift in 10-%-Schritten, bis die Karte passt; ohne min_txt stoppt sie bei txt_size <= 28 (Karte bleibt dann höher),
+    mit min_txt nie unter min_txt (Karte bleibt dann höher)."""
     dz = design_voll(design)
     acc, ink = rgb(dz["akzent"]), rgb(dz["ink"])
     while True:
@@ -579,9 +582,13 @@ def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, desig
         lh = int(txt_size * 1.2)
         hoehen = [max(int(num_size * 1.2), lh * len(z)) + 20 for z in zeilen]
         hg = sum(hoehen) + 64
-        if hmax is None or hg <= hmax or txt_size <= 28:
+        if hmax is None or hg <= hmax or txt_size <= (28 if min_txt is None else min_txt):
             break
-        num_size, txt_size = int(num_size * 0.9), int(txt_size * 0.9)
+        if min_txt is None:   # alte Schrittfolge, unverändert (Karussell, Inhaltsliste)
+            num_size, txt_size = int(num_size * 0.9), int(txt_size * 0.9)
+        else:   # letzter Schritt endet genau bei min_txt
+            neu = max(int(txt_size * 0.9), min_txt)
+            num_size, txt_size = int(num_size * neu / txt_size), neu
     e = karte(breite, hg, design=design)
     d = ImageDraw.Draw(e)
     y = GM + 32
@@ -662,28 +669,52 @@ class Renderer:
         d.text((W / 2, 300), s["kategorie"], font=font("Inter", 46, 600), fill=self.acc, anchor="mm")
         stufen = [("kurz", g) for g in TITEL_GROESSEN["kurz"]] if self.hooktext == "kurz" else []
         stufen += [("lang", g) for g in TITEL_GROESSEN["lang"] + TITEL_NOTSTUFEN]   # kurz: passt keine große Stufe (langes Wort), weiter mit lang-Stufen
-        for art, gr in stufen:
+
+        def ebene(art, gr):
             zh = 1.15 if art == "kurz" else 1.05   # kurz: mehr Zeilenhöhe, damit Unterlängen (g) nicht abgeschnitten werden
-            t = text_ebene(s["bild"], font("Inter", gr, 700), 900, self.ink, None, self.acc, zeilenhoehe=zh)
+            return text_ebene(s["bild"], font("Inter", gr, 700), 900, self.ink, None, self.acc, zeilenhoehe=zh), zh
+
+        def passt(t, zh, art, gr):
             f = font("Inter", gr, 700)
             hoch = t.height <= min(3 * int(gr * zh) + 40, TITEL_HOEHE_MAX)   # bis 3 Zeilen
             breit = all(f.getlength(w) <= 880 for w in s["bild"].replace("*", "").split())   # kein Wort breiter als die Ebene
-            if breit and (hoch or gr <= TITEL_GROESSEN["lang"][-1]):   # ab der kleinsten lang-Stufe zählt nur noch die Breite
-                break
+            klein = gr <= TITEL_GROESSEN["lang"][-1] and t.height <= TITEL_HOEHE_MAX   # ab der kleinsten lang-Stufe zählt Breite und Höhe <= TITEL_HOEHE_MAX (sonst ragt der Titel über TITEL_OBEN_MIN)
+            return breit, breit and (hoch or klein)
+
+        def lage(t, kh):
+            """(Titel-Mitte, Karten-Oberkante): Titel und Karte rücken bei hoher Karte nach oben, damit darunter der Untertitel (Mitte y SUB_Y_INTRO) Platz hat."""
+            mitte, ktop = 650, 960
+            if ktop + kh > KARTE_ENDE_ZIEL:
+                ktop = KARTE_ENDE_ZIEL - kh
+                mitte = min(mitte, ktop - 20 - t.height // 2)
+                if mitte - t.height // 2 < TITEL_OBEN_MIN:
+                    mitte = TITEL_OBEN_MIN + (t.height + 1) // 2   # Oberkante genau TITEL_OBEN_MIN (int(mitte - Höhe / 2))
+                    ktop = TITEL_OBEN_MIN + t.height + 20
+            return mitte, ktop
+
+        i0 = next((i for i, (art, gr) in enumerate(stufen) if passt(*ebene(art, gr), art, gr)[1]), len(stufen) - 1)
+        k1 = liste_karte(s["punkte"], 52, 42, 99, hmax=470, design=self.design)   # Normalfall
+        for i in range(i0, len(stufen)):
+            art, gr = stufen[i]
+            t, zh = ebene(art, gr)
+            if i > i0 and not passt(t, zh, art, gr)[0]:
+                continue   # kleinere Stufe nur, wenn kein Wort breiter als die Ebene
+            k = k1
+            mitte, ktop = lage(t, k.height - 2 * GM)
+            if ktop + k.height - 2 * GM > KARTE_ENDE_MAX:   # Karte zu hoch: wirklich verfügbare Höhe unter diesem Titel, Schrift bis KARTE_TXT_MIN
+                frei = KARTE_ENDE_MAX - TITEL_OBEN_MIN - t.height - 20
+                k = liste_karte(s["punkte"], 52, 42, 99, hmax=frei, design=self.design, min_txt=KARTE_TXT_MIN)
+                mitte, ktop = lage(t, k.height - 2 * GM)
+            if ktop + k.height - 2 * GM <= KARTE_ENDE_MAX:
+                break   # passt; sonst nächste (kleinere) Titelstufe, bei der letzten bleibt es beim kleinsten Ergebnis
         self.titel_groesse = gr
-        k = liste_karte(s["punkte"], 52, 42, 99, hmax=470, design=self.design)
         kh = k.height - 2 * GM
-        # Titel und Karte rücken bei hoher Karte nach oben, damit darunter der Untertitel (Mitte y SUB_Y_INTRO) Platz hat
-        mitte, ktop = 650, 960
-        if ktop + kh > KARTE_ENDE_ZIEL:
-            ktop = KARTE_ENDE_ZIEL - kh
-            mitte = min(mitte, ktop - 20 - t.height // 2)
-            if mitte - t.height // 2 < TITEL_OBEN_MIN:
-                mitte = TITEL_OBEN_MIN + t.height // 2
-                ktop = mitte + t.height // 2 + 20
+        if ktop + kh > KARTE_ENDE_MAX:   # nur bei Titel ueber texte.MAX_WOERTER_TITEL Woertern (pruefe_drehbuch lehnt ab) oder Wort breiter als die Ebene
+            log.warning("Titelbild: Karte endet bei y %d (Grenze %d), Titel %r", ktop + kh, KARTE_ENDE_MAX, s["bild"][:60])
         e.alpha_composite(t, (int((W - t.width) / 2), int(mitte - t.height / 2)))
         e.alpha_composite(k, (90 - GM, ktop - GM))
         s["karte_unten"] = ktop + kh   # Unterkante der Karte (Test: Untertitel darunter)
+        s["titel_oben"] = int(mitte - t.height / 2)   # Oberkante der Titel-Ebene (Test: >= TITEL_OBEN_MIN)
         d.text((W / 2, SERIE_Y_INTRO), s["serie"] + (f"  ·  {s['handle']}" if s.get("handle") else ""), font=font("Inter", 36, 500), fill=self.grau, anchor="mm")
         return e
 
