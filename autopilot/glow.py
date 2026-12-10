@@ -303,7 +303,7 @@ class GlowRenderer:
         sek, ges = int(t), int(r.gesamt)
         d.text((x0, PROG_Y + 26), f"{sek // 60}:{sek % 60:02d} / {ges // 60}:{ges % 60:02d}", font=self.f_prog2, fill=(130, 130, 130))
         self._clawd(img, s, t)
-        wahl = r._sub_wahl(t) if s["art"] == "inhalt" else None
+        wahl = r._sub_wahl(t) if s["art"] in ("intro", "inhalt") else None
         if wahl:
             g, aktiv = wahl
             zeile = getattr(r, "untertitel", "gruppe") == "zeile"

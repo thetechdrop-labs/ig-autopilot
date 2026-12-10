@@ -67,7 +67,12 @@ def lade_designs(config):
     return {"standard": dict(DESIGN_STANDARD), **out}
 GM = 50        # Rand um Glas-Karten für den weichen Schatten
 SUB_Y = 1380   # Mitte des Untertitelblocks; Sicherheitsränder 90 links/rechts, 220 oben, 380 unten
-SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.14, 0.40, 0.30, 0.70
+SUB_Y_INTRO = 1500   # Mitte des Untertitelblocks im Intro, unter der Karte (Unterkante höchstens y 1420); einzeilige Box endet bei y 1568, unten bleiben 320 px frei
+SUB_MAX_ZEICHEN_INTRO = 13   # Intro-Gruppen kürzer als im Inhalt, damit die Pille einzeilig bleibt (zwei Zeilen reichten über die Sicherheitszone)
+KARTE_ENDE_ZIEL, KARTE_ENDE_MAX = 1385, 1420   # Unterkante der Inhaltskarte im Titelbild: Ziel (Karte rückt hoch), harte Grenze (bei höchstem Titel)
+TITEL_OBEN_MIN = 340   # Titel beginnt frühestens hier (unter der Kategorie bei y 300)
+SERIE_Y_INTRO = 240    # Serien-Zeile oben (innerhalb der 220-px-Oberkante), unten gehört der Platz dem Untertitel
+SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.14, 0.40, 0.10, 0.70
 
 
 class ReelFehler(Exception):
@@ -604,16 +609,18 @@ class Renderer:
         self.untertitel = untertitel if untertitel in UNTERTITEL_VARIANTEN else "gruppe"
         self.design = design_voll(design)
         self.acc, self.ink, self.grau = (rgb(self.design[k]) for k in ("akzent", "ink", "grau"))
-        woerter = [w for s in segmente if s["art"] == "inhalt" for w in s["woerter"]]
-        if self.untertitel == "zeile":   # Wörter als (wort, t0, t1, schluessel)
-            woerter = []
-            for s in segmente:
-                if s["art"] == "inhalt":
-                    mk = markierte_woerter(s)
-                    woerter += [(w[0], w[1], w[2], _norm_wort(w[0]) in mk) for w in s["woerter"]]
-            self.gruppen = untertitel_gruppen_zeile(woerter)
-        else:
-            self.gruppen = untertitel_gruppen(woerter)
+        self.gruppen = []   # Intro und Inhalt getrennt gruppiert: keine Gruppe über die Titelkarte hinweg; Untertitel ab dem ersten Wort
+        for arten in (("intro",), ("inhalt",)):
+            if self.untertitel == "zeile":   # Wörter als (wort, t0, t1, schluessel)
+                woerter = []
+                for s in segmente:
+                    if s["art"] in arten:
+                        mk = markierte_woerter(s)
+                        woerter += [(w[0], w[1], w[2], _norm_wort(w[0]) in mk) for w in s["woerter"]]
+                self.gruppen += untertitel_gruppen_zeile(woerter)
+            else:
+                self.gruppen += untertitel_gruppen([w for s in segmente if s["art"] in arten for w in s["woerter"]],
+                                                   max_zeichen=SUB_MAX_ZEICHEN_INTRO if arten == ("intro",) else 17)
         glow = self.design["look"] == "glow"
         self.hg = weicher_hintergrund(self.design) if stil == "A" and not glow else None   # B: bewegte Blobs (blob_frame)
         self.blob = blob_hintergrund_init() if stil == "B" and not glow else None
@@ -664,10 +671,20 @@ class Renderer:
             if breit and (hoch or gr <= TITEL_GROESSEN["lang"][-1]):   # ab der kleinsten lang-Stufe zählt nur noch die Breite
                 break
         self.titel_groesse = gr
-        e.alpha_composite(t, (int((W - t.width) / 2), int(650 - t.height / 2)))
         k = liste_karte(s["punkte"], 52, 42, 99, hmax=470, design=self.design)
-        e.alpha_composite(k, (90 - GM, 960 - GM))
-        d.text((W / 2, 1480), s["serie"] + (f"  ·  {s['handle']}" if s.get("handle") else ""), font=font("Inter", 36, 500), fill=self.grau, anchor="mm")
+        kh = k.height - 2 * GM
+        # Titel und Karte rücken bei hoher Karte nach oben, damit darunter der Untertitel (Mitte y SUB_Y_INTRO) Platz hat
+        mitte, ktop = 650, 960
+        if ktop + kh > KARTE_ENDE_ZIEL:
+            ktop = KARTE_ENDE_ZIEL - kh
+            mitte = min(mitte, ktop - 20 - t.height // 2)
+            if mitte - t.height // 2 < TITEL_OBEN_MIN:
+                mitte = TITEL_OBEN_MIN + t.height // 2
+                ktop = mitte + t.height // 2 + 20
+        e.alpha_composite(t, (int((W - t.width) / 2), int(mitte - t.height / 2)))
+        e.alpha_composite(k, (90 - GM, ktop - GM))
+        s["karte_unten"] = ktop + kh   # Unterkante der Karte (Test: Untertitel darunter)
+        d.text((W / 2, SERIE_Y_INTRO), s["serie"] + (f"  ·  {s['handle']}" if s.get("handle") else ""), font=font("Inter", 36, 500), fill=self.grau, anchor="mm")
         return e
 
     def _terminal_layout(self, s):
@@ -710,6 +727,7 @@ class Renderer:
         img = self._grund(t)
         if s["art"] == "intro":
             img.alpha_composite(s["ebene"])           # ohne Animation: Frame 1 lesbar
+            self._untertitel(img, t, SUB_Y_INTRO)     # Wort-Untertitel ab dem ersten Wort, unter der Karte
             return img
         if s["art"] == "outro":
             pop(img, s["ebene"], W / 2, 860, lt)
@@ -774,7 +792,7 @@ class Renderer:
             if g[0][1] - 0.02 <= t < g[-1][2] + 0.15:
                 return g, max((i for i, w in enumerate(g) if w[1] <= t), default=0)
 
-    def _untertitel(self, img, t):
+    def _untertitel(self, img, t, y=SUB_Y):
         wahl = self._sub_wahl(t)
         if wahl:
             g, aktiv = wahl
@@ -783,7 +801,7 @@ class Renderer:
                 self._cache[key] = (untertitel_zeile([(w[0], w[3]) for w in g], aktiv, self.sub_f, self.design) if self.untertitel == "zeile"
                                     else untertitel_ebene([w[0] for w in g], aktiv, self.sub_f, self.design))
             e = self._cache[key]
-            img.alpha_composite(e, (0, int(SUB_Y - e.height / 2)))
+            img.alpha_composite(e, (0, int(y - e.height / 2)))
 
 
 def umbrechen_zeichen(text, cols):

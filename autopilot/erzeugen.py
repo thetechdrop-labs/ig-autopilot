@@ -99,7 +99,7 @@ def hook_art_index(n):
 def stimme_index(n):
     """Zyklusposition der Stimme: n % 4 mit Versatz um 1 je 8 Reels. Vorher n % 4 allein: bei Stimmen [adam, michael, adam, george] hing
     die Stimme voll an Tempo, Untertitel und Beat (adam immer "gruppe"). Der Versatz kippt die Parität je 8 Reels, so dass jede
-    Paarung mit allen anderen Dimensionen im Verhältnis der Gewichte vorkommt (voller Zyklus 576 Reels, geprüft im Kopplungstest)."""
+    Paarung mit allen anderen Dimensionen im Verhältnis der Gewichte vorkommt (voller Zyklus 288 Reels, geprüft im Kopplungstest)."""
     return n + n // 8
 
 

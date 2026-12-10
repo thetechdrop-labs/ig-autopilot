@@ -149,8 +149,8 @@ STIL_BESCHREIBUNG = {
 HOOK_ARTEN = {
     "zahl": "number or list hook, e.g. '3 free tools that ...' (a concrete number in the first words)",
     "frage": "question hook that the viewer wants answered, e.g. 'Why does your prompt keep failing?'",
-    "fehler": "mistake hook, e.g. 'Stop doing X' or 'You're using X wrong'",
-    "ergebnis": "result-promise hook, e.g. 'Do X in 2 minutes' (only a promise the tip can really keep)",
+    "fehler": "mistake hook, e.g. 'Stop doing these 3 things' or 'You're using X wrong' (put a digit in the first words)",
+    "ergebnis": "result-promise hook, e.g. 'Do X in 2 minutes' (put a digit in the first words; only a promise the tip can really keep)",
 }
 
 

@@ -7,11 +7,12 @@ from autopilot import erzeugen, insights, optimierung, reel, takt, texte
 from autopilot.konfig import ROOT, lade_config
 from .fakes import FakeClaude
 
-# Frame-Hashes des Renderers VOR dem Design-Refactor (Stil A mit Liste/Terminal, Stil B; je Segment 2 Zeitpunkte)
+# Frame-Hashes des Renderers VOR dem Design-Refactor (Stil A mit Liste/Terminal, Stil B; je Segment 2 Zeitpunkte).
+# Nur die ersten zwei (Intro) wurden am 10.12.2026 neu gesetzt (Titelbild-Layout: Serien-Zeile oben, Karte rückt hoch); Inhaltsszenen unverändert.
 HASHES_VOR_REFACTOR = {
-    "A": ["94da779985ec", "4cefb3cfdfff", "4a04119ca77a", "00bdfad1bbff", "2b25acdcde55", "741f32fd9da0",
+    "A": ["9fd6970f4e76", "6f4a8d18d6d8", "4a04119ca77a", "00bdfad1bbff", "2b25acdcde55", "741f32fd9da0",
           "b925e9dce23f", "cb913edcca71", "b87a7a164a78", "cdcebf5d163f", "be71f3fa1e89", "afd4a1562c63"],
-    "B": ["a050b4a10c44", "7028daf4d2a7", "01ca34947684", "5f0c1e8f70b1", "8f0ca0c59b64", "bfd93783cb47",
+    "B": ["b06a6cfce35c", "72fecb2ca4e0", "01ca34947684", "5f0c1e8f70b1", "8f0ca0c59b64", "bfd93783cb47",
           "7a3684a0ff49", "eeababc014f8", "cbf7767fb054", "935588366ef4", "85f7073f7176", "6e5bced0c43c"]}
 
 
