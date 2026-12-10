@@ -100,7 +100,7 @@ def wait_until_public(url, content_type, timeout_s=600, poll_s=15, session=None,
         waited += poll_s
 
 
-WARTE_S = 480   # je Wartephase; 2 Phasen + Neubau bleiben mit Erzeugen und IG-Container unter timeout-minutes 30
+WARTE_S = 480   # je Wartephase; 2 Phasen + Neubau bleiben mit Erzeugen und IG-Container unter timeout-minutes 45
 
 
 def pages_neu_bauen(config, env, session=None, sha=None):
