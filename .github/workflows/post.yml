@@ -41,6 +41,7 @@ concurrency:
 
 permissions:
   contents: write
+  pages: write   # Pages-Neubau (POST /pages/builds), wenn die Medien-URL nach der Wartezeit 404 liefert
 
 # Not-Aus fuers Posten (Hand-Dispatch geht immer):
 #   aus: gh variable set POSTEN_AN -b nein -R thetechdrop-labs/ig-autopilot
@@ -74,6 +75,7 @@ jobs:
         run: python -m autopilot.assets_laden
       - name: Lauf
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -99,8 +99,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         def normaler_reel():
             return client.create_reel_container(urls[0], post.caption, cover_url=urls[1] if post.cover else None,
                                                 ai_generated=post.ai_generated)
-        for i, u in enumerate(urls):
-            medien.wait_until_public(u, ctype if i < len(post.medien) else "image/jpeg", session=session)
+        medien.warte_bis_oeffentlich([(u, ctype if i < len(post.medien) else "image/jpeg") for i, u in enumerate(urls)],
+                                     config, env, session=session)
         if art == "karussell":
             kinder = [client.create_image_container(u, is_carousel_item=True,
                                                     alt_text=(post.alt_texte[i] if i < len(post.alt_texte) else None))

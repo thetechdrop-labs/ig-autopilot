@@ -94,3 +94,49 @@ def wait_until_public(url, content_type, timeout_s=600, poll_s=15, session=None,
             raise MedienError(f"Nicht öffentlich erreichbar innerhalb {timeout_s}s: {url} ({ursache[:200]})")
         sleep(poll_s)
         waited += poll_s
+
+
+WARTE_S = 480   # je Wartephase; 2 Phasen + Neubau bleiben mit Erzeugen und IG-Container unter timeout-minutes 30
+
+
+def pages_neu_bauen(config, env, session=None):
+    """Fordert einen neuen Pages-Build an (POST /pages/builds, braucht `pages: write`). Vorher best effort: haengenden
+    Deploy des letzten Builds abbrechen (sonst "in progress deployment"). True, wenn der Build angenommen wurde."""
+    token = env.get("GITHUB_TOKEN")
+    if not token:
+        print("::warning::Pages-Neubau nicht moeglich (GITHUB_TOKEN fehlt)", flush=True)
+        return False
+    owner, repo = _repo(config, env)
+    base = f"https://api.github.com/repos/{owner}/{repo}/pages"
+    kopf = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+    s = session or requests
+    try:
+        try:
+            r = s.get(f"{base}/builds/latest", headers=kopf, timeout=30)
+            sha = (r.json() or {}).get("commit") if r.status_code == 200 else None
+            if sha and re.fullmatch(r"[0-9a-f]{7,64}", sha):
+                s.post(f"{base}/deployments/{sha}/cancel", headers=kopf, timeout=30)
+        except Exception as e:   # Abbrechen ist nur ein Versuch
+            print(f"::warning::Pages-Deploy nicht abgebrochen ({type(e).__name__})", flush=True)
+        r = s.post(f"{base}/builds", headers=kopf, timeout=30)
+        ok = r.status_code in (200, 201, 202)
+        print(f"Pages-Neubau angefordert: HTTP {r.status_code}", flush=True)
+        return ok
+    except requests.RequestException as e:
+        print(f"::warning::Pages-Neubau fehlgeschlagen ({type(e).__name__})", flush=True)
+        return False
+
+
+def warte_bis_oeffentlich(items, config, env, session=None, api_session=None, timeout_s=WARTE_S, poll_s=15,
+                          sleep=time.sleep):
+    """Wartet je (url, content_type) bis oeffentlich. Bei der ersten Zeitueberschreitung (z. B. 404, weil der Pages-Deploy
+    haengt) wird genau einmal ein Pages-Build angefordert und erneut gewartet; danach MedienError."""
+    neu_gebaut = False
+    for url, ctype in items:
+        try:
+            wait_until_public(url, ctype, timeout_s, poll_s, session, sleep)
+        except MedienError:
+            if neu_gebaut or not pages_neu_bauen(config, env, api_session):
+                raise
+            neu_gebaut = True
+            wait_until_public(url, ctype, timeout_s, poll_s, session, sleep)
