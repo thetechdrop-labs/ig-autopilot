@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -102,3 +103,67 @@ def test_varianten_entkoppelt():
 def test_prompt_enthaelt_hook_art():
     _, user = texte._prompt("A", {"id": "x", "thema": "t", "fakten": "f"}, "n", 5, "fehler")
     assert "mistake hook" in user
+
+
+# ---------- Lautheit: loudnorm im Endschritt (Fix 10.12.) ----------
+_LN_JSON = """[Parsed_loudnorm_0 @ 0x1] \n{\n\t"input_i" : "-23.10",\n\t"input_tp" : "-6.40",\n\t"input_lra" : "2.00",\n\t"input_thresh" : "-33.5",\n\t"output_i" : "-16.1",\n\t"target_offset" : "0.30"\n}\n"""
+
+
+def test_messwerte_lesen_und_ungueltig():
+    w = reel._messwerte_lesen("irgendwas\n" + _LN_JSON)
+    assert w["input_i"] == -23.1 and w["target_offset"] == 0.3
+    assert reel._messwerte_lesen("kein json") is None
+    assert reel._messwerte_lesen(_LN_JSON.replace("-23.10", "-inf")) is None   # Stille: nicht linear normalisieren
+
+
+def test_loudnorm_filter_einstufig_und_linear():
+    f1 = reel._loudnorm()
+    assert "I=-14.0" in f1 and "TP=-1.5" in f1 and "linear" not in f1
+    f2 = reel._loudnorm(reel._messwerte_lesen(_LN_JSON))
+    assert "measured_I=-23.1" in f2 and "linear=true" in f2 and "offset=0.3" in f2
+
+
+def test_vorstufe_hebt_auf_ziel_und_begrenzt():
+    assert reel._vorstufe(None) == ""
+    assert reel._vorstufe(-23.4).startswith("volume=9.40dB,alimiter=")
+    assert reel._vorstufe(-80).startswith(f"volume={reel.MAX_ANHEBUNG_DB:.2f}dB")   # Gain gedeckelt
+
+
+def test_rendere_befehl_enthaelt_loudnorm_nostdin(monkeypatch, tmp_path):
+    cmds = []
+
+    class P:
+        stdin = type("S", (), {"write": lambda s, b: None, "close": lambda s: None})()
+        stderr = type("E", (), {"read": lambda s: b""})()
+        def wait(self): return 0
+
+    class R:
+        stil = "A"
+        def frame(self, t): return type("I", (), {"tobytes": lambda s: b""})()
+
+    monkeypatch.setattr(reel, "messe_lautheit", lambda d, w, m, v="": reel._messwerte_lesen(_LN_JSON))
+    monkeypatch.setattr(reel.subprocess, "Popen", lambda cmd, **k: cmds.append(cmd) or P())
+    for wav in (tmp_path / "v.wav", None):   # mit und ohne Stimme: gleiche Normalisierung
+        reel.rendere(R(), 1.0, wav, tmp_path / "m.m4a", tmp_path / "o.mp4")
+    for cmd in cmds:
+        fc = cmd[cmd.index("-filter_complex") + 1]
+        assert "-nostdin" in cmd and "loudnorm=I=-14.0:TP=-1.5" in fc and "linear=true" in fc and "alimiter" in fc
+
+
+def test_loudnorm_synthetische_wav_ergibt_minus_14(tmp_path):
+    wav, musik = tmp_path / "v.wav", tmp_path / "m.wav"
+    sox = [reel.ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-f", "lavfi", "-i"]
+    subprocess.run(sox + ["sine=f=220:d=6", "-af", "volume=-26dB", str(wav)], check=True)     # leise Stimme-Ersatz
+    subprocess.run(sox + ["sine=f=440:d=6", "-af", "volume=-40dB", str(musik)], check=True)
+    roh = reel.messe_lautheit(6.0, wav, musik)
+    assert roh and roh["input_i"] < -20
+    vor = reel._vorstufe(roh["input_i"])
+    w = reel.messe_lautheit(6.0, wav, musik, vor)
+    out = tmp_path / "o.wav"
+    fc = reel._audio_graph(6.0, 0, 1) + f";[a0]{vor}{reel._loudnorm(w)}[a]"
+    subprocess.run([reel.ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-i", str(wav), "-stream_loop", "-1", "-i", str(musik),
+                    "-filter_complex", fc, "-map", "[a]", "-t", "6", str(out)], check=True)
+    r = subprocess.run([reel.ffmpeg_exe(), "-nostdin", "-hide_banner", "-i", str(out), "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    gemessen = reel._messwerte_lesen(r.stderr)
+    assert abs(gemessen["input_i"] + 14) <= 1 and gemessen["input_tp"] <= -1.5

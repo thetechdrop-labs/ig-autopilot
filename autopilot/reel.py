@@ -909,11 +909,89 @@ def hintergrund_eingabe(stil, dauer):
     return ["-f", "lavfi", "-i", f"color=c=0xF5F6FB:s={W}x{H}:r={FPS}:d={dauer:.2f}"], "[0:v]null"
 
 
+ZIEL_LUFS = -14.0    # integrierte Lautheit, Vorbilder liegen bei -14,1 (Messung scout-2026-12-09), eigene Reels lagen bei -23,4
+ZIEL_TP = -1.5       # True Peak in dBTP, Ziel für die fertige Datei
+ZIEL_LRA = 11
+# Rohmischung: -23 LUFS bei -6 dBTP (Spitzenabstand ca. 17 dB). loudnorm allein erreicht wegen des True-Peak-Ziels nur ca. -17 bis -15 LUFS.
+# Darum Drei-Schritt-Kette: (1) Messlauf, (2) Pegelanhebung auf Ziel + Spitzenbegrenzer, (3) Messlauf + loudnorm linear auf -14 / -1,5 dBTP.
+LIMIT_LINEAR = 0.7   # Spitzenbegrenzer nach der Anhebung (= -3,1 dBFS), loudnorm hebt danach höchstens ca. 1 dB nach
+MAX_ANHEBUNG_DB = 24
+
+
+def _audio_graph(dauer, wav_idx, musik_idx):
+    """Audiozweig bis zum Label [a0] (Stimme + Musikbett, noch nicht normalisiert). wav_idx None = ohne Stimme."""
+    musik_vol = 0.063   # -24 dB
+    fc = (f"[{musik_idx}:a]atrim=0:{dauer:.2f},asetpts=PTS-STARTPTS,afade=t=in:d=0.6,afade=t=out:st={dauer - 1.2:.2f}:d=1.2,"
+          f"volume={musik_vol},aformat=sample_rates=44100:channel_layouts=stereo[m];")
+    if wav_idx is not None:
+        fc += (f"[{wav_idx}:a]volume=0.8,aformat=sample_rates=44100:channel_layouts=stereo,apad[s];"
+               f"[s][m]amix=inputs=2:duration=longest:normalize=0[a0]")
+    else:
+        fc += "[m]anull[a0]"
+    return fc
+
+
+def _loudnorm(messwerte=None):
+    """loudnorm-Filter auf -14 LUFS / -1,5 dBTP. Mit Messwerten (Lauf 1) linear zweistufig, sonst einstufig (dynamisch)."""
+    f = f"loudnorm=I={ZIEL_LUFS}:TP={ZIEL_TP}:LRA={ZIEL_LRA}"
+    if messwerte:
+        f += (f":measured_I={messwerte['input_i']}:measured_TP={messwerte['input_tp']}:measured_LRA={messwerte['input_lra']}"
+              f":measured_thresh={messwerte['input_thresh']}:offset={messwerte['target_offset']}:linear=true")
+    return f
+
+
+def _vorstufe(input_i):
+    """Pegelanhebung der Rohmischung auf das LUFS-Ziel plus Spitzenbegrenzer (leer, wenn nicht messbar)."""
+    if input_i is None:
+        return ""
+    gain = max(-MAX_ANHEBUNG_DB, min(MAX_ANHEBUNG_DB, ZIEL_LUFS - input_i))
+    return f"volume={gain:.2f}dB,alimiter=limit={LIMIT_LINEAR}:level=disabled:attack=2:release=30,"
+
+
+def _messwerte_lesen(stderr):
+    """Letzter JSON-Block aus der loudnorm-Ausgabe (print_format=json) -> dict mit endlichen Zahlen oder None."""
+    m = re.findall(r"\{[^{}]*\}", stderr or "", flags=re.S)
+    if not m:
+        return None
+    try:
+        d = json.loads(m[-1])
+        w = {k: float(d[k]) for k in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")}
+    except (ValueError, KeyError, TypeError):
+        return None
+    return w if all(math.isfinite(v) for v in w.values()) else None
+
+
+def messe_lautheit(dauer, wav, musik, vorstufe=""):
+    """Lauf 1 der zweistufigen Normalisierung: nur Audio (kein Video, daher Sekundenbruchteile), gleiche Filterkette wie der
+    Endschritt. Rückgabe: Messwerte für loudnorm oder None (dann einstufig, siehe rendere)."""
+    cmd = [ffmpeg_exe(), "-nostdin", "-hide_banner", "-y", "-v", "info"]
+    if wav:
+        cmd += ["-i", str(wav)]
+    cmd += ["-stream_loop", "-1", "-i", str(musik)]
+    fc = _audio_graph(dauer, 0 if wav else None, 1 if wav else 0) + f";[a0]{vorstufe}{_loudnorm()}:print_format=json[a]"
+    cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{dauer:.2f}", "-f", "null", "-"]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        log.warning("Lautheitsmessung nicht möglich (%s): einstufig", type(e).__name__)
+        return None
+    w = _messwerte_lesen(p.stderr) if p.returncode == 0 else None
+    if w is None:
+        log.warning("Lautheitsmessung ohne brauchbaren Messwert (rc=%s): einstufig", p.returncode)
+    else:
+        log.info("Lautheit vor Normalisierung: %.1f LUFS, %.1f dBTP, LRA %.1f", w["input_i"], w["input_tp"], w["input_lra"])
+    return w
+
+
 def rendere(renderer, dauer, wav, musik, ziel):
+    """Video aus Einzelbildern (stdin) + Audio. Ton wird am Ende auf -14 LUFS / -1,5 dBTP normalisiert (loudnorm, für alle
+    Varianten/Designs gleich): zweistufig mit Messlauf `messe_lautheit`, bei Fehlschlag einstufig."""
     stil = renderer.stil
     bg_args, bg_filter = hintergrund_eingabe(stil, dauer)
-    musik_vol = 0.063   # -24 dB
-    cmd = [ffmpeg_exe(), "-y", "-v", "error", *bg_args,
+    roh = messe_lautheit(dauer, wav, musik)
+    vorstufe = _vorstufe(roh["input_i"]) if roh else ""
+    messwerte = messe_lautheit(dauer, wav, musik, vorstufe) if roh else None
+    cmd = [ffmpeg_exe(), "-nostdin", "-y", "-v", "error", *bg_args,
            "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
     if wav:
         cmd += ["-i", str(wav)]
@@ -921,12 +999,8 @@ def rendere(renderer, dauer, wav, musik, ziel):
     mi = 3 if wav else 2
     fc = (f"{bg_filter},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}[bg];"
           f"[bg][1:v]overlay=shortest=1,format=yuv420p[v];"
-          f"[{mi}:a]atrim=0:{dauer:.2f},asetpts=PTS-STARTPTS,afade=t=in:d=0.6,afade=t=out:st={dauer - 1.2:.2f}:d=1.2,"
-          f"volume={musik_vol},aformat=sample_rates=44100:channel_layouts=stereo[m];")
-    if wav:
-        fc += "[2:a]volume=0.8,aformat=sample_rates=44100:channel_layouts=stereo,apad[s];[s][m]amix=inputs=2:duration=longest:normalize=0[a]"
-    else:
-        fc += "[m]anull[a]"
+          + _audio_graph(dauer, 2 if wav else None, mi)
+          + f";[a0]{vorstufe}{_loudnorm(messwerte)},aformat=sample_rates=44100:channel_layouts=stereo[a]")
     cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dauer:.2f}", "-r", str(FPS),
             "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high",
             "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-movflags", "+faststart", str(ziel)]
