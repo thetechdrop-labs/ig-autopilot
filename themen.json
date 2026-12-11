@@ -809,6 +809,110 @@
       "score_grund": "A non-obvious setting misunderstanding backed by an official guide, with a clear do-this-instead rule.",
       "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5",
       "version": 2
+    },
+    {
+      "id": "claude-code-sandbox-hides-saved-logins",
+      "saeule": "claude",
+      "thema": "Claude Code 2.1.341: sandboxed commands can no longer see your SSH and cloud logins",
+      "fakten": "- Claude Code 2.1.341 shipped on December 9, 2026.\n- Sandboxed commands no longer read saved SSH keys, cloud logins and similar credentials by default.\n- Hidden by default: ~/.ssh (except known_hosts, allowed_signers and up to 100 .pub files), ~/.config/gcloud and the Claude Code sign-in token file.\n- The command still runs, just without your identity: a deploy script that copies a build over ssh now fails at its first ssh call.\n- Allow one login: add its path to sandbox.filesystem.allowRead, for example [\"~/.ssh/deploy_key\"].\n- Allow everything again: set sandbox.credentials.preset to \"none\". The per-path option is the safer one.\n- The list only covers sandboxed commands; processes outside the sandbox, such as Claude's Read tool, can still read these files.",
+      "nutzen": "Check whether your sandboxed scripts rely on saved SSH or cloud logins before updating, and grant access to exactly one path instead of switching protection off.",
+      "ueberraschung": "The protection only wraps sandboxed shell commands: Claude's own Read tool is not covered by this list, so 'hidden' does not mean 'unreadable everywhere'.",
+      "teilgrund": "Send it to the teammate whose deploy or backup script runs through Claude Code and will break with 'permission denied' after the next update.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-23",
+      "viral_score": 7,
+      "score_grund": "Fresh release with a concrete breaking change, exact setting names and a security aha, but relevant mainly to developers.",
+      "quelle": "https://dev.classmethod.jp/en/articles/20261210-cc-updates-v2-1-341/",
+      "version": 2
+    },
+    {
+      "id": "claude-science-moves-into-claude-dec-16",
+      "saeule": "claude",
+      "thema": "Claude Science moves into Claude: the standalone app stops working on Dec 16",
+      "fakten": "- On Dec 2, 2026 Anthropic's changelog said access to Claude Science (beta) is rolling out inside Claude, on the web and in the desktop app.\n- You reach it once you add the Claude Science plugin.\n- Rollout starts with Pro, Max and Ultra plans; Team and Enterprise follow.\n- Standalone app access ends Dec 16, 2026 for Pro, Max, Ultra and Team, and Jan 8, 2027 for Enterprise.\n- Anthropic says these dates apply even if Claude Science in Claude is not yet available to you.\n- The old app is no longer available to download, including for reinstalling or using on another computer.\n- Moving projects means choosing the 'orgs' folder inside your Claude Science folder.\n- Pricing does not change: Claude Science stays included in your plan.",
+      "nutzen": "If you use the standalone Claude Science app, add the plugin in Claude and copy your project folders over before Dec 16.",
+      "ueberraschung": "The shutdown dates hold even when the new in-Claude version has not reached your account yet, so waiting can leave you without either.",
+      "teilgrund": "Send it to the researcher, student or lab colleague who still opens the standalone Science app every day.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-16",
+      "viral_score": 6,
+      "score_grund": "Clear deadline with concrete steps and a trap (dates apply even without access), but the audience is narrow.",
+      "quelle": "https://onthewire.ai/article/how-to-move-your-claude-science-work-into-claude-before-app-access-ends-on-16-de",
+      "version": 2
+    },
+    {
+      "id": "design-md-file-for-ai-ui",
+      "saeule": "tools",
+      "thema": "DESIGN.md: the file that makes coding agents build UI that matches a design system",
+      "fakten": "- DESIGN.md is a plain-text design system document that AI agents read to generate consistent UI.\n- The pairing: AGENTS.md tells coding agents how to build the project; DESIGN.md tells design agents how it should look and feel.\n- The open-source awesome-design-md collection on GitHub holds DESIGN.md files analysed from popular brand design systems.\n- Its pitch: drop one into your project and let coding agents generate a matching UI.\n- Its AI and LLM section covers names like Claude, Gemini, Hugging Face, ElevenLabs, Perplexity and Cohere.\n- The page says the repo ranks #150 globally on GitHub.\n- The files are analyses of existing brand systems, so treat them as a starting reference for your own style, not as your brand.",
+      "nutzen": "Add a DESIGN.md next to your AGENTS.md or CLAUDE.md so every AI-generated page follows one look instead of a new style each time.",
+      "ueberraschung": "A design system can be a plain text file an agent reads before it writes any UI, with no Figma export or token pipeline.",
+      "teilgrund": "Send it to the friend who builds side projects with an AI coding agent and gets a different-looking page every run.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "Non-obvious, copyable idea with a clear AGENTS.md versus DESIGN.md contrast and a repo people can use today.",
+      "quelle": "https://github.com/voltagent/awesome-design-md",
+      "version": 2
+    },
+    {
+      "id": "ppt-master-editable-decks-skill",
+      "saeule": "tools",
+      "thema": "PPT Master: an open-source skill that turns a PDF into a deck you can still edit",
+      "fakten": "- PPT Master is a workflow (a skill) that runs inside agent tools such as Claude Code, Cursor and VS Code with Copilot.\n- You give it a PDF, DOCX, URL or Markdown file and get a native .pptx back.\n- Output is saved to exports/<name>/<timestamp>.pptx.\n- Shapes, text boxes and charts are real PowerPoint objects you can click and edit, not slide images.\n- Install in Claude Code: npx skills add hugohe3/ppt-master, or /plugin marketplace add hugohe3/ppt-master then /plugin install ppt-master@ppt-master.\n- Example request: 'Please create a PPT from projects/q3-report/sources/report.pdf'.\n- Pass --native-charts-and-tables to get data-backed chart and table objects with Edit Data.\n- It runs locally and can follow your own .pptx template.",
+      "nutzen": "Install the skill, point it at one report or article, and get a first editable deck in your own template to polish instead of a flat image export.",
+      "ueberraschung": "The deck is built from native PowerPoint objects, so you fix a number by clicking it, not by regenerating the whole slide.",
+      "teilgrund": "Send it to the colleague who rebuilds the same report as slides every month.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Concrete install commands and a clear before/after versus image slides; skill-based tools are popular but the niche is crowded.",
+      "quelle": "https://github.com/hugohe3/ppt-master",
+      "version": 2
+    },
+    {
+      "id": "drop-think-hard-from-claude-prompts",
+      "saeule": "prompt",
+      "thema": "Remove 'think hard' from your Claude prompts: replies start sooner",
+      "fakten": "- In its Opus 5.5 tests, Anthropic found that removing instructions like 'think hard' and 'think carefully' made replies start sooner, with no clear drop in quality.\n- Tip: start at Medium effort before raising the setting.\n- First check context: did you attach the right file, did you explain the output, is a decision missing?\n- More thinking time will not supply a missing spreadsheet.\n- Replace the phrase with a 'done' brief in your first message: what you want to achieve, what the finished output looks like, and when Claude should stop and ask.\n- Example from the source: 'Make a 1-page report on this. Use the data from this chart. Ask me if data is missing.'\n- Claude then asked who the chart covered, whether exact figures existed and who would read the report.",
+      "nutzen": "Delete the 'think hard' line from your saved prompts and swap in a three-part brief: goal, finished look, when to ask.",
+      "ueberraschung": "The magic phrase you copied from old prompt guides can slow the start of the answer without making it better.",
+      "teilgrund": "Send it to the person with a pinned prompt full of 'think very carefully' lines.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Contrarian, immediately testable and backed by a vendor test; a slight overlap with other effort tips lowers novelty.",
+      "quelle": "https://habr.com/en/articles/1108074/",
+      "version": 2
+    },
+    {
+      "id": "claude-colleague-test-for-prompts",
+      "saeule": "prompt",
+      "thema": "The colleague test: Anthropic's one-sentence check for any prompt",
+      "fakten": "- Anthropic's prompting docs say to think of Claude as a brilliant but new employee who lacks context on your norms and workflows.\n- Key test from the docs: show your prompt to a colleague with minimal context on the task and ask them to follow it.\n- If they would be confused, Claude will be too.\n- The docs add that the more precisely you explain what you want, the better the result.\n- Try it: before you send a long prompt, list every question that colleague would ask you, then add those answers to the prompt.\n- Typical gaps: who the output is for, what good looks like, what format you want.",
+      "nutzen": "Run the test on your next important prompt: write down what a newcomer would ask, answer those questions in the prompt, then send it.",
+      "ueberraschung": "The best check in Anthropic's own guide is not a technique at all: it is a human who has never seen your project.",
+      "teilgrund": "Send it to the friend who says 'Claude gives me generic answers' and writes one-line prompts.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Official source and instantly usable, but the idea is widely quoted so novelty is moderate.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+      "version": 2
     }
   ]
 }
