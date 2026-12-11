@@ -29,19 +29,19 @@ def test_insights_uebernimmt_laenge_tempo(tmp_path):
     assert e["untertitel"] is None and e["beat"] is None and e["einstieg"] is None
 
 
-def test_ergaenze_aus_posts_und_waehle_tempo():
+def test_ergaenze_aus_posts_und_waehle_laenge():
     ins, posts = [], []
     for i in range(12):
-        tempo = "normal" if i % 2 else "schnell"
+        tempo = "kurz" if i % 2 else "lang"
         ins.append({"typ": "media", "media_id": f"m{i}", "post_datum": "2026-11-20", "art": "reel",
-                    "metriken": {"views": 1000 if tempo == "schnell" else 100}, "tempo": None})
-        posts.append({"media_id": f"m{i}", "tempo": tempo})
+                    "metriken": {"views": 1000 if tempo == "lang" else 100}, "laenge": None})
+        posts.append({"media_id": f"m{i}", "laenge": tempo})
     cfg = {"optimierung": {"min_posts": 5, "ausnutzen": 1.0, "kennzahl": "views"}}
-    assert optimierung.waehle("tempo", ["normal", "schnell"], 0, ins, cfg, "2026-12-08", 0, "reel") == "normal"  # ohne Ergänzung: Zyklus
+    assert optimierung.waehle("laenge", ["kurz", "lang"], 0, ins, cfg, "2026-12-08", 0, "reel") == "kurz"  # ohne Ergänzung: Zyklus
     neu = optimierung.ergaenze_aus_posts(ins, posts)
-    assert ins[0]["tempo"] is None and neu[0]["tempo"] == "schnell"
-    assert optimierung.waehle("tempo", ["normal", "schnell"], 0, neu, cfg, "2026-12-08", 0, "reel") == "schnell"
-    assert optimierung.waehle("tempo", ["normal", "schnell"], 1, neu, cfg, "2026-12-08", 0, "reel") == "schnell"
+    assert ins[0]["laenge"] is None and neu[0]["laenge"] == "lang"
+    assert optimierung.waehle("laenge", ["kurz", "lang"], 0, neu, cfg, "2026-12-08", 0, "reel") == "lang"
+    assert optimierung.waehle("laenge", ["kurz", "lang"], 1, neu, cfg, "2026-12-08", 0, "reel") == "lang"
 
 
 def test_mindestalter_reel_2_karussell_7():

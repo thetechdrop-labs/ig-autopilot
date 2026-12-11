@@ -10,24 +10,23 @@ from .test_takt import ROOT
 
 
 def test_tempos_und_dimension():
-    assert reel.TEMPOS == {"normal": 0.87, "schnell": 0.77}
+    assert reel.TEMPOS["normal"] == 0.87 and reel.TEMPOS["schnell"] == 0.77 and "fix" in reel.TEMPOS   # Reels nutzen nur fix
     assert "tempo" in strategie.DIMENSIONEN
 
 
 def test_waehle_tempo_zyklisch_deterministisch():
     cfg = lade_config(ROOT / "config.yaml")
-    assert cfg["tempos"] == ["normal", "schnell"]
+    assert cfg["tempos"] == ["fix"]   # 11.12.: A/B tempo beendet
     folge = [erzeugen.waehle_tempo(cfg, n, []) for n in range(8)]
-    assert folge == [erzeugen.waehle_tempo(cfg, n, []) for n in range(8)]
-    assert folge.count("normal") == folge.count("schnell") == 4
-    assert erzeugen.waehle_tempo({"tempos": ["quatsch"]}, 3, []) == "normal"
+    assert folge == ["fix"] * 8
+    assert erzeugen.waehle_tempo({"tempos": ["quatsch"]}, 3, []) == "fix"   # erzeugen.waehle_tempo (P1): immer fix
 
 
 def test_waehle_tempo_leistung():
     cfg = {"tempos": ["normal", "schnell"], "optimierung": {"min_posts": 2, "ausnutzen": 1.0, "kennzahl": "reach"}}
     ins = [{"media_id": f"{v}{i}", "art": "reel", "tempo": v, "datum": "2026-12-01", "post_datum": "2026-11-20",
             "metriken": {"reach": r}} for v, r in (("normal", 10), ("schnell", 50)) for i in range(2)]
-    assert erzeugen.waehle_tempo(cfg, 0, ins, "2026-12-09") == "schnell"
+    assert erzeugen.waehle_tempo(cfg, 0, ins, "2026-12-09") == "fix"   # Reel-Tempo fest (P1: erzeugen.waehle_tempo), nie leistungsabhängig
 
 
 def test_erzeuge_reel_tempo_und_zu_lang(tmp_path, monkeypatch):

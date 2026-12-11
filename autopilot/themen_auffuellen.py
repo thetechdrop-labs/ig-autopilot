@@ -12,7 +12,7 @@ from .konfig import ROOT
 
 log = logging.getLogger(__name__)
 
-SAEULEN = ("tools", "claude", "prompt")
+SAEULEN = ("tools", "claude", "prompt", "karriere", "humor")
 MAX_NEU = 12   # je Lauf: v2-Themen sind lang (Fakten bis 1200 Zeichen), mehr passt nicht in eine Antwort
 # Kostenobergrenze je Lauf: höchstens 10 Suchen (je ca. 10 USD pro 1000 Suchen = ca. 0,10 USD) plus 3 Anfragen
 # (1 + 2 pause_turn-Fortsetzungen) mit je höchstens 16000 Ausgabe-Token. Läuft nur wöchentlich.
@@ -176,6 +176,11 @@ def _prompt(anzahl, vorhandene, sperrwoerter, inspiration=(), inhalt=None, heute
         f"publication date on the source page and drop anything older than {NEWS_TAGE} days) and the rest evergreen tricks "
         "with a real aha effect (something most users do not know yet). No tool lists without substance, no generic "
         "'X is a tool that does Y' introductions. "
+        "Pillar rules: `karriere` = AI for your job and money (CV, interviews, salary talk, side income, saving time at work), only facts "
+        "you can prove from the source page, never an income promise or individual financial advice; `humor` = relatable AI everyday life "
+        "(funny prompts, AI fails, limits, chat habits), funny but never demeaning anyone, still with one concrete detail. "
+        "Mention Claude only when the topic needs it; for karriere and humor prefer topics that work with any AI assistant. "
+        "Aim for about one in five topics from karriere or humor. "
         "Rules: only free or open-source tools, or official products; no links or URLs "
         "inside the text fields; facts only from the cited source page, no invented facts, no hype; no ads. "
         "Do not use any of these words: " + ", ".join(sperrwoerter) + ".\n"

@@ -118,7 +118,7 @@ def test_tool_antwort():
     c = ToolClient([v2("A")])
     d = texte.erzeuge_drehbuch("A", THEMA, CFG, {}, client=c)
     assert d["thema_id"] == "xlookup" and c.kw["tool_choice"] == {"type": "auto"}
-    assert c.kw["tools"][0]["input_schema"]["properties"]["szenen"]["maxItems"] == 7
+    assert c.kw["tools"][0]["input_schema"]["properties"]["szenen"]["maxItems"] == texte.MAX_SZENEN == 14
 
 
 def test_text_fallback_codeblock_und_prosa():
@@ -145,7 +145,7 @@ def test_reparatur_runde_gleiches_modell():
     texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
     assert c.modelle == ["m-stark", "m-stark"]
     msg = c.kw[1]["messages"][0]["content"]
-    assert "sprechertext über 18 Wörter" in msg and "wortwort"[:4] in msg and "Fix only these points" in msg
+    assert "sprechertext über 16 Wörter" in msg and "wortwort"[:4] in msg and "Fix only these points" in msg
 
 
 def test_reparatur_max_sechs_aufrufe():
@@ -157,8 +157,8 @@ def test_reparatur_max_sechs_aufrufe():
 
 def test_prompt_und_schema_nennen_grenzen():
     _, user = texte._prompt("B", THEMA, "n", 5)
-    assert "at most 18 words" in user and "50-100" in user and "hook_kandidaten" in user and "curiosity gap" in user
-    assert "18" in texte.drehbuch_schema("B")["properties"]["szenen"]["items"]["properties"]["sprechertext"]["description"]
+    assert "at most 16 words" in user and "120-150" in user and "hook_kandidaten" in user and "curiosity gap" in user
+    assert "16" in texte.drehbuch_schema("B")["properties"]["szenen"]["items"]["properties"]["sprechertext"]["description"]
 
 
 class Fehler400(Exception):

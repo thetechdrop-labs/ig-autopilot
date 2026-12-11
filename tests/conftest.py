@@ -24,3 +24,4 @@ def _ohne_github_trends(monkeypatch):
     import types
     from autopilot import themen_auffuellen
     monkeypatch.setattr(themen_auffuellen, "trends_modul", types.SimpleNamespace(sammle=lambda *a, **k: []))
+
