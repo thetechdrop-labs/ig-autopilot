@@ -63,7 +63,7 @@ def waehle_stil(config, eintraege):
     return stile[len(eintraege) % len(stile)]
 
 
-ERZWINGEN_SCHLUESSEL = ("format", "design", "stil", "laenge", "tempo", "untertitel", "beat", "einstieg", "hooktext", "saeule", "hook_formel")
+ERZWINGEN_SCHLUESSEL = ("format", "design", "stil", "laenge", "tempo", "untertitel", "beat", "einstieg", "hooktext")
 _ERZWINGEN_WERT = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -142,9 +142,15 @@ def waehle_laenge(config, n, insights=(), datum=None):
 
 
 def waehle_tempo(config, n, insights=(), datum=None):
-    """Sprechtempo der Reels: fest `fix` (11.12., Viral-Umbau; A/B normal/schnell beendet, Kalibrierung im Pilot in reel.TEMPOS).
-    Signatur wie früher; das Feld `tempo` wird weiter geloggt. --erzwingen tempo=normal|schnell bleibt im Dry-Run möglich."""
-    return "fix"
+    """Sprechtempo `normal`|`schnell` (config `tempos`, Rückfall beide): zyklisch über n // 2 (nicht an Länge, Stimme und Hook-Art gekoppelt),
+    leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
+    namen = [x for x in (config.get("tempos") or list(reel.TEMPOS)) if x in reel.TEMPOS] or ["normal"]
+    datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        return optimierung.waehle("tempo", namen, n // 2, insights, config, datum, n, "reel")
+    except Exception as e:
+        log.warning("Tempo-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
+        return namen[(n // 2) % len(namen)]
 
 
 UNTERTITEL = ("gruppe", "zeile")
@@ -188,12 +194,8 @@ def waehle_beat(config, n, insights=(), datum=None):
 
 
 def waehle_design(config, art, n, insights):
-    """Name des Designs. Reels: fest `glow` (config `design_reel`, 11.12. Viral-Umbau: dunkel, Bewegung ab Frame 0); Karussell: zyklisch,
-    leistungsabhängig sobald jede Variante genug Insights dieser Art hat."""
+    """Name des Designs: zyklisch, leistungsabhängig sobald jede Variante genug Insights dieser Art hat."""
     namen = list(reel.lade_designs(config))   # "standard" zuerst
-    if art == "reel":
-        fest = str(config.get("design_reel") or "glow")
-        return fest if fest in namen else "glow" if "glow" in namen else namen[0]
     datum = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     try:
         return optimierung.waehle("design", namen, n, insights, config, datum, n, art)
@@ -305,30 +307,15 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
         erz = {k: v for k, v in erz.items() if k != "format"}
     formel = texte.waehle_hook_formel(fmt, n)
     thema = waehle_thema(themen, alle, fmt=fmt)
-    es = erz.get("saeule")
-    if es:   # Dry-Run: nur Themen dieser Säule (themen.json `saeule`); gibt es keine, bleibt die normale Wahl
-        passend = [t for t in themen if t.get("saeule") == es]
-        if passend:
-            thema = waehle_thema(passend, alle, fmt=fmt)
-        else:
-            log.warning("ERZWINGEN saeule=%s: kein Thema mit dieser Säule, normale Wahl", es)
-    eh = erz.get("hook_formel")
-    if eh:
-        if eh in texte.HOOK_FORMELN:
-            formel = eh
-        else:
-            log.warning("ERZWINGEN hook_formel=%s: unbekannte Formel, normale Wahl", eh[:30])
     remix_id, remix_text, remix_thema = None, None, None
     try:   # Outlier-Remix: nie ein Post-Ausfall wegen gewinner.jsonl
-        gew = None if (erz.get("format") or erz.get("saeule") or erz.get("hook_formel")) else lernen.waehle_remix(root, datum, art, config, alle)   # erzwungenes Format, Säule oder Hook-Formel gewinnt
+        gew = None if erz.get("format") else lernen.waehle_remix(root, datum, art, config, alle)   # erzwungenes Format gewinnt
         gt = next((t for t in themen if gew and t["id"] == gew.get("thema")), None)
         if gew and gt:
             remix_id, remix_thema, thema, fmt = gew["media_id"], gt["id"], gt, gew["format"]
             pool = texte.HOOK_FORMEL_NEWS if fmt in ("C1", "R2") else texte.HOOK_FORMELN
             neu = [f for f in pool if f != gew.get("hook_formel")] or list(pool)
             formel = neu[n % len(neu)]
-            if formel in texte.HOOK_FORMEL_HALB and (n // len(neu)) % 2 == 1:   # F7 halbes Gewicht wie texte.waehle_hook_formel
-                formel = neu[(n + 1) % len(neu)]
             remix_text = lernen.REMIX_HINWEIS
             log.info("Remix von %s: Thema %s, Format %s, neue Hook-Formel %s", remix_id, remix_thema, fmt, formel)
     except Exception as e:

@@ -10,16 +10,12 @@
       "sprechertext": "Tell Claude to ask you questions, one at a time, before it answers."
     },
     {
-      "bildtext": "Answer in a *few words*",
-      "sprechertext": "You answer each question in just a few words."
-    },
-    {
-      "bildtext": "It gets your *context*",
-      "sprechertext": "That gives it your context, so it guesses much less."
+      "bildtext": "Answer each in a *few words*",
+      "sprechertext": "You answer each question in just a few words, and that is enough."
     },
     {
       "bildtext": "What you *get*",
-      "sprechertext": "You get a better first draft with far fewer rewrites.",
+      "sprechertext": "That gives it your context, so it guesses less and writes a better draft.",
       "liste": [
         "Your context",
         "Fewer guesses",
@@ -27,24 +23,8 @@
       ]
     },
     {
-      "bildtext": "Works for *emails*",
-      "sprechertext": "Try it on emails first, because they are short and easy to check."
-    },
-    {
-      "bildtext": "Then try *plans*",
-      "sprechertext": "Next, use it for project plans and meeting notes."
-    },
-    {
-      "bildtext": "And *posts* too",
-      "sprechertext": "It also helps with social posts, when you do not know where to start."
-    },
-    {
-      "bildtext": "One *rule*",
-      "sprechertext": "Keep one rule: one question at a time, never a long list."
-    },
-    {
-      "bildtext": "*Save* this prompt",
-      "sprechertext": "Save this prompt now and use it for your next draft."
+      "bildtext": "Works for *emails*, plans and posts",
+      "sprechertext": "Try it on emails, plans, or social posts, and save this prompt for your next draft."
     }
   ],
   "caption": "Instead of writing a perfect prompt, let Claude ask you questions one at a time. Your answers give it the context, and the first draft gets better. Save this for your next email.",

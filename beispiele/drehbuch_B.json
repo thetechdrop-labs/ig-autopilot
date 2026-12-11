@@ -6,7 +6,7 @@
   "szenen": [
     {
       "bildtext": "Install *Ollama*",
-      "sprechertext": "Ollama is a free app that runs open AI models on your computer."
+      "sprechertext": "Ollama is a free app that runs open AI models on your own computer."
     },
     {
       "bildtext": "One command, one *model*",
@@ -17,28 +17,8 @@
       "sprechertext": "It runs offline, so your text never leaves your machine."
     },
     {
-      "bildtext": "Start *small*",
-      "sprechertext": "Start with a small model, because it loads fast and answers quickly."
-    },
-    {
       "bildtext": "Needs a *decent* computer",
       "sprechertext": "Smaller models run fine on a recent laptop, bigger ones need more memory."
-    },
-    {
-      "bildtext": "Good for *private* text",
-      "sprechertext": "Use it for private notes, drafts, and anything you would not upload."
-    },
-    {
-      "bildtext": "Good for *offline* work",
-      "sprechertext": "It also works on a plane, with no internet at all."
-    },
-    {
-      "bildtext": "Not as *smart*",
-      "sprechertext": "Know the limit: small local models are less capable than the big ones online."
-    },
-    {
-      "bildtext": "*Try* it today",
-      "sprechertext": "Install it today and ask one real question."
     }
   ],
   "caption": "Ollama is a free app that runs open AI models on your own computer. Download a model, chat in the terminal, and keep your text on your machine. Smaller models run fine on a recent laptop.",

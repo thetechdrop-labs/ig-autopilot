@@ -21,9 +21,9 @@ from .konfig import ROOT
 log = logging.getLogger(__name__)
 
 W, H, FPS = 1080, 1920, 30
-MIN_DAUER, MAX_DAUER = 18.0, 45.0   # 45 s: Ziel 30-42 s (Korpus 42, Vorbild 43)
+MIN_DAUER, MAX_DAUER = 18.0, 40.0
 KUERZUNG_TEMPO = 0.9   # Neusynthese bei zu langem Reel: tempo x 0,9 (relativ, ca. +11 % schneller); bleibt armneutral, s. erzeuge_reel
-TEMPOS = {"normal": 0.87, "schnell": 0.77, "fix": 0.80}   # Sprechtempo (tempo < 1 = schneller; speed = 1/tempo). Reels nutzen nur `fix` (Pilot 11.12.: 0,77 ergab 5,22 Silben/s, 0,80 zielt auf ~5,0); normal/schnell nur für alte Log-Einträge und --erzwingen
+TEMPOS = {"normal": 0.87, "schnell": 0.77}   # A/B Sprechtempo (tempo < 1 = schneller; ca. +15 % / +30 %)
 MAX_DAUER_LANG = 62.0   # Variante laenge=lang (45-55 s Ziel)
 FONT_DIR = ROOT / "assets" / "fonts"
 # Heller Apple-Stil: Text #1D1D1F, Akzent Apple-Blau #0071E3, Glas-Karten; Schrift Inter (SF Pro nicht frei)
@@ -73,9 +73,7 @@ KARTE_ENDE_ZIEL, KARTE_ENDE_MAX = 1385, 1420   # Unterkante der Inhaltskarte im 
 KARTE_TXT_MIN = 24     # Untergrenze der Kartenschrift, wenn die Grenze sonst nicht hält (Normalfall 42, bei langen Punkten bis 28; reicht auch 24 nicht, wird der Titel eine Stufe kleiner)
 TITEL_OBEN_MIN = 340   # Titel beginnt frühestens hier (unter der Kategorie bei y 300)
 SERIE_Y_INTRO = 240    # Serien-Zeile oben (innerhalb der 220-px-Oberkante), unten gehört der Platz dem Untertitel
-SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.05, 0.05, 0.10, 0.40   # Pausenanteil Ziel <= 8 % (Nische 2-4 %, vorher 24 %)
-STILLE_VOR, STILLE_NACH = 480, 720   # Kokoro-Rand je Satz: max. 20 ms vor / 30 ms nach dem ersten/letzten lauten Sample (24 kHz)
-STILLE_INNEN, STILLE_RMS = 0.08, 120  # Kokoro-interne Pausen (Komma, Satzteile) werden auf max. 0,08 s gekürzt (Stille = RMS je 10 ms unter 120 von 32767)
+SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.14, 0.40, 0.10, 0.70
 
 
 class ReelFehler(Exception):
@@ -90,11 +88,7 @@ def tokens(text):
         if teil == "*":
             an = not an
         else:
-            ws = teil.split()
-            if ws and out and not teil[:1].isspace() and ws[0][0] in ".,;:!?":   # "*all day*." -> Satzzeichen klebt am Wort davor (kein Leerzeichen davor)
-                out[-1] = (out[-1][0] + ws[0], out[-1][1])
-                ws = ws[1:]
-            out += [(w, an) for w in ws]
+            out += [(w, an) for w in teil.split()]
     return out
 
 
@@ -289,43 +283,6 @@ def phonem_wortzeiten(timings, text, versatz=0.0, dauer=None, phonemize=None):
     return list(zip(ws, starts, enden))
 
 
-def kuerze_stille(a, sr, max_s=None, rms_grenze=None):
-    """(Audio, Abbildung): schneidet Stillen im Satz auf `max_s` zusammen (Mitte wird entfernt). Abbildung `f(t)` rechnet Zeiten des
-    Eingangs auf die des Ergebnisses um (für die Phonem-Wortzeiten)."""
-    import numpy as np
-    max_s = STILLE_INNEN if max_s is None else max_s
-    rms_grenze = STILLE_RMS if rms_grenze is None else rms_grenze
-    h = max(1, int(sr * 0.01))
-    n = len(a) // h
-    if n < 3:
-        return a, lambda t: t
-    rms = np.sqrt((a[:n * h].astype(np.float64).reshape(n, h) ** 2).mean(axis=1))
-    still, schnitte, i = rms < rms_grenze, [], 0   # schnitte: (Start-Sample, Länge in Samples) der entfernten Mitte
-    while i < n:
-        if not still[i]:
-            i += 1
-            continue
-        j = i
-        while j < n and still[j]:
-            j += 1
-        zuviel = (j - i) * h - int(max_s * sr)
-        if i > 0 and j < n and zuviel > 0:   # nur Stillen im Satz, Ränder regelt die Kappung in synth_satz
-            schnitte.append((i * h + int(max_s * sr) // 2, zuviel))
-        i = j
-    if not schnitte:
-        return a, lambda t: t
-    teile, pos = [], 0
-    for st, ln in schnitte:
-        teile.append(a[pos:st])
-        pos = st + ln
-    teile.append(a[pos:])
-
-    def abb(t):
-        x = t * sr
-        return (x - sum(min(ln, max(0.0, x - st)) for st, ln in schnitte)) / sr
-    return np.concatenate(teile), abb
-
-
 def synth_satz(voice, text, tempo=1.0):
     """(int16-Audio, Samplerate, Wortzeiten). Wortzeiten: [(wort, t0, t1)] relativ zum Satzstart (Phonem-Timings des
     Kokoro-Modells mit `duration`-Ausgang) oder None (Modell ohne Timings, leere Timings): dann wortzeiten()."""
@@ -341,16 +298,12 @@ def synth_satz(voice, text, tempo=1.0):
     idx = np.flatnonzero(np.abs(a.astype(np.int32)) > 400)
     von = 0
     if idx.size:
-        von = max(0, idx[0] - STILLE_VOR)
-        a = a[von: idx[-1] + STILLE_NACH]
-    a_lang = len(a)
-    a, abb = kuerze_stille(a, sr)
+        von = max(0, idx[0] - 600)
+        a = a[von: idx[-1] + 900]
     try:
         tok = getattr(voice.kokoro, "tokenizer", None)
         ph = (lambda w: tok.phonemize(w, voice.sprache)) if tok is not None and hasattr(tok, "phonemize") else None
-        wz = phonem_wortzeiten(zeiten, text, von / sr, a_lang / sr, ph)
-        if wz and len(a) != a_lang:
-            wz = [(w, abb(t0), abb(t1)) for w, t0, t1 in wz]
+        wz = phonem_wortzeiten(zeiten, text, von / sr, len(a) / sr, ph)
     except Exception as e:
         log.info("Phonem-Wortzeiten nicht möglich (%s): Silbenschätzung", type(e).__name__)
         wz = None

@@ -112,17 +112,17 @@ def test_wahl_hoechster_score_dann_saeule_dann_v1():
 
 
 # --- Reel 40 s ---
-def test_reel_max_dauer_45(monkeypatch):   # 11.12. Viral-Umbau: 45 s (vorher 40)
-    assert reel.MAX_DAUER == 45.0 and reel.MIN_DAUER == 18.0
+def test_reel_max_dauer_40(monkeypatch):
+    assert reel.MAX_DAUER == 40.0 and reel.MIN_DAUER == 18.0
     st = [{"codec_type": "video", "codec_name": "h264", "width": reel.W, "height": reel.H, "r_frame_rate": f"{reel.FPS}/1"},
           {"codec_type": "audio", "codec_name": "aac"}]
     monkeypatch.setattr(pruefen, "pruefe_video", lambda p: [])
     res = {}
-    for dauer in ("45.0", "45.5", "17.9", "18.0"):
+    for dauer in ("40.0", "40.5", "17.9", "18.0"):
         monkeypatch.setattr(reel, "ffprobe", lambda p, d=dauer: {"streams": st, "format": {"duration": d}})
         res[dauer] = reel.pruefe_ausgabe("x.mp4")
-    assert res["45.0"] == [] and res["18.0"] == []
-    assert any("Dauer" in x for x in res["45.5"]) and any("Dauer" in x for x in res["17.9"])
+    assert res["40.0"] == [] and res["18.0"] == []
+    assert any("Dauer" in x for x in res["40.5"]) and any("Dauer" in x for x in res["17.9"])
 
 
 # --- Karussell: 40 Wörter je Folie in allen Layouts ---

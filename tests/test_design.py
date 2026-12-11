@@ -9,16 +9,15 @@ from .fakes import FakeClaude
 
 # Frame-Hashes des Renderers VOR dem Design-Refactor (Stil A mit Liste/Terminal, Stil B; je Segment 2 Zeitpunkte).
 # Nur die ersten zwei (Intro) wurden am 10.12.2026 neu gesetzt (Titelbild-Layout: Serien-Zeile oben, Karte rückt hoch); Inhaltsszenen unverändert.
-# A[9] neu 11.12.: Satzzeichen nach markiertem Wort ("*emails*,") klebt am Wort (kein Leerzeichen davor), sonst pixelgleich
 HASHES_VOR_REFACTOR = {
     "A": ["9fd6970f4e76", "6f4a8d18d6d8", "4a04119ca77a", "00bdfad1bbff", "2b25acdcde55", "741f32fd9da0",
-          "b925e9dce23f", "cb913edcca71", "b87a7a164a78", "42027210e466", "be71f3fa1e89", "afd4a1562c63"],
+          "b925e9dce23f", "cb913edcca71", "b87a7a164a78", "cdcebf5d163f", "be71f3fa1e89", "afd4a1562c63"],
     "B": ["b06a6cfce35c", "72fecb2ca4e0", "01ca34947684", "5f0c1e8f70b1", "8f0ca0c59b64", "bfd93783cb47",
           "7a3684a0ff49", "eeababc014f8", "cbf7767fb054", "935588366ef4", "85f7073f7176", "6e5bced0c43c"]}
 
 
 def _renderer(stil, design=None):
-    d = json.loads((texte.ROOT / "tests" / "fixtures" / f"drehbuch_{stil}_4szenen.json").read_text(encoding="utf-8"))   # alte 4-Szenen-Fassung: Hashes gelten dafür
+    d = texte.beispiel_drehbuch(stil)
     d.update(kategorie="PROMPTS", serie="Serie", handle="@x")
     segs = reel.segmente_aus(d)
     if stil == "A":
@@ -86,8 +85,7 @@ def test_waehle_design_nach_art_gefiltert():
 def test_waehle_alte_eintraege_ohne_art_und_design_zaehlen_als_reel_standard():
     alt = [{"typ": "media", "media_id": f"a{i}", "post_datum": "2026-12-01", "metriken": {"views": 5}} for i in range(2)]
     neu = [_ins("reel", "kontrast", 50, i) for i in range(2)]
-    # Reels: Design nie leistungsabhängig (fest, 11.12.) -> nur Zyklus
-    assert optimierung.waehle("design", ["standard", "kontrast"], 0, alt + neu, CFG, "2026-12-20", "x", art="reel") == "standard"
+    assert optimierung.waehle("design", ["standard", "kontrast"], 0, alt + neu, CFG, "2026-12-20", "x", art="reel") == "kontrast"
     # Karussell hat keine Daten: zyklisch
     assert optimierung.waehle("design", ["standard", "kontrast"], 1, alt + neu, CFG, "2026-12-20", "x", art="karussell") == "kontrast"
 
@@ -145,9 +143,8 @@ def test_render_fehler_mit_variante_faellt_auf_standard(tmp_path, monkeypatch):
         return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 20.0, "hintergrund": "blobs"}
     monkeypatch.setattr(reel, "erzeuge_reel", fake)
     cfg = lade_config()
-    # Reels laufen fest auf glow; ein anderes Design nur per ERZWINGEN (Dry-Run): hier kontrast
-    post = erzeugen.erzeuge_post("reel", cfg, env={"ERZWINGEN": "design=kontrast"}, log_pfade=[_post_log(tmp_path, "reel", 1)],
-                                 outdir=tmp_path, dry_run=True)
+    # 1 bisheriges Reel -> Design-Zyklus liefert "kontrast"
+    post = erzeugen.erzeuge_post("reel", cfg, env={}, log_pfade=[_post_log(tmp_path, "reel", 1)], outdir=tmp_path)
     assert len(gesehen) == 2 and gesehen[0]["akzent"] == "#D6246E" and gesehen[1] == reel.DESIGN_STANDARD
     assert post.design == "standard" and post.art == "reel"
 

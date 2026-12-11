@@ -17,22 +17,6 @@ DIM_FELDER = ("saeule", "format", "struktur", "hook_formel", "design", "stil", "
               "untertitel", "beat", "einstieg", "hooktext")
 
 
-# Viral-Umbau 11.12.: Reels laufen fest auf glow/fix, diese Dimensionen zählen für Reels nicht mehr in der Leistungswahl
-# (Karussell-Design bleibt leistungsabhängig). saeule/hook_formel werden nur für Posts ab config `stichtag_viral` gewertet.
-REEL_FEST = ("design", "tempo")
-AB_STICHTAG = ("saeule", "hook_formel")
-
-
-def stichtag_viral(config):
-    """ISO-Datum `stichtag_viral` aus der Konfiguration oder None (ungültig = None = keine Einschränkung)."""
-    v = (config or {}).get("stichtag_viral")
-    v = v.isoformat() if hasattr(v, "isoformat") else v
-    try:
-        return date.fromisoformat(str(v)[:10]).isoformat() if v else None
-    except ValueError:
-        return None
-
-
 def min_alter_tage(config, art):
     """Mindestalter in Tagen: Reels `optimierung.min_alter_tage_reel` (Default MIN_ALTER_TAGE), Karussell fest MIN_ALTER_TAGE."""
     if art == "reel":
@@ -105,16 +89,11 @@ def waehle(dimension, varianten, n, eintraege, config, datum, slot, art=None):
     hat: mit Wahrscheinlichkeit `ausnutzen` die mit dem höchsten Median der Kennzahl, sonst zyklisch
     (so bleibt keine Variante dauerhaft ungetestet). Zufall aus Datum+Slot+Dimension: deterministisch."""
     zyklisch = varianten[n % len(varianten)]  # bisheriger Zyklus (inkl. Wiederholungen wie [A, B, A])
-    if art == "reel" and dimension in REEL_FEST:
-        return zyklisch   # feste Reel-Werte (glow/fix): nie leistungsabhängig umschalten
     varianten = list(dict.fromkeys(varianten))
     o = {**DEFAULTS, **(config.get("optimierung") or {})}
     werte = defaultdict(list)
     kz = kennzahl_fuer(o, art)
-    stichtag = stichtag_viral(config) if dimension in AB_STICHTAG else None
     for e in letzte_je_media(von_art(eintraege, art) if art else eintraege, kz, datum, min_alter_tage(config, art)):
-        if stichtag and str(e.get("post_datum") or "")[:10] < stichtag:
-            continue   # Posts vor dem Viral-Umbau sagen über die neuen saeule/hook_formel-Werte nichts
         wert = e.get(dimension) or ("standard" if dimension == "design" else None)   # Einträge vor der Design-Dimension
         if wert in varianten:
             werte[wert].append(kennzahl_wert(e, kz))

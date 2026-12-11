@@ -142,13 +142,12 @@ def test_unbekannte_art_fehler(tmp_path):
 def test_inhalt_rueckfall_und_config():
     i = texte.inhalt({}, "Nische aus Datei")
     assert i["nische"] == "Nische aus Datei" and i["serie"] == texte.SERIE_STANDARD
-    assert set(i["hook_arten"]) == set(texte.HOOK_ARTEN) and texte.saeulen_slugs(i["saeulen"]) == ["tools", "claude", "prompt"]   # Rückfall ohne Config
-    assert texte.saeulen_slugs(lade_config()["inhalt"]["saeulen"]) == ["tools", "claude", "prompt", "karriere", "humor"]
+    assert set(i["hook_arten"]) == set(texte.HOOK_ARTEN) and texte.saeulen_slugs(i["saeulen"]) == ["tools", "claude", "prompt"]
     j = texte.inhalt({"inhalt": {"nische": " Neu ", "hook_arten": ["frage", "Eigener Hook-Text"], "serie": "S",
                                  "saeulen": ["budget (Spartipps)"], "kategorie": "Geld"}}, "x")
     assert j["nische"] == "Neu" and list(j["hook_arten"]) == ["frage", "Eigener Hook-Text"]
     assert j["hook_arten"]["Eigener Hook-Text"] == "Eigener Hook-Text" and texte.saeulen_slugs(j["saeulen"]) == ["budget"]
-    assert texte.inhalt(lade_config(), "")["saeulen"][:3] == texte.SAEULEN_STANDARD
+    assert texte.inhalt(lade_config(), "")["saeulen"] == texte.SAEULEN_STANDARD
 
 
 def test_themen_prompt_liest_saeulen_aus_config():

@@ -90,23 +90,7 @@ def test_config_yaml_format_mix():
 
 def test_hook_formel_news_pool():
     assert texte.waehle_hook_formel("R2", 5) in texte.HOOK_FORMEL_NEWS
-    assert len(texte.HOOK_FORMELN) == 13 and texte.HOOK_FORMELN[-1] == "kontrast"
-    assert texte.waehle_hook_formel("R1", 13) == texte.HOOK_FORMELN[0]
-    assert texte.waehle_hook_formel("R1", 12) == "kontrast"
-
-
-def test_hook_formel_stop_mistake_halbes_gewicht():
-    from collections import Counter
-    n_f = len(texte.HOOK_FORMELN)
-    c = Counter(texte.waehle_hook_formel("R1", n) for n in range(2 * n_f * 10))   # 20 Durchläufe
-    assert c["stop_mistake"] == 10 and c["kontrast"] == 20 and c["number_contrast"] == 20
-    assert sum(c.values()) == 2 * n_f * 10 and c["before_after"] == 30   # F8 springt für die ausgelassenen F7 ein
-
-
-def test_playbook_f13_und_zeichen():
-    from autopilot.konfig import ROOT
-    pb =(ROOT / "content" / "playbook.md").read_text(encoding="utf-8")
-    assert "F13 kontrast" in pb and "0.36" not in pb and len(pb) <= 12000
+    assert texte.waehle_hook_formel("R1", 13) == texte.HOOK_FORMELN[1]
 
 
 def test_thema_bevorzugt_format_eignung():

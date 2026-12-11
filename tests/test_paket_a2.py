@@ -155,8 +155,8 @@ def test_zeile_key_wort_akzent_pixel():
 def test_wahl_orthogonal_ueber_12_reels():
     cfg = lade_config()
     reihe = [(erzeugen.waehle_tempo(cfg, n), erzeugen.waehle_untertitel(cfg, n), erzeugen.waehle_beat(cfg, n)) for n in range(12)]
-    assert {r[0] for r in reihe} == {"fix"}   # Tempo fest (11.12.)
-    assert len({(r[1], r[2]) for r in reihe}) == 4
+    for i, j in ((0, 1), (0, 2), (1, 2)):
+        assert len({(r[i], r[j]) for r in reihe}) == 4
     assert {r[1] for r in reihe[:2]} == {"gruppe", "zeile"} and {r[2] for r in reihe[:2]} == {"text", "mockup"}
 
 

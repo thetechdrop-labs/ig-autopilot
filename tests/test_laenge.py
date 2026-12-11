@@ -18,37 +18,34 @@ def _mit_woertern(n):
 
 
 def test_lang_grenzen():
-    assert texte.grenzen("kurz") == (95, 155) and texte.grenzen(None) == (95, 155)   # Validator weit
-    assert texte.prompt_grenzen("kurz") == (120, 150) and texte.prompt_grenzen("lang") == (90, 105)   # Prompt eng
+    assert texte.grenzen("kurz") == (50, 100) and texte.grenzen(None) == (50, 100)
     assert texte.grenzen("lang") == (90, 105)
 
 
 def test_validierung_lang_und_kurz():
-    d70, d100, d170 = _mit_woertern(70), _mit_woertern(100), _mit_woertern(170)
-    for d in (d70, d100, d170):   # Szenenzahl 8 (Validator 5-14), 4-16 Wörter je Szene
-        d["szenen"] = (d["szenen"] * 2)[:8]
-    for d, n in ((d70, 70), (d100, 100), (d170, 170)):
-        rest = n - 5
-        for i, s in enumerate(d["szenen"]):
-            s["sprechertext"] = " ".join(f"w{j}" for j in range(rest // 8 + (1 if i < rest % 8 else 0)))
-    assert all("Sprechertext" not in x for x in texte.pruefe_drehbuch(d100, "B", laenge="lang"))
+    d70, d125 = _mit_woertern(70), _mit_woertern(125)
+    # 103 Wörter (7 x 14 + Hook 5): Szenenzahl erhöhen
+    d125["szenen"] = (d125["szenen"] * 2)[:7]
+    for i, s in enumerate(d125["szenen"]):
+        s["sprechertext"] = " ".join(f"w{j}" for j in range(14))
+    d125["hook"] = "one two three four five"
+    assert all("Sprechertext" not in x for x in texte.pruefe_drehbuch(d125, "B", laenge="lang"))
     assert any("90-105" in x for x in texte.pruefe_drehbuch(d70, "B", laenge="lang"))
-    assert all("Sprechertext" not in x for x in texte.pruefe_drehbuch(d100, "B", laenge="kurz"))
-    assert any("95-155" in x for x in texte.pruefe_drehbuch(d70, "B", laenge="kurz"))
-    assert any("95-155" in x for x in texte.pruefe_drehbuch(d170, "B", laenge="kurz"))
-    assert any("95-155" in x for x in texte.pruefe_drehbuch(d170, "B"))
+    assert all("Sprechertext" not in x for x in texte.pruefe_drehbuch(d70, "B", laenge="kurz"))
+    assert any("50-100" in x for x in texte.pruefe_drehbuch(d125, "B", laenge="kurz"))
+    assert any("50-100" in x for x in texte.pruefe_drehbuch(d125, "B"))
 
 
 def test_prompt_nutzt_grenzen_der_variante():
     p_lang = texte._prompt("B", THEMA, "n", 5, laenge="lang")[1]
-    assert "90-105" in p_lang and "6 to 12" in p_lang
+    assert "90-105" in p_lang and "6 to 7" in p_lang
     p_kurz = texte._prompt("B", THEMA, "n", 5)[1]
-    assert "120-150" in p_kurz and "8 to 12" in p_kurz and "6-12 words" in p_kurz
+    assert "50-100" in p_kurz and "4 to 7" in p_kurz
 
 
 def test_waehle_laenge_50_50_deterministisch():
-    assert lade_config()["laengen"] == ["kurz"]   # 11.12.: lang (90-105) wäre kürzer als kurz (95-130); Rotation unten mit beiden getestet
-    cfg = dict(lade_config(), laengen=["kurz", "lang"])
+    cfg = lade_config()
+    assert cfg["laengen"] == ["kurz", "lang"]
     folge = [erzeugen.waehle_laenge(cfg, n, []) for n in range(12)]
     assert folge == [erzeugen.waehle_laenge(cfg, n, []) for n in range(12)]
     assert folge.count("kurz") == folge.count("lang") == 6
@@ -65,7 +62,7 @@ def test_erzeuge_post_reicht_laenge_durch(tmp_path, monkeypatch):
     monkeypatch.setattr(reel, "erzeuge_reel", fake)
     log = tmp_path / "p.jsonl"
     log.write_text("".join(json.dumps({"datum": "2026-12-01", "art": "reel", "hook": f"h{i}", "thema": f"x{i}"}) + "\n" for i in range(3)))
-    post = erzeugen.erzeuge_post("reel", dict(lade_config(), laengen=["kurz", "lang"]), env={}, log_pfade=[log], outdir=tmp_path)
+    post = erzeugen.erzeuge_post("reel", lade_config(), env={}, log_pfade=[log], outdir=tmp_path)
     assert post.laenge == "lang" == gesehen["reel"]
 
 

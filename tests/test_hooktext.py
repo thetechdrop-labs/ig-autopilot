@@ -89,7 +89,6 @@ def test_rueckfall_auf_lang_bei_drehbuchfehler(tmp_path, monkeypatch):
     cfg["hooktexte"] = ["kurz"]
     log = tmp_path / "p.jsonl"
     log.write_text("")
-    monkeypatch.setattr(erzeugen, "waehle_design", lambda *a, **k: "standard")   # Reels sind fest glow (kein hooktext); hier das helle Design
     post = erzeugen.erzeuge_post("reel", cfg, env={}, log_pfade=[log], outdir=tmp_path, stil="B")
     assert aufrufe == ["kurz", "lang"]
     assert post.hooktext == "lang" == seen["ht"]
@@ -108,7 +107,7 @@ def _zyklische_dimensionen(cfg):
 def test_hooktext_tempo_alle_vier_paare():
     cfg = lade_config()
     paare = {(erzeugen.waehle_tempo(cfg, n, []), erzeugen.waehle_hooktext(cfg, n, [])) for n in range(24)}
-    assert paare == {("fix", h) for h in ("kurz", "lang")}   # 11.12.: Tempo fest, nur hooktext rotiert
+    assert paare == {(t, h) for t in ("normal", "schnell") for h in ("kurz", "lang")}
 
 
 def test_keine_zwei_zyklischen_dimensionen_gekoppelt():
@@ -118,7 +117,7 @@ def test_keine_zwei_zyklischen_dimensionen_gekoppelt():
     folgen = {k: [f(n) for n in range(24)] for k, f in dims.items()}
     for a, b in itertools.combinations(folgen, 2):
         paare = set(zip(folgen[a], folgen[b]))
-        assert len(paare) == len(set(folgen[a])) * len(set(folgen[b])), (a, b, paare)   # Tempo ist fest (1 Wert): Paare trotzdem vollständig
+        assert len(paare) == len(set(folgen[a])) * len(set(folgen[b])) == 4, (a, b, paare)
 
 
 def test_hooktext_rotation_rueckfall_pfad_wie_normaler_pfad(monkeypatch):
@@ -181,7 +180,6 @@ def test_hooktext_je_drehbuch_gewaehlter_entwurf(tmp_path, monkeypatch):
     monkeypatch.setattr(reel, "erzeuge_reel", fake_reel)
     log = tmp_path / "p.jsonl"
     log.write_text("")
-    monkeypatch.setattr(erzeugen, "waehle_design", lambda *a, **k: "standard")   # Reels sind fest glow (kein hooktext); hier das helle Design
     post = erzeugen.erzeuge_post("reel", cfg, env={}, log_pfade=[log], outdir=tmp_path, stil="B")
     assert [h for _, h in aufrufe] == ["kurz", "kurz", "lang"], aufrufe
     assert post.hooktext == "kurz" == seen["ht"]
@@ -279,7 +277,7 @@ def test_tempo_hook_art_hooktext_alle_kombinationen_gleich_oft():
     z = _zyklus(cfg)
     c = Counter((erzeugen.waehle_tempo(cfg, n, []), erzeugen.waehle_varianten(cfg, n)[2], erzeugen.waehle_hooktext(cfg, n, []))
                 for n in range(z))
-    assert len(c) == 1 * 3 * 2 and set(c.values()) == {z // 6}   # tempo fest (fix)
+    assert len(c) == 2 * 3 * 2 and set(c.values()) == {z // 12}
 
 
 def test_hook_art_index_robust_gegen_2_und_4_arten():

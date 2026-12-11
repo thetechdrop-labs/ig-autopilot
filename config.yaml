@@ -42,16 +42,11 @@ karussell:
 # Inhalt (Nische, Säulen, Hook-Arten, Serie, Kategorie). Fehlt ein Schlüssel, gelten die bisherigen Werte
 # (Nische aus themen.json). Feste Prompt-Regel im Code: keine Politik, keine Erwachsenen-Inhalte.
 inhalt:
-  nische: "KI-Workflows, Englisch. Säulen: KI-Tools & Repos, Claude & Workflows, Prompts, KI für Karriere & Geld, KI-Humor. Zahlen-Hooks und Tool-Listen funktionieren bei KI-Konten."
-  saeulen: ["tools (AI tools and repos)", "claude (Claude and workflows)", "prompt (prompting)",
-            "karriere (AI for your job and money: only provable facts, no income promises)",
-            "humor (AI everyday life, funny but never demeaning)"]   # erstes Wort = Kurzname in themen.json; karriere/humor 11.12. als Test (Dimension saeule, Auswertung ab stichtag_viral)
-  hook_arten: [zahl, ergebnis, fehler]   # Namen aus texte.HOOK_ARTEN oder eigener Beschreibungstext
+  nische: "KI-Workflows, Englisch. Säulen: KI-Tools & Repos, Claude & Workflows, Prompts. Zahlen-Hooks und Tool-Listen funktionieren bei KI-Konten."
+  saeulen: ["tools (AI tools and repos)", "claude (Claude and workflows)", "prompt (prompting)"]   # erstes Wort = Kurzname in themen.json
+  hook_arten: [zahl, ergebnis, fehler]   # Frage raus 08.12. (Konkurrenz: 0,36 gegen 1,07 Likes/1.000 Follower bei Ziffer);  Namen aus texte.HOOK_ARTEN oder eigener Beschreibungstext
   serie: "AI workflows, one tip at a time"
   kategorie: "AI workflows"   # Rückfall für die Titelbild-Kategorie (Säulen tools/claude/prompt haben eigene)
-
-# Stichtag Viral-Umbau (Push-Tag): saeule und hook_formel werden nur für Posts ab diesem Datum ausgewertet (strategie.py); design/tempo für Reels sind fest (glow/fix) und zählen nicht mehr.
-stichtag_viral: "2026-12-12"
 
 # Playbook (Englisch, Markdown): Regeln für Drehbuch-, Gate- und Themen-Prompts; `## Learned rules` pflegt strategie.py.
 # Fehlt die Datei: `::warning::` und die bisherigen Prompts. Pfad relativ zum Repo.
@@ -71,8 +66,6 @@ format_anteile:
     R3: 0
     R4: 0.35
 
-# Reels laufen fest auf glow (11.12., Viral-Umbau); die Wahl liegt in erzeugen.waehle_design. Karussell rotiert wie bisher.
-design_reel: glow
 # Designs für Reels und Karussell (rotieren wie Stil/Stimme, danach leistungsabhängig). `standard` ist der heutige
 # Look und wird im Code erzwungen; fehlende Schlüssel einer Variante gelten als Standardwert.
 # Farben #rrggbb; schrift_titel 70-130, schrift_text 40-80, milch 0.2-0.6; layout_karussell: liste|schritte|vergleich|karte; look: hell|glow (glow = dunkles Neon-Design mit Maskottchen, Reels).
@@ -122,9 +115,9 @@ stile: [A, B, A]
 # Stimmen (Kokoro): adam am häufigsten (Gewicht 2 von 4). Rotation erzeugen.stimme_index = n + n // 8 (n % 4 mit Versatz je 8 Reels), damit Stimme nicht an Stil, Tempo, Untertitel, Beat, Länge, Hook-Art gekoppelt ist (voller Zyklus 288 Reels, tests/test_hooktext.py).
 stimmen: [am_adam, am_michael, am_adam, bm_george]
 # Reel-Länge (A/B, Playbook R1): kurz = 50-100 Wörter (20-40 s), lang = 115-140 Wörter (ca. 45-55 s); Rotation erzeugen.laenge_index = n // 3 + n // 4 (Wechsel etwa alle 3-4 Reels, unabhängig von Untertitel/Stil/Stimme), danach leistungsabhängig.
-laengen: [kurz]   # 11.12.: lang (90-105 Wörter) ist kürzer als kurz (95-130): nur kurz
-# Sprechtempo der Stimme: ab 11.12. fest `fix` (kalibriert auf 4,5-5,0 Silben/s, Arm in reel.TEMPOS); A/B beendet. Früher: normal 0.87, schnell 0.77.
-tempos: [fix]
+laengen: [kurz, lang]
+# Sprechtempo der Stimme (A/B): normal = tempo 0.87 (ca. +15 % schneller), schnell = tempo 0.77 (ca. +30 %); Wechsel je 2 Reels, danach leistungsabhängig.
+tempos: [normal, schnell]
 # Untertitel-Variante (A/B): gruppe = 1-3 Wörter auf Pille, zeile = Zeile bis 5 Wörter, aktives Wort in Box (Entwurf Zeile mit Box). Wechsel je Reel.
 untertitel: [gruppe, zeile]
 # Bild-Beat der Szenen (A/B, nur Format R1/R2): text = bisherige Szenen, mockup = UI-Mockup je Szene. Wechsel je 2 Reels.

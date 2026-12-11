@@ -1,4 +1,4 @@
-"""python -m autopilot.run [--dry-run] [--nur-container] [--token-check] [--art karussell|reel] [--beispiel] [--insights] [--themen-auffuellen] [--erzwingen [k=v,...]]"""
+"""python -m autopilot.run [--dry-run] [--nur-container] [--token-check] [--art karussell|reel] [--beispiel] [--insights] [--themen-auffuellen]"""
 import argparse
 import json
 import logging
@@ -169,14 +169,10 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     p.add_argument("--beispiel", action="store_true", help="Dummy-Post statt Teil 2")
     p.add_argument("--insights", action="store_true", help="Insights der eigenen Posts nach log/insights.jsonl")
     p.add_argument("--themen-auffuellen", action="store_true", help="themen.json per Claude + Websuche auffüllen")
-    p.add_argument("--erzwingen", nargs="?", const="ja", default="", metavar="SCHLUESSEL=WERT,...",
-                   help="ohne Wert, mit --themen-auffuellen: auch bei vollem Vorrat neue v2-Themen holen (oder env THEMEN_ERZWINGEN=ja). "
-                        "Mit Wert, nur mit --dry-run: Varianten erzwingen, z. B. saeule=karriere,hook_formel=kontrast "
-                        "(Schlüssel siehe erzeugen.ERZWINGEN_SCHLUESSEL; wie env ERZWINGEN, im Live-Lauf ohne Wirkung)")
+    p.add_argument("--erzwingen", action="store_true",
+                   help="mit --themen-auffuellen: auch bei vollem Vorrat neue v2-Themen holen (oder env THEMEN_ERZWINGEN=ja)")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
-    if "=" in (args.erzwingen or ""):   # --erzwingen saeule=...,hook_formel=...: wie env ERZWINGEN (parse_erzwingen wertet nur im Dry-Run aus)
-        env = dict(env, ERZWINGEN=args.erzwingen)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     root = Path(root)
     config = lade_config(root / "config.yaml")
@@ -185,7 +181,7 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
 
     if args.themen_auffuellen:
         try:
-            n = themen_auffuellen.auffuellen(config, env, root=root, erzwingen=bool(args.erzwingen))
+            n = themen_auffuellen.auffuellen(config, env, root=root, erzwingen=args.erzwingen)
         except RuntimeError as e:
             log.error("%s", e)
             return 2
