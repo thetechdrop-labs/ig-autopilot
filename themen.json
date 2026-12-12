@@ -913,6 +913,111 @@
       "score_grund": "Official source and instantly usable, but the idea is widely quoted so novelty is moderate.",
       "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
       "version": 2
+    },
+    {
+      "id": "claude-duet-out-of-preview",
+      "saeule": "claude",
+      "thema": "Claude Duet leaves the waitlist: an agent that starts work before you ask",
+      "fakten": "- Anthropic moved Claude Duet out of research preview on December 10, 2026, with no waitlist.\n- Paid subscribers on Pro, Max, Ultra and Team can use it in more than 150 countries.\n- Not available in the EEA, the UK or Switzerland.\n- Runs on iPhone, Android, Mac and the web; Enterprise customers can request a private beta.\n- Preview started October 21 as a US-only waitlist.\n- Duet inherits memory, skills and connected apps from your Claude account.\n- You can start a project or a Claude Code session from Duet.\n- Surprise: you can watch its cloud browser live and take over mid-task.\n- Catch: it is a separate app, which adds friction.",
+      "nutzen": "Check whether your plan and country qualify, then decide if a proactive agent that works from your connected apps is worth trying, and know you can take over its browser if it stalls.",
+      "ueberraschung": "You can watch the agent's cloud browser live and grab the controls mid-task, so a stuck sign-in does not kill the job.",
+      "teilgrund": "Send it to the teammate who lives in email and calendar and keeps saying they need an assistant that does things first.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-24",
+      "viral_score": 8,
+      "score_grund": "Fresh official release from this week, concrete availability details and a surprising take-over feature make it easy to share.",
+      "quelle": "https://www.therundown.ai/news/claude-duet-global-rollout",
+      "version": 2
+    },
+    {
+      "id": "claude-changelog-rss",
+      "saeule": "claude",
+      "thema": "Claude now has one official changelog with RSS: stop hunting for updates",
+      "fakten": "- Announced December 10, 2026 by the official Claude account.\n- One changelog now covers the Claude apps, Claude Code and the Claude Platform.\n- Page filters: product, feature, launch stage, surface, model, department, account type.\n- There is an RSS feed, so you can follow it in any feed reader.\n- A check of the feed on December 11 found 33 entries dated November 28 to December 10.\n- Surprise: the page filters do not carry over to RSS. A feed URL with a Claude Code product filter returned the same 33 entries as the unfiltered feed.\n- Plan: filter on the page, but subscribe to the full feed and filter in your reader.",
+      "nutzen": "Subscribe to the official feed in a reader once, so new Claude and Claude Code features reach you without scrolling social media, and filter inside the reader instead of the URL.",
+      "ueberraschung": "The filters on the page do not work on the RSS feed. Everyone who subscribes with a product filter still gets all entries.",
+      "teilgrund": "Send it to the colleague who always asks 'wait, when did Claude get that?' after everyone else already knows.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-24",
+      "viral_score": 7,
+      "score_grund": "Official new resource that solves a real pain, with a concrete gotcha that most people will miss.",
+      "quelle": "https://i10x.ai/news/claude-changelog-rss-33-updates-microsoft-365-write-tools-approvals",
+      "version": 2
+    },
+    {
+      "id": "context-mode-plugin",
+      "saeule": "tools",
+      "thema": "context-mode: 1,015 KB of tool output becomes 3.7 KB in your agent's context",
+      "fakten": "- Free, local plugin that keeps tool output out of a coding agent's context window; zero telemetry.\n- Works with Claude Code, Codex, Gemini CLI, Copilot CLI and more.\n- README example session: 1015.5 KB without it, 3.7 KB with it.\n- Per task: reading a browser page snapshot 136,514 B to 463 B; linting a folder 288,523 B to 577 B; running 1,106 tests 62,909 B to 429 B.\n- Idea: stop treating the model as a data processor, treat it as a code generator. It writes a script and only the result enters context.\n- When context fills, the agent compacts and forgets what it was editing; context-mode stores session events in a per-project SQLite database.\n- Run the stats slash command to see savings per tool.\n- Numbers are the project's own benchmarks.",
+      "nutzen": "Install it in a long Claude Code session, run the stats command afterwards, and see which tool calls were eating your context.",
+      "ueberraschung": "The saving does not come from summarizing. The agent runs the heavy work in a sandbox and only the short result ever reaches the model.",
+      "teilgrund": "Send it to the friend whose Claude Code chats keep compacting and forgetting the file they were editing.",
+      "format_eignung": [
+        "C2",
+        "R1",
+        "R4"
+      ],
+      "viral_score": 8,
+      "score_grund": "Big concrete before/after numbers, free and local, and it fixes a pain every heavy agent user knows.",
+      "quelle": "https://github.com/mksglu/context-mode",
+      "version": 2
+    },
+    {
+      "id": "agent-reach-cli",
+      "saeule": "tools",
+      "thema": "Agent Reach: give your coding agent read access to Reddit, YouTube and more, with no API fees",
+      "fakten": "- Open-source toolkit: one CLI that lets an AI agent read and search X, Reddit, YouTube, GitHub, Bilibili and XiaoHongShu, with zero API fees.\n- Install by pasting one sentence to your agent that points at the project's install guide; the agent does the rest.\n- GitHub and YouTube channels work by default with no setup.\n- YouTube covers video info, search and subtitles; speech-to-text needs a Groq or OpenAI key.\n- Reddit is optional and needs a login.\n- Per the README the agent never logs in for you and never asks for your password; some platforms reuse logins already on your machine.\n- Surprise: a PyPI package called agent-reach is not this project. Install only from the GitHub source.",
+      "nutzen": "Let Claude Code pull YouTube subtitles or Reddit threads into a research task without paying for API access, and avoid the look-alike package.",
+      "ueberraschung": "The package with the same name on PyPI is a different project, and the README tells you not to install it.",
+      "teilgrund": "Send it to the researcher or creator who copy-pastes YouTube transcripts and Reddit threads into chats by hand.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Trending open-source repo with a practical free use case and a useful safety warning, though the install path is more technical.",
+      "quelle": "https://github.com/Panniantong/agent-reach",
+      "version": 2
+    },
+    {
+      "id": "if-in-doubt-use-tool",
+      "saeule": "prompt",
+      "thema": "'If in doubt, use the tool' now makes Claude overuse tools",
+      "fakten": "- Anthropic's prompting guide: tools that undertriggered in previous models are likely to trigger appropriately now.\n- Instructions such as 'If in doubt, use [tool]' cause overtriggering.\n- Remove over-prompting: lines you added to force tool use on older models can now backfire.\n- The guide also says to reduce earlier guidance that pushed the model to be more thorough or use tools more aggressively.\n- Swap a blanket default for a targeted condition: 'Use [tool] when it would enhance your understanding of the problem.'\n- Before: 'Default to using search.' After: 'Use search when the answer depends on facts after your training data.' (own example of the pattern)",
+      "nutzen": "Open your system prompt or CLAUDE.md, search for 'always', 'if in doubt' and 'default to', and rewrite each into a condition that says when the tool is actually needed.",
+      "ueberraschung": "A line that fixed a lazy older model now causes the opposite problem. The fix is a condition, not a louder instruction.",
+      "teilgrund": "Send it to the teammate whose agent calls search or file tools on every single message and who keeps blaming the model.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Non-obvious fix straight from the official guide, with a copyable before/after that applies to many setups.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+      "version": 2
+    },
+    {
+      "id": "thinking-tags-in-examples",
+      "saeule": "prompt",
+      "thema": "Show Claude how to think: put reasoning inside your few-shot examples",
+      "fakten": "- Anthropic's prompting guide: multishot examples work with thinking.\n- Worked examples in your prompt shape how Claude approaches similar problems in its own thinking blocks.\n- Wrap each example in example tags, and several in examples tags, so Claude can tell them apart from instructions.\n- Recommended size: 3 to 5 examples, relevant to your case and varied enough to cover edge cases.\n- Trick: use thinking tags inside the examples to show the reasoning pattern; Claude generalizes that style.\n- Pattern: input, then a short thinking block, then an answer block in each example.\n- Caveat: some models may decline to write their reasoning in thinking tags; on those, rely on the built-in thinking instead.",
+      "nutzen": "Take a task where Claude's answers are right but the reasoning is sloppy, add 3 examples with a short thinking block each, and compare the result with your old prompt.",
+      "ueberraschung": "Examples do not only steer the format of the answer. They also steer how Claude reasons before it answers.",
+      "teilgrund": "Send it to the colleague who already pastes examples into prompts but never shows the reasoning behind them.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Official guidance most users skip, with a clear template and an honest caveat that makes it saveable.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+      "version": 2
     }
   ]
 }
