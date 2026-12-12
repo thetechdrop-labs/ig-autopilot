@@ -41,3 +41,4 @@
 {"datum": "2026-12-12", "art": "reel", "hook": null, "container_id": null, "media_id": null, "fehler": "Erzeugen fehlgeschlagen: ReelFehler: Reel 42.3s länger als 40s", "slot": "02:10", "zeit": "02:10"}
 {"datum": "2026-12-12", "art": "reel", "hook": null, "container_id": null, "media_id": null, "fehler": "Erzeugen fehlgeschlagen: ReelFehler: Reel 42.1s länger als 40s", "slot": "02:10", "zeit": "02:14"}
 {"datum": "2026-12-12", "art": "reel", "hook": null, "container_id": null, "media_id": null, "fehler": "Erzeugen fehlgeschlagen: ReelFehler: Reel 50.7s länger als 40s", "slot": "08:10", "zeit": "08:10"}
+{"datum": "2026-12-12", "art": "reel", "hook": null, "container_id": null, "media_id": null, "fehler": "Erzeugen fehlgeschlagen: ReelFehler: Reel 42.0s länger als 40s", "slot": "08:10", "zeit": "08:13"}
