@@ -16,15 +16,27 @@ from .konfig import ROOT
 log = logging.getLogger(__name__)
 
 STILE = ("A", "B")
-MAX_WOERTER_SZENE = 18
-MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER = 50, 100   # grob 20-40 s Stimme inkl. Pausen; Länge prüft reel.py endgültig
-MIN_SZENEN, MAX_SZENEN = 4, 7
+MAX_WOERTER_SZENE, MIN_WOERTER_SZENE = 16, 4   # Validator weit; der Prompt zielt enger (PROMPT_WOERTER_SZENE)
+MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER = 80, 110   # 13.12. Längen-Fix: Validator; MAX_WOERTER_SPRECHER x SEK_JE_WORT_FIX muss <= reel.MAX_DAUER - 4 sein (Test)
+# Sprechzeit je Wort bei Tempo 0,80 (fix). Gemessen 11.12.: Slot 17:10 154 Wörter = 47,9 s = 0,311 s/Wort; Slot 23:10
+# (CI 48895490362, 48895636444) 140/142 Wörter, 12 Szenen = 59,2/59,1 s = 0,42 s/Wort (Zahlen werden lang gesprochen). Mittel 0,37.
+SEK_JE_WORT_FIX = 0.37
+MIN_SZENEN, MAX_SZENEN = 5, 12   # Validator weit, damit weniger Slots ausfallen; der Prompt zielt auf PROMPT_SZENEN
+PROMPT_SZENEN, PROMPT_WOERTER_SZENE = (8, 10), (6, 12)   # 13.12.: 8-10 Szenen à 6-12 Wörter, kurze Sätze
 # A/B Reel-Länge (Variante `laenge`): Wortgrenzen hook+sprechertext. Gemessen 08.12.2026 (Dry-Run 48022211246):
 # 115 Wörter/7 Szenen = 65,5 s, also ca. 0,57 s je Wort inkl. Pausen; lang 90-105 Wörter = ca. 51-60 s, 6-7 Szenen.
 LAENGEN = {"kurz": (MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER), "lang": (90, 105)}
 HOOKTEXTE = {"kurz": 4, "lang": None}   # A/B hooktext: max. Wörter von Titel (Frame 0) und Bildtext Szene 1
+PROMPT_WOERTER_SPRECHER = (90, 105)   # Prompt-Ziel "kurz" (eng): 90-105 Wörter = ca. 33-39 s bei SEK_JE_WORT_FIX
+
+
 def grenzen(laenge=None):
     return LAENGEN.get(laenge or "kurz", LAENGEN["kurz"])
+
+
+def prompt_grenzen(laenge=None):
+    """Wortziel für den Prompt: für `kurz` enger als der Validator (grenzen), sonst gleich."""
+    return PROMPT_WOERTER_SPRECHER if (laenge or "kurz") == "kurz" else grenzen(laenge)
 MAX_WOERTER_HOOK_REEL = 10
 MAX_WOERTER_TITEL = 12   # titel_hook (Titelbild): Schema verlangt 7; bis 12 Wörter hält reel.py die Karte sicher unter KARTE_ENDE_MAX (Test), darüber Reparatur-Anfrage
 ANZ_HOOK_KANDIDATEN = 5
@@ -48,20 +60,26 @@ FORMAT_ANWEISUNG = {   # Ids wie im Playbook, Abschnitt 4 (Struktur steht dort)
     "C2": "Carousel format C2 'Save this': a reference worth saving (exact prompts, formulas, steps or a before/after pair). Use the structure of C2 in the playbook if present.",
     "R1": "Reel format R1 'Problem > Trick > Proof > Payoff': follow the mandatory arc exactly.",
     "R2": "Reel format R2 'AI news in 30 s': what is new, what it changes for the viewer, one use case, the source named as plain text (no link). Beats: hook, what's new, why it matters, use it.",
-    "R4": "Reel format R4 'State animator': big problem shown as a counter or grid > intuition break ('you think X, it is only Y') > smallest case > scale-up. Every scene has a `zustand` visual whose value changes on a spoken trigger word; numbers only from the facts. 25-35 s.",
+    "R4": "Reel format R4 'State animator': big problem shown as a counter or grid > intuition break ('you think X, it is only Y') > smallest case > scale-up. Every scene has a `zustand` visual whose value changes on a spoken trigger word; numbers only from the facts. 30-42 s.",
     "R3": "Reel format R3 'Mini sketch': a short two-voice dialogue with a joke mechanic, still carrying one concrete detail from the facts.",
 }
 FORMAT_MIX_STANDARD = {"karussell": {"C1": 4 / 7, "C2": 3 / 7}, "reel": {"R1": 0.625, "R2": 0.375}}
-# Hook-Formeln F1-F12 des Playbooks (Abschnitt 3); ohne Playbook gelten die HOOK_ARTEN
+# Hook-Formeln F1-F13 des Playbooks (Abschnitt 3); ohne Playbook gelten die HOOK_ARTEN
 HOOK_FORMELN = ("number_contrast", "price_anchor", "result_first", "direct_provocation", "contradiction", "curiosity_gap",
-                "stop_mistake", "before_after", "news_for_you", "numbered_promise", "stakes_question", "relatable_pain")
+                "stop_mistake", "before_after", "news_for_you", "numbered_promise", "stakes_question", "relatable_pain",
+                "kontrast")   # F13 kontrast ("alle anderen X, ich Y" + Zahl) neu 11.12. (Test)
+HOOK_FORMEL_HALB = ("stop_mistake",)   # Gewicht halbiert (Korpus: "Stop"-Hook bei Bruno 20 % gegen 1,7 %): nur jeder 2. Durchlauf
 HOOK_FORMEL_NEWS = ("news_for_you", "number_contrast", "curiosity_gap")   # passend zu C1/R2
 
 
 def waehle_hook_formel(fmt, n=0):
     """Hook-Formel-Id (deterministisch rotierend; News-Formate C1/R2 nur aus HOOK_FORMEL_NEWS)."""
     pool = HOOK_FORMEL_NEWS if fmt in ("C1", "R2") else HOOK_FORMELN
-    return pool[max(0, int(n)) % len(pool)]
+    n = max(0, int(n))
+    f = pool[n % len(pool)]
+    if f in HOOK_FORMEL_HALB and (n // len(pool)) % 2 == 1:   # jeden 2. Durchlauf überspringen = halbes Gewicht
+        f = pool[(n + 1) % len(pool)]
+    return f
 
 
 def hook_formel_zeile(formel, hook_art=None):
@@ -139,7 +157,8 @@ def waehle_format(config, art, n=0, datum=None):
 FLOSKELN = ("game changer", "game-changer", "you won't believe", "you wont believe", "mind-blowing", "mind blowing",
             "mindblowing", "insane", "secret hack", "nobody talks about", "no one talks about", "blow your mind",
             "life-changing", "life changing", "changes everything", "next level", "hidden gem", "you need to see this")
-KATEGORIE = {"tools": "AI tools & repos", "claude": "Claude & workflows", "prompt": "Prompts"}
+KATEGORIE = {"tools": "AI tools & repos", "claude": "Claude & workflows", "prompt": "Prompts", "karriere": "AI for work & money",
+             "humor": "AI humor"}
 STIL_BESCHREIBUNG = {
     "A": "Terminal tip: each scene shows a short line typed into a dark terminal; optional field 'code' holds a "
          "prompt, command or formula typed after it; optional 'liste' (2-4 items, max 28 characters each) shows a numbered list instead. Voice explains each scene.",
@@ -279,8 +298,11 @@ def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None, laenge
         li = s.get("liste")
         if li is not None and not (isinstance(li, list) and 2 <= len(li) <= 4 and all(isinstance(x, str) and len(x) <= 28 for x in li)):
             f.append(f"szene {i}: liste 2-4 Texte bis 28 Zeichen")
-        if len((s.get("sprechertext") or "").split()) > MAX_WOERTER_SZENE:
+        n_sp = len((s.get("sprechertext") or "").split())
+        if n_sp > MAX_WOERTER_SZENE:
             f.append(f"szene {i}: sprechertext über {MAX_WOERTER_SZENE} Wörter")
+        elif 0 < n_sp < MIN_WOERTER_SZENE:
+            f.append(f"szene {i}: sprechertext unter {MIN_WOERTER_SZENE} Wörter")
         if "code" in s and not isinstance(s["code"], str):
             f.append(f"szene {i}: code kein Text")
         sp = s.get("sprechertext")
@@ -382,7 +404,7 @@ def drehbuch_schema(stil, fmt=None, beat=None, hooktext=None):
     """JSON-Schema des Drehbuchs (Tool-Eingabe); Feinprüfung bleibt pruefe_drehbuch."""
     szene = {"type": "object", "properties": {
         "bildtext": {"type": "string", "description": "on-screen text, max 12 words, *asterisks* around 1-2 key words"},
-        "sprechertext": {"type": "string", "description": f"1-2 spoken sentences, 8-{MAX_WOERTER_SZENE} words, hard limit {MAX_WOERTER_SZENE} words"}},
+        "sprechertext": {"type": "string", "description": f"one short spoken sentence, {PROMPT_WOERTER_SZENE[0]}-{PROMPT_WOERTER_SZENE[1]} words, hard limit {MAX_WOERTER_SZENE} words"}},
         "required": ["bildtext", "sprechertext"]}
     if stil == "A":
         szene["properties"]["code"] = {"type": "string", "description": "optional prompt, command or formula typed in the terminal"}
@@ -428,8 +450,10 @@ def hooktext_zeile(hooktext):
 
 
 def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, formel=None, laenge=None, beat=None, hooktext=None):
-    lo, hi = grenzen(laenge)
-    smin = 6 if laenge == "lang" else MIN_SZENEN
+    lo, hi = prompt_grenzen(laenge)
+    smin = 6 if laenge == "lang" else PROMPT_SZENEN[0]
+    smax = PROMPT_SZENEN[1]
+    w_lo, w_hi = PROMPT_WOERTER_SZENE
     system = (
         "You write scripts for short faceless Instagram Reels in English that people save and send to friends. Niche: " + nische + ". "
         "Every line must carry substance: a concrete step, number, command, formula or prompt from the facts, never filler. "
@@ -454,14 +478,16 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
         "JSON schema: {\"stil\": \"" + stil + "\", \"thema_id\": \"" + thema["id"] + "\", "
         "\"hook_kandidaten\": [" + str(ANZ_HOOK_KANDIDATEN) + " strings], "
         f"\"hook\": spoken opening line (max {MAX_WOERTER_HOOK_REEL} words), \"titel_hook\": on-screen cover text (max 7 words), "
-        f"\"szenen\": [{smin} to {MAX_SZENEN} objects " + "{\"bildtext\": max 12 words, " + "\"sprechertext\": 1-2 sentences, 8-" + str(MAX_WOERTER_SZENE) + " words, "
+        f"\"szenen\": [{smin} to {smax} objects " + "{\"bildtext\": max 12 words, " + f"\"sprechertext\": ONE short sentence, {w_lo}-{w_hi} words, "
         + "\"code\": optional formula/command (style A only)}], "
         "\"caption\": 1-2 sentences, no hashtags, no links, \"hashtags\": exactly " + str(ziel) + " strings like #excel}.\n"
         + (hook_formel_zeile(formel) if formel and playbook else
            f"Hook type for this reel: {HOOK_ARTEN.get(hook_art, hook_art)}. " if hook_art else "")
         + "Mark 1-2 key words in bildtext and titel_hook with *asterisks*. "
-        + f"Total spoken words (hook plus all sprechertext) between {lo + 6} and {hi - 6}; each sprechertext at most {MAX_WOERTER_SZENE} words (hard limit, count them, shorten sentences). "
-        f"Hard limits: every sprechertext at most {MAX_WOERTER_SZENE} words; hook plus all sprechertext together {lo}-{hi} words."
+        + f"Total spoken words (hook plus all sprechertext) between {lo} and {hi}; each sprechertext at most {MAX_WOERTER_SZENE} words (hard limit, count them, shorten sentences). "
+        f"Aim for {smin}-{smax} scenes with {w_lo}-{w_hi} spoken words each, short punchy sentences, a new visual idea every scene. "
+        f"Hard limits: every sprechertext at most {MAX_WOERTER_SZENE} words; hook plus all sprechertext together {lo}-{hi} words, "
+        f"never more than {hi} words; write numbers the way they are spoken, short (long spoken numbers make the voice run over)."
     )
     return system, user
 
@@ -506,7 +532,7 @@ def _anfrage(client, modell, system, user, stil="B", schema=None, tool="drehbuch
 
 
 def _reparatur_prompt(user, d, probleme, laenge=None):
-    lo, hi = grenzen(laenge)
+    lo, hi = prompt_grenzen(laenge)
     return (user + "\n\nYour previous script:\n" + json.dumps(d, ensure_ascii=False)
             + "\n\nIt failed these checks:\n- " + "\n- ".join(probleme)
             + "\n\nFix only these points, shorten sentences, keep every limit "
@@ -650,6 +676,88 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
     d["hook_formel"] = formel if (formel and pb) else None
     pruefe_zusatz(d, thema)
     return d
+
+
+def sprech_woerter(d):
+    """Gesprochene Wörter eines Reel-Drehbuchs: hook plus alle sprechertext (wie pruefe_drehbuch zählt)."""
+    if not isinstance(d, dict):
+        return 0
+    n = len(ohne_marker(d.get("hook") or "").split())
+    for s in d.get("szenen") or []:
+        if isinstance(s, dict):
+            n += len((s.get("sprechertext") or "").split())
+    return n
+
+
+KUERZEN_TOLERANZ = 3   # Wörter über dem Ziel, die kuerze_drehbuch noch annimmt (reel.py prüft die echte Dauer ohnehin)
+
+
+def kuerzen_schema(n_szenen):
+    return {"type": "object", "properties": {
+        "sprechertexte": {"type": "array", "minItems": n_szenen, "maxItems": n_szenen, "items": {"type": "string"},
+                          "description": "the shortened sprechertext of every scene, same order, same count"}},
+        "required": ["sprechertexte"]}
+
+
+def _kuerzen_prompt(dreh, ziel_woerter):
+    szenen = [{"nr": i, "bildtext": s.get("bildtext", ""), "sprechertext": s.get("sprechertext", "")}
+              for i, s in enumerate(dreh["szenen"], 1)]
+    return (f"The spoken text of this Instagram Reel script is too long for the video length. Shorten ONLY the spoken "
+            f"sentences so that hook plus all sprechertext together have at most {ziel_woerter} words "
+            f"(now {sprech_woerter(dreh)}). Keep every scene, keep the order, the hook stays unchanged, every sprechertext "
+            f"keeps at least {MIN_WOERTER_SZENE} words and at most {MAX_WOERTER_SZENE}. Keep the concrete details "
+            "(numbers, commands, names) and the meaning; cut filler and repetition; write numbers the way they are spoken, short.\n\n"
+            f"Hook (unchanged, counts towards the words): {dreh.get('hook', '')}\n"
+            f"Scenes: {json.dumps(szenen, ensure_ascii=False)}\n\n"
+            "Return the shortened sprechertext of every scene via the tool, same count, same order.")
+
+
+def kuerze_drehbuch(dreh, ziel_woerter, config, env, client=None, thema=None, root=ROOT, laenge=None):
+    """Ein LLM-Aufruf (keine Reparaturschleife): neues Drehbuch (Kopie) mit gekürztem sprechertext, hook plus alle
+    sprechertext höchstens ziel_woerter (+ KUERZEN_TOLERANZ). Alles andere (Szenenzahl, bildtext, code, liste, Zusatzfelder,
+    Hook-Felder, Caption) bleibt das Original; ein Abweichler wird nie übernommen. Kosten: logge_kosten(modul="kuerzen").
+    Wirft DrehbuchFehler bei jedem Problem (Aufrufer fällt dann auf schnelleres Sprechen zurück)."""
+    lo = grenzen(laenge)[0]
+    if not isinstance(ziel_woerter, int) or ziel_woerter < lo:
+        raise DrehbuchFehler(f"Kürzungsziel {ziel_woerter} unter {lo} Wörtern: kein Kürzen")
+    sz = dreh.get("szenen") if isinstance(dreh, dict) else None
+    if not isinstance(sz, list) or not sz or not all(isinstance(s, dict) for s in sz):
+        raise DrehbuchFehler("Drehbuch ohne Szenen")
+    if client is None:
+        key = (env or {}).get("ANTHROPIC_API_KEY")
+        if not key:
+            raise DrehbuchFehler("ANTHROPIC_API_KEY fehlt: kein Kürzen")
+        import anthropic
+        client = anthropic.Anthropic(api_key=key)
+    modell = config.get("modell_stark", "claude-sonnet-5-5")
+    system = ("You edit spoken lines of faceless Instagram Reels in English. Shorten, never add facts. "
+              "Answer only via the tool kuerzen.")
+    try:
+        roh = _anfrage(client, modell, system, _kuerzen_prompt(dreh, ziel_woerter), schema=kuerzen_schema(len(sz)),
+                       tool="kuerzen", root=root, modul="kuerzen", max_tokens=2000)
+        b = roh if isinstance(roh, dict) else _json_aus_text(roh)
+        neu = b["sprechertexte"]
+    except Exception as e:
+        raise DrehbuchFehler(f"Kürzen fehlgeschlagen ({type(e).__name__}: {str(e)[:120]})") from e
+    if not (isinstance(neu, list) and len(neu) == len(sz) and all(isinstance(x, str) and x.strip() for x in neu)):
+        raise DrehbuchFehler("Kürzen: Szenenzahl oder Texte ungültig")
+    out = json.loads(json.dumps(dreh, ensure_ascii=False, default=str))   # tiefe Kopie, nur sprechertext wird ersetzt
+    for s, t in zip(out["szenen"], neu):
+        s["sprechertext"] = " ".join(t.split())
+    n = sprech_woerter(out)
+    if n > ziel_woerter + KUERZEN_TOLERANZ:
+        raise DrehbuchFehler(f"Kürzen: {n} Wörter, Ziel {ziel_woerter}")
+    probleme = pruefe_drehbuch(out, dreh.get("stil", "B"), (config or {}).get("sperrwoerter", []),
+                               (config or {}).get("max_hashtags", 5), thema, laenge)
+    if probleme:
+        raise DrehbuchFehler("Kürzen: " + "; ".join(probleme)[:200])
+    # Nur sprechertext darf sich geändert haben (Selbstprüfung gegen das Original)
+    ohne = lambda d: {k: ([{kk: vv for kk, vv in s.items() if kk != "sprechertext"} for s in v] if k == "szenen" else v)
+                      for k, v in d.items()}
+    if ohne(out) != ohne(json.loads(json.dumps(dreh, ensure_ascii=False, default=str))):
+        raise DrehbuchFehler("Kürzen: nicht nur sprechertext geändert")
+    pruefe_zusatz(out, thema)   # Trigger-Wörter, die das Kürzen entfernt hat, fallen auf Szenenmitte zurück
+    return out
 
 
 # ---------- Karussell ----------

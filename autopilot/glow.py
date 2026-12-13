@@ -6,7 +6,7 @@ import random
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
-from . import beat, reel
+from . import beat, reel, zustand
 from .reel import H, W, font, rgb, text_ebene
 
 BG, LINIE, GLOW_K = (8, 8, 10), (255, 255, 255), 1.0
@@ -196,7 +196,39 @@ class GlowRenderer:
         self.f_prog2 = font("Inter", 22, 700)
         self.sub_f = font("Inter", 66, 850)
         self.basis = (None, None)    # (Szenen-Nr, Bild): nur die laufende Szene bleibt im Speicher
+        for s in r.segs:             # Intro-Element: Zahlen aus dem Hook (Bild-Titel, sonst gesprochener Hook), nie erfunden
+            if s["art"] == "intro":
+                s["intro_z"] = zustand.intro_zahlen(s.get("bild")) or zustand.intro_zahlen(s.get("sprech"))
+        self._wechsel_planen()
         self.prog = self._prog_statisch()
+
+    # -- Bildwechsel --
+    @staticmethod
+    def _ui_ableiten(s):
+        """Mockup-Fenster (Szenenfeld `ui`) für eine Szene ohne Bild-Beat, nur aus ihrem eigenen Text: code -> terminal, liste -> liste,
+        sonst prompt mit den markierten Schlüsselwörtern (oder den ersten Wörtern) des Bildtextes."""
+        if s.get("code"):
+            return {"typ": "terminal", "titel": "Agent Console", "zeilen": [z[:30] for z in reel.umbrechen_text(s["code"], 30)[:3]] or ["ready"]}
+        if s.get("liste"):
+            return {"typ": "liste", "titel": "Agent Console", "zeilen": [reel.sauber(str(x))[:30] for x in s["liste"][:4]]}
+        marks = [w for w, m in reel.tokens(s.get("bild", "")) if m]
+        wort = (marks or reel.sauber(s.get("bild", "")).split()[:3] or ["go"])
+        return {"typ": "prompt", "titel": "Agent Console", "zeilen": [" ".join(wort)[:28]]}
+
+    def _wechsel_planen(self):
+        """Jede zweite Inhaltsszene großflächig (Mockup-Fenster statt Titel-Layout), damit spätestens alle ~4 s ein sichtbarer Bildwechsel
+        kommt: Szenen mit eigenem Beat (`zustand`/`ui`) zählen als groß; folgt auf eine große Szene wieder eine ohne Beat, bleibt sie Titel-Layout.
+        Das Intro (Titel + Zähler) zählt als Titel-Layout."""
+        gross = False
+        for s in self.r.segs:
+            if s["art"] != "inhalt":
+                continue
+            if beat.hat_beat(s):
+                gross = True
+            elif not gross:
+                s["ui"], gross = self._ui_ableiten(s), True
+            else:
+                gross = False
 
     # -- statische Ebenen --
     def _titel(self, text, groessen):
@@ -210,10 +242,9 @@ class GlowRenderer:
         img = self.bg.copy().convert("RGB")
         art = s["art"]
         if art == "intro":
-            e = self._titel(s["bild"], (112, 92, 76, 64))
-            cy = max(800, 300 + e.height + 200)
-            mit_glow(img, lambda dr: (laptop(dr, 540, cy, 520, 330), chip(dr, 540, cy, 70), funken(dr, 540, cy)))
+            e = self._titel(s["bild"], (84, 74, 66, 58))   # höchstens 2 Zeilen, ab Frame 0 lesbar
             self._text(img, e, 300)
+            zustand.intro_panel(img, s.get("intro_z") or [], self.acc)   # bewegter Teil kommt je Frame (frame)
         elif art == "outro":
             mit_glow(img, lesezeichen)
             e = self._titel(s["bild"], (112, 92))
@@ -221,7 +252,7 @@ class GlowRenderer:
             if s.get("handle"):
                 ImageDraw.Draw(img).text((W / 2, 1130), s["handle"], font=font("Inter", 48, 700), fill=self.acc, anchor="mm")
         else:
-            e = self._titel(s["bild"], (84, 72, 60))
+            e = self._titel(s["bild"], (76, 66, 58))   # weniger Text je Szene (Ziel Textfläche <= 6 %)
             self._text(img, e, 170)
             kind = s["nr"] % 3
             mit_glow(img, lambda dr: (chip(dr, 540, 640, 50, lw=7) if kind == 1 else
@@ -245,7 +276,7 @@ class GlowRenderer:
                     d.text((120, 812 + 52 * k), t, font=f, fill=(235, 235, 235))
             else:
                 n = str(s["nr"])
-                d.text((W / 2, 930), n, font=font("Inter", 190, 900), fill=self.acc, anchor="mm")
+                d.text((W / 2, 930), n, font=font("Inter", 150, 900), fill=self.acc, anchor="mm")
         return img.convert("RGBA")
 
     def _szene_beat(self, s):
@@ -265,15 +296,19 @@ class GlowRenderer:
         d = ImageDraw.Draw(e)
         x0, x1, y = 90, W - 90, PROG_Y
         d.line([(x0, y), (x1, y)], fill=(70, 70, 74), width=4)
+        ende = [-999.0, -999.0]   # rechte Kante der letzten Flagge je Zeile: Flaggen (bis 14 Szenen) wechseln bei Berührung in die obere Zeile
         for s in self.r.segs:
             if s["art"] == "outro":
                 continue
             t = "HOOK" if s["art"] == "intro" else str(s["nr"])
             fx = x0 + (x1 - x0) * min(0.97, s["start"] / self.r.gesamt)
             tw = d.textlength(t, font=self.f_prog)
-            d.line([(fx, y - 44), (fx, y)], fill=(255, 255, 255), width=3)
-            d.rectangle([fx, y - 44, fx + tw + 16, y - 16], fill=(8, 8, 10), outline=(255, 255, 255), width=2)
-            d.text((fx + 8, y - 42), t, font=self.f_prog, fill=(255, 255, 255))
+            zeile = 0 if fx >= ende[0] + 6 else 1
+            ende[zeile] = fx + tw + 16
+            dy = 44 * zeile
+            d.line([(fx, y - 44 - dy), (fx, y)], fill=(255, 255, 255), width=3)
+            d.rectangle([fx, y - 44 - dy, fx + tw + 16, y - 16 - dy], fill=(8, 8, 10), outline=(255, 255, 255), width=2)
+            d.text((fx + 8, y - 42 - dy), t, font=self.f_prog, fill=(255, 255, 255))
         h = self.r.segs[0].get("handle")
         if h:
             d.text((x1, y + 26), h, font=self.f_prog2, fill=(200, 200, 200), anchor="ra")
@@ -293,6 +328,8 @@ class GlowRenderer:
             schluessel = (i, True)
             self.basis = (schluessel, self._szene(s))
             img = self.basis[1].copy()
+        if s["art"] == "intro":     # Bewegung ab Frame 0 (Zähler / Kontrast-Balken)
+            zustand.intro_zeichne(img, s.get("intro_z") or [], lt, self.acc)
         img.alpha_composite(self.prog)
         d = ImageDraw.Draw(img)
         frac = max(0.0, min(1.0, t / r.gesamt))
@@ -300,8 +337,6 @@ class GlowRenderer:
         cx = x0 + (x1 - x0) * frac
         d.line([(x0, PROG_Y), (cx, PROG_Y)], fill=(255, 255, 255), width=5)
         d.ellipse([cx - 11, PROG_Y - 11, cx + 11, PROG_Y + 11], fill=(8, 8, 10), outline=(255, 255, 255), width=4)
-        sek, ges = int(t), int(r.gesamt)
-        d.text((x0, PROG_Y + 26), f"{sek // 60}:{sek % 60:02d} / {ges // 60}:{ges % 60:02d}", font=self.f_prog2, fill=(130, 130, 130))
         self._clawd(img, s, t)
         wahl = r._sub_wahl(t) if s["art"] in ("intro", "inhalt") else None
         if wahl:

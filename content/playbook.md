@@ -1,8 +1,8 @@
 # Viral playbook @brunobarkington
 
-Binding norm for every script (reel, carousel) and for the quality gate. Niche: AI workflows (tools & repos, Claude & workflows, prompts). English. Light Apple style. Faceless, AI voice.
+Binding norm for every script (reel, carousel) and for the quality gate. Niche: AI workflows (tools & repos, Claude & workflows, prompts, career, humor). English. Light Apple style. Faceless, AI voice.
 
-Tags rate the evidence behind a rule: `[high]` primary source or strong study, `[medium]` platform hint or solid secondary source, `[hypothesis]` thin data, competitor patterns, own assumption. Every rule is binding whatever its tag. Only the weekly strategy may move a rule from hypothesis to fact, and only via `## Learned rules`.
+Tags rate the evidence: `[high]` primary source or strong study, `[medium]` platform hint or solid secondary source, `[hypothesis]` thin data, competitor patterns, own assumption. Every rule is binding whatever its tag. Only the weekly strategy may move a rule from hypothesis to fact, and only via `## Learned rules`.
 
 ## 1. Hard limits (never break)
 - H1 No engagement bait: no "Comment X", "comment for the link", "tag a friend to win". Not recommendable. [high]
@@ -21,7 +21,7 @@ Tags rate the evidence behind a rule: `[high]` primary source or strong study, `
 - S3 Watch time: hook inside the first 3 s, no intro, no greeting, no logo sting. New reels go to a test group first, the 3-s view rate decides. [medium]
 - S4 Sends: every script names who gets it ("send this to the teammate who..."). Strong emotion (awe, surprise) plus practical use makes people share. [high]
 - S5 Saves: carousels and step lists must be worth coming back to (prompt, formula, steps). Saves/reach is our second metric. [hypothesis]
-- S6 Reels under 90 s for non-follower reach; ours stay 18-40 s. [medium]
+- S6 Reels under 90 s for non-follower reach; ours stay 30-42 s. [medium]
 - S7 Carousels average slightly more engagement than reels (0.55 % vs 0.52 %, brand accounts). [medium]
 - S8 Captions on screen always, word by word, large. [hypothesis]
 - S9 Competitor counts (likes, comments) are inflated by Comment-X funnels. Use them as hypotheses only. [hypothesis]
@@ -49,19 +49,19 @@ Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candid
 | F10 numbered_promise | count + concrete outcome, never a bare tool list | "3 prompts I reuse every single Monday." |
 | F11 stakes_question | question with something at stake | "What happens when your AI limit hits mid-task?" |
 | F12 relatable_pain | shared frustration at the worst moment | "The usage limit always hits right before the deadline." |
+| F13 kontrast | "everyone else does X, I do Y" plus one concrete number from `fakten`; own wording, never a copied line | "Everyone else writes 20 prompts. I reuse these 3." |
 
-- Weak (benchmark 08.12.): question hooks (F11, 0.36 vs 1.07 likes per 1,000 followers for number hooks; `frage` removed from `hook_arten`) and bare "3 things/steps" lists (F10 without a concrete number from `fakten`). Prefer F1, F2, F3.
-- Hook sources [hypothesis]: F1, F2 competitor number or price contrast; F5, F12 owner's model reel (AI limit at the most emotional moment); "intuition break" ("You need 10 tries, not 1,000") for R4; F10 "10 AI tools" lists likely saturated, only with a concrete aha.
+- Weak: bare "3 things/steps" lists (F10 without a concrete number from `fakten`). Prefer F1, F2, F3. F7 is used half as often (stop-hooks are overused). F13 is a test.
+- Hook sources [hypothesis]: F1, F2 competitor number or price contrast; F5, F12 owner's model reel; "intuition break" ("You need 10 tries, not 1,000") for R4; F10 "10 AI tools" lists likely saturated, only with a concrete aha.
 
 ## 4. Structures per format (log as `format` and `struktur`)
 ### R1 Reel "Problem > Trick > Proof > Payoff" (about 50 % of reels) [hypothesis]
-4-7 scenes, 50-100 words, 20-40 s. A new visual every 2-3 s.
+8-12 scenes of 6-12 spoken words, 120-150 words, 30-42 s. A new visual every 3-4 s, short sentences.
 - 0-3 s hook
 - 3-8 s problem or stake
-- 8-22 s the trick with a real detail (command, prompt, number)
-- 22-32 s proof or example (before/after, output)
-- 32-40 s payoff plus save or send reason
-- Test longer R1 reels (45-55 s) against 20-35 s; Socialinsider brand data favors 45-60 s (correlation only). [hypothesis]
+- 8-24 s the trick with a real detail (command, prompt, number)
+- 24-36 s proof or example (before/after, output)
+- 36-42 s payoff plus save or send reason
 
 ### R2 Reel "AI news in 30 s" (about 30 %) [hypothesis]
 - 0-3 s hook: what is new, ideally with a number
@@ -118,7 +118,7 @@ Never use:
 - "Comment X", "link in bio", "follow for more" as the only payoff
 - bare tool lists without an aha ("10 AI tools you need")
 - hashtag walls, emoji chains
-Reason: interest in AI content dropped from 60 % to 26 % (eMarketer, snippet only); generic AI text reads as slop.
+Reason: interest in AI content fell from 60 % to 26 % (eMarketer, snippet); generic AI text reads as slop.
 
 ## 7. Carousel blueprint
 - K1 7-10 slides. [hypothesis]

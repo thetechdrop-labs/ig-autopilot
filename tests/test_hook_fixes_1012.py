@@ -108,7 +108,8 @@ def _drehbuch_grenz(n, bildtext, titel, hooktext):
     d["szenen"] = [dict(d["szenen"][0], bildtext=bildtext) for _ in range(n)]
     if hooktext == "kurz":
         d["szenen"][0]["bildtext"] = " ".join(bildtext.replace("*", "").split()[:4])
-    fehler = [x for x in texte.pruefe_drehbuch(d, "B", hooktext=hooktext) if any(k in x for k in ("bildtext", "titel", "szenen", "liste"))]
+    pruef = dict(d, szenen=d["szenen"] + [d["szenen"][-1]] * max(0, texte.MIN_SZENEN - n))   # Validator verlangt >= 5 Szenen, der Grenzfall betrifft nur die Karte
+    fehler = [x for x in texte.pruefe_drehbuch(pruef, "B", hooktext=hooktext) if any(k in x for k in ("bildtext", "titel", "szenen", "liste"))]
     assert not fehler, fehler                         # Eingabe ist ein gültiges Drehbuch
     return d
 

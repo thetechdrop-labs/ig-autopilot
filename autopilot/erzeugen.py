@@ -43,6 +43,10 @@ class Post:
     hooktext: object = None    # Reel: Hook-Text Szene 1 "kurz" (<= 4 Wörter) | "lang" (A/B)
     beat: object = None        # Reel: Bild-Beat-Variante (nur per erzwingen im Dry-Run, sonst None)
     beats_ok: object = None    # Reel: Anzahl überlebender Beat-Szenen (R4: zustand, beat=mockup: ui), sonst None
+    woerter: object = None     # Reel: gesprochene Wörter (hook + sprechertext) des ersten Drehbuchs
+    woerter_gekuerzt: object = None  # Reel: Wörter nach LLM-Kürzung, None = nicht gekürzt
+    dauer_erste_synthese: object = None  # Reel: Sprechdauer der ersten Synthese in s (vor Kürzung/Notnagel)
+    qualitaet_vor_kuerzung: object = None  # Reel: True, wenn `qualitaet` zum Text vor der LLM-Kürzung gehört, sonst None
 
 
 def _eintraege(log_pfade, art):
@@ -63,7 +67,7 @@ def waehle_stil(config, eintraege):
     return stile[len(eintraege) % len(stile)]
 
 
-ERZWINGEN_SCHLUESSEL = ("format", "design", "stil", "laenge", "tempo", "untertitel", "beat", "einstieg", "hooktext")
+ERZWINGEN_SCHLUESSEL = ("format", "design", "stil", "laenge", "tempo", "untertitel", "beat", "einstieg", "hooktext", "saeule", "hook_formel")
 _ERZWINGEN_WERT = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -142,15 +146,9 @@ def waehle_laenge(config, n, insights=(), datum=None):
 
 
 def waehle_tempo(config, n, insights=(), datum=None):
-    """Sprechtempo `normal`|`schnell` (config `tempos`, Rückfall beide): zyklisch über n // 2 (nicht an Länge, Stimme und Hook-Art gekoppelt),
-    leistungsabhängig wie die anderen Varianten. Unbekannte Werte werden verworfen."""
-    namen = [x for x in (config.get("tempos") or list(reel.TEMPOS)) if x in reel.TEMPOS] or ["normal"]
-    datum = datum or datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    try:
-        return optimierung.waehle("tempo", namen, n // 2, insights, config, datum, n, "reel")
-    except Exception as e:
-        log.warning("Tempo-Rotation nicht möglich (%s): zyklisch", type(e).__name__)
-        return namen[(n // 2) % len(namen)]
+    """Sprechtempo der Reels: fest `fix` (11.12., Viral-Umbau; A/B normal/schnell beendet, Kalibrierung im Pilot in reel.TEMPOS).
+    Signatur wie früher; das Feld `tempo` wird weiter geloggt. --erzwingen tempo=normal|schnell bleibt im Dry-Run möglich."""
+    return "fix"
 
 
 UNTERTITEL = ("gruppe", "zeile")
@@ -194,8 +192,12 @@ def waehle_beat(config, n, insights=(), datum=None):
 
 
 def waehle_design(config, art, n, insights):
-    """Name des Designs: zyklisch, leistungsabhängig sobald jede Variante genug Insights dieser Art hat."""
+    """Name des Designs. Reels: fest `glow` (config `design_reel`, 11.12. Viral-Umbau: dunkel, Bewegung ab Frame 0); Karussell: zyklisch,
+    leistungsabhängig sobald jede Variante genug Insights dieser Art hat."""
     namen = list(reel.lade_designs(config))   # "standard" zuerst
+    if art == "reel":
+        fest = str(config.get("design_reel") or "glow")
+        return fest if fest in namen else "glow" if "glow" in namen else namen[0]
     datum = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     try:
         return optimierung.waehle("design", namen, n, insights, config, datum, n, art)
@@ -307,15 +309,30 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
         erz = {k: v for k, v in erz.items() if k != "format"}
     formel = texte.waehle_hook_formel(fmt, n)
     thema = waehle_thema(themen, alle, fmt=fmt)
+    es = erz.get("saeule")
+    if es:   # Dry-Run: nur Themen dieser Säule (themen.json `saeule`); gibt es keine, bleibt die normale Wahl
+        passend = [t for t in themen if t.get("saeule") == es]
+        if passend:
+            thema = waehle_thema(passend, alle, fmt=fmt)
+        else:
+            log.warning("ERZWINGEN saeule=%s: kein Thema mit dieser Säule, normale Wahl", es)
+    eh = erz.get("hook_formel")
+    if eh:
+        if eh in texte.HOOK_FORMELN:
+            formel = eh
+        else:
+            log.warning("ERZWINGEN hook_formel=%s: unbekannte Formel, normale Wahl", eh[:30])
     remix_id, remix_text, remix_thema = None, None, None
     try:   # Outlier-Remix: nie ein Post-Ausfall wegen gewinner.jsonl
-        gew = None if erz.get("format") else lernen.waehle_remix(root, datum, art, config, alle)   # erzwungenes Format gewinnt
+        gew = None if (erz.get("format") or erz.get("saeule") or erz.get("hook_formel")) else lernen.waehle_remix(root, datum, art, config, alle)   # erzwungenes Format, Säule oder Hook-Formel gewinnt
         gt = next((t for t in themen if gew and t["id"] == gew.get("thema")), None)
         if gew and gt:
             remix_id, remix_thema, thema, fmt = gew["media_id"], gt["id"], gt, gew["format"]
             pool = texte.HOOK_FORMEL_NEWS if fmt in ("C1", "R2") else texte.HOOK_FORMELN
             neu = [f for f in pool if f != gew.get("hook_formel")] or list(pool)
             formel = neu[n % len(neu)]
+            if formel in texte.HOOK_FORMEL_HALB and (n // len(neu)) % 2 == 1:   # F7 halbes Gewicht wie texte.waehle_hook_formel
+                formel = neu[(n + 1) % len(neu)]
             remix_text = lernen.REMIX_HINWEIS
             log.info("Remix von %s: Thema %s, Format %s, neue Hook-Formel %s", remix_id, remix_thema, fmt, formel)
     except Exception as e:
@@ -345,7 +362,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
         return Post("karussell", dreh["hook"], texte.caption_text(dreh), pfade, alts, ai_generated=ai,
                     thema_id=thema["id"], hook_art=hook_art, saeule=thema.get("saeule"), design=design,
                     qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
-                    remix=remix_id if thema["id"] == remix_thema else None)
+                remix=remix_id if thema["id"] == remix_thema else None)
     try:
         v_stil, stimme, hook_art = waehle_varianten_leistung(config, n, insights)
     except Exception as e:
@@ -406,14 +423,22 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     dreh.setdefault("kategorie", kategorie)
     dreh.setdefault("serie", inh["serie"])
     out = Path(outdir or Path(root) / "out" / "reel")
+    def kuerzen(ziel):   # Rückruf für reel.erzeuge_reel (reel.py bleibt ohne LLM); schreibt das Drehbuch neu ins Log
+        neu = texte.kuerze_drehbuch(dreh, ziel, config, env, client=client, thema=thema, root=root, laenge=laenge)
+        logge_drehbuch(neu, art + " gekürzt")
+        return neu
+
     (video, cover, info), design = _mit_design_rueckfall(
         lambda d: reel.erzeuge_reel(dreh, out, config, env, name=f"reel_{stil}_{thema['id']}", datum_index=n,
-                                    root=root, design=d, laenge=laenge, tempo=tempo, untertitel=untertitel, hooktext=hooktext), designs, design)
+                                    root=root, design=d, laenge=laenge, tempo=tempo, untertitel=untertitel, hooktext=hooktext,
+                                    kuerzen=kuerzen), designs, design)
     log.info("Reel %s (%s): %.1fs, Hintergrund %s, Design %s", stil, thema["id"], info["dauer"], info["hintergrund"], design)
     return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover, ai_generated=ai, stil=stil,
                 thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
                 dauer=round(info["dauer"], 1), laenge=None if fmt == "R4" else laenge, tempo=tempo, tempo_wert=info.get("tempo_wert"), design=design, untertitel=untertitel, beat=beat, hooktext=hooktext, beats_ok=beats_ok, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
-                    remix=remix_id if thema["id"] == remix_thema else None)
+                woerter=info.get("woerter"), woerter_gekuerzt=info.get("woerter_gekuerzt"), dauer_erste_synthese=info.get("dauer_erste_synthese"),
+                qualitaet_vor_kuerzung=True if dreh.get("qualitaet_vor_kuerzung") else None,
+                remix=remix_id if thema["id"] == remix_thema else None)
 
 
 def _dummy_jpeg(pfad, w, h):

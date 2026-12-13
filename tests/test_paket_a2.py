@@ -155,8 +155,8 @@ def test_zeile_key_wort_akzent_pixel():
 def test_wahl_orthogonal_ueber_12_reels():
     cfg = lade_config()
     reihe = [(erzeugen.waehle_tempo(cfg, n), erzeugen.waehle_untertitel(cfg, n), erzeugen.waehle_beat(cfg, n)) for n in range(12)]
-    for i, j in ((0, 1), (0, 2), (1, 2)):
-        assert len({(r[i], r[j]) for r in reihe}) == 4
+    assert {r[0] for r in reihe} == {"fix"}   # Tempo fest (11.12.)
+    assert len({(r[1], r[2]) for r in reihe}) == 4
     assert {r[1] for r in reihe[:2]} == {"gruppe", "zeile"} and {r[2] for r in reihe[:2]} == {"text", "mockup"}
 
 
@@ -172,7 +172,7 @@ def test_wahl_unbekannt_und_ausnutzen():
 def _post(tmp_path, monkeypatch, env, dry=True, fmt=None, n_log=0, feld=None, art="reel"):
     gesehen = {}
 
-    def fake(dreh, out, config, env_, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None):
+    def fake(dreh, out, config, env_, name="", datum_index=0, root=None, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None):
         gesehen.update(laenge=laenge, untertitel=untertitel)
         return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 30.0, "hintergrund": "blobs"}
     monkeypatch.setattr(reel, "erzeuge_reel", fake)

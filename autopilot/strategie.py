@@ -269,8 +269,10 @@ def _metrik(e, k):
     return optimierung.kennzahl_wert(e, k)
 
 
-def lade_posten(root, posts=None, insights=None):
-    """Je media_id (letzter Insights-Stand) ein Dict mit post_datum, art, design, stil, stimme, hook_art, saeule, Kennzahlen."""
+def lade_posten(root, posts=None, insights=None, stichtag=None):
+    """Je media_id (letzter Insights-Stand) ein Dict mit post_datum, art, design, stil, stimme, hook_art, saeule, Kennzahlen.
+    Viral-Umbau 11.12.: saeule/hook_formel nur für Posts ab `stichtag` (ISO, config stichtag_viral) gesetzt, sonst None;
+    design/tempo bei Reels immer None (fest glow/fix, keine Leistungswahl). Karussell-Design bleibt."""
     posts = pruefen.lese_log(root / "log" / "posts.jsonl") if posts is None else posts
     insights = pruefen.lese_log(root / "log" / "insights.jsonl") if insights is None else insights
     nach_id = {p.get("media_id"): p for p in posts if p.get("media_id")}
@@ -284,6 +286,12 @@ def lade_posten(root, posts=None, insights=None):
         z = {"media_id": mid, "datum": e.get("post_datum") or p.get("datum")}
         for d in DIMENSIONEN:
             z[d] = e.get(d) or p.get(d) or (p.get("saeule") if d == "saeule" else None)
+        if (z.get("art") or "reel") == "reel":
+            for d in optimierung.REEL_FEST:
+                z[d] = None
+        if stichtag and str(z["datum"] or "")[:10] < stichtag:
+            for d in optimierung.AB_STICHTAG:
+                z[d] = None
         z["trial"] = "ja" if (e.get("trial") or p.get("trial")) else "nein"   # Hypothese/Log; Regel erst ab n >= 6
         for k in KENNZAHLEN:
             z[k] = _metrik(e, k)
@@ -765,7 +773,7 @@ def eintrag(heute, probiert, gewirkt, verworfen, fazit=""):
 def lauf(config, root, heute, env, client=None, git=git_lauf, dry_run=False, ausgabe=print):
     """Gibt Status-String zurück: rollback | keine-aenderung | abbruch | geaendert."""
     root = Path(root)
-    posten = lade_posten(root)
+    posten = lade_posten(root, stichtag=optimierung.stichtag_viral(config))
     min_n = int((config.get("optimierung") or {}).get("min_posts", 6))
     pfad_yaml, pfad_md, pfad_pb = root / "strategie.yaml", root / "log" / "strategie.md", root / PLAYBOOK
     md = pfad_md.read_text(encoding="utf-8") if pfad_md.is_file() else "# Strategie-Log\n"

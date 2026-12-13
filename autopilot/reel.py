@@ -21,9 +21,10 @@ from .konfig import ROOT
 log = logging.getLogger(__name__)
 
 W, H, FPS = 1080, 1920, 30
-MIN_DAUER, MAX_DAUER = 18.0, 40.0
-KUERZUNG_TEMPO = 0.9   # Neusynthese bei zu langem Reel: tempo x 0,9 (relativ, ca. +11 % schneller); bleibt armneutral, s. erzeuge_reel
-TEMPOS = {"normal": 0.87, "schnell": 0.77}   # A/B Sprechtempo (tempo < 1 = schneller; ca. +15 % / +30 %)
+MIN_DAUER, MAX_DAUER = 18.0, 45.0   # 45 s: Ziel 30-42 s (Korpus 42, Vorbild 43)
+KUERZUNG_TEMPO = 0.95   # Notnagel bei zu langem Reel (nur wenn Kürzen per LLM ausfällt): tempo x 0,95 (ca. 5,26 Silben/s, bewusst über dem Ziel 5,0)
+KUERZUNG_PUFFER = 4.0   # Kürzungsziel in Sekunden unter max_dauer (Streuung der Sprechzeit je Wort)
+TEMPOS = {"normal": 0.87, "schnell": 0.77, "fix": 0.80}   # Sprechtempo (tempo < 1 = schneller; speed = 1/tempo). Reels nutzen nur `fix` (Pilot 11.12.: 0,77 ergab 5,22 Silben/s, 0,80 zielt auf ~5,0); normal/schnell nur für alte Log-Einträge und --erzwingen
 MAX_DAUER_LANG = 62.0   # Variante laenge=lang (45-55 s Ziel)
 FONT_DIR = ROOT / "assets" / "fonts"
 # Heller Apple-Stil: Text #1D1D1F, Akzent Apple-Blau #0071E3, Glas-Karten; Schrift Inter (SF Pro nicht frei)
@@ -73,7 +74,9 @@ KARTE_ENDE_ZIEL, KARTE_ENDE_MAX = 1385, 1420   # Unterkante der Inhaltskarte im 
 KARTE_TXT_MIN = 24     # Untergrenze der Kartenschrift, wenn die Grenze sonst nicht hält (Normalfall 42, bei langen Punkten bis 28; reicht auch 24 nicht, wird der Titel eine Stufe kleiner)
 TITEL_OBEN_MIN = 340   # Titel beginnt frühestens hier (unter der Kategorie bei y 300)
 SERIE_Y_INTRO = 240    # Serien-Zeile oben (innerhalb der 220-px-Oberkante), unten gehört der Platz dem Untertitel
-SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.14, 0.40, 0.10, 0.70
+SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.05, 0.05, 0.10, 0.40   # Pausenanteil Ziel <= 8 % (Nische 2-4 %, vorher 24 %)
+STILLE_VOR, STILLE_NACH = 480, 720   # Kokoro-Rand je Satz: max. 20 ms vor / 30 ms nach dem ersten/letzten lauten Sample (24 kHz)
+STILLE_INNEN, STILLE_RMS = 0.08, 120  # Kokoro-interne Pausen (Komma, Satzteile) werden auf max. 0,08 s gekürzt (Stille = RMS je 10 ms unter 120 von 32767)
 
 
 class ReelFehler(Exception):
@@ -88,7 +91,11 @@ def tokens(text):
         if teil == "*":
             an = not an
         else:
-            out += [(w, an) for w in teil.split()]
+            ws = teil.split()
+            if ws and out and not teil[:1].isspace() and ws[0][0] in ".,;:!?":   # "*all day*." -> Satzzeichen klebt am Wort davor (kein Leerzeichen davor)
+                out[-1] = (out[-1][0] + ws[0], out[-1][1])
+                ws = ws[1:]
+            out += [(w, an) for w in ws]
     return out
 
 
@@ -283,6 +290,43 @@ def phonem_wortzeiten(timings, text, versatz=0.0, dauer=None, phonemize=None):
     return list(zip(ws, starts, enden))
 
 
+def kuerze_stille(a, sr, max_s=None, rms_grenze=None):
+    """(Audio, Abbildung): schneidet Stillen im Satz auf `max_s` zusammen (Mitte wird entfernt). Abbildung `f(t)` rechnet Zeiten des
+    Eingangs auf die des Ergebnisses um (für die Phonem-Wortzeiten)."""
+    import numpy as np
+    max_s = STILLE_INNEN if max_s is None else max_s
+    rms_grenze = STILLE_RMS if rms_grenze is None else rms_grenze
+    h = max(1, int(sr * 0.01))
+    n = len(a) // h
+    if n < 3:
+        return a, lambda t: t
+    rms = np.sqrt((a[:n * h].astype(np.float64).reshape(n, h) ** 2).mean(axis=1))
+    still, schnitte, i = rms < rms_grenze, [], 0   # schnitte: (Start-Sample, Länge in Samples) der entfernten Mitte
+    while i < n:
+        if not still[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and still[j]:
+            j += 1
+        zuviel = (j - i) * h - int(max_s * sr)
+        if i > 0 and j < n and zuviel > 0:   # nur Stillen im Satz, Ränder regelt die Kappung in synth_satz
+            schnitte.append((i * h + int(max_s * sr) // 2, zuviel))
+        i = j
+    if not schnitte:
+        return a, lambda t: t
+    teile, pos = [], 0
+    for st, ln in schnitte:
+        teile.append(a[pos:st])
+        pos = st + ln
+    teile.append(a[pos:])
+
+    def abb(t):
+        x = t * sr
+        return (x - sum(min(ln, max(0.0, x - st)) for st, ln in schnitte)) / sr
+    return np.concatenate(teile), abb
+
+
 def synth_satz(voice, text, tempo=1.0):
     """(int16-Audio, Samplerate, Wortzeiten). Wortzeiten: [(wort, t0, t1)] relativ zum Satzstart (Phonem-Timings des
     Kokoro-Modells mit `duration`-Ausgang) oder None (Modell ohne Timings, leere Timings): dann wortzeiten()."""
@@ -298,12 +342,16 @@ def synth_satz(voice, text, tempo=1.0):
     idx = np.flatnonzero(np.abs(a.astype(np.int32)) > 400)
     von = 0
     if idx.size:
-        von = max(0, idx[0] - 600)
-        a = a[von: idx[-1] + 900]
+        von = max(0, idx[0] - STILLE_VOR)
+        a = a[von: idx[-1] + STILLE_NACH]
+    a_lang = len(a)
+    a, abb = kuerze_stille(a, sr)
     try:
         tok = getattr(voice.kokoro, "tokenizer", None)
         ph = (lambda w: tok.phonemize(w, voice.sprache)) if tok is not None and hasattr(tok, "phonemize") else None
-        wz = phonem_wortzeiten(zeiten, text, von / sr, len(a) / sr, ph)
+        wz = phonem_wortzeiten(zeiten, text, von / sr, a_lang / sr, ph)
+        if wz and len(a) != a_lang:
+            wz = [(w, abb(t0), abb(t1)) for w, t0, t1 in wz]
     except Exception as e:
         log.info("Phonem-Wortzeiten nicht möglich (%s): Silbenschätzung", type(e).__name__)
         wz = None
@@ -1072,8 +1120,35 @@ def titelbild(video, ziel, t=0.1):
     return Path(ziel)
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None):
-    """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil."""
+def _sprech_woerter(dreh):
+    """hook plus alle sprechertext (Wörter, Marker nicht mitgezählt)."""
+    n = len((dreh.get("hook") or "").replace("*", "").split())
+    return n + sum(len((s.get("sprechertext") or "").split()) for s in (dreh.get("szenen") or []) if isinstance(s, dict))
+
+
+def _kuerzen_per_callback(dreh, kuerzen, ziel):
+    """kuerzen(ziel_woerter) -> neues Drehbuch; Ergebnis ins Drehbuch `dreh` zurückschreiben (nur sprechertext je Szene,
+    gleiche Szenenzahl). Jeder Fehler -> False (Aufrufer nimmt den Notnagel); `dreh` bleibt dann unverändert."""
+    try:
+        neu = kuerzen(ziel)
+        alt, nsz = dreh.get("szenen") or [], (neu or {}).get("szenen")
+        if not (isinstance(nsz, list) and len(nsz) == len(alt)
+                and all(isinstance(x, dict) and isinstance(x.get("sprechertext"), str) and x["sprechertext"].strip() for x in nsz)):
+            raise ValueError("gekürztes Drehbuch ohne passende Szenen")
+        if _sprech_woerter(neu) >= _sprech_woerter(dreh):
+            raise ValueError("gekürztes Drehbuch nicht kürzer")
+    except Exception as e:
+        log.warning("Kürzen fehlgeschlagen (%s: %s): Notnagel schnellere Stimme", type(e).__name__, str(e)[:120])
+        return False
+    for s, n in zip(alt, nsz):
+        s["sprechertext"] = n["sprechertext"]
+    return True
+
+
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None):
+    """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil.
+    kuerzen: optionaler Rückruf kuerzen(ziel_woerter) -> gekürztes Drehbuch (LLM-Aufruf liegt in erzeugen.py, reel.py bleibt ohne LLM).
+    Erste Synthese > max_dauer: Kürzen mit gleichem Tempo; Rückruf ohne Erfolg oder weiter zu lang: Tempo x KUERZUNG_TEMPO; dann ReelFehler."""
     max_dauer = MAX_DAUER_LANG if laenge == "lang" else MAX_DAUER
     stil = dreh["stil"]
     out = Path(outdir)
@@ -1087,11 +1162,22 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     wav = arbeit / "voice.wav"
     t0 = TEMPOS.get(tempo or "normal", TEMPOS["normal"])
     gesamt = baue_stimme(segs, voice, wav, tempo=t0)   # Dauer und Untertitel-Zeiten kommen aus dem echten Audio
+    # Log-Felder bleiben im Drehbuch (setdefault): ein Design-Rückfall ruft erzeuge_reel erneut mit dem gekürzten Drehbuch auf
+    dreh.setdefault("woerter", _sprech_woerter(dreh))
+    dreh.setdefault("dauer_erste_synthese", round(gesamt, 1))
+    if gesamt > max_dauer and kuerzen is not None and not dreh.get("kuerzung_versucht"):
+        dreh["kuerzung_versucht"] = True   # höchstens ein Kürzen je Drehbuch, auch bei Fehlschlag (Design-Rückfall ruft erzeuge_reel erneut auf)
+        ziel = int(math.floor(_sprech_woerter(dreh) * (max_dauer - KUERZUNG_PUFFER) / gesamt))
+        log.info("Zu lang (%.1fs > %.0fs): Kürzen auf %d Wörter (gleiches Tempo %.3f)", gesamt, max_dauer, ziel, t0)
+        if _kuerzen_per_callback(dreh, kuerzen, ziel):
+            dreh["woerter_gekuerzt"] = _sprech_woerter(dreh)
+            dreh["qualitaet_vor_kuerzung"] = True   # Gate-Note gehört zum alten Text
+            segs = segmente_aus(dreh)
+            gesamt = baue_stimme(segs, voice, wav, tempo=t0)
     if gesamt > max_dauer:
-        # Relativ statt absolut (-0,1): sonst fiele "normal" (0,87) exakt auf 0,77 = "schnell" und die A/B-Arme verwischen.
-        # Mit x 0,9 bleibt das Verhältnis der Arme (0,87/0,77) auch nach der Kürzung gleich; das echte Tempo steht in info["tempo_wert"].
+        # Notnagel: Relativ statt absolut, sonst fiele "normal" (0,87) auf 0,77 = "schnell"; das echte Tempo steht in info["tempo_wert"].
         t0 = round(t0 * KUERZUNG_TEMPO, 3)
-        log.info("Zu lang (%.1fs), zweiter Versuch mit schnellerer Stimme (tempo %.3f)", gesamt, t0)
+        log.info("Zu lang (%.1fs), Notnagel: schnellere Stimme (tempo %.3f)", gesamt, t0)
         gesamt = baue_stimme(segs, voice, wav, tempo=t0)
     if gesamt > max_dauer:
         raise ReelFehler(f"Reel {gesamt:.1f}s länger als {max_dauer:.0f}s")
@@ -1104,4 +1190,6 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     if fehler:
         raise ReelFehler("; ".join(fehler))
     shutil.rmtree(arbeit, ignore_errors=True)
-    return video, cover, {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf", "tempo_wert": t0}
+    return video, cover, {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf", "tempo_wert": t0,
+                          "woerter": dreh.get("woerter"), "woerter_gekuerzt": dreh.get("woerter_gekuerzt"),
+                          "dauer_erste_synthese": dreh.get("dauer_erste_synthese")}

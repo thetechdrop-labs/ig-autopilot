@@ -1,0 +1,38 @@
+{
+  "stil": "A",
+  "thema_id": "claude-interview",
+  "hook": "Stop writing perfect prompts.",
+  "titel_hook": "Stop writing *perfect* prompts",
+  "szenen": [
+    {
+      "bildtext": "Let Claude *interview* you",
+      "code": "Ask me questions one at a time before you answer.",
+      "sprechertext": "Tell Claude to ask you questions, one at a time, before it answers."
+    },
+    {
+      "bildtext": "Answer each in a *few words*",
+      "sprechertext": "You answer each question in just a few words, and that is enough."
+    },
+    {
+      "bildtext": "What you *get*",
+      "sprechertext": "That gives it your context, so it guesses less and writes a better draft.",
+      "liste": [
+        "Your context",
+        "Fewer guesses",
+        "A better first draft"
+      ]
+    },
+    {
+      "bildtext": "Works for *emails*, plans and posts",
+      "sprechertext": "Try it on emails, plans, or social posts, and save this prompt for your next draft."
+    }
+  ],
+  "caption": "Instead of writing a perfect prompt, let Claude ask you questions one at a time. Your answers give it the context, and the first draft gets better. Save this for your next email.",
+  "hashtags": [
+    "#ai",
+    "#claude",
+    "#prompts",
+    "#aitips",
+    "#productivity"
+  ]
+}

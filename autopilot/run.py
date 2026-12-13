@@ -1,4 +1,4 @@
-"""python -m autopilot.run [--dry-run] [--nur-container] [--token-check] [--art karussell|reel] [--beispiel] [--insights] [--themen-auffuellen]"""
+"""python -m autopilot.run [--dry-run] [--nur-container] [--token-check] [--art karussell|reel] [--beispiel] [--insights] [--themen-auffuellen] [--erzwingen [k=v,...]]"""
 import argparse
 import json
 import logging
@@ -68,6 +68,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
     eintrag.update({"hook": post.hook, "stil": post.stil, "stimme": post.stimme, "hook_art": post.hook_art,
                     "thema": post.thema_id, "saeule": post.saeule, "dauer": post.dauer, "laenge": getattr(post, "laenge", None), "tempo": getattr(post, "tempo", None), "tempo_wert": getattr(post, "tempo_wert", None), "design": post.design,
                     "untertitel": getattr(post, "untertitel", None), "beat": getattr(post, "beat", None), "hooktext": getattr(post, "hooktext", None), "beats_ok": getattr(post, "beats_ok", None),
+                    "woerter": getattr(post, "woerter", None), "woerter_gekuerzt": getattr(post, "woerter_gekuerzt", None),
+                    "dauer_erste_synthese": getattr(post, "dauer_erste_synthese", None), "qualitaet_vor_kuerzung": getattr(post, "qualitaet_vor_kuerzung", None),
                     "qualitaet": post.qualitaet,
                     "caption": post.caption,
                     **({"folien": len(post.medien)} if art == "karussell" else {}),
@@ -169,10 +171,14 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     p.add_argument("--beispiel", action="store_true", help="Dummy-Post statt Teil 2")
     p.add_argument("--insights", action="store_true", help="Insights der eigenen Posts nach log/insights.jsonl")
     p.add_argument("--themen-auffuellen", action="store_true", help="themen.json per Claude + Websuche auffüllen")
-    p.add_argument("--erzwingen", action="store_true",
-                   help="mit --themen-auffuellen: auch bei vollem Vorrat neue v2-Themen holen (oder env THEMEN_ERZWINGEN=ja)")
+    p.add_argument("--erzwingen", nargs="?", const="ja", default="", metavar="SCHLUESSEL=WERT,...",
+                   help="ohne Wert, mit --themen-auffuellen: auch bei vollem Vorrat neue v2-Themen holen (oder env THEMEN_ERZWINGEN=ja). "
+                        "Mit Wert, nur mit --dry-run: Varianten erzwingen, z. B. saeule=karriere,hook_formel=kontrast "
+                        "(Schlüssel siehe erzeugen.ERZWINGEN_SCHLUESSEL; wie env ERZWINGEN, im Live-Lauf ohne Wirkung)")
     args = p.parse_args(argv)
     env = os.environ if env is None else env
+    if "=" in (args.erzwingen or ""):   # --erzwingen saeule=...,hook_formel=...: wie env ERZWINGEN (parse_erzwingen wertet nur im Dry-Run aus)
+        env = dict(env, ERZWINGEN=args.erzwingen)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     root = Path(root)
     config = lade_config(root / "config.yaml")
@@ -181,7 +187,7 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
 
     if args.themen_auffuellen:
         try:
-            n = themen_auffuellen.auffuellen(config, env, root=root, erzwingen=args.erzwingen)
+            n = themen_auffuellen.auffuellen(config, env, root=root, erzwingen=bool(args.erzwingen))
         except RuntimeError as e:
             log.error("%s", e)
             return 2
