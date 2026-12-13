@@ -1018,6 +1018,58 @@
       "score_grund": "Official guidance most users skip, with a clear template and an honest caveat that makes it saveable.",
       "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
       "version": 2
+    },
+    {
+      "id": "claude-code-2-1-345-auto-mode-hooks",
+      "saeule": "claude",
+      "thema": "Claude Code 2.1.345: auto mode stops trusting hooks inside skills, and two commands get renamed",
+      "fakten": "- Claude Code 2.1.345 shipped around December 10-11, 2026.\n- Auto mode now ignores approvals from hooks that live inside skills, commands and agents.\n- Hooks in your own settings and in plugins can still approve.\n- Sandboxed Bash commands are now checked like any other command: sandbox.autoAllowBashIfSandboxed no longer approves them.\n- /release-notes is now /changelog. It shows what is new since your last update and is searchable; the old name still works.\n- claude login and claude logout now point you to claude auth login and claude auth logout instead of starting a session.\n- Practical check (our take): a downloaded skill that auto-approved its own commands will no longer do that in auto mode.",
+      "nutzen": "Viewer updates, types /changelog to see what changed since their last update, switches scripts to claude auth login, and moves any auto-approve hook from a skill into their own settings.",
+      "ueberraschung": "A hook shipped inside a skill can no longer wave its own commands through in auto mode; only hooks in your settings or plugins count.",
+      "teilgrund": "Send it to the teammate who runs Claude Code in auto mode or shares skills with the team: their old setup may start asking again.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-24",
+      "viral_score": 7,
+      "score_grund": "Fresh release with a concrete behavior change and renamed commands that people type by habit, but it matters mostly to existing Claude Code users.",
+      "quelle": "https://freedom.tech/posts/2026-12-10-claude-code-2-1-345/",
+      "version": 2
+    },
+    {
+      "id": "worktrunk-parallel-claude-sessions",
+      "saeule": "tools",
+      "thema": "Worktrunk: one command gives each Claude Code session its own branch and folder",
+      "fakten": "- Worktrunk is an open-source Rust CLI for git worktree management, built for running AI agents in parallel.\n- Install: 'brew install worktrunk && wt config shell install' (also cargo, winget, pacman).\n- 'wt switch --create feature-auth' creates the branch and the worktree and moves you into it.\n- 'wt switch -c -x claude feat' creates it and starts Claude Code there; plain git needs 'git worktree add -b feat ../repo.feat && cd ../repo.feat && claude'.\n- Three agents at once: run 'wt switch -x claude -c feature-a -- \"Add user authentication\"', then the same with feature-b and feature-c.\n- 'wt list' shows staged changes, commits ahead of main and unpushed commits per branch; 'wt remove' cleans up.\n- Surprising detail: without 'wt config shell install' it cannot change your current directory, because a CLI cannot move its parent shell.\n- A hash_port template filter gives each worktree its own dev-server port.",
+      "nutzen": "Viewer installs it, starts three Claude Code sessions on three branches with three commands, and checks them all with wt list.",
+      "ueberraschung": "Parallel agents need no extra clones: a git worktree is a second folder on the same repo, and one flag launches Claude straight into it.",
+      "teilgrund": "Send it to the developer who keeps stashing work because two Claude Code sessions step on each other's files.",
+      "format_eignung": [
+        "R1",
+        "C2"
+      ],
+      "viral_score": 7,
+      "score_grund": "Concrete copyable commands with a clear before/after versus plain git, and it fits the parallel-agent trend.",
+      "quelle": "https://worktrunk.dev/",
+      "version": 2
+    },
+    {
+      "id": "prompt-suggest-vs-do-claude",
+      "saeule": "prompt",
+      "thema": "'Can you suggest changes?' makes Claude only suggest: say what to do",
+      "fakten": "- Anthropic's docs: Claude's latest models follow instructions precisely and need explicit direction to act.\n- If you write 'Can you suggest some changes to improve this function?', Claude will sometimes give suggestions instead of editing.\n- Fix 1: use a direct verb, e.g. 'Change this function to improve its performance.'\n- Fix 2: put a default in your system prompt: 'By default, implement changes rather than only suggesting them.'\n- Opposite case, if Claude edits too eagerly: 'Do not jump into implementation or change files unless clearly instructed to make changes.'\n- Guard against extras: 'Avoid over-engineering. Only make changes that are directly requested or clearly necessary.'\n- Docs note that Opus 4.5 tended to add extra files and unnecessary abstractions without that line.",
+      "nutzen": "Viewer rewrites polite question-style prompts into direct verbs and pastes the two-line guard into CLAUDE.md or a system prompt today.",
+      "ueberraschung": "Being polite and indirect is what makes Claude hold back: a question gets an opinion, an instruction gets the edit.",
+      "teilgrund": "Send it to the friend who says Claude 'just talks about the fix' and never changes the file.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "Everyone phrases requests as questions, the fix is one word, and the prompts can be copied word for word from official docs.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+      "version": 2
     }
   ]
 }
