@@ -1070,6 +1070,58 @@
       "score_grund": "Everyone phrases requests as questions, the fix is one word, and the prompts can be copied word for word from official docs.",
       "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
       "version": 2
+    },
+    {
+      "id": "career-ops-score-jobs-before-applying",
+      "saeule": "karriere",
+      "thema": "Score a job 1-5 against your CV before you spend an hour applying",
+      "fakten": "- career-ops is a free, open-source (MIT) job-search agent: it scans job boards and scores each job 1-5 against your CV before you apply\n- It also tailors an ATS-friendly resume and cover letter, gives interview prep and keeps an application tracker\n- It runs locally inside an AI CLI such as Codex or OpenCode, or as a Claude Code plugin\n- Setup line from the README: npx @santifer/career-ops init\n- The README's first test is small: paste one job you were about to apply to tonight\n- The portal scanner comes with 180+ companies pre-configured, covering Ashby, Greenhouse, Lever and Wellfound\n- It never submits for you: it helps fill in each application, you press Submit\n- The job-search numbers in the README are the author's own, not an independent result",
+      "nutzen": "Pick one posting you were about to apply to, run it through a fit score first, and decide with a number whether it deserves a tailored CV and cover letter. Works with whichever AI CLI you already use.",
+      "ueberraschung": "The AI is used as a filter for you, not as a mass-apply bot: it scores the job first and stops before Submit, so you choose companies instead of being filtered by them.",
+      "teilgrund": "Send it to the friend who has been firing off CVs for weeks and hearing nothing: it helps them pick which roles are worth the effort.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "Trending open-source repo with a concrete 1-5 score and a clear use tonight, plus a surprising stance (it refuses to auto-submit), and it fits a very shareable career topic with no income promises.",
+      "quelle": "https://github.com/career-ops-hq/career-ops",
+      "version": 2
+    },
+    {
+      "id": "claude-tag-slack-connect-20000-orgs",
+      "saeule": "claude",
+      "thema": "Claude Tag update: Slack Connect channels, read-only GitHub, 20,000+ organizations",
+      "fakten": "- Anthropic's changelog entry dated December 9, 2026: more than 20,000 organizations in over 100 countries use Claude Tag each week\n- The entry says new capabilities and admin controls were added since the initial beta release in June\n- Admins can now turn Claude Tag on in Slack Connect channels\n- Same day: customer-managed encryption keys, async tools and new Explore capabilities for enterprise\n- Same day: admin APIs for IP allowlists and connector requests\n- December 7, 2026: read-only GitHub access through Claude Tag for Team and Enterprise users\n- December 7, 2026: a Plugins page for Enterprise plans",
+      "nutzen": "If you run a Slack workspace on a Team or Enterprise plan, check the admin settings for Slack Connect channels and the new read-only GitHub access, and decide whether a shared Claude belongs in those channels.",
+      "ueberraschung": "Claude Tag is no longer a small beta: over 20,000 organizations use it weekly, and it now reaches into shared Slack Connect channels.",
+      "teilgrund": "Send it to the Slack workspace admin or team lead who has been asked whether an AI teammate can join the team channels.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-23",
+      "viral_score": 6,
+      "score_grund": "Fresh, dated official changelog news with concrete numbers, but it only applies to Team and Enterprise admins, so shareability is narrower.",
+      "quelle": "https://releasebot.io/updates/anthropic/claude",
+      "version": 2
+    },
+    {
+      "id": "usage-limit-math-40-percent-faster-is-29-percent-less",
+      "saeule": "humor",
+      "thema": "Your AI limit arrives 40% faster. How much smaller is it really?",
+      "fakten": "- On November 26, 2026 OpenAI said a billing mistake at the GPT-6.2 launch had undercounted Astra and Sol usage\n- After the fix, limits are reached 40% faster on Astra and 25% faster on Sol, compared with the week before\n- Intuition trap: 40% faster is not 40% less. The same allowance now covers about 71% of last week's work on Astra, roughly 29% less\n- For Sol the same math gives about 80%, roughly 20% less\n- OpenAI will not charge for past usage and gave Go, Plus, Pro and Business subscribers one banked reset\n- The relatable part: the limit always hits mid-task, so a 29% smaller window feels like one extra interrupted chat per day\n- Worked example (our own arithmetic): 10 tasks per window before means about 7 after",
+      "nutzen": "Use the quick formula (1 divided by 1.4) to translate any 'limits arrive X% faster' headline into the real change in work per window, and plan your heavy tasks first, before the limit hits.",
+      "ueberraschung": "A 40% faster limit means only about 29% less work per window, because the maths runs on the 1.4 speed, not on 40%.",
+      "teilgrund": "Send it to the friend who rage-posts every time ChatGPT says 'come back later': it explains the real size of the squeeze.",
+      "format_eignung": [
+        "R4",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "A counting puzzle with a clear intuition break and a universally relatable pain (limits mid-task), light enough for humor; not fresh news, so no urgency.",
+      "quelle": "https://vandatateam.com/blog/gpt-6-2-usage-limits",
+      "version": 2
     }
   ]
 }
