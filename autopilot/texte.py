@@ -717,7 +717,8 @@ def _kuerzen_prompt(dreh, ziel_woerter):
             f"sentences so that hook plus all sprechertext together have at most {ziel_woerter} words "
             f"(now {sprech_woerter(dreh)}). Keep every scene, keep the order, the hook stays unchanged, every sprechertext "
             f"keeps at least {MIN_WOERTER_SZENE} words and at most {MAX_WOERTER_SZENE}. Keep the concrete details "
-            "(numbers, commands, names) and the meaning; cut filler and repetition; write numbers the way they are spoken, short.\n\n"
+            "(numbers, commands, names) and the meaning; cut filler and repetition; write numbers the way they are spoken, short. "
+            "Scene 1 must not repeat the hook, neither completely nor in part.\n\n"
             f"Hook (unchanged, counts towards the words): {dreh.get('hook', '')}\n"
             f"Scenes: {json.dumps(szenen, ensure_ascii=False)}\n\n"
             "Return the shortened sprechertext of every scene via the tool, same count, same order.")

@@ -394,13 +394,16 @@ def baue_stimme(segmente, voice, wav_pfad, tempo=1.0):
 
 def segmente_aus(dreh):
     """Intro (Titelbild, spricht den Hook), Inhaltsszenen, Schluss 'Save this for later'."""
+    doppelt = bool(dreh["szenen"]) and texte.gleicher_satz(dreh["szenen"][0].get("sprechertext"), dreh["hook"]) \
+        and not any(dreh["szenen"][0].get(k) for k in ("code", "liste", "zustand", "ui"))   # Szene 1 wiederholt nur den Hook: ganz überspringen
+    szenen = dreh["szenen"][1:] if doppelt else dreh["szenen"]   # Renderer nummeriert Inhaltsszenen selbst neu (nr), keine Kopplung an dreh["szenen"]-Index
     segs = [{"bild": dreh["titel_hook"], "sprech": dreh["hook"], "code": None, "liste": None, "art": "intro",
              "kategorie": dreh.get("kategorie", "AI workflows"), "serie": dreh.get("serie", "AI workflows, one tip at a time"), "handle": dreh.get("handle"),
-             "punkte": [s["bildtext"] for s in dreh["szenen"]]}]
-    for i, s in enumerate(dreh["szenen"]):
+             "punkte": [s["bildtext"] for s in szenen]}]
+    for i, s in enumerate(szenen):
         sprech = s.get("sprechertext", "")
-        if i == 0 and texte.gleicher_satz(sprech, dreh["hook"]):
-            sprech = ""   # Intro spricht den Hook schon: Szene 1 nicht noch einmal sprechen (Bildtext bleibt)
+        if i == 0 and not doppelt and texte.gleicher_satz(sprech, dreh["hook"]):
+            sprech = ""   # Szene 1 wiederholt den Hook, trägt aber Bild-Beat (code/liste/zustand/ui): bleibt stumm (STUMME_SZENE)
         segs.append({"bild": s["bildtext"], "sprech": sprech, "code": s.get("code"),
                      "liste": s.get("liste"), "art": "inhalt",
                      "zustand": s.get("zustand"), "ui": s.get("ui")})

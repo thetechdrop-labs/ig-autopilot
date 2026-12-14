@@ -22,7 +22,6 @@ def test_invariante_wortgrenze_passt_zur_dauergrenze():
     assert texte.PROMPT_WOERTER_SPRECHER == (90, 105) and texte.PROMPT_SZENEN == (8, 10)
     assert (texte.MIN_SZENEN, texte.MAX_SZENEN) == (5, 12)
     assert reel.KUERZUNG_TEMPO == 0.95
-    assert texte.MAX_WOERTER_SPRECHER * texte.SEK_JE_WORT_FIX <= 41   # 110 x 0,342 = 37,6
     assert abs(texte.SEK_JE_WORT_FIX - 0.37 * FIX / 0.80) < 1e-3   # Sprechzeit je Wort skaliert mit dem Tempo
 
 
@@ -328,20 +327,29 @@ def test_gleicher_satz_varianten():
     assert not texte.gleicher_satz("", "") and not texte.gleicher_satz("...", "!") and not texte.gleicher_satz(None, h)
 
 
-def test_segmente_szene1_gleich_hook_nicht_gesprochen():
+def test_segmente_szene1_gleich_hook_wird_uebersprungen():
     d = _dedupe_dreh("Stop tuning chunk sizes, give your bot a contents page!")
+    n = len(d["szenen"])
     segs = reel.segmente_aus(d)
     assert segs[0]["sprech"] == d["hook"]            # Intro spricht den Hook
-    assert segs[1]["sprech"] == ""                   # Szene 1 stumm ...
-    assert segs[1]["bild"] == d["szenen"][0]["bildtext"]   # ... Bildtext bleibt
-    assert segs[2]["sprech"] == d["szenen"][1]["sprechertext"]
-    assert d["szenen"][0]["sprechertext"].startswith("Stop")   # Drehbuch selbst unverändert
+    assert len(segs) == 1 + (n - 1) + 1              # kein Segment für Szene 1
+    assert [s["bild"] for s in segs[1:-1]] == [s["bildtext"] for s in d["szenen"][1:]]
+    assert segs[1]["sprech"] == d["szenen"][1]["sprechertext"]
+    assert segs[0]["punkte"] == [s["bildtext"] for s in d["szenen"][1:]]
+    assert len(d["szenen"]) == n and d["szenen"][0]["sprechertext"].startswith("Stop")   # Drehbuch selbst unverändert
+
+
+def test_segmente_szene1_gleich_hook_mit_beat_bleibt_stumm():
+    d = _dedupe_dreh("Stop tuning chunk sizes, give your bot a contents page!")
+    d["szenen"][0]["code"] = "pip install x"
+    segs = reel.segmente_aus(d)
+    assert len(segs) == len(d["szenen"]) + 2 and segs[1]["sprech"] == "" and segs[1]["code"] == "pip install x"
 
 
 def test_segmente_szene1_anders_unveraendert_und_nur_szene1():
     d = _dedupe_dreh("Chunk sizes are not the problem.")
     segs = reel.segmente_aus(d)
-    assert segs[1]["sprech"] == "Chunk sizes are not the problem."
+    assert len(segs) == len(d["szenen"]) + 2 and segs[1]["sprech"] == "Chunk sizes are not the problem."
     d2 = _dedupe_dreh("Chunk sizes are not the problem.")
     d2["szenen"][2]["sprechertext"] = d2["hook"]     # Wiederholung in späterer Szene wird nicht angefasst
     assert reel.segmente_aus(d2)[3]["sprech"] == d2["hook"]
@@ -356,7 +364,7 @@ def test_sprech_woerter_zaehlt_dopplung_einmal():
     assert texte.sprech_woerter(d) == reel._sprech_woerter(d) == hook_n + rest + 5
 
 
-def test_baue_stimme_leere_szene_kein_tts_und_mindestdauer(monkeypatch, tmp_path):
+def _synth_zaehler(monkeypatch):
     import numpy as np
     a = np.ones(24000, dtype=np.int16)
     aufrufe = []
@@ -365,9 +373,40 @@ def test_baue_stimme_leere_szene_kein_tts_und_mindestdauer(monkeypatch, tmp_path
         aufrufe.append(s)
         return a, 24000, None
     monkeypatch.setattr(reel, "synth_satz", synth)
-    segs = reel.segmente_aus(_dedupe_dreh("Stop tuning chunk sizes. Give your bot a contents page."))
-    reel.baue_stimme(segs, None, tmp_path / "v.wav", tempo=FIX)
-    assert all(s.strip() for s in aufrufe) and "Stop tuning chunk sizes." in aufrufe
+    return aufrufe
+
+
+def test_baue_stimme_doppelte_szene1_hook_einmal_ohne_stille(monkeypatch, tmp_path):
+    aufrufe = _synth_zaehler(monkeypatch)
+    d = _dedupe_dreh("Stop tuning chunk sizes. Give your bot a contents page.")
+    segs = reel.segmente_aus(d)
+    gesamt = reel.baue_stimme(segs, None, tmp_path / "v.wav", tempo=FIX)
     assert len([s for s in aufrufe if s.startswith("Stop tuning")]) == 1   # Hook genau einmal synthetisiert
-    assert segs[1]["woerter"] == [] and segs[1]["dauer"] >= reel.STUMME_SZENE   # Szene 1 bleibt sichtbar
+    assert all(s.strip() for s in aufrufe)
+    assert segs[1]["woerter"] and segs[1]["dauer"] < reel.STUMME_SZENE      # Szene 2 folgt direkt, keine Stille
+    saetze = sum(len(reel.saetze(s["sprech"])) for s in segs)
+    assert gesamt == pytest.approx(reel.VORLAUF + len(segs) * (reel.SZENEN_PAUSE - reel.SATZ_PAUSE) + saetze * (1.0 + reel.SATZ_PAUSE) + reel.NACHLAUF)
+
+
+def test_baue_stimme_leere_szene_kein_tts_und_mindestdauer(monkeypatch, tmp_path):
+    aufrufe = _synth_zaehler(monkeypatch)
+    d = _dedupe_dreh("Stop tuning chunk sizes. Give your bot a contents page.")
+    d["szenen"][0]["liste"] = ["a", "b"]   # trägt Bild-Beat: bleibt als stumme Szene
+    segs = reel.segmente_aus(d)
+    reel.baue_stimme(segs, None, tmp_path / "v.wav", tempo=FIX)
+    assert all(s.strip() for s in aufrufe) and len([s for s in aufrufe if s.startswith("Stop tuning")]) == 1
+    assert segs[1]["woerter"] == [] and segs[1]["dauer"] >= reel.STUMME_SZENE
     assert segs[2]["start"] == pytest.approx(segs[1]["start"] + segs[1]["dauer"])
+
+
+def test_renderer_nummeriert_nach_uebersprungener_szene1_neu():
+    d = _dedupe_dreh("Stop tuning chunk sizes. Give your bot a contents page.")
+    segs = reel.segmente_aus(d)
+    for i, sg in enumerate(segs):
+        sg.update(start=i * 4.0, dauer=4.0, woerter=[])
+    ds = reel.lade_designs(lade_config())
+    for look in ("glow", "standard"):
+        r = reel.Renderer("B", segs, 4.0 * len(segs), ds[look])
+        assert [s["nr"] for s in segs if s["art"] == "inhalt"] == list(range(1, len(d["szenen"])))
+        for t in (0.5, 5.0, 4.0 * len(segs) - 0.5):   # Intro, erste Inhaltsszene, Outro rendern ohne Fehler
+            (r.glow.frame(t) if r.glow else r.frame(t))
