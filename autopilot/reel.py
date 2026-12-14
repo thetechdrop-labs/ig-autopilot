@@ -22,9 +22,9 @@ log = logging.getLogger(__name__)
 
 W, H, FPS = 1080, 1920, 30
 MIN_DAUER, MAX_DAUER = 18.0, 45.0   # 45 s: Ziel 30-42 s (Korpus 42, Vorbild 43)
-KUERZUNG_TEMPO = 0.95   # Notnagel bei zu langem Reel (nur wenn Kürzen per LLM ausfällt): tempo x 0,95 (bei fix 0,74 x 0,95 = 0,703, bewusst über dem Ziel 5,0)
+KUERZUNG_TEMPO = 0.95   # Notnagel bei zu langem Reel (nur wenn Kürzen per LLM ausfällt): tempo x 0,95 (bei fix 0,77 x 0,95 = 0,731, bewusst über dem Ziel 5,0)
 KUERZUNG_PUFFER = 4.0   # Kürzungsziel in Sekunden unter max_dauer (Streuung der Sprechzeit je Wort)
-TEMPOS = {"normal": 0.87, "schnell": 0.77, "fix": 0.74}   # Sprechtempo (tempo < 1 = schneller; speed = 1/tempo). Reels nutzen nur `fix` (Pilot 11.12.: 0,77 ergab 5,22 Silben/s; 0,80 ergab 13.12. nur 3,96-4,16 Silben/s, 0,74 zielt auf 4,5-5,0); normal/schnell nur für alte Log-Einträge und --erzwingen
+TEMPOS = {"normal": 0.87, "schnell": 0.77, "fix": 0.77}   # Sprechtempo (tempo < 1 = schneller; speed = 1/tempo). Reels nutzen nur `fix` (Pilot 11.12.: 0,77 ergab 5,22 Silben/s; 0,80 ergab 13.12. nur 3,96-4,16 Silben/s, 0,74 ergab 14.12. Median 5,18 Silben/s (5,73 / 4,77 / 5,18), 0,77 zielt auf 4,5-5,0); normal/schnell nur für alte Log-Einträge und --erzwingen
 MAX_DAUER_LANG = 62.0   # Variante laenge=lang (45-55 s Ziel)
 FONT_DIR = ROOT / "assets" / "fonts"
 # Heller Apple-Stil: Text #1D1D1F, Akzent Apple-Blau #0071E3, Glas-Karten; Schrift Inter (SF Pro nicht frei)

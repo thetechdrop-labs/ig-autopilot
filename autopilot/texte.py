@@ -18,17 +18,17 @@ log = logging.getLogger(__name__)
 STILE = ("A", "B")
 MAX_WOERTER_SZENE, MIN_WOERTER_SZENE = 16, 4   # Validator weit; der Prompt zielt enger (PROMPT_WOERTER_SZENE)
 MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER = 80, 110   # 13.12. Längen-Fix: Validator; MAX_WOERTER_SPRECHER x SEK_JE_WORT_FIX muss <= reel.MAX_DAUER - 4 sein (Test)
-# Sprechzeit je Wort bei Tempo 0,74 (fix). Gemessen 11.12. bei Tempo 0,80: Slot 17:10 154 Wörter = 47,9 s = 0,311 s/Wort; Slot 23:10
+# Sprechzeit je Wort bei Tempo 0,77 (fix). Gemessen 11.12. bei Tempo 0,80: Slot 17:10 154 Wörter = 47,9 s = 0,311 s/Wort; Slot 23:10
 # (CI 48895490362, 48895636444) 140/142 Wörter, 12 Szenen = 59,2/59,1 s = 0,42 s/Wort (Zahlen werden lang gesprochen). Mittel 0,37.
-# 14.12.: Tempo 0,80 -> 0,74 (Stimme ca. 8 % schneller): 0,37 x 0,74 / 0,80 = 0,342.
-SEK_JE_WORT_FIX = 0.342
+# 14.12.: Tempo 0,80 -> 0,74 (Stimme ca. 8 % schneller): 0,37 x 0,74 / 0,80 = 0,342; 14.12. nachgesteuert auf 0,77 (Live-Median bei 0,74: 5,18 Silben/s): 0,37 x 0,77 / 0,80 = 0,356.
+SEK_JE_WORT_FIX = 0.356
 MIN_SZENEN, MAX_SZENEN = 5, 12   # Validator weit, damit weniger Slots ausfallen; der Prompt zielt auf PROMPT_SZENEN
 PROMPT_SZENEN, PROMPT_WOERTER_SZENE = (8, 10), (6, 12)   # 13.12.: 8-10 Szenen à 6-12 Wörter, kurze Sätze
 # A/B Reel-Länge (Variante `laenge`): Wortgrenzen hook+sprechertext. Gemessen 08.12.2026 (Dry-Run 48022211246):
 # 115 Wörter/7 Szenen = 65,5 s, also ca. 0,57 s je Wort inkl. Pausen; lang 90-105 Wörter = ca. 51-60 s, 6-7 Szenen.
 LAENGEN = {"kurz": (MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER), "lang": (90, 105)}
 HOOKTEXTE = {"kurz": 4, "lang": None}   # A/B hooktext: max. Wörter von Titel (Frame 0) und Bildtext Szene 1
-PROMPT_WOERTER_SPRECHER = (90, 105)   # Prompt-Ziel "kurz" (eng): 90-105 Wörter = ca. 31-36 s bei SEK_JE_WORT_FIX (0,342)
+PROMPT_WOERTER_SPRECHER = (90, 105)   # Prompt-Ziel "kurz" (eng): 90-105 Wörter = ca. 32-37 s bei SEK_JE_WORT_FIX (0,356)
 
 
 def grenzen(laenge=None):

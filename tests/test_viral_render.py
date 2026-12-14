@@ -12,7 +12,7 @@ from .test_run import NoNet, projekt
 def test_konstanten_pausen_tempo_laenge():
     assert (reel.SATZ_PAUSE, reel.SZENEN_PAUSE, reel.NACHLAUF) == (0.05, 0.05, 0.40)
     assert reel.MAX_DAUER == 45.0
-    assert reel.TEMPOS["fix"] == 0.74   # speed = 1 / tempo; 14.12. von 0,80 auf 0,74 (13.12. gemessen 3,96-4,16 Silben/s, Ziel 4,5-5,0)
+    assert reel.TEMPOS["fix"] == 0.77   # speed = 1 / tempo; 14.12. 0,80 -> 0,74 -> 0,77 (Live-Median bei 0,74: 5,18 Silben/s, Ziel 4,5-5,0)
     assert reel.STILLE_VOR / 24000 <= 0.03 and reel.STILLE_NACH / 24000 <= 0.03   # Rand je Satz <= 30 ms
 
 

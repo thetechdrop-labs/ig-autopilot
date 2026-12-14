@@ -16,7 +16,7 @@ NOT = round(FIX * reel.KUERZUNG_TEMPO, 3)   # Notnagel-Tempo
 
 # ---------- Invariante und Grenzen ----------
 def test_invariante_wortgrenze_passt_zur_dauergrenze():
-    assert texte.MAX_WOERTER_SPRECHER * texte.SEK_JE_WORT_FIX <= reel.MAX_DAUER - 4   # 110 x 0,342 = 37,6 <= 41
+    assert texte.MAX_WOERTER_SPRECHER * texte.SEK_JE_WORT_FIX <= reel.MAX_DAUER - 4   # 110 x 0,356 = 39,2 <= 41
     assert texte.grenzen("lang")[1] * texte.SEK_JE_WORT_FIX <= reel.MAX_DAUER_LANG - 4
     assert (texte.MIN_WOERTER_SPRECHER, texte.MAX_WOERTER_SPRECHER) == (80, 110)
     assert texte.PROMPT_WOERTER_SPRECHER == (90, 105) and texte.PROMPT_SZENEN == (8, 10)
