@@ -99,7 +99,8 @@ def test_api_fehlerarten():
         def __init__(self, s):
             self.status_code = s
     assert all(texte._ist_api_fehler(E(s)) for s in (429, 500, 503, 529))
-    assert not texte._ist_api_fehler(E(400)) and not texte._ist_api_fehler(ValueError("json"))
+    assert texte._ist_api_fehler(E(400)) and texte._ist_api_fehler(E(404))   # Modell abgelehnt/umbenannt: Rückfall
+    assert not texte._ist_api_fehler(ValueError("json"))
     assert texte._ist_api_fehler(TimeoutError()) and texte._ist_api_fehler(RuntimeError("x"))
 
 
@@ -126,3 +127,51 @@ def test_ausloeser_schwelle_ohne_config_wert(tmp_path):
         pass
     assert len(c.aufrufe) == 1 and "Find 30 NEW topics" in c.aufrufe[0]["messages"][0]["content"]
     assert c.aufrufe[0]["max_tokens"] == themen_auffuellen.MAX_TOKENS
+
+
+def test_http_400_und_404_gehen_zu_haiku_json_fehler_nicht():
+    class E(Exception):
+        def __init__(self, s):
+            self.status_code = s
+    for status in (400, 404):
+        c = FakeClient([E(status)] * 3 + [gut()])
+        texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
+        assert c.modelle == ["m-stark"] * 3 + ["m-klein"]
+    c = FakeClient(["kein json"] * 6)
+    try:
+        texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
+    except texte.DrehbuchFehler:
+        pass
+    assert "m-klein" not in c.modelle
+
+
+class Themen:
+    """Client mit festen Antworten (stop_reason, Text) je Aufruf; merkt die Prompts."""
+    def __init__(self, antworten):
+        self.antworten, self.prompts, self.messages = list(antworten), [], self
+
+    def create(self, **kw):
+        self.prompts.append(kw["messages"][0]["content"])
+        stop, text = self.antworten.pop(0)
+        return SimpleNamespace(stop_reason=stop, content=[SimpleNamespace(type="text", text=text)],
+                               usage=SimpleNamespace(input_tokens=5, output_tokens=6))
+
+
+def test_themen_abgeschnitten_dann_halbe_zahl(tmp_path):
+    _vorrat(tmp_path, 0)
+    c = Themen([("max_tokens", '[{"id": "halb'), ("end_turn", "[]")])
+    try:
+        themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c)
+    except ValueError:   # leere gültige Antwort: egal, es zählt die zweite Anfrage
+        pass
+    assert len(c.prompts) == 2 and "Find 30 NEW" in c.prompts[0] and "Find 15 NEW" in c.prompts[1]
+    z = kosten(tmp_path)
+    assert len(z) == 2 and all(x["modul"] == "themen" and x["modell"] == "claude-sonnet-5-5" for x in z)
+
+
+def test_themen_zweimal_abgeschnitten_null_themen_kein_absturz(tmp_path, caplog):
+    _vorrat(tmp_path, 0)
+    c = Themen([("max_tokens", "[{"), ("max_tokens", "[{")])
+    assert themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c) == 0
+    assert len(c.prompts) == 2 and "keine Themen übernommen" in caplog.text
+    assert len(json.loads((tmp_path / "themen.json").read_text())["themen"]) == 0

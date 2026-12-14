@@ -638,14 +638,10 @@ def _gate_werte(config):
 
 
 def _ist_api_fehler(e):
-    """True bei Ausfall des Dienstes (Überlast, Timeout, 5xx, Verbindung, Rate-Limit), False bei Inhaltsfehlern der Antwort
-    (kaputtes JSON, abgeschnittene Ausgabe: ValueError). Nur Ausfälle rechtfertigen den Wechsel auf das Rückfallmodell."""
-    if isinstance(e, ValueError):
-        return False
-    status = getattr(e, "status_code", None)
-    if isinstance(status, int) and status < 500:
-        return status in (408, 409, 429)
-    return True
+    """True bei jedem API-/Transportfehler (Überlast, Timeout, Verbindung, jeder HTTP-Status inkl. 400/404, z. B. Modell
+    abgelehnt oder umbenannt), False bei Inhaltsfehlern der Antwort (kaputtes JSON, abgeschnittene Ausgabe: ValueError).
+    Nur API-Fehler rechtfertigen den Wechsel auf das Rückfallmodell."""
+    return not isinstance(e, ValueError)
 
 
 def _entwurf(client, config, root, modelle, system, user, schema, pruefe, reparatur, thema, art, stil="B"):

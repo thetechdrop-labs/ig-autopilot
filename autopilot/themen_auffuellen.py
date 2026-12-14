@@ -220,15 +220,21 @@ def _frei(c):
     return str(c).replace("<", "(").replace(">", ")").replace("\n", " ")
 
 
+class AbgeschnittenFehler(Exception):
+    """Themen-Antwort bei max_tokens abgeschnitten (stop_reason max_tokens): Liste unvollständig, nicht verwenden."""
+
+
 def _anfrage(client, modell, system, user, root=ROOT):
     messages = [{"role": "user", "content": user}]
     for _ in range(1 + MAX_FORTSETZUNGEN):  # pause_turn: serverseitige Schleife fortsetzen
         r = client.messages.create(model=modell, max_tokens=MAX_TOKENS, system=system, messages=messages,
                                    tools=[WEB_SEARCH_TOOL, ABGABE_TOOL], tool_choice={"type": "auto"})
-        texte.logge_kosten(root, "themen", r)
+        texte.logge_kosten(root, "themen", r, modell)
         if getattr(r, "stop_reason", None) != "pause_turn":
             break
         messages = messages[:1] + [{"role": "assistant", "content": r.content}]
+    if getattr(r, "stop_reason", None) == "max_tokens":
+        raise AbgeschnittenFehler(f"Themen-Antwort bei max_tokens={MAX_TOKENS} abgeschnitten (Modell {modell})")
     ergebnis = [b.input for b in r.content if getattr(b, "type", "") == "tool_use"
                 and getattr(b, "name", "") == ABGABE_TOOL["name"] and isinstance(getattr(b, "input", None), dict)]
     ergebnis += [b.text for b in r.content if getattr(b, "type", "") == "text"]
@@ -333,9 +339,18 @@ def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=Fals
     except Exception as e:   # Trends sind optional: nie am Themenlauf scheitern lassen
         log.warning("Trends nicht verfügbar: %s", type(e).__name__)
         trend_repos = []
-    system, user = _prompt(anzahl, [t["thema"] for t in daten["themen"]], sperr, inspiration, inh, heute,
-                           texte.lade_playbook(config, root), trend_repos)
-    kandidaten = _json_liste(_anfrage(client, config.get("modell_stark", "claude-sonnet-5-5"), system, user, root))
+    modell = config.get("modell_stark", "claude-sonnet-5-5")
+    kandidaten = None
+    for n in (anzahl, anzahl // 2):   # abgeschnittene Antwort: verwerfen, einmal mit halber Themenzahl neu
+        system, user = _prompt(n, [t["thema"] for t in daten["themen"]], sperr, inspiration, inh, heute,
+                               texte.lade_playbook(config, root), trend_repos)
+        try:
+            kandidaten = _json_liste(_anfrage(client, modell, system, user, root))
+            break
+        except AbgeschnittenFehler as e:
+            log.warning("%s: %s", e, "neuer Versuch mit " + str(n // 2) + " Themen" if n == anzahl else "keine Themen übernommen")
+    if kandidaten is None:
+        return 0
     ids = {t["id"] for t in daten["themen"]}
     titel = [normalisiere_titel(t["thema"]) for t in daten["themen"]]
     neu = []
