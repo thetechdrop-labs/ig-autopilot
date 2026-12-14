@@ -10,15 +10,20 @@ from autopilot.konfig import lade_config
 from .test_run import NoNet, projekt
 from .test_texte import CFG, THEMA, v2
 
+FIX = reel.TEMPOS["fix"]
+NOT = round(FIX * reel.KUERZUNG_TEMPO, 3)   # Notnagel-Tempo
+
 
 # ---------- Invariante und Grenzen ----------
 def test_invariante_wortgrenze_passt_zur_dauergrenze():
-    assert texte.MAX_WOERTER_SPRECHER * texte.SEK_JE_WORT_FIX <= reel.MAX_DAUER - 4   # 110 x 0,37 = 40,7 <= 41
+    assert texte.MAX_WOERTER_SPRECHER * texte.SEK_JE_WORT_FIX <= reel.MAX_DAUER - 4   # 110 x 0,342 = 37,6 <= 41
     assert texte.grenzen("lang")[1] * texte.SEK_JE_WORT_FIX <= reel.MAX_DAUER_LANG - 4
     assert (texte.MIN_WOERTER_SPRECHER, texte.MAX_WOERTER_SPRECHER) == (80, 110)
     assert texte.PROMPT_WOERTER_SPRECHER == (90, 105) and texte.PROMPT_SZENEN == (8, 10)
     assert (texte.MIN_SZENEN, texte.MAX_SZENEN) == (5, 12)
     assert reel.KUERZUNG_TEMPO == 0.95
+    assert texte.MAX_WOERTER_SPRECHER * texte.SEK_JE_WORT_FIX <= 41   # 110 x 0,342 = 37,6
+    assert abs(texte.SEK_JE_WORT_FIX - 0.37 * FIX / 0.80) < 1e-3   # Sprechzeit je Wort skaliert mit dem Tempo
 
 
 # ---------- erzeuge_reel: Kürzungspfad (baue_stimme gemockt) ----------
@@ -71,8 +76,8 @@ def test_kuerzungspfad_59s_wird_kurz_bei_gleichem_tempo(tmp_path, monkeypatch):
     _, _, info = reel.erzeuge_reel(d, tmp_path, {}, {}, tempo="fix", kuerzen=kuerzen)
     ziel = math.floor(120 * (reel.MAX_DAUER - 4) / 59.0)
     assert aufrufe == [ziel] == [83]
-    assert [t for t, _ in gesehen] == [0.80, 0.80]   # Tempo bleibt, kein Notnagel
-    assert info["tempo_wert"] == 0.80 and info["dauer"] <= 41
+    assert [t for t, _ in gesehen] == [FIX, FIX]   # Tempo bleibt, kein Notnagel
+    assert info["tempo_wert"] == FIX and info["dauer"] <= 41
     assert info["woerter"] == 120 and info["woerter_gekuerzt"] == ziel and info["dauer_erste_synthese"] == 59.0
     assert d["szenen"][0]["sprechertext"].startswith("k0x0")   # gekürztes Drehbuch ins dreh zurückgeschrieben
     assert d["qualitaet"] == 8.1 and d["qualitaet_vor_kuerzung"] is True   # Note bleibt die alte
@@ -99,14 +104,14 @@ def test_callback_fehler_faellt_auf_tempo_095(tmp_path, monkeypatch, fehler):
             return dict(_kuerze(d, ziel), szenen=_kuerze(d, ziel)["szenen"][:-1])
         return None
     _, _, info = reel.erzeuge_reel(d, tmp_path, {}, {}, tempo="fix", kuerzen=kuerzen)
-    assert [t for t, _ in gesehen] == [0.80, round(0.80 * 0.95, 3)] and info["tempo_wert"] == 0.76
+    assert [t for t, _ in gesehen] == [FIX, NOT] and info["tempo_wert"] == NOT
     assert info["woerter_gekuerzt"] is None and d["szenen"] == vorher["szenen"]   # Drehbuch unverändert
 
 
 def test_ohne_callback_nur_notnagel(tmp_path, monkeypatch):
     gesehen = _stimme(monkeypatch, tmp_path, [47.0, 43.0])
     _, _, info = reel.erzeuge_reel(_dreh(100), tmp_path, {}, {}, tempo="fix")
-    assert [t for t, _ in gesehen] == [0.80, 0.76] and info["tempo_wert"] == 0.76
+    assert [t for t, _ in gesehen] == [FIX, NOT] and info["tempo_wert"] == NOT
 
 
 def test_kuerzen_und_notnagel_reichen_nicht_reelfehler(tmp_path, monkeypatch):
@@ -114,14 +119,14 @@ def test_kuerzen_und_notnagel_reichen_nicht_reelfehler(tmp_path, monkeypatch):
     d = _dreh(120)
     with pytest.raises(reel.ReelFehler, match="länger"):
         reel.erzeuge_reel(d, tmp_path, {}, {}, tempo="fix", kuerzen=lambda z: _kuerze(d, z))
-    assert [t for t, _ in gesehen] == [0.80, 0.80, 0.76]   # gekürzt, dann Notnagel auf dem gekürzten Text, dann Fehler
+    assert [t for t, _ in gesehen] == [FIX, FIX, NOT]   # gekürzt, dann Notnagel auf dem gekürzten Text, dann Fehler
 
 
 def test_kuerzen_reicht_nicht_dann_notnagel_hilft(tmp_path, monkeypatch):
     gesehen = _stimme(monkeypatch, tmp_path, [59.0, 46.0, 41.0])
     d = _dreh(120)
     _, _, info = reel.erzeuge_reel(d, tmp_path, {}, {}, tempo="fix", kuerzen=lambda z: _kuerze(d, z))
-    assert [t for t, _ in gesehen] == [0.80, 0.80, 0.76] and info["woerter_gekuerzt"] is not None
+    assert [t for t, _ in gesehen] == [FIX, FIX, NOT] and info["woerter_gekuerzt"] is not None
 
 
 def test_lang_rechnet_mit_max_dauer_lang(tmp_path, monkeypatch):
@@ -303,3 +308,66 @@ def test_rueckfall_callback_fehler_beim_ersten_mal_kein_zweiter_aufruf(tmp_path,
     assert len(renders) == 2 and post.design == "standard"
     assert len(aufrufe) == 1   # Fehlschlag zählt als Versuch
     assert post.woerter_gekuerzt is None and post.dauer_erste_synthese == 52.0
+
+
+# ---------- Hook-Dedupe 14.12.: Szene 1 spricht den Hook nicht noch einmal ----------
+def _dedupe_dreh(szene1, hook="Stop tuning chunk sizes. Give your bot a *contents page*."):
+    d = _dreh(100)
+    d["hook"] = hook
+    d["szenen"][0]["sprechertext"] = szene1
+    return d
+
+
+def test_gleicher_satz_varianten():
+    h = "Stop tuning chunk sizes. Give your bot a *contents page*."
+    assert texte.gleicher_satz(h, "Stop tuning chunk sizes. Give your bot a contents page.")   # Marker
+    assert texte.gleicher_satz(h, "stop tuning chunk sizes give your bot a contents page")      # Satzzeichen, Kleinschrift
+    assert texte.gleicher_satz(h, "  STOP  tuning chunk sizes!\n Give your bot a contents page ")   # Leerraum, Großschrift
+    assert not texte.gleicher_satz(h, "Stop tuning chunk sizes.")
+    assert not texte.gleicher_satz(h, "Stop tuning chunk sizes. Give your bot a contents page. Really.")
+    assert not texte.gleicher_satz("", "") and not texte.gleicher_satz("...", "!") and not texte.gleicher_satz(None, h)
+
+
+def test_segmente_szene1_gleich_hook_nicht_gesprochen():
+    d = _dedupe_dreh("Stop tuning chunk sizes, give your bot a contents page!")
+    segs = reel.segmente_aus(d)
+    assert segs[0]["sprech"] == d["hook"]            # Intro spricht den Hook
+    assert segs[1]["sprech"] == ""                   # Szene 1 stumm ...
+    assert segs[1]["bild"] == d["szenen"][0]["bildtext"]   # ... Bildtext bleibt
+    assert segs[2]["sprech"] == d["szenen"][1]["sprechertext"]
+    assert d["szenen"][0]["sprechertext"].startswith("Stop")   # Drehbuch selbst unverändert
+
+
+def test_segmente_szene1_anders_unveraendert_und_nur_szene1():
+    d = _dedupe_dreh("Chunk sizes are not the problem.")
+    segs = reel.segmente_aus(d)
+    assert segs[1]["sprech"] == "Chunk sizes are not the problem."
+    d2 = _dedupe_dreh("Chunk sizes are not the problem.")
+    d2["szenen"][2]["sprechertext"] = d2["hook"]     # Wiederholung in späterer Szene wird nicht angefasst
+    assert reel.segmente_aus(d2)[3]["sprech"] == d2["hook"]
+
+
+def test_sprech_woerter_zaehlt_dopplung_einmal():
+    d = _dedupe_dreh("stop tuning chunk sizes give your bot a contents page")
+    hook_n = len(texte.ohne_marker(d["hook"]).split())
+    rest = sum(len(s["sprechertext"].split()) for s in d["szenen"][1:])
+    assert texte.sprech_woerter(d) == reel._sprech_woerter(d) == hook_n + rest
+    d["szenen"][0]["sprechertext"] = "A different opening sentence here."
+    assert texte.sprech_woerter(d) == reel._sprech_woerter(d) == hook_n + rest + 5
+
+
+def test_baue_stimme_leere_szene_kein_tts_und_mindestdauer(monkeypatch, tmp_path):
+    import numpy as np
+    a = np.ones(24000, dtype=np.int16)
+    aufrufe = []
+
+    def synth(v, s, t):
+        aufrufe.append(s)
+        return a, 24000, None
+    monkeypatch.setattr(reel, "synth_satz", synth)
+    segs = reel.segmente_aus(_dedupe_dreh("Stop tuning chunk sizes. Give your bot a contents page."))
+    reel.baue_stimme(segs, None, tmp_path / "v.wav", tempo=FIX)
+    assert all(s.strip() for s in aufrufe) and "Stop tuning chunk sizes." in aufrufe
+    assert len([s for s in aufrufe if s.startswith("Stop tuning")]) == 1   # Hook genau einmal synthetisiert
+    assert segs[1]["woerter"] == [] and segs[1]["dauer"] >= reel.STUMME_SZENE   # Szene 1 bleibt sichtbar
+    assert segs[2]["start"] == pytest.approx(segs[1]["start"] + segs[1]["dauer"])

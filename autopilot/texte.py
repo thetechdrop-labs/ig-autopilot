@@ -18,16 +18,17 @@ log = logging.getLogger(__name__)
 STILE = ("A", "B")
 MAX_WOERTER_SZENE, MIN_WOERTER_SZENE = 16, 4   # Validator weit; der Prompt zielt enger (PROMPT_WOERTER_SZENE)
 MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER = 80, 110   # 13.12. Längen-Fix: Validator; MAX_WOERTER_SPRECHER x SEK_JE_WORT_FIX muss <= reel.MAX_DAUER - 4 sein (Test)
-# Sprechzeit je Wort bei Tempo 0,80 (fix). Gemessen 11.12.: Slot 17:10 154 Wörter = 47,9 s = 0,311 s/Wort; Slot 23:10
+# Sprechzeit je Wort bei Tempo 0,74 (fix). Gemessen 11.12. bei Tempo 0,80: Slot 17:10 154 Wörter = 47,9 s = 0,311 s/Wort; Slot 23:10
 # (CI 48895490362, 48895636444) 140/142 Wörter, 12 Szenen = 59,2/59,1 s = 0,42 s/Wort (Zahlen werden lang gesprochen). Mittel 0,37.
-SEK_JE_WORT_FIX = 0.37
+# 14.12.: Tempo 0,80 -> 0,74 (Stimme ca. 8 % schneller): 0,37 x 0,74 / 0,80 = 0,342.
+SEK_JE_WORT_FIX = 0.342
 MIN_SZENEN, MAX_SZENEN = 5, 12   # Validator weit, damit weniger Slots ausfallen; der Prompt zielt auf PROMPT_SZENEN
 PROMPT_SZENEN, PROMPT_WOERTER_SZENE = (8, 10), (6, 12)   # 13.12.: 8-10 Szenen à 6-12 Wörter, kurze Sätze
 # A/B Reel-Länge (Variante `laenge`): Wortgrenzen hook+sprechertext. Gemessen 08.12.2026 (Dry-Run 48022211246):
 # 115 Wörter/7 Szenen = 65,5 s, also ca. 0,57 s je Wort inkl. Pausen; lang 90-105 Wörter = ca. 51-60 s, 6-7 Szenen.
 LAENGEN = {"kurz": (MIN_WOERTER_SPRECHER, MAX_WOERTER_SPRECHER), "lang": (90, 105)}
 HOOKTEXTE = {"kurz": 4, "lang": None}   # A/B hooktext: max. Wörter von Titel (Frame 0) und Bildtext Szene 1
-PROMPT_WOERTER_SPRECHER = (90, 105)   # Prompt-Ziel "kurz" (eng): 90-105 Wörter = ca. 33-39 s bei SEK_JE_WORT_FIX
+PROMPT_WOERTER_SPRECHER = (90, 105)   # Prompt-Ziel "kurz" (eng): 90-105 Wörter = ca. 31-36 s bei SEK_JE_WORT_FIX (0,342)
 
 
 def grenzen(laenge=None):
@@ -227,6 +228,15 @@ def zaehle_woerter(text):
 
 def ohne_marker(text):
     return text.replace("*", "")
+
+
+def gleicher_satz(a, b):
+    """True, wenn beide Texte nach Entfernen von *Markern*, Satzzeichen und Leerraum (Kleinschrift) gleich und nicht leer sind.
+    Dedupe: Szene 1 darf den Hook nicht noch einmal sprechen (reel.segmente_aus, sprech_woerter)."""
+    if not isinstance(a, str) or not isinstance(b, str):
+        return False
+    norm = lambda t: re.sub(r"[\W_]+", "", ohne_marker(t).lower())
+    return bool(norm(a)) and norm(a) == norm(b)
 
 
 def floskel_fehler(texte_liste):
@@ -473,6 +483,7 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
         "(3) TRICK: the concrete trick with a real detail (exact command, prompt, number or formula from the facts). "
         "(4) PROOF: a before/after, a result or an example. "
         "(5) PAYOFF: what the viewer gets, plus one clear reason to save or send this to someone. "
+        "Scene 1 continues after the hook; never repeat the hook sentence in any sprechertext. "
         "Use at least 2 concrete details from the facts word for word (numbers, commands, names, prompts). "
         + _FLOSKEL_REGEL + "\n"
         "JSON schema: {\"stil\": \"" + stil + "\", \"thema_id\": \"" + thema["id"] + "\", "
@@ -679,12 +690,12 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
 
 
 def sprech_woerter(d):
-    """Gesprochene Wörter eines Reel-Drehbuchs: hook plus alle sprechertext (wie pruefe_drehbuch zählt)."""
+    """Gesprochene Wörter eines Reel-Drehbuchs: hook plus alle sprechertext; Szene 1 gleich Hook zählt nicht (wird nicht gesprochen)."""
     if not isinstance(d, dict):
         return 0
     n = len(ohne_marker(d.get("hook") or "").split())
-    for s in d.get("szenen") or []:
-        if isinstance(s, dict):
+    for i, s in enumerate(d.get("szenen") or []):
+        if isinstance(s, dict) and not (i == 0 and gleicher_satz(s.get("sprechertext"), d.get("hook"))):   # Dopplung wird nicht gesprochen
             n += len((s.get("sprechertext") or "").split())
     return n
 

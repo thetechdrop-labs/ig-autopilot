@@ -15,16 +15,16 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import beat, pruefen
+from . import beat, pruefen, texte
 from .konfig import ROOT
 
 log = logging.getLogger(__name__)
 
 W, H, FPS = 1080, 1920, 30
 MIN_DAUER, MAX_DAUER = 18.0, 45.0   # 45 s: Ziel 30-42 s (Korpus 42, Vorbild 43)
-KUERZUNG_TEMPO = 0.95   # Notnagel bei zu langem Reel (nur wenn Kürzen per LLM ausfällt): tempo x 0,95 (ca. 5,26 Silben/s, bewusst über dem Ziel 5,0)
+KUERZUNG_TEMPO = 0.95   # Notnagel bei zu langem Reel (nur wenn Kürzen per LLM ausfällt): tempo x 0,95 (bei fix 0,74 x 0,95 = 0,703, bewusst über dem Ziel 5,0)
 KUERZUNG_PUFFER = 4.0   # Kürzungsziel in Sekunden unter max_dauer (Streuung der Sprechzeit je Wort)
-TEMPOS = {"normal": 0.87, "schnell": 0.77, "fix": 0.80}   # Sprechtempo (tempo < 1 = schneller; speed = 1/tempo). Reels nutzen nur `fix` (Pilot 11.12.: 0,77 ergab 5,22 Silben/s, 0,80 zielt auf ~5,0); normal/schnell nur für alte Log-Einträge und --erzwingen
+TEMPOS = {"normal": 0.87, "schnell": 0.77, "fix": 0.74}   # Sprechtempo (tempo < 1 = schneller; speed = 1/tempo). Reels nutzen nur `fix` (Pilot 11.12.: 0,77 ergab 5,22 Silben/s; 0,80 ergab 13.12. nur 3,96-4,16 Silben/s, 0,74 zielt auf 4,5-5,0); normal/schnell nur für alte Log-Einträge und --erzwingen
 MAX_DAUER_LANG = 62.0   # Variante laenge=lang (45-55 s Ziel)
 FONT_DIR = ROOT / "assets" / "fonts"
 # Heller Apple-Stil: Text #1D1D1F, Akzent Apple-Blau #0071E3, Glas-Karten; Schrift Inter (SF Pro nicht frei)
@@ -74,6 +74,7 @@ KARTE_ENDE_ZIEL, KARTE_ENDE_MAX = 1385, 1420   # Unterkante der Inhaltskarte im 
 KARTE_TXT_MIN = 24     # Untergrenze der Kartenschrift, wenn die Grenze sonst nicht hält (Normalfall 42, bei langen Punkten bis 28; reicht auch 24 nicht, wird der Titel eine Stufe kleiner)
 TITEL_OBEN_MIN = 340   # Titel beginnt frühestens hier (unter der Kategorie bei y 300)
 SERIE_Y_INTRO = 240    # Serien-Zeile oben (innerhalb der 220-px-Oberkante), unten gehört der Platz dem Untertitel
+STUMME_SZENE = 1.2   # Mindestdauer einer Szene ohne Sprechertext (Szene 1 gleich Hook): Bildtext bleibt kurz sichtbar, Stimme pausiert
 SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.05, 0.05, 0.10, 0.40   # Pausenanteil Ziel <= 8 % (Nische 2-4 %, vorher 24 %)
 STILLE_VOR, STILLE_NACH = 480, 720   # Kokoro-Rand je Satz: max. 20 ms vor / 30 ms nach dem ersten/letzten lauten Sample (24 kHz)
 STILLE_INNEN, STILLE_RMS = 0.08, 120  # Kokoro-interne Pausen (Komma, Satzteile) werden auf max. 0,08 s gekürzt (Stille = RMS je 10 ms unter 120 von 32767)
@@ -374,6 +375,8 @@ def baue_stimme(segmente, voice, wav_pfad, tempo=1.0):
             seg["woerter"] += [(w, t + t0, t + t1) for w, t0, t1 in wz] if wz else wortzeiten(s, t, d)
             stuecke.append((t, a))
             t += d + SATZ_PAUSE
+        if not saetze(seg["sprech"]):
+            t += STUMME_SZENE   # kein TTS-Aufruf mit leerem Text; Szene nicht auf Dauer 0 fallen lassen
         t += SZENEN_PAUSE - SATZ_PAUSE
         seg["dauer"] = t - seg["start"]
     segmente[0]["start"], segmente[0]["dauer"] = 0.0, segmente[0]["dauer"] + VORLAUF  # Hook ab Frame 1 sichtbar
@@ -394,8 +397,11 @@ def segmente_aus(dreh):
     segs = [{"bild": dreh["titel_hook"], "sprech": dreh["hook"], "code": None, "liste": None, "art": "intro",
              "kategorie": dreh.get("kategorie", "AI workflows"), "serie": dreh.get("serie", "AI workflows, one tip at a time"), "handle": dreh.get("handle"),
              "punkte": [s["bildtext"] for s in dreh["szenen"]]}]
-    for s in dreh["szenen"]:
-        segs.append({"bild": s["bildtext"], "sprech": s.get("sprechertext", ""), "code": s.get("code"),
+    for i, s in enumerate(dreh["szenen"]):
+        sprech = s.get("sprechertext", "")
+        if i == 0 and texte.gleicher_satz(sprech, dreh["hook"]):
+            sprech = ""   # Intro spricht den Hook schon: Szene 1 nicht noch einmal sprechen (Bildtext bleibt)
+        segs.append({"bild": s["bildtext"], "sprech": sprech, "code": s.get("code"),
                      "liste": s.get("liste"), "art": "inhalt",
                      "zustand": s.get("zustand"), "ui": s.get("ui")})
     segs.append({"bild": "Save this *for later*", "sprech": "Save this for later.", "code": None, "liste": None, "art": "outro",
@@ -1121,9 +1127,8 @@ def titelbild(video, ziel, t=0.1):
 
 
 def _sprech_woerter(dreh):
-    """hook plus alle sprechertext (Wörter, Marker nicht mitgezählt)."""
-    n = len((dreh.get("hook") or "").replace("*", "").split())
-    return n + sum(len((s.get("sprechertext") or "").split()) for s in (dreh.get("szenen") or []) if isinstance(s, dict))
+    """hook plus alle sprechertext (Wörter, Marker nicht mitgezählt); Szene 1 gleich Hook zählt nicht (wird nicht gesprochen)."""
+    return texte.sprech_woerter(dreh)
 
 
 def _kuerzen_per_callback(dreh, kuerzen, ziel):

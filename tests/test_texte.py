@@ -90,7 +90,8 @@ def test_schema_fehler():
 def test_themen_datei():
     nische, themen = texte.lade_themen()
     assert len(themen) >= 15 and "KI" in nische and len({t["id"] for t in themen}) == len(themen)
-    assert {t["saeule"] for t in themen} == {"tools", "claude", "prompt"}
+    saeulen = {t["saeule"] for t in themen}
+    assert {"tools", "claude", "prompt"} <= saeulen <= set(texte.KATEGORIE)   # 14.12.: themen_auffuellen ergänzt auch karriere/humor
     assert not any("http" in t["fakten"] for t in themen)
 
 
