@@ -105,7 +105,8 @@ def test_api_fehlerarten():
 
 def test_themen_batch_30_und_schwelle():
     assert themen_auffuellen.MAX_NEU == 30
-    assert themen_auffuellen.MIN_VORRAT_STANDARD == 14   # 2 Tagesbedarf bei 7 Posts/Tag
+    assert themen_auffuellen.MIN_VORRAT_STANDARD == 21   # wie config.yaml
+    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 15
 
 
 def _vorrat(tmp_path, n):
@@ -113,11 +114,11 @@ def _vorrat(tmp_path, n):
         {"id": f"alt{i}", "saeule": "tools", "thema": f"Old topic number {i}", "fakten": "x", "version": 2} for i in range(n)]}))
 
 
-def test_ausloeser_schwelle_14_ohne_config_wert(tmp_path):
-    _vorrat(tmp_path, 14)   # genau 2 Tagesbedarf: kein Lauf
+def test_ausloeser_schwelle_ohne_config_wert(tmp_path):
+    _vorrat(tmp_path, 21)   # genau Schwelle: kein Lauf
     c = FakeClaude(["[]"])
     assert themen_auffuellen.auffuellen({}, {}, root=tmp_path, client=c) == 0 and not c.aufrufe
-    _vorrat(tmp_path, 13)   # darunter: Lauf, immer mit 30 Themen
+    _vorrat(tmp_path, 20)   # darunter: Lauf, immer mit 30 Themen
     c = FakeClaude(["[]"])
     try:
         themen_auffuellen.auffuellen({"modell_stark": "m"}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c)

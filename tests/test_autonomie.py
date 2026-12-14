@@ -239,7 +239,7 @@ def test_anfrage_nimmt_tool_use_und_auto():
 
 
 def test_tool_begrenzt():
-    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 10 and themen_auffuellen.MAX_FORTSETZUNGEN == 2
+    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 15 and themen_auffuellen.MAX_FORTSETZUNGEN == 2
 
 
 def test_pause_turn_hoechstens_zwei_fortsetzungen():
