@@ -503,36 +503,57 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
     return system, user
 
 
-def logge_kosten(root, modul, antwort):
-    """Tokens eines Claude-Aufrufs an log/kosten.jsonl ({datum, modul, input, output}); ohne usage oder bei
-    Schreibfehler still nichts (nie ein Post-Ausfall wegen der Messung)."""
+def logge_kosten(root, modul, antwort, modell=None, extra=None):
+    """Tokens eines Claude-Aufrufs an log/kosten.jsonl: {datum, modul, input, output} (unverändert) plus cache_read,
+    cache_write (Cache-Treffer bzw. -Schreibvorgang; `input` zählt nur die ungecachten Tokens) und, wenn bekannt,
+    modell und `extra` (z. B. versuch, anfrage, note). Ohne usage oder bei Schreibfehler still nichts (nie ein
+    Post-Ausfall wegen der Messung)."""
     u = getattr(antwort, "usage", None)
     ein, aus = getattr(u, "input_tokens", None), getattr(u, "output_tokens", None)
     if not (isinstance(ein, int) and isinstance(aus, int)):
         return
+    lesen, schreiben = (getattr(u, k, None) for k in ("cache_read_input_tokens", "cache_creation_input_tokens"))
+    zeile = {"datum": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "modul": modul, "input": ein, "output": aus,
+             "cache_read": lesen if isinstance(lesen, int) else 0,
+             "cache_write": schreiben if isinstance(schreiben, int) else 0}
+    if isinstance(modell, str):
+        zeile["modell"] = modell
+    zeile.update({k: v for k, v in (extra or {}).items() if isinstance(v, (int, float, str)) or v is None})
     try:
         pfad = Path(root) / "log" / "kosten.jsonl"
         pfad.parent.mkdir(parents=True, exist_ok=True)
         with open(pfad, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"datum": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "modul": modul,
-                                "input": ein, "output": aus}) + "\n")
+            f.write(json.dumps(zeile) + "\n")
     except OSError as e:
         log.warning("kosten.jsonl nicht beschreibbar: %s", type(e).__name__)
 
 
+def system_bloecke(system, tool):
+    """`system` als Block-Liste mit Cache-Haltepunkt (Prompt-Caching, 5 Min). Der Text ist je Lauf konstant (Rolle, Regeln,
+    Playbook plus Tool-Hinweis); alles Themenabhängige steht im user-Teil, damit der Präfix über Entwürfe, Reparaturen
+    und Gate-Aufrufe desselben Slots identisch bleibt. Unter der Mindestlänge des Modells ignoriert die API den Haltepunkt."""
+    return [{"type": "text", "cache_control": {"type": "ephemeral"},
+             "text": system + f"\nAntworte ausschließlich mit einem Aufruf des Tools {tool}. "
+                              "Schreibe keinen Text vor dem Aufruf: keine Analyse, kein Wörterzählen, keine Erklärung."}]
+
+
 def _anfrage(client, modell, system, user, stil="B", schema=None, tool="drehbuch", root=ROOT, modul="drehbuch",
-             max_tokens=MAX_TOKENS_DREHBUCH):
-    """Tool-dict aus Tool-Use (tool_choice auto); ohne tool_use-Block der Antworttext (str)."""
+             max_tokens=MAX_TOKENS_DREHBUCH, kosten_extra=None, aufschub=None):
+    """Tool-dict aus Tool-Use (tool_choice auto); ohne tool_use-Block der Antworttext (str). `kosten_extra`: Zusatzfelder
+    der Kostenzeile; `aufschub` (Liste): die Kostenzeile wird nicht geschrieben, sondern als (modul, antwort) angehängt
+    (der Aufrufer loggt später, z. B. mit der Gate-Note)."""
     # Kein tool_choice "tool": claude-sonnet-5-5 lehnt es mit 400 ab (verschwendeter Call je Lauf). Stattdessen auto
     # plus Prompt-Pflicht; Text-JSON-Antworten fängt der Aufrufer (_json_aus_text, Reparatur-Schleife) ab.
     r = client.messages.create(
         model=modell, max_tokens=max_tokens, messages=[{"role": "user", "content": user}],
-        system=system + f"\nAntworte ausschließlich mit einem Aufruf des Tools {tool}. "
-                        "Schreibe keinen Text vor dem Aufruf: keine Analyse, kein Wörterzählen, keine Erklärung.",
+        system=system_bloecke(system, tool),
         tools=[{"name": tool, "description": "Submit the finished result.",
                 "input_schema": schema or drehbuch_schema(stil)}],
         tool_choice={"type": "auto"})
-    logge_kosten(root, modul, r)
+    if isinstance(aufschub, list):
+        aufschub.append((modul, r))
+    else:
+        logge_kosten(root, modul, r, modell, kosten_extra)
     if getattr(r, "stop_reason", None) == "max_tokens":
         raise ValueError(f"Antwort bei max_tokens={max_tokens} abgeschnitten (stop_reason max_tokens, Modell {modell}): "
                          "Ausgabe zu lang, kein vollständiges JSON")
@@ -580,26 +601,33 @@ def _gate_prompt(thema, d, art, playbook=""):
     return system, user
 
 
-def bewerte(client, config, thema, d, art, root=ROOT):
-    """Qualitäts-Gate: (schnitt auf 1 Nachkommastelle, kritik) oder None bei Fehler/ungültiger Antwort (dann kein Gate)."""
+def bewerte(client, config, thema, d, art, root=ROOT, kosten_extra=None):
+    """Qualitäts-Gate: (schnitt auf 1 Nachkommastelle, kritik) oder None bei Fehler/ungültiger Antwort (dann kein Gate).
+    Die Kostenzeile (modul gate) trägt zusätzlich `note` (Schnitt, None ohne gültige Note) und `kosten_extra`."""
     system, user = _gate_prompt(thema, d, art, lade_playbook(config, root))
     modell = config.get("modell_stark", "claude-sonnet-5-5")
+    spaeter, note, ergebnis = [], None, None
     try:
         roh = _anfrage(client, modell, system, user, schema=bewertung_schema(), tool="bewertung", root=root,
-                       modul="gate", max_tokens=1200)
+                       modul="gate", max_tokens=1200, aufschub=spaeter)
         b = roh if isinstance(roh, dict) else _json_aus_text(roh)
         noten = [b[k] for k in GATE_KRITERIEN]
         if not all(isinstance(n, (int, float)) and not isinstance(n, bool) and 1 <= n <= 10 for n in noten):
             raise ValueError("Noten ungültig")
+        kritik = b.get("kritik") if isinstance(b.get("kritik"), str) else ""
+        note = round(sum(noten) / len(noten), 1)
+        ergebnis = (note, kritik.strip()[:MAX_KRITIK])
     except Exception as e:
         log.warning("Qualitäts-Gate nicht verfügbar (%s): Entwurf ohne Note", type(e).__name__)
+    for modul, antwort in spaeter:
+        logge_kosten(root, modul, antwort, modell, {**(kosten_extra or {}), "note": note})
+    if ergebnis is None:
         return None
-    kritik = b.get("kritik") if isinstance(b.get("kritik"), str) else ""
     log.info("::group::Gate-Bewertung %s", art)
     log.info("Noten: %s", ", ".join(f"{k}={n}" for k, n in zip(GATE_KRITERIEN, noten)))
     log.info("Kritik: %s", kritik.strip())
     log.info("::endgroup::")
-    return round(sum(noten) / len(noten), 1), kritik.strip()[:MAX_KRITIK]
+    return ergebnis
 
 
 def _gate_werte(config):
@@ -609,18 +637,32 @@ def _gate_werte(config):
     return (float(z), float(m), int(r)) if ok else (GATE_ZIEL, GATE_MINIMUM, GATE_RUNDEN)
 
 
+def _ist_api_fehler(e):
+    """True bei Ausfall des Dienstes (Überlast, Timeout, 5xx, Verbindung, Rate-Limit), False bei Inhaltsfehlern der Antwort
+    (kaputtes JSON, abgeschnittene Ausgabe: ValueError). Nur Ausfälle rechtfertigen den Wechsel auf das Rückfallmodell."""
+    if isinstance(e, ValueError):
+        return False
+    status = getattr(e, "status_code", None)
+    if isinstance(status, int) and status < 500:
+        return status in (408, 409, 429)
+    return True
+
+
 def _entwurf(client, config, root, modelle, system, user, schema, pruefe, reparatur, thema, art, stil="B"):
     """Entwurf mit Reparatur-Schleife und Qualitäts-Gate. Je Modell 1 Anfrage + 2 Reparaturen; jede Gate-Neufassung
-    (höchstens `runden`) gibt eine Anfrage dazu. Rückgabe: bester gültiger Entwurf (dict, mit `qualitaet` oder None)."""
+    (höchstens `runden`) gibt eine Anfrage dazu. Das Rückfallmodell (modelle[1:]) kommt nur dran, wenn der letzte Fehler ein
+    Ausfall der API war (Überlast, Timeout, 5xx); bei Validator- oder JSON-Fehlern repariert das Erstmodell mit der
+    Fehlerliste. Rückgabe: bester gültiger Entwurf (dict, mit `qualitaet` oder None)."""
     ziel, _, runden_max = _gate_werte(config)
     gate_an = config.get("gate", True) is not False
     fehler = []
     for modell in modelle:
-        frage, versuche, limit, runden, bester = user, 0, 3, 0, None
+        frage, versuche, limit, runden, bester, api_aus = user, 0, 3, 0, None, False
         while versuche < limit:
             versuche += 1
+            extra = {"versuch": runden + 1, "anfrage": versuche}   # Entwurf 1-3 (Gate-Runde) und Anfrage-Nr. je Modell
             try:
-                roh = _anfrage(client, modell, system, frage, stil, schema, root=root)
+                roh = _anfrage(client, modell, system, frage, stil, schema, root=root, kosten_extra=extra)
                 if isinstance(roh, dict):
                     d = roh
                 else:
@@ -632,15 +674,19 @@ def _entwurf(client, config, root, modelle, system, user, schema, pruefe, repara
             except Exception as e:  # kaputtes JSON oder API-Fehler -> neue Anfrage
                 fehler.append(f"{modell}: {e}")
                 log.warning("Drehbuch-Versuch fehlgeschlagen (%s): %s", modell, e)
-                frage = user
+                api_aus = _ist_api_fehler(e)
+                frage = user if api_aus else (
+                    user + "\n\nYour previous answer was not a usable tool call (" + str(e)[:120] + "). "
+                    "Call the tool with the complete script, no text before the call.")
                 continue
+            api_aus = False
             probleme = pruefe(d)
             if probleme:
                 fehler.append(f"{modell}: " + "; ".join(probleme))
                 log.warning("Schema-Prüfung fehlgeschlagen (%s): %s", modell, probleme)
                 frage = reparatur(user, d, probleme)
                 continue
-            wert = bewerte(client, config, thema, d, art, root) if gate_an else None
+            wert = bewerte(client, config, thema, d, art, root, kosten_extra=extra) if gate_an else None
             if wert is None:
                 d["qualitaet"] = None
                 return d if bester is None else bester
@@ -655,6 +701,8 @@ def _entwurf(client, config, root, modelle, system, user, schema, pruefe, repara
             frage = _kritik_prompt(user, d, wert[1] or "Make it more concrete, more useful and more surprising.")
         if bester is not None:
             return bester
+        if not api_aus:   # Inhaltsfehler: das schwächere Modell würde es nicht besser machen (kostet nur Aufrufe)
+            break
     raise DrehbuchFehler("Kein gültiges Drehbuch: " + " | ".join(fehler))
 
 

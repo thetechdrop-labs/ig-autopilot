@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from autopilot import texte
-from .fakes import FakeClaude, gate_antwort, noten
+from .fakes import FakeClaude, gate_antwort, noten, system_text
 
 CFG = {"modell": "m-klein", "modell_stark": "m-stark", "ziel_hashtags": 5, "sperrwoerter": ["rabatt"], "max_hashtags": 5}
 THEMA = {"id": "xlookup", "thema": "XLOOKUP", "fakten": "x"}
@@ -55,8 +55,15 @@ def test_json_in_codeblock_und_modell():
     assert d["thema_id"] == "xlookup" and c.modelle == ["m-stark"] and d["qualitaet"] == 9.0
 
 
-def test_wiederholung_dann_rueckfallmodell():
+def test_json_fehler_bleibt_beim_erstmodell_kein_rueckfall():
     c = FakeClient(["kein json", "{kaputt", "x", gut()])
+    with pytest.raises(texte.DrehbuchFehler):
+        texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
+    assert c.modelle == ["m-stark"] * 3   # kein Haiku bei JSON-Fehlern (Phase 1, Punkt 3)
+
+
+def test_api_ausfall_dann_rueckfallmodell():
+    c = FakeClient([RuntimeError("overloaded"), RuntimeError("overloaded"), RuntimeError("overloaded"), gut()])
     texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
     assert c.modelle == ["m-stark"] * 3 + ["m-klein"]
 
@@ -149,11 +156,12 @@ def test_reparatur_runde_gleiches_modell():
     assert "sprechertext über 16 Wörter" in msg and "wortwort"[:4] in msg and "Fix only these points" in msg
 
 
-def test_reparatur_max_sechs_aufrufe():
+def test_validator_fehler_nur_sonnet_reparatur_kein_haiku():
     c = FakeClient([_zu_lang()] * 10)
     with pytest.raises(texte.DrehbuchFehler):
         texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
-    assert c.modelle == ["m-stark"] * 3 + ["m-klein"] * 3
+    assert c.modelle == ["m-stark"] * 3
+    assert "It failed these checks" in c.kw[1]["messages"][0]["content"]   # Fehlerliste in jeder Reparatur
 
 
 def test_prompt_und_schema_nennen_grenzen():
@@ -176,7 +184,7 @@ def test_kein_tool_choice_tool_kein_400_fehlversuch():
     c.create = create
     texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c)
     assert c_kw and all(k["tool_choice"] == {"type": "auto"} for k in c_kw)
-    assert "ausschließlich mit einem Aufruf des Tools drehbuch" in c_kw[0]["system"]
+    assert "ausschließlich mit einem Aufruf des Tools drehbuch" in system_text(c_kw[0]["system"])
 
 
 def test_gate_noten_und_kritik_ungekuerzt_im_log(caplog):

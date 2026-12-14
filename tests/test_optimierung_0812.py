@@ -5,6 +5,7 @@ import pytest
 import yaml
 
 from autopilot import texte
+from .fakes import system_text
 
 ROOT = Path(__file__).resolve().parent.parent
 CFG = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
@@ -36,7 +37,7 @@ def test_max_tokens_klare_fehlermeldung(tmp_path):
     with pytest.raises(ValueError, match="abgeschnitten"):
         texte._anfrage(c, "m", "sys", "user", root=tmp_path)
     assert c.aufrufe[0]["max_tokens"] == texte.MAX_TOKENS_DREHBUCH >= 8000
-    assert "Schreibe keinen Text vor dem Aufruf" in c.aufrufe[0]["system"]
+    assert "Schreibe keinen Text vor dem Aufruf" in system_text(c.aufrufe[0]["system"])
 
 
 def test_end_turn_unveraendert(tmp_path):

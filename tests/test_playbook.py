@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 
 from autopilot import erzeugen, texte, themen_auffuellen
-from .fakes import FakeClaude, noten
+from .fakes import FakeClaude, noten, system_text
 from .test_texte import CFG as CFG0, THEMA, gut
 
 FIXTURE = Path(__file__).parent / "fixtures" / "playbook_test.md"
@@ -43,7 +43,7 @@ def test_drehbuch_prompt_mit_playbook(tmp_path):
     c = FakeClaude([gut()])
     d = texte.erzeuge_drehbuch("B", THEMA, CFG, {}, client=c, root=r, hook_art="zahl", fmt="R2", formel="price_anchor")
     k = c.aufrufe[0]
-    assert "LEARNED-MARKER" in k["system"] and "R2" in k["messages"][0]["content"]
+    assert "LEARNED-MARKER" in system_text(k["system"]) and "R2" in k["messages"][0]["content"]
     assert "price_anchor" in k["messages"][0]["content"] and d["hook_formel"] == "price_anchor"
 
 
@@ -51,7 +51,7 @@ def test_gate_prompt_mit_playbook(tmp_path):
     r = root_mit_playbook(tmp_path)
     c = FakeClaude([], bewertungen=[noten(8)])
     texte.bewerte(c, CFG, THEMA, texte.beispiel_drehbuch("B"), "reel", r)
-    assert "RUBRIC-MARKER-GATE" in c.gate_aufrufe[0]["system"]
+    assert "RUBRIC-MARKER-GATE" in system_text(c.gate_aufrufe[0]["system"])
 
 
 def test_gate_ohne_playbook_unveraendert(tmp_path):

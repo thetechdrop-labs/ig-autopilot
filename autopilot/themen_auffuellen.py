@@ -13,15 +13,16 @@ from .konfig import ROOT
 log = logging.getLogger(__name__)
 
 SAEULEN = ("tools", "claude", "prompt", "karriere", "humor")
-MAX_NEU = 12   # je Lauf: v2-Themen sind lang (Fakten bis 1200 Zeichen), mehr passt nicht in eine Antwort
+MAX_NEU = 30   # je Lauf (15.12.2026: 30 statt 12; die Websuche kostet je Lauf gleich viel, also weniger USD je Thema)
+MIN_VORRAT_STANDARD = 14   # Auslöser nur bei Vorrat < 2 Tagesbedarf (7 Posts/Tag); config.yaml `themen.min_vorrat` überschreibt
 # Kostenobergrenze je Lauf: höchstens 10 Suchen (je ca. 10 USD pro 1000 Suchen = ca. 0,10 USD) plus 3 Anfragen
-# (1 + 2 pause_turn-Fortsetzungen) mit je höchstens 16000 Ausgabe-Token. Läuft nur wöchentlich.
+# (1 + 2 pause_turn-Fortsetzungen) mit je höchstens MAX_TOKENS Ausgabe-Token. Läuft bei Vorrat < min_vorrat (ca. 2x/Woche).
 WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 10}
 MAX_FORTSETZUNGEN = 2
 ABGABE_TOOL = {"name": "themen_abgeben", "description": "Submit the finished list of topics (final step).",
                "input_schema": {"type": "object", "required": ["themen"], "properties": {
                    "themen": {"type": "array", "items": {"type": "object"}}}}}
-MAX_TOKENS = 16000
+MAX_TOKENS = 20000   # 30 v2-Themen je ca. 450 Token plus Tool-Rahmen; unter der SDK-Grenze für nicht gestreamte Aufrufe (ca. 21300)
 MAX_FAKTEN = 1200
 MIN_PUNKTE = 4
 MIN_SCORE = 6
@@ -310,7 +311,7 @@ def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=Fals
     heute = heute or date.today()
     root = Path(root)
     cfg = config.get("themen") or {}
-    min_vorrat = cfg.get("min_vorrat", 21)
+    min_vorrat = cfg.get("min_vorrat", MIN_VORRAT_STANDARD)
     pfad = root / "themen.json"
     daten = json.loads(pfad.read_text(encoding="utf-8"))
     frei = freie_themen(root, heute)
@@ -322,7 +323,7 @@ def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=Fals
             raise RuntimeError("ANTHROPIC_API_KEY fehlt: Themen können nicht aufgefüllt werden")
         import anthropic
         client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"])
-    anzahl = MAX_NEU if erzwingen else min(MAX_NEU, min_vorrat - len(frei) + 3)
+    anzahl = MAX_NEU   # immer ein ganzer Block: die Suchkosten fallen je Lauf an, nicht je Thema; Auslöser ist die Schwelle oben
     sperr = config.get("sperrwoerter", [])
     ins_pfad = root / "log" / "konkurrenz.jsonl"
     inspiration = konkurrenz_inspiration(ins_pfad) if ins_pfad.is_file() else []

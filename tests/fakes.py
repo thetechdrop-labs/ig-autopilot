@@ -76,3 +76,10 @@ class FakeClaude:
             raise a
         block = (self._ns(type="tool_use", input=a) if isinstance(a, dict) else self._ns(type="text", text=a))
         return self._ns(content=[block], usage=self.usage)
+
+
+def system_text(system):
+    """system-Parameter (str oder Liste von Textblöcken, Prompt-Caching) als ein Text."""
+    if isinstance(system, str):
+        return system
+    return "".join(b["text"] for b in system)
