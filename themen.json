@@ -1122,6 +1122,58 @@
       "score_grund": "A counting puzzle with a clear intuition break and a universally relatable pain (limits mid-task), light enough for humor; not fresh news, so no urgency.",
       "quelle": "https://vandatateam.com/blog/gpt-6-2-usage-limits",
       "version": 2
+    },
+    {
+      "id": "claude-code-resume-failed-workflows",
+      "saeule": "claude",
+      "thema": "Claude Code can now resume a failed workflow: press p, finished agents don't re-run",
+      "fakten": "- Claude Code v2.1.345 shipped on December 10, 2026.\n- New: pressing p in /workflows resumes a failed or stopped workflow.\n- Agents that had already finished are not run again, so a crash late in a run no longer means starting from zero (example use case: a multi-agent review that stopped near the end).\n- Same release changes plan mode: Claude now decides whether to use the Explore and Plan agents, and suggests plan mode only when the right approach is unclear.\n- The release lists 105 changes, 52 of them fixes.\n- Same day: Claude Duet ended its research preview and can now start and instruct Claude Code sessions.\n- Odd detail: versions 2.1.342 to 2.1.344 exist in neither npm nor the changelog, so 2.1.345 follows 2.1.341 directly.",
+      "nutzen": "Next time a multi-agent workflow dies or you stop it, open /workflows, select the run and press p instead of starting over. Update Claude Code first to get 2.1.345.",
+      "ueberraschung": "The resume skips agents that already finished, so you don't pay again for work that is already done.",
+      "teilgrund": "Send it to the teammate who runs long Claude Code workflows and restarts them from scratch after every crash.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-24",
+      "viral_score": 7,
+      "score_grund": "Fresh release (Dec 10) with a one-key action and a clear pain point (lost progress), but it only matters to people already running workflows.",
+      "quelle": "https://dev.classmethod.jp/en/articles/20261211-cc-updates-v2-1-345/",
+      "version": 2
+    },
+    {
+      "id": "ponytail-lazy-senior-dev-skill",
+      "saeule": "tools",
+      "thema": "Ponytail: an open-source skill that makes your coding agent write the smallest change",
+      "fakten": "- Ponytail is an open-source (MIT) skill pack by Dietrich Gebert that tells a coding agent to think like the laziest senior dev in the room.\n- Its ruleset is YAGNI plus standard library first: reuse before you write, native platform features before new dependencies.\n- Six skills: the lazy mode itself, a diff review, a whole-repo audit, a debt ledger, a savings scoreboard and a help card. The review and audit only report.\n- The debt ledger collects every deliberate shortcut: comment so a deferral can't quietly become permanent.\n- Install for Claude Code: /plugin marketplace add DietrichGebert/ponytail. The skills CLI route is npx skills add DietrichGebert/ponytail.\n- The README's own benchmark against the same agent without the skill: 53% less code, 41% less time, 26% lower cost, 45% fewer tokens. That is the author's claim, not an independent test.\n- You only pay for your agent's usage; the skill aims to reduce it.",
+      "nutzen": "Install the skill, run the audit on one of your repos to get a ranked list of what to delete or merge, then check the shortcut ledger before you ship.",
+      "ueberraschung": "Its shortcuts are tracked: every corner it cuts is marked in a comment and collected into a ledger, so lazy doesn't mean forgotten.",
+      "teilgrund": "Send it to the developer whose AI-generated pull requests always come with three new helper files nobody asked for.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Relatable pain (agent over-engineering), concrete benchmark numbers and a repo that is trending, with an honest vendor-claim caveat.",
+      "quelle": "https://mehadi.me/skills/ponytail/",
+      "version": 2
+    },
+    {
+      "id": "competing-hypotheses-research-prompt",
+      "saeule": "prompt",
+      "thema": "The research prompt Anthropic gives for hard questions: competing hypotheses plus a confidence log",
+      "fakten": "- Anthropic's prompting guide has a structured approach for complex research tasks, shown as a sample prompt.\n- Step 1: provide clear success criteria. Define what counts as a successful answer.\n- Step 2: ask the model to verify information across multiple sources.\n- The prompt, in five lines: search for this information in a structured way; as you gather data, develop several competing hypotheses; track your confidence levels in your progress notes to improve calibration; regularly self-critique your approach and plan; update a hypothesis tree or research notes file to persist information and provide transparency.\n- The guide ends with: break down this complex research task systematically.\n- The guide says this lets the model iteratively critique its findings, no matter the size of the corpus.",
+      "nutzen": "Paste the five lines before any open-ended research question (market, tool choice, why a number dropped), add your success criteria, and get a hypothesis list with confidence levels you can check.",
+      "ueberraschung": "The prompt never asks for the answer. It asks for several competing explanations and a confidence log, which stops the model from locking onto its first guess.",
+      "teilgrund": "Send it to the colleague who pastes one question into a chatbot and treats the first answer as the final one.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Copyable official prompt with a clear mindset shift, though competing-hypotheses prompts are known to some power users.",
+      "quelle": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-4-best-practices",
+      "version": 2
     }
   ]
 }
