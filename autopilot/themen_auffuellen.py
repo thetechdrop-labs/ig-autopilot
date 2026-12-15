@@ -13,16 +13,16 @@ from .konfig import ROOT
 log = logging.getLogger(__name__)
 
 SAEULEN = ("tools", "claude", "prompt", "karriere", "humor")
-MAX_NEU = 30   # je Lauf (15.12.2026: 30 statt 12; die Websuche kostet je Lauf gleich viel, also weniger USD je Thema)
+MAX_NEU = 12   # je Lauf: v2-Themen sind lang (Fakten bis 1200 Zeichen); 15.12.2026: 30 und danach 15 Themen trafen beide max_tokens (kein Ergebnis, ca. 3,4 USD), 12 lief 12.-14.12. durch
 MIN_VORRAT_STANDARD = 21   # wie config.yaml `themen.min_vorrat` (Puffer; Laufzahl hängt an Verbrauch und Batchgröße)
-# Kostenobergrenze je Lauf: höchstens 15 Suchen (je ca. 10 USD pro 1000 Suchen = ca. 0,15 USD) plus 3 Anfragen
+# Kostenobergrenze je Lauf: höchstens 10 Suchen (je ca. 10 USD pro 1000 Suchen = ca. 0,10 USD) plus 3 Anfragen
 # (1 + 2 pause_turn-Fortsetzungen) mit je höchstens MAX_TOKENS Ausgabe-Token. Läuft bei Vorrat < min_vorrat (ca. 2x/Woche).
-WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 15}
+WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 10}
 MAX_FORTSETZUNGEN = 2
 ABGABE_TOOL = {"name": "themen_abgeben", "description": "Submit the finished list of topics (final step).",
                "input_schema": {"type": "object", "required": ["themen"], "properties": {
                    "themen": {"type": "array", "items": {"type": "object"}}}}}
-MAX_TOKENS = 20000   # 30 v2-Themen je ca. 450 Token plus Tool-Rahmen; unter der SDK-Grenze für nicht gestreamte Aufrufe (ca. 21300)
+MAX_TOKENS = 20000   # nicht senken: 12 v2-Themen je ca. 450 Token plus Tool-Rahmen und Suchrunden; unter der SDK-Grenze für nicht gestreamte Aufrufe (ca. 21300)
 MAX_FAKTEN = 1200
 MIN_PUNKTE = 4
 MIN_SCORE = 6

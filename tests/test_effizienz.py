@@ -104,10 +104,10 @@ def test_api_fehlerarten():
     assert texte._ist_api_fehler(TimeoutError()) and texte._ist_api_fehler(RuntimeError("x"))
 
 
-def test_themen_batch_30_und_schwelle():
-    assert themen_auffuellen.MAX_NEU == 30
+def test_themen_batch_12_und_schwelle():
+    assert themen_auffuellen.MAX_NEU == 12
     assert themen_auffuellen.MIN_VORRAT_STANDARD == 21   # wie config.yaml
-    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 15
+    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 10
 
 
 def _vorrat(tmp_path, n):
@@ -119,13 +119,13 @@ def test_ausloeser_schwelle_ohne_config_wert(tmp_path):
     _vorrat(tmp_path, 21)   # genau Schwelle: kein Lauf
     c = FakeClaude(["[]"])
     assert themen_auffuellen.auffuellen({}, {}, root=tmp_path, client=c) == 0 and not c.aufrufe
-    _vorrat(tmp_path, 20)   # darunter: Lauf, immer mit 30 Themen
+    _vorrat(tmp_path, 20)   # darunter: Lauf, immer mit 12 Themen
     c = FakeClaude(["[]"])
     try:
         themen_auffuellen.auffuellen({"modell_stark": "m"}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c)
     except ValueError:   # leere Antwort ist hier egal: es zählt, dass und womit gefragt wurde
         pass
-    assert len(c.aufrufe) == 1 and "Find 30 NEW topics" in c.aufrufe[0]["messages"][0]["content"]
+    assert len(c.aufrufe) == 1 and "Find 12 NEW topics" in c.aufrufe[0]["messages"][0]["content"]
     assert c.aufrufe[0]["max_tokens"] == themen_auffuellen.MAX_TOKENS
 
 
@@ -164,7 +164,7 @@ def test_themen_abgeschnitten_dann_halbe_zahl(tmp_path):
         themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c)
     except ValueError:   # leere gültige Antwort: egal, es zählt die zweite Anfrage
         pass
-    assert len(c.prompts) == 2 and "Find 30 NEW" in c.prompts[0] and "Find 15 NEW" in c.prompts[1]
+    assert len(c.prompts) == 2 and "Find 12 NEW" in c.prompts[0] and "Find 6 NEW" in c.prompts[1]
     z = kosten(tmp_path)
     assert len(z) == 2 and all(x["modul"] == "themen" and x["modell"] == "claude-sonnet-5-5" for x in z)
 
@@ -175,3 +175,20 @@ def test_themen_zweimal_abgeschnitten_null_themen_kein_absturz(tmp_path, caplog)
     assert themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c) == 0
     assert len(c.prompts) == 2 and "keine Themen übernommen" in caplog.text
     assert len(json.loads((tmp_path / "themen.json").read_text())["themen"]) == 0
+
+
+def test_themen_abgeschnitten_zweiter_versuch_uebernimmt_themen(tmp_path):
+    """Erste Antwort bei max_tokens abgeschnitten, zweite (halbe Zahl) vollständig: Themen werden übernommen. Kein Netz."""
+    from .test_autonomie import thema, themenprojekt, FakeResp
+    cfg = themenprojekt(tmp_path, 0)
+    cfg["themen"]["min_vorrat"] = 100
+    kand = [thema(f"neu-{i}", f"Distinct title {chr(97 + i)}z{i * 7919}") for i in range(6)]
+
+    class S:
+        def head(self, *a, **k): return FakeResp(200)
+        def get(self, *a, **k): return FakeResp(200, text="Distinct")
+    c = Themen([("max_tokens", '[{"id": "halb'), ("end_turn", json.dumps(kand))])
+    n = themen_auffuellen.auffuellen(cfg, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c, session=S())
+    assert n == 6 and len(c.prompts) == 2
+    assert "Find 12 NEW" in c.prompts[0] and "Find 6 NEW" in c.prompts[1]
+    assert len(json.loads((tmp_path / "themen.json").read_text())["themen"]) == 6

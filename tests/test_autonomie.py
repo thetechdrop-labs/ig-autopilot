@@ -181,7 +181,7 @@ def test_themen_ohne_key_exit_2(tmp_path):
     assert run.main(["--themen-auffuellen"], root=tmp_path, env={}) == 2
 
 
-def test_themen_hoechstens_30(tmp_path):
+def test_themen_hoechstens_12(tmp_path):
     cfg = themenprojekt(tmp_path, 0)
     cfg["themen"]["min_vorrat"] = 100
     kand = [thema(f"n-{i}", f"Distinct title {chr(97 + i % 26)}{chr(97 + i // 26)}z{i * 7919}") for i in range(45)]
@@ -189,7 +189,7 @@ def test_themen_hoechstens_30(tmp_path):
         def head(self, *a, **k): return FakeResp(200)
         def get(self, *a, **k): return FakeResp(200, text="Distinct")
     n = themen_auffuellen.auffuellen(cfg, {}, root=tmp_path, client=FakeClaude(json.dumps(kand)), session=S())
-    assert n == themen_auffuellen.MAX_NEU == 30
+    assert n == themen_auffuellen.MAX_NEU == 12
 
 
 def test_json_liste_klammern_und_bloecke():
@@ -239,7 +239,7 @@ def test_anfrage_nimmt_tool_use_und_auto():
 
 
 def test_tool_begrenzt():
-    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 15 and themen_auffuellen.MAX_FORTSETZUNGEN == 2
+    assert themen_auffuellen.WEB_SEARCH_TOOL["max_uses"] == 10 and themen_auffuellen.MAX_FORTSETZUNGEN == 2
 
 
 def test_pause_turn_hoechstens_zwei_fortsetzungen():
