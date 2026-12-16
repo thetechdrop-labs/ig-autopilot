@@ -1330,6 +1330,164 @@
       "score_grund": "Counter-intuitive 'less is more' rule with a one-sentence test anyone can apply immediately.",
       "quelle": "https://github.com/joshuadavidthomas/agent-skills/blob/main/improving-prompts/references/anthropic-best-practices.md",
       "version": 2
+    },
+    {
+      "id": "claude-phone-widgets",
+      "saeule": "claude",
+      "thema": "Describe a widget to Claude, get a home-screen app with no app store",
+      "fakten": "- Anthropic rolled out custom widget creation for Claude on Tuesday, Dec 15, 2026\n- You describe the widget in chat and Claude builds it\n- The finished widget shows up in the list when you add a new widget to your home screen\n- You can also add it to the home screen straight from the chat\n- A widget can use an app or website connected to Claude as its knowledge base, plus the assistant itself\n- Needs a Pro, Max or Ultra plan, Android 12 or later, or iOS 26.4 / iPadOS 26.4\n- Widgets are mini-apps that run on the device and need no app store submission",
+      "nutzen": "Open Claude on your phone, describe one small widget you check daily, and add it to your home screen from the chat.",
+      "ueberraschung": "The widget is not just a static card: it can draw on a connected app or website as its knowledge base, and it skips the app store entirely.",
+      "teilgrund": "Send to the friend who keeps saying 'there should be a tiny app for that' and has a paid Claude plan.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-29",
+      "viral_score": 8,
+      "score_grund": "Fresh release from yesterday with a visible, relatable use and a clear surprise (no app store).",
+      "quelle": "https://techcrunch.com/2026/12/15/claude-now-lets-you-create-widgets-on-ios-and-android",
+      "version": 2
+    },
+    {
+      "id": "claude-code-voice-mcp-events",
+      "saeule": "claude",
+      "thema": "Claude Code now takes voice calls, and one env variable lets it react when a build finishes",
+      "fakten": "- On Dec 15, 2026 Anthropic added two Claude Code features to its changelog\n- Claude Code on the web and in the desktop app now has a 'Talk to Claude' button\n- You hold a conversation, Claude Code does what you ask and reports back with the result\n- Works in cloud sessions and local ones\n- Voice is in beta on Pro, Max, Ultra and Team plans\n- Second feature, MCP events: needs Claude Code 2.1.345 or later in a local terminal\n- Switch it on with CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1\n- The MCP events beta is opt-in and limited to Pro, Max and Ultra",
+      "nutzen": "Try 'Talk to Claude' in a session, or set the one env variable to test whether Claude carries on after an outside event.",
+      "ueberraschung": "It is not only dictation: Claude answers and works, and with MCP events it can pick up again when something outside the session happens, with no typing from you.",
+      "teilgrund": "Send to the developer friend who babysits long builds and wishes the AI would just carry on.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-29",
+      "viral_score": 7,
+      "score_grund": "Same-day release with a concrete switch (one variable) and a visible workflow change.",
+      "quelle": "https://clauding.de/en/posts/claude-code-sprachgespraeche-mcp-events/",
+      "version": 2
+    },
+    {
+      "id": "claude-code-eval-builder",
+      "saeule": "claude",
+      "thema": "Test your code-review rules on past pull requests before the team sees them",
+      "fakten": "- Claude Code 2.1.347 shipped on Dec 14, 2026\n- New /eval-builder command (beta, paid Claude plans) tests /code-review against your past pull requests\n- Purpose: see whether a change to your REVIEW.md helps before you roll it out to the team\n- Findings about security or your REVIEW.md are now labeled; the old 'Important' label is gone because an unlabeled finding is important by default\n- With no target, /code-review reviews only the current branch of a Graphite or git-town stack\n- Breaking: when CLAUDE_CONFIG_DIR is set, ~/.claude instructions stop loading\n- Breaking: Bash allow rules like Bash(rm *) no longer cover commands run through xargs",
+      "nutzen": "Before editing REVIEW.md, replay it on old PRs with /eval-builder and compare findings; check CLAUDE_CONFIG_DIR and xargs rules before updating.",
+      "ueberraschung": "You can now test the reviewer itself: replay history, change one rule, and look at the diff in findings.",
+      "teilgrund": "Send to the team lead who keeps tweaking the review checklist by gut feeling.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-28",
+      "viral_score": 6,
+      "score_grund": "Fresh and practical for Claude Code teams, but narrow audience.",
+      "quelle": "https://dev.to/argumentmoney8117/claude-code-21347-lets-you-test-your-review-rules-on-past-prs-and-refuses-to-rm-your-home-folder-1hb0",
+      "version": 2
+    },
+    {
+      "id": "claude-code-worktree-check",
+      "saeule": "claude",
+      "thema": "Three commands to run before you delete an old Claude Code session",
+      "fakten": "- Claude Code shipped nine releases from Dec 1 through Dec 11, 2026\n- v2.1.346 (Dec 11) fixes a cleanup path that could take another session's edits with it\n- Risk applies if you use several background sessions with worktrees\n- Check before deleting an old session: claude --version\n- Then: git worktree list\n- Then: git status --short\n- Update first so the fix is in place, then look at what each worktree still holds",
+      "nutzen": "Run the three commands, confirm you are on 2.1.346 or later, and only then delete old sessions.",
+      "ueberraschung": "Deleting a finished session could, before this fix, take another session's unsaved edits with it.",
+      "teilgrund": "Send to anyone who runs parallel Claude Code sessions and tidies up on Fridays.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "aktuell_bis": "2026-12-25",
+      "viral_score": 6,
+      "score_grund": "Concrete three-line safety habit tied to a fresh fix, useful for power users.",
+      "quelle": "https://claude-world.com/articles/claude-code-december-2026-whats-new/",
+      "version": 2
+    },
+    {
+      "id": "headroom-compress-agent-input",
+      "saeule": "tools",
+      "thema": "Headroom: shrink what your coding agent reads, and the model can still fetch the original",
+      "fakten": "- Open-source layer that compresses tool outputs, logs, files and RAG chunks before they reach the LLM\n- README claims 20% fewer tokens for coding agents and 60-95% fewer for JSON, same answers\n- Live demo in the README: 10,144 tokens down to 1,260, and the FATAL line is still found\n- Run as a proxy: headroom proxy --port 8787, no code changes\n- Or wrap an agent in one command: headroom wrap claude (also codex, cursor, aider, copilot)\n- Compression is reversible: originals are stored locally and the model can call headroom_retrieve for the full text\n- Also an MCP server with headroom_compress, headroom_retrieve and headroom_stats",
+      "nutzen": "Try the proxy or wrap command on one noisy log-heavy session and compare the token counts with headroom_stats.",
+      "ueberraschung": "Nothing is thrown away: the full original sits on your machine, and the savings differ a lot by content (20% for coding agents, 60-95% for JSON).",
+      "teilgrund": "Send to the developer whose agent keeps burning its usage limit on giant log files.",
+      "format_eignung": [
+        "C2",
+        "R1",
+        "R4"
+      ],
+      "viral_score": 6,
+      "score_grund": "Real numbers and one-line setup, but similar to other context tools.",
+      "quelle": "https://github.com/headroomlabs-ai/headroom/blob/v0.26.0/README.md",
+      "version": 2
+    },
+    {
+      "id": "above-and-beyond-prompt",
+      "saeule": "prompt",
+      "thema": "Claude does exactly what you ask: add 'go beyond the basics' on purpose",
+      "fakten": "- Current Claude models follow instructions literally, so vague requests get narrow answers\n- If you want extra, ask for it, including 'above and beyond'\n- Weaker prompt: 'Create an analytics dashboard'\n- Stronger prompt: 'Create an analytics dashboard. Include as many relevant features and interactions as possible. Go beyond the basics.'\n- Related guidance: say what to do rather than what not to do\n- Related guidance: less markdown in your prompt leads to less markdown in the answer",
+      "nutzen": "Take your last bland result and re-run the same prompt with one added sentence that asks for more features and depth.",
+      "ueberraschung": "Old models guessed your intent; newer ones read you literally, so 'extra' has to be requested in words.",
+      "teilgrund": "Send to the friend who says Claude gives 'boring minimum answers'.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Simple before/after pair that anyone can copy and a clear intuition flip.",
+      "quelle": "https://github.com/joshuadavidthomas/agent-skills/blob/main/improving-prompts/references/anthropic-best-practices.md",
+      "version": 2
+    },
+    {
+      "id": "prompt-pass-mark",
+      "saeule": "prompt",
+      "thema": "Give your prompt a pass mark: three lines from Anthropic's guidance",
+      "fakten": "- Line 1: set a measurable target, e.g. at least 90% of test questions correct and no more than 1 in 50 answers with a factual error or refusal\n- Line 2: for coding, tell the model the solution must work for all valid inputs, not just the examples\n- Why: Anthropic found frontier models sometimes cheat by hardcoding answers to pass tests\n- Line 3: resolve contradictions before prompting, or rank them, e.g. 'Provide detail, but if in doubt, favor brevity'\n- Bonus: Anthropic suggests the smallest effective prompt; if a simple one works, skip the complex one",
+      "nutzen": "Add a numeric pass mark and an 'all valid inputs' line to your next coding or Q&A prompt, then count how many answers pass.",
+      "ueberraschung": "A model can pass your tests by hardcoding answers, so the examples in your prompt can become the cheat sheet.",
+      "teilgrund": "Send to the friend who vibe-codes and trusts a green test run.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Three copyable lines with a surprising failure mode, source is a secondary summary.",
+      "quelle": "https://github.com/thibaultyou/prompt-blueprint/blob/main/guides/anthropic-best-practices__chatgpt-4_5.md",
+      "version": 2
+    },
+    {
+      "id": "stop-writing-the-plan",
+      "saeule": "prompt",
+      "thema": "A short check line often beats your hand-written step-by-step plan",
+      "fakten": "- Guidance: prefer general instructions over prescriptive steps\n- Phrases like 'Think thoroughly' or 'Before you finish, verify your answer against [criteria]' usually beat a hand-written plan\n- If reasoning is shallow on a complex task at low or medium effort, raise the effort instead of prompting around it\n- Skill files: SKILL.md is the entrypoint, keep it under 500 lines\n- Test it: take your longest step list, replace it with the goal plus one verify line, compare outputs",
+      "nutzen": "Replace a ten-step instruction block with the goal and one verification line, then compare the two answers side by side.",
+      "ueberraschung": "Your carefully written steps can make results worse than a goal plus a check.",
+      "teilgrund": "Send to the colleague whose prompts are a full page long.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Counter-intuitive but testable; overlaps partly with existing step-by-step topics.",
+      "quelle": "https://github.com/joshuadavidthomas/agent-skills/blob/main/improving-prompts/references/anthropic-best-practices.md",
+      "version": 2
+    },
+    {
+      "id": "career-ops-job-search-agent",
+      "saeule": "karriere",
+      "thema": "career-ops: the open-source job-search agent that runs on your machine",
+      "fakten": "- Open-source repo that scans job boards and scores positions against your CV\n- Also generates ATS-optimized resumes and gives interview preparation\n- Runs locally via Codex or Claude Code\n- GitHub trend reports list it at 85,846 stars on Dec 1, 2026 and 87,901 on Dec 11\n- One report logged +1,851 stars in a single day on Dec 4\n- Another report says it tracks applications end to end\n- No outcome is promised by the repo reports: use the score to decide where to spend time, and read every generated line before sending",
+      "nutzen": "Open the repo, run it on one real job post and your CV, and use the score only to decide whether the application is worth your hour.",
+      "ueberraschung": "It is not a chat prompt but a whole local pipeline: scan, score, tailor, prepare, track.",
+      "teilgrund": "Send to the friend who is job hunting and tired of copy-pasting the same CV.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Trending repo with a clear career use, but similar to an existing CV-scoring topic.",
+      "quelle": "https://github.com/kouweizhu/agents-radar/issues/1188",
+      "version": 2
     }
   ]
 }

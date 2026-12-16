@@ -665,3 +665,4 @@
 {"datum": "2026-12-16", "modul": "gate", "input": 2273, "output": 373, "cache_read": 5649, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 2, "anfrage": 2, "note": 6.8}
 {"datum": "2026-12-16", "modul": "drehbuch", "input": 3269, "output": 3814, "cache_read": 6487, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3}
 {"datum": "2026-12-16", "modul": "gate", "input": 2231, "output": 345, "cache_read": 5649, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3, "note": 7.2}
+{"datum": "2026-12-16", "modul": "themen", "input": 168970, "output": 16509, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5"}
