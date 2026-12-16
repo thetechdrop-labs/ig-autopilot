@@ -14,7 +14,8 @@ TOKEN = re.compile(r"(log/[\w.-]+\.(?:jsonl|json|md)|themen\.json|strategie\.yam
 ERWARTET = {
     "log/posts.jsonl": ["post.yml"],
     "log/trial_merker.json": ["post.yml"],
-    "log/kosten.jsonl": ["post.yml", "themen.yml", "strategie.yml", "konkurrenz.yml", "vorbilder.yml"],
+    "log/kosten.jsonl": ["post.yml", "themen.yml", "strategie.yml", "konkurrenz.yml", "vorbilder.yml", "kommentare.yml",
+                         "vorproduktion.yml"],
     "log/outlier.jsonl": ["insights.yml"],
     "log/gewinner.jsonl": ["insights.yml"],
     "log/insights.jsonl": ["insights.yml"],
@@ -23,6 +24,7 @@ ERWARTET = {
     "content/playbook.md": ["strategie.yml"],
     "log/strategie.md": ["strategie.yml"],
     "log/kommentare.jsonl": ["kommentare.yml"],
+    "log/kommentare_stand.json": ["kommentare.yml"],
     "log/konkurrenz.jsonl": ["konkurrenz.yml"],
     "log/muster.json": ["konkurrenz.yml"],
     "log/muster-verlauf.jsonl": ["konkurrenz.yml"],

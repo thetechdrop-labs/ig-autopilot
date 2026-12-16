@@ -113,3 +113,30 @@ def test_harte_obergrenze_sieben():
     log = [{"datum": "d", "media_id": str(i)} for i in range(6)]
     assert pruefen.pruefe_tagesgrenze("d", log, grenze=99) == []
     assert pruefen.pruefe_tagesgrenze("d", log + [{"datum": "d", "media_id": "x"}], grenze=99)
+
+
+# --- Breitentest: Tagesgrenze 14 nur mit test=True ---
+def test_testgrenze_vierzehn_erlaubt_fuenfzehnte_gesperrt():
+    assert pruefen.TEST_TAGESGRENZE == 14 and pruefen.HARTE_TAGESGRENZE == 7
+    log = [{"datum": "d", "media_id": str(i)} for i in range(13)]
+    assert pruefen.pruefe_tagesgrenze("d", log, grenze=7, test=True) == []          # der 14. geht
+    log.append({"datum": "d", "media_id": "x"})
+    assert pruefen.pruefe_tagesgrenze("d", log, grenze=7, test=True)                # der 15. nicht
+    assert pruefen.pruefe_tagesgrenze("d", log[:13], grenze=7, weitere_nutzung=[14], test=True)  # origin-Sicht zaehlt
+
+
+def test_ohne_test_bleibt_sieben():
+    log = [{"datum": "d", "media_id": str(i)} for i in range(7)]
+    assert pruefen.pruefe_tagesgrenze("d", log, grenze=14)
+    assert pruefen.pruefe_tagesgrenze("d", log, grenze=14, test=False)
+    assert pruefen.pruefe_tagesgrenze("d", log[:6], grenze=14) == []
+
+
+def test_pruefe_post_test_flag(tmp_path):
+    p = erzeugen.beispiel_post("karussell", tmp_path)
+    cfg = {"sperrwoerter": SW, "tagesgrenze": 7}
+    d = "2026-12-18"
+    voll = [{"datum": d, "media_id": str(i), "hook": f"h{i}"} for i in range(8)]
+    assert any("Tagesgrenze 7" in x for x in pruefen.pruefe_post(p, cfg, tmp_path / "l.jsonl", d, voll))
+    assert pruefen.pruefe_post(p, cfg, tmp_path / "l.jsonl", d, voll, test=True) == []
+    assert any("Tagesgrenze 14" in x for x in pruefen.pruefe_post(p, cfg, tmp_path / "l.jsonl", d, voll * 2, test=True))

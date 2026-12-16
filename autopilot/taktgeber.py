@@ -76,8 +76,27 @@ def lief_heute(repo, token, art, jetzt, session=requests):
         return None
 
 
+def breitentest_anstoesse(env, jetzt, root=ROOT):
+    """Breitentest-Anstoesse am Listenende: kommentare bei WORT_AN ja/test, vorproduktion bei vorproduktion_faellig.
+    Jeder Fehler ergibt [] (die alten Anstoesse bleiben unberuehrt). Das genaue Ziel liest vorproduktion.yml frisch."""
+    out = []
+    try:
+        if (env.get("WORT_AN") or "") in ("ja", "test"):
+            out.append(("kommentare", False))
+    except Exception as e:
+        print(f"::warning::kommentare-Anstoss-Planung fehlgeschlagen ({type(e).__name__})")
+    try:
+        from . import breitentest
+        if breitentest.vorproduktion_faellig(lade_config(overlay=False), env, root, jetzt):
+            out.append(("vorproduktion", False))
+    except Exception as e:
+        print(f"::warning::vorproduktion-Anstoss-Planung fehlgeschlagen ({type(e).__name__})")
+    return out
+
+
 def anstossen(repo, token, env, jetzt, session=requests, root=ROOT, frei=None, min_vorrat=21):
-    """Stoesst waechter/themen/insights/strategie an. Jeder Fehler wird nur geloggt (Slot-Dispatch laeuft unabhaengig)."""
+    """Stoesst waechter/themen/insights/strategie (+ kommentare/vorproduktion im Breitentest) an. Jeder Fehler wird nur
+    geloggt (Slot-Dispatch laeuft unabhaengig)."""
     try:
         if frei is None:
             try:
@@ -90,6 +109,7 @@ def anstossen(repo, token, env, jetzt, session=requests, root=ROOT, frei=None, m
     except Exception as e:
         print(f"::warning::Anstoss-Planung fehlgeschlagen ({type(e).__name__})")
         return []
+    todo = list(todo) + breitentest_anstoesse(env, jetzt, root)
     getan = []
     for art, einmal in todo:
         try:
@@ -110,17 +130,32 @@ def anstossen(repo, token, env, jetzt, session=requests, root=ROOT, frei=None, m
     return getan
 
 
+def lade_slots(config, env, jetzt):
+    """Slots des Laufs: slots_utc plus die Zusatz-Slots des Breitentests (nur mit Schalter und im Fenster). Jede
+    Ausnahme (auch beim Import) ergibt slots_utc: die 7 Slots duerfen nie am Testcode scheitern."""
+    basis = sorted(config.get("slots_utc") or [])
+    try:
+        from . import breitentest
+        return sorted(breitentest.takt_slots(config, env, jetzt)) or basis
+    except Exception as e:
+        print(f"::warning::takt_slots fehlgeschlagen ({type(e).__name__}): nur slots_utc")
+        return basis
+
+
 def main(argv=None, env=None, jetzt=None, schlafe=time.sleep, session=requests, posten=None):
     argv = sys.argv[1:] if argv is None else argv
     env = os.environ if env is None else env
     if env.get("TAKTGEBER_AN") == "nein":
         print("Taktgeber aus (TAKTGEBER_AN=nein).")
         return 0
-    slots = sorted(lade_config(overlay=False).get("slots_utc") or [])
-    if not slots:
+    config = lade_config(overlay=False)
+    if not config.get("slots_utc"):
         print("::error::keine slots_utc")
         return 1
     jetzt = jetzt or datetime.now(timezone.utc)
+    # Variablen gelten nur vom Laufstart: ein wartender Lauf kennt spaeter gesetzte Schalter nicht. Die Kette liest sie
+    # nach jedem Slot neu; ein Zusatz-Slot, der nur wegen eines spaet gesetzten Schalters fehlt, kommt vom Mac-Ausloeser.
+    slots = lade_slots(config, env, jetzt)
     # Schutz vor Schleife: der Slot, den die Vorgaengerkette gerade ausgeloest hat (ZULETZT="datum|slot"), bleibt aussen vor
     zuletzt = str(env.get("ZULETZT") or "")
     ausser = [s for s in slots if zuletzt == f"{takt.lauf_datum(s, jetzt)}|{s}"]

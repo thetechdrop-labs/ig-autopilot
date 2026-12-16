@@ -716,3 +716,90 @@ def test_business_discovery_limit_wirft():
     c = InstagramClient("EAAFAKE", "42", session=s, sleep=lambda _: None)
     with pytest.raises(InstagramError):
         c.business_discovery("foo", 50)
+
+
+# --- Breitentest: Test-Eintraege, Kette ueber Mitternacht, Skriptdaten ---
+def test_slot_von_eintrag_testtag_zusatz_slot_ist_none():
+    assert takt.slot_von_eintrag({"slot": "04:10", "zeit": "04:20", "testtag": 1}, SLOTS) is None
+    assert takt.slot_von_eintrag({"zeit": "15:55", "testtag": 2}, SLOTS) is None
+    assert takt.slot_von_eintrag({"slot": "13:30", "testtag": 2}, SLOTS) == "13:30"       # regulaerer Slot zaehlt
+    assert takt.slot_von_eintrag({"slot": "04:10", "zeit": "15:55", "testtag": None}, SLOTS) == "15:30"   # wie bisher
+    assert takt.slot_von_eintrag({"slot": "04:10", "zeit": "15:55"}, SLOTS) == "15:30"
+
+
+def test_slot_mediane_ohne_zusatz_slots():
+    config = {"slots_utc": SLOTS}
+    log = [{"media_id": "a", "slot": "06:30", "testtag": 1}, {"media_id": "b", "slot": "03:10", "zeit": "03:20", "testtag": 1},
+           {"media_id": "c", "zeit": "03:10"}]
+    ins = [{"media_id": m, "art": "reel", "metriken": {"reach": r}, "datum": "2026-12-20", "post_datum": "2026-12-18"}
+           for m, r in (("a", 10), ("b", 99), ("c", 7))]
+    w = takt.slot_mediane(config, ins, log, "reach")
+    assert sorted(w["06:30"]) == [7, 10]            # a (regulaer) und c (alt, "03:10" -> 06:30); b (Zusatz-Slot) faellt aus
+    assert all(not w[s] for s in SLOTS if s != "06:30")
+
+
+def _skript():
+    import re
+    t = (ROOT / "lokal" / "slot-ausloeser.sh").read_text(encoding="utf-8")
+
+    def feld(name):
+        m = re.search(rf"^{name}=\(?([^)\n]*)\)?$", t, re.M)
+        return m.group(1).split()
+    return feld("SLOTS"), feld("TEST_SLOTS"), feld("TEST_VON")[0], feld("TEST_BIS")[0]
+
+
+def test_skriptdaten_gleich_config():
+    cfg_ = lade_config(ROOT / "config.yaml")
+    slots, test_slots, von, bis = _skript()
+    assert slots == cfg_["slots_utc"]
+    assert test_slots == cfg_["breitentest"]["zusatz_slots"]
+    assert (von, bis) == (cfg_["breitentest"]["von"], cfg_["breitentest"]["bis"])
+
+
+def _zsh():
+    import shutil
+    import pytest
+    if shutil.which("zsh") is None:
+        pytest.skip("zsh fehlt")
+    return shutil.which("zsh")
+
+
+def test_skript_pruefe_ohne_gh(tmp_path):
+    """--pruefe endet vor jedem gh-Aufruf: SLOT_GH zeigt auf eine Attrappe, die jeden Aufruf in eine Datei schreibt."""
+    import os
+    import subprocess
+    zsh = _zsh()
+    log = tmp_path / "gh.log"
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+    gh.chmod(0o755)
+    env = {**os.environ, "SLOT_GH": str(gh), "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    erwartet = {("2026-12-17", "23:10"): 0, ("2026-12-18", "00:10"): 0, ("2026-12-24", "22:10"): 0,
+                ("2026-12-25", "00:10"): 1, ("2026-12-17", "00:10"): 1, ("2026-12-24", "23:10"): 0,
+                ("2026-12-25", "02:10"): 0, ("2026-12-25", "22:10"): 1, ("2026-12-18", "01:10"): 1}
+    for (d, s), rc in erwartet.items():
+        r = subprocess.run([zsh, str(ROOT / "lokal" / "slot-ausloeser.sh"), "--pruefe", d, s], env=env,
+                           capture_output=True, text=True)
+        assert r.returncode == rc, (d, s, r.stdout)
+    r = subprocess.run([zsh, str(ROOT / "lokal" / "slot-ausloeser.sh"), "--pruefe", "morgen", "00:10"], env=env,
+                       capture_output=True, text=True)
+    assert r.returncode == 1
+    assert not log.exists()
+
+
+def test_skript_trocken_loest_nie_aus(tmp_path):
+    import os
+    import subprocess
+    zsh = _zsh()
+    log = tmp_path / "gh.log"
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+    gh.chmod(0o755)
+    env = {**os.environ, "SLOT_GH": str(gh)}
+    for jetzt, soll in (("2026-12-17 23:10", "slot 23:10"), ("2026-12-18 00:10", "slot 00:10"),
+                        ("2026-12-24 22:10", "slot 22:10"), ("2026-12-25 00:10", "kein Slot")):
+        r = subprocess.run([zsh, str(ROOT / "lokal" / "slot-ausloeser.sh"), "--trocken"], env={**env, "SLOT_JETZT": jetzt},
+                           capture_output=True, text=True)
+        assert r.returncode == 0 and soll in r.stdout, (jetzt, r.stdout)
+    aufrufe = log.read_text().splitlines()
+    assert aufrufe and all("POST" not in a and "dispatches" not in a for a in aufrufe)

@@ -83,6 +83,8 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           SLOT: ${{ github.event.client_payload.slot }}
           TRIAL_AN: ${{ vars.TRIAL_AN }}
+          BREITENTEST_AN: ${{ vars.BREITENTEST_AN }}
+          WORT_AN: ${{ vars.WORT_AN }}
           ERZWINGEN: ${{ inputs.erzwingen || '' }}
         run: |
           args=""

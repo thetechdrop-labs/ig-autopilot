@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 
 HARTE_TAGESGRENZE = 7
+TEST_TAGESGRENZE = 14     # nur im Breitentest (run.py übergibt test=True), sonst gilt HARTE_TAGESGRENZE
 API_KONTINGENT_MAX = 25   # Rückfall für config api_kontingent_max (Meta erlaubt deutlich mehr)
 KARUSSELL_MASS = (1080, 1350)
 MAX_CAPTION = 2200
@@ -118,16 +119,17 @@ def zaehle_posts(datum, eintraege):
                and (e.get("unklar") or (not e.get("fehler") and e.get("media_id"))))
 
 
-def pruefe_tagesgrenze(datum, eintraege, grenze=HARTE_TAGESGRENZE, weitere_nutzung=()):
+def pruefe_tagesgrenze(datum, eintraege, grenze=HARTE_TAGESGRENZE, weitere_nutzung=(), test=False):
     """Tag = UTC-Kalendertag (wie `datum` in run.py). Sichten: lokales Log, Log aus origin, API quota_usage
-    (rollierende 24 h, also strenger); Grenze = Minimum der Restmengen = Maximum der Nutzung."""
-    grenze = min(int(grenze), HARTE_TAGESGRENZE)
+    (rollierende 24 h, also strenger); Grenze = Minimum der Restmengen = Maximum der Nutzung.
+    `test=True` (Breitentest): feste Grenze TEST_TAGESGRENZE statt config/HARTE_TAGESGRENZE."""
+    grenze = TEST_TAGESGRENZE if test else min(int(grenze), HARTE_TAGESGRENZE)
     n = max([zaehle_posts(datum, eintraege), *weitere_nutzung])
     return [f"Tagesgrenze {grenze} erreicht ({n} Posts am {datum})"] if n >= grenze else []
 
 
-def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=None):
-    """fremd_eintraege: Log aus origin; api_nutzung: quota_usage (int) oder None."""
+def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=None, test=False):
+    """fremd_eintraege: Log aus origin; api_nutzung: quota_usage (int) oder None; test: Breitentest (Tagesgrenze 14)."""
     eintraege = lese_log(log_pfad) + list(fremd_eintraege)
     f = []
     if post.art == "karussell":
@@ -141,7 +143,7 @@ def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=N
     f += pruefe_caption(post.caption, config.get("sperrwoerter", []), config.get("max_hashtags", 5))
     f += pruefe_dublette(post.hook, eintraege)
     f += pruefe_tagesgrenze(datum, lese_log(log_pfad), config.get("tagesgrenze", HARTE_TAGESGRENZE),
-                            [zaehle_posts(datum, list(fremd_eintraege))])
+                            [zaehle_posts(datum, list(fremd_eintraege))], test=test)
     # API-Kontingent (rollierende 24 h) hat eine eigene, großzügigere Grenze als die Tagesgrenze
     api_max = int(config.get("api_kontingent_max", API_KONTINGENT_MAX))
     if api_nutzung is not None and api_nutzung >= api_max:

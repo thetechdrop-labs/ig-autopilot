@@ -94,9 +94,12 @@ def naechster_slot(slots, hhmm, toleranz=TOLERANZ_MIN):
 
 
 def slot_von_eintrag(e, slots):
-    """Slot eines Post-Log-Eintrags: Feld `slot`, sonst nächster Kandidat zu `zeit` (UTC HH:MM), sonst None."""
+    """Slot eines Post-Log-Eintrags: Feld `slot`, sonst nächster Kandidat zu `zeit` (UTC HH:MM), sonst None.
+    Ein Test-Eintrag (`testtag`) mit einem Slot außerhalb von `slots` (Zusatz-Slot) gehört zu keinem Slot."""
     if e.get("slot") in slots:
         return e["slot"]
+    if e.get("testtag") is not None:
+        return None
     try:
         return naechster_slot(slots, e["zeit"], toleranz=24 * 60)
     except (KeyError, ValueError, TypeError, AttributeError):
