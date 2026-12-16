@@ -1,6 +1,7 @@
 """Insights sammeln: Media-Insights eigener Posts (letzte 21 Tage, älter als 24 h) und Konto-Insights."""
 import logging
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from . import optimierung, pruefen
 
@@ -59,21 +60,34 @@ def gruppiere_format(eintraege):
     return out
 
 
-def sammle(client, posts_pfad, heute=None):
-    """Liste neuer Einträge für insights.jsonl. Fehler einzelner Abrufe werden abgefangen; Token landet nie darin."""
+def bekannte_permalinks(insights_pfad):
+    """{media_id: permalink} aus bisherigen Einträgen in insights.jsonl (nur nicht leere Permalinks)."""
+    out = {}
+    for e in pruefen.lese_log(insights_pfad):
+        if isinstance(e, dict) and e.get("typ") == "media" and e.get("media_id") and e.get("permalink"):
+            out[e["media_id"]] = e["permalink"]
+    return out
+
+
+def sammle(client, posts_pfad, heute=None, insights_pfad=None):
+    """Liste neuer Einträge für insights.jsonl. Fehler einzelner Abrufe werden abgefangen; Token landet nie darin.
+    Den Permalink holt der Client nur, wenn insights.jsonl (Standard: neben posts.jsonl) noch keinen für die media_id kennt."""
     heute = heute or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     eintraege = []
+    links = bekannte_permalinks(insights_pfad or Path(posts_pfad).parent / "insights.jsonl")
     for p in faellige_posts(pruefen.lese_log(posts_pfad), heute):
         try:
             m = client.media_insights(p["media_id"], reel=p.get("art") == "reel")
         except Exception as e:
             log.warning("Insights für %s fehlgeschlagen: %s", p["media_id"], type(e).__name__)
             continue
-        try:
-            link = client.media_permalink(p["media_id"])
-        except Exception as e:
-            log.warning("Permalink für %s fehlgeschlagen: %s", p["media_id"], type(e).__name__)
-            link = None
+        link = links.get(p["media_id"])
+        if not link:
+            try:
+                link = client.media_permalink(p["media_id"])
+            except Exception as e:
+                log.warning("Permalink für %s fehlgeschlagen: %s", p["media_id"], type(e).__name__)
+                link = None
         eintraege.append({"typ": "media", "permalink": link, "datum": heute, "media_id": p["media_id"], "post_datum": p["datum"],
                           "metriken": m, "kennzahlen": kennzahlen(m, p.get("dauer")), "dauer": p.get("dauer"),
                           "format": p.get("format") or "unbekannt", "stil": p.get("stil"), "stimme": p.get("stimme"),

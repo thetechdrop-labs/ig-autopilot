@@ -7,7 +7,7 @@ import importlib
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import pruefen
@@ -192,11 +192,33 @@ MAX_INHALT_ZEICHEN = 200
 
 
 class DrehbuchFehler(Exception):
-    """Drehbuch nicht erzeugt. `inhalt` True nur, wenn der Text nach allen Versuchen an der Prüfung scheitert oder das Thema
-    zu wenige erkennbare Einzelheiten hat (Thema ist dann schwach); bei API-Fehler, Überlast, Timeout, leerem Guthaben False."""
+    """Drehbuch nicht erzeugt. `inhalt` True nur, wenn das Erstmodell selbst nach allen seinen Versuchen an der Prüfung des
+    Texts scheitert (das Thema ist dann schwach). False bei API-Fehler, Überlast, Timeout, leerem Guthaben, auch wenn danach
+    ein Ersatzmodell am Text scheitert. Wenige Einzelheiten in den Fakten sind kein Grund: solche Themen bleiben erlaubt."""
     def __init__(self, *args, inhalt=False):
         super().__init__(*args)
         self.inhalt = bool(inhalt)
+
+
+SPERRFRIST_TAGE = 14   # so lange gilt eine Themensperre (Feld `verworfen`) ab dem Datum der Log-Zeile
+
+
+def gesperrte_ids(eintraege, heute=None):
+    """Thema-IDs aus den `verworfen`-Feldern der Log-Zeilen, deren Datum (`datum`, ISO) höchstens SPERRFRIST_TAGE zurückliegt.
+    Zeile ohne lesbares Datum: die Sperre gilt weiter. Alte Zeilen ohne Feld und kaputte Werte werden ignoriert."""
+    heute = heute or date.today()
+    out = set()
+    for e in eintraege:
+        v = e.get("verworfen") if isinstance(e, dict) else None
+        if not isinstance(v, (list, tuple)):
+            continue
+        try:
+            if (heute - date.fromisoformat(str(e.get("datum"))[:10])).days >= SPERRFRIST_TAGE:
+                continue
+        except (ValueError, TypeError):
+            pass
+        out.update(x for x in v if isinstance(x, str) and x)
+    return out
 
 
 def _texte_liste(v, standard):
@@ -256,16 +278,39 @@ def floskel_fehler(texte_liste):
     return [f"Floskel verboten: {x}" for x in FLOSKELN if re.search(r"(?<!\w)" + re.escape(x) + r"(?!\w)", t)]
 
 
-_DETAIL = re.compile(r"[A-Za-z0-9_]+(?:[-_./:=][A-Za-z0-9_]+)+|\d[\d.,]*\d%?|\d+%|`[^`]{2,40}`|\"[^\"]{3,40}\"")
+_DETAIL = re.compile(r"[A-Za-z0-9_]+(?:[-_./:=][A-Za-z0-9_]+)+|\d[\d.,]*\d%?|\d+%|\"[^\"`]{3,40}\"")   # Einzelheiten ausserhalb von Backticks
+_BACKTICK_LANG = 40   # Backtick-Abschnitte bis zu so vielen Zeichen gelten ganz, längere nur mit den ersten Wörtern
+_BACKTICK_WOERTER = 4
+
+
+def _backtick_detail(inhalt):
+    """Einzelheit aus einem Backtick-Abschnitt: 2-40 Zeichen ganz, längere die ersten 4 Wörter (höchstens bis zur ersten Klammer,
+    Satzzeichen am Ende ab). Nie Zeilenumbruch, nie Leerzeichen am Rand; '' wenn nichts bleibt."""
+    s = inhalt.strip()
+    if len(s) > _BACKTICK_LANG:
+        s = " ".join(re.split(r"[(\[{]", s)[0].split()[:_BACKTICK_WOERTER])
+        s = s.rstrip(" .,:;!?\"'")
+    return s.strip("\"").strip(".,:").strip().lower()
 
 
 def detail_tokens(fakten):
-    """Konkrete Einzelheiten aus den Fakten: Zahlen (ab 2 Zeichen), Bezeichner/Befehle mit - _ . / : =, Zitate in ` oder \"."""
+    """Konkrete Einzelheiten aus den Fakten: Zahlen (ab 2 Zeichen), Bezeichner/Befehle mit - _ . / : =, Zitate in " und
+    Backtick-Abschnitte. Backticks werden je Zeile paarweise gelesen (ein offenes Backtick am Zeilenende zählt als Text), damit
+    der Rest zwischen zwei Abschnitten nie als Einzelheit gilt."""
     out = []
-    for m in _DETAIL.finditer(fakten or ""):
-        t = m.group(0).strip("`\"").strip(".,:").lower()
+
+    def neu(t):
         if len(t) >= 2 and t not in out:
             out.append(t)
+    for zeile in (fakten or "").splitlines():
+        teile = zeile.split("`")
+        paare = len(teile) if len(teile) % 2 else len(teile) - 1   # Teile, die zu Paaren gehören; ein ungepaartes Backtick: Rest = Text
+        for i, teil in enumerate(teile):
+            if i % 2 == 1 and i < paare:
+                neu(_backtick_detail(teil))
+            else:
+                for m in _DETAIL.finditer(teil):
+                    neu(m.group(0).strip("\"").strip(".,:").lower())
     return out
 
 
@@ -311,6 +356,8 @@ def detail_fehler(thema, sichtbar):
 
 _MONAT = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|"
           r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+_MONAT_OHNE_MAY = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|"
+                   r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
 _JAHR = r"20[123]\d(?![\d%]|[.,]\d)"
 _VORWORT = r"(?:in|on|since|by|until|as of|back in|last|from)\s+"
 # Zahl + Mehrzahlwort ("May 5 mistakes", "Sep 10 tips") ist eine Aufzählung, kein Datum; Verben wie "brings" bleiben Datum
@@ -318,13 +365,16 @@ _ZAEHLT = r"(?!\s+(?!(?:brings|drops|changes|launches|opens|ends|starts|hits|arr
           r"[a-z]{2,}s(?<!is)(?<!us)(?<!ss)\b)"
 _HOOK_DATUM = re.compile("^(?:" + "|".join([
     _VORWORT + _JAHR,                                                                  # In 2026 ... / By 2030 ...
-    r"20[2]\d(?![\d%]|[.,]\d)",                                                       # 2026 ... (2020-2029 am Anfang)
+    r"20[2]\d(?![\d%]|[.,]\d)" + _ZAEHLT,                                              # 2026 is ... (nicht "2024 prompts tested")
     r"20[13]\d(?![\d%]|[.,]\d)(?=\s*(?:[:;,!?.\-\u2013\u2014)]|$))",                     # 2030: ... (nicht "2030 rows slow Excel")
     r"\d{4}-\d{2}-\d{2}",                                                              # 2026-12-16
     r"\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})?(?!\d)",                                       # 16.12. / 16.12.2026 (nicht 2.1.341)
     r"\d{1,2}/\d{1,2}/\d{2,4}",                                                        # 12/16/2026
     "(?:" + _VORWORT + ")?" + _MONAT + r"\.?\s+(?:\d{1,2}(?:st|nd|rd|th)\b|\d{1,2}\b" + _ZAEHLT + "|" + _JAHR + ")",   # Oct 21: / December 2026
-    r"\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?" + _MONAT + r"\b",                          # 16 December
+    r"\d{1,2}(?:st|nd|rd|th)\s+(?:of\s+)?" + _MONAT + r"\b",                           # 16th December
+    r"\d{1,2}\s+of\s+" + _MONAT + r"\b",                                              # 16 of December
+    r"\d{1,2}\s+" + _MONAT_OHNE_MAY + r"\b",                                          # 16 December
+    r"\d{1,2}\s+may(?=\s*(?:[:;,.!?\-\u2013\u2014)]|$)|\s+\d{4})",                        # 16 May: ... (nicht "10 May be too many")
     r"(?:in|since|by|until|as of)\s+" + _MONAT + r"\b"]) + ")", re.I)
 
 
@@ -337,17 +387,28 @@ def hook_datum_fehler(hook):
 
 
 _Q = "\"“„'‘«"
+_KOMMENTAR_WUNSCH = (r"(?:link|guide|file|files|prompt|prompts|template|templates|pdf|checklist|cheat\s?sheet|access|code|list|part|"
+                     r"more|it|this|that|details|the\s+rest)")
 _KOMMENTAR_AUFRUF = re.compile(
     rf"\b(?:comment|dm)\s*[{_Q}]"                                   # Comment "X", DM 'X'
-    rf"|(?:^|[.!?:;\n{_Q}]\s*)(?:comment|dm)\s+\w"                  # Satzanfang: Comment AI, DM me
-    r"|\b(?:comment|dm)\s+(?:below|down below|me|us|for)\b"           # comment below, DM me, DM for
+    r"|\bcomment\s+(?-i:[A-Z]{2,})\b"                                # comment AI / comment GUIDE (Wort in Großbuchstaben, überall)
+    r"|\bcomment\s+(?:\w+\s+){0,2}(?:below|down below)\b"           # comment below, comment your idea below
+    r"|\bcomment\s+(?:me|us)\b"
+    rf"|\bcomment\s+for\s+(?:(?:the|a|my|your)\s+)?{_KOMMENTAR_WUNSCH}\b"   # comment for the link (nicht: "can comment for you")
+    rf"|(?:^|[.!?:;\n{_Q}]\s*)dm\s+\w"                              # Satzanfang: DM me
+    r"|\bdm\s+(?:below|down below|me|us|for)\b"                      # DM me, DM for
+    r"|\b(?:type|drop|write|leave)\s+(?:\S+\s+){1,2}?(?:in|into|under)\s+the\s+comments\b"   # Type AI in the comments
     r"|\b(?:leave|drop|write|post|add)\s+(?:me\s+|us\s+)?a\s+(?:comment|dm)\s+(?:below|with)\b"
     r"|\b(?:send|shoot|drop)\s+(?:me|us)\s+a\s+dm\b",
     re.I)
 
 
-def kommentar_fehler(texte_liste):
-    """Fehlertexte für Kommentar-/DM-Aufrufe (_KOMMENTAR: comment, dm) in sichtbaren Reel-Texten; Fragen ohne Schlüsselwort sind erlaubt."""
+def kommentar_fehler(texte_liste, sperre=True):
+    """Fehlertexte für Kommentar-/DM-Aufrufe (comment WORT, DM, 'type X in the comments') in sichtbaren Reel-Texten; Fragen
+    ohne Schlüsselwort und Sätze wie 'Claude can comment for you' sind erlaubt. `sperre=False`: Prüfung aus (später für gezielt
+    markierte Wort-Reels; Standard: Sperre an)."""
+    if not sperre:
+        return []
     t = "\n".join(x for x in texte_liste if isinstance(x, str))
     return [f"Kommentar-Aufruf verboten: {m.group(0).lower()}" for m in [_KOMMENTAR_AUFRUF.search(ohne_marker(t))] if m]
 
@@ -837,6 +898,7 @@ def _entwurf(client, config, root, modelle, system, user, schema, pruefe, repara
     ziel, _, runden_max = _gate_werte(config)
     gate_an = config.get("gate", True) is not False
     fehler, inhalt_fehler = [], False   # inhalt_fehler: der letzte Versuch scheiterte an der Prüfung (nicht an der API)
+    erst_inhalt = None   # inhalt_fehler am Ende des Erstmodells: nur das zählt für DrehbuchFehler.inhalt
     for modell in modelle:
         frage, versuche, limit, runden, bester, api_aus = user, 0, 3, 0, None, False
         while versuche < limit:
@@ -881,11 +943,13 @@ def _entwurf(client, config, root, modelle, system, user, schema, pruefe, repara
             runden += 1
             limit += 1
             frage = _kritik_prompt(user, d, wert[1] or "Make it more concrete, more useful and more surprising.")
+        if erst_inhalt is None:
+            erst_inhalt = inhalt_fehler
         if bester is not None:
             return bester
         if not api_aus:   # Inhaltsfehler: das schwächere Modell würde es nicht besser machen (kostet nur Aufrufe)
             break
-    raise DrehbuchFehler("Kein gültiges Drehbuch: " + " | ".join(fehler), inhalt=inhalt_fehler)
+    raise DrehbuchFehler("Kein gültiges Drehbuch: " + " | ".join(fehler), inhalt=bool(erst_inhalt))
 
 
 def beispiel_drehbuch(stil, root=ROOT):

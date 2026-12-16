@@ -33,7 +33,7 @@ Tags rate the evidence: `[high]` primary source or strong study, `[medium]` plat
 - S13 Keywords and hashtags go in the caption, never in comments (Instagram, How Search Works, 2021-08-25). [high]
 
 ## 3. Hook formulas (pick 1, log as `hook_formel`)
-Hook: max 10 words, one sentence, curiosity gap or pattern break. Examples show form only; real numbers come from `fakten`. Prefer refuting a viewer's mistake or habit; open with the viewer's problem or result, never a date, product name or technical term. [hypothesis unless noted]
+Hook: max 10 words, one sentence, curiosity gap or pattern break. Write 5 candidates, keep the strongest. Examples show form only; real numbers come from `fakten`. Prefer refuting a viewer's mistake or habit; open with the viewer's problem or result, never a date, product name or technical term. [hypothesis unless noted]
 
 | id | formula | own example |
 |---|---|---|
@@ -49,7 +49,7 @@ Hook: max 10 words, one sentence, curiosity gap or pattern break. Examples show 
 | F10 numbered_promise | count + concrete outcome, never a bare tool list | "3 prompts I reuse every single Monday." |
 | F11 stakes_question | question with something at stake | "What happens when your AI limit hits mid-task?" |
 | F12 relatable_pain | shared frustration at the worst moment | "The usage limit always hits right before the deadline." |
-| F13 kontrast | "everyone else does X, I do Y" plus one concrete number from `fakten`; own wording, never a copied line | "Everyone else writes 20 prompts. I reuse these 3." |
+| F13 kontrast | "everyone else does X, I do Y" plus one concrete number from `fakten` | "Everyone else writes 20 prompts. I reuse these 3." |
 
 - Weak: bare "3 things/steps" lists (F10 without a concrete number from `fakten`). Prefer F1, F2, F3. F7 is used half as often (stop-hooks are overused). F13 is a test.
 - Hook opening [hypothesis]: a date or year first is rejected; name the product after the problem. Sources: F1, F2 competitor contrast; F5, F12 owner's model reel; R4 "intuition break" ("You need 10 tries, not 1,000").

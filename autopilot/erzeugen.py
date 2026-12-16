@@ -213,14 +213,10 @@ def _score(t):
     return s if isinstance(s, (int, float)) and not isinstance(s, bool) else 0
 
 
-def gesperrte_themen(eintraege):
-    """Thema-IDs aus allen `verworfen`-Feldern des Logs (alte Zeilen ohne Feld, kaputte Werte: ignoriert)."""
-    out = set()
-    for e in eintraege:
-        v = e.get("verworfen") if isinstance(e, dict) else None
-        if isinstance(v, list):
-            out.update(x for x in v if isinstance(x, str))
-    return out
+def gesperrte_themen(eintraege, heute=None):
+    """Thema-IDs aus den `verworfen`-Feldern des Logs, 14 Tage ab Datum der Zeile (texte.gesperrte_ids; Zeile ohne Datum: gilt
+    weiter; alte Zeilen ohne Feld, kaputte Werte: ignoriert)."""
+    return texte.gesperrte_ids(eintraege, heute)
 
 
 def waehle_thema(themen, eintraege, heute=None, ausser=(), fmt=None, gesperrt=None, mit_details=False):
@@ -234,7 +230,7 @@ def waehle_thema(themen, eintraege, heute=None, ausser=(), fmt=None, gesperrt=No
     heute = heute or date.today()
     n = Counter(e.get("thema") for e in eintraege)
     letzte = next((e.get("saeule") for e in reversed(eintraege) if e.get("saeule")), None)
-    gesperrt = gesperrte_themen(eintraege) if gesperrt is None else set(gesperrt)
+    gesperrt = gesperrte_themen(eintraege, heute) if gesperrt is None else set(gesperrt)
     ohne = [t for t in themen if t["id"] not in ausser]
 
     def reich(kand):   # v2-Themen mit wenig Einzelheiten (texte.zu_wenig_details) nur als Rückfall, sie bleiben erlaubt

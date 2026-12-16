@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -26,6 +27,8 @@ MAX_TOKENS = 32000   # 12 v2-Themen je ca. 450 Token plus Tool-Rahmen und Suchru
 # ab ca. 21300 Token (3600 s * max_tokens / 128000 > 600 s: "Streaming is required", _base_client._calculate_nonstreaming_timeout),
 # aber nur ohne explizites timeout: darum setzt _anfrage immer ANFRAGE_TIMEOUT.
 ANFRAGE_TIMEOUT = 600.0
+SDK_MAX_RETRIES = 1   # Wiederholungen des SDK je Aufruf (Standard 2): Timeout x Versuche muss unter dem Workflow-Limit bleiben
+API_BUDGET = 1200.0   # Sekunden für alle Aufrufe eines Laufs; themen.yml hat timeout-minutes 25 (1500 s), der Rest ist Reserve
 MAX_FAKTEN = 1200
 MIN_PUNKTE = 4
 MIN_SCORE = 6
@@ -235,10 +238,8 @@ class AbgeschnittenFehler(Exception):
         self.gerettet = list(gerettet)
 
 
-def _gerettete_objekte(bloecke):
-    """Vollständig geparste Objekte aus dem Text einer abgeschnittenen Antwort (nur Text; ein abgebrochener
-    tool_use-Input ist unvollständig und wird nie gelesen). Das halbe letzte Objekt wird verworfen."""
-    text = "".join(getattr(b, "text", "") for b in bloecke if getattr(b, "type", "") == "text" and isinstance(getattr(b, "text", None), str))
+def _objekte_aus_text(text):
+    """Vollständig geparste Objekte aus der ersten Liste `[{...}, {...` eines (abgeschnittenen) Texts."""
     m = re.search(r"\[\s*\{", text)
     if not m:
         return []
@@ -257,16 +258,41 @@ def _gerettete_objekte(bloecke):
     return out
 
 
+def _gerettete_objekte(bloecke):
+    """Vollständige Themen-Objekte aus einer abgeschnittenen Antwort: aus dem Text (halbes letztes Objekt entfällt von selbst)
+    und aus einem abgebrochenen tool_use-Input. Dessen Form hängt vom SDK ab: kommt der Input als Text, gilt dieselbe Lesung
+    wie beim Text; kommt er als Teil-dict mit Themenliste, entfällt das letzte Element (es kann halb sein). Gerettetes wird
+    danach wie alle Kandidaten geprüft (pruefe_thema)."""
+    text = "".join(getattr(b, "text", "") for b in bloecke if getattr(b, "type", "") == "text" and isinstance(getattr(b, "text", None), str))
+    out = _objekte_aus_text(text)
+    for b in bloecke:
+        if getattr(b, "type", "") != "tool_use" or getattr(b, "name", "") != ABGABE_TOOL["name"]:
+            continue
+        eingabe = getattr(b, "input", None)
+        if isinstance(eingabe, str):
+            out += _objekte_aus_text(eingabe)
+        elif isinstance(eingabe, dict):
+            liste = _liste_aus_wert(eingabe) or []
+            out += liste[:-1]
+    return out
+
+
 def _websuchen(r):
     n = getattr(getattr(getattr(r, "usage", None), "server_tool_use", None), "web_search_requests", 0)
     return n if isinstance(n, int) and not isinstance(n, bool) else 0
 
 def _anfrage(client, modell, system, user, root=ROOT):
     messages = [{"role": "user", "content": user}]
+    ende = time.monotonic() + API_BUDGET
     for _ in range(1 + MAX_FORTSETZUNGEN):  # pause_turn: serverseitige Schleife fortsetzen
+        rest = ende - time.monotonic()
+        if rest < 30:
+            log.warning("Zeitbudget für Themen-Aufrufe aufgebraucht (%d s)", API_BUDGET)
+            break
+        # Timeout x (Versuche des SDK) bleibt im Restbudget: alle Aufrufe zusammen unter API_BUDGET
         r = client.messages.create(model=modell, max_tokens=MAX_TOKENS, system=system, messages=messages,
                                    tools=[WEB_SEARCH_TOOL, ABGABE_TOOL], tool_choice={"type": "auto"},
-                                   timeout=ANFRAGE_TIMEOUT)
+                                   timeout=min(ANFRAGE_TIMEOUT, rest / (SDK_MAX_RETRIES + 1)))
         texte.logge_kosten(root, "themen", r, modell, extra={"websuchen": _websuchen(r)})
         if getattr(r, "stop_reason", None) != "pause_turn":
             break
@@ -339,14 +365,10 @@ def verwendete_ids(log_pfad):
     return {e.get("thema") for e in pruefen.lese_log(log_pfad) if e.get("thema")}
 
 
-def verworfene_ids(log_pfad):
-    """IDs aus dem Feld `verworfen` (Liste) in posts.jsonl: gesperrte Themen, zählen nicht als frei."""
-    ids = set()
-    for e in pruefen.lese_log(log_pfad):
-        v = e.get("verworfen") if isinstance(e, dict) else None
-        if isinstance(v, (list, tuple)):
-            ids.update(x for x in v if isinstance(x, str) and x)
-    return ids
+def verworfene_ids(log_pfad, heute=None):
+    """IDs aus dem Feld `verworfen` (Liste) in posts.jsonl: gesperrte Themen (14 Tage ab Datum der Zeile, ohne Datum: weiter),
+    zählen nicht als frei. Dieselbe Regel wie erzeugen.gesperrte_themen (texte.gesperrte_ids)."""
+    return texte.gesperrte_ids(pruefen.lese_log(log_pfad), heute)
 
 
 def freie_themen(root, heute=None):
@@ -354,7 +376,7 @@ def freie_themen(root, heute=None):
     heute = heute or date.today()
     root = Path(root)
     daten = json.loads((root / "themen.json").read_text(encoding="utf-8"))
-    verwendet = verwendete_ids(root / "log" / "posts.jsonl") | verworfene_ids(root / "log" / "posts.jsonl")
+    verwendet = verwendete_ids(root / "log" / "posts.jsonl") | verworfene_ids(root / "log" / "posts.jsonl", heute)
     return [t for t in daten["themen"] if t["id"] not in verwendet and ist_v2(t) and not abgelaufen(t, heute)]
 
 
@@ -377,7 +399,7 @@ def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=Fals
         if not env.get("ANTHROPIC_API_KEY"):
             raise RuntimeError("ANTHROPIC_API_KEY fehlt: Themen können nicht aufgefüllt werden")
         import anthropic
-        client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"])
+        client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"], max_retries=SDK_MAX_RETRIES)
     anzahl = MAX_NEU   # immer ein ganzer Block: die Suchkosten fallen je Lauf an, nicht je Thema; Auslöser ist die Schwelle oben
     sperr = config.get("sperrwoerter", [])
     ins_pfad = root / "log" / "konkurrenz.jsonl"

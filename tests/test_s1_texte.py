@@ -120,6 +120,14 @@ def test_pruefung_dann_api_ausfall_inhalt_false(tmp_path):
     assert ei.value.inhalt is False
 
 
+def test_erstmodell_api_ausfall_ersatzmodell_ungueltig_inhalt_false(tmp_path):
+    schlecht = entwurf(caption="no details at all")
+    c = FakeClaude([RuntimeError("overloaded")] * 3 + [schlecht] * 3)
+    with pytest.raises(texte.DrehbuchFehler) as ei:
+        erzeuge(c, tmp_path)
+    assert len(c.aufrufe) == 6 and ei.value.inhalt is False
+
+
 # ---------- Kosten (2): Karussell-Ziele nur im Prompt ----------
 def test_karussell_prompt_ziele_und_pruefgrenzen_bleiben():
     _, u = texte._prompt_karussell(THEMA2, "n", 5)
@@ -150,12 +158,13 @@ def test_hook_regel_im_echten_playbook():
     pb = (texte.ROOT / "content" / "playbook.md").read_text(encoding="utf-8")
     assert "refuting a viewer's mistake or habit" in pb and "never a date, product name or technical term" in pb
     assert "a date or year first is rejected" in pb and len(pb) <= 12000
+    assert "Write 5 candidates, keep the strongest. Examples show form only" in pb
 
 
 # Quelle: log/posts.jsonl, Reel vom 2026-12-12 (Hook beginnt mit Datum) und 2026-12-11 (Versionsnummer, darf nicht greifen)
 @pytest.mark.parametrize("hook", [
     "Oct 21: waitlist. Dec 10: an agent that starts first.", "In 2026, your prompts changed.", "2026 is the year of agents",
-    "*2026* prompts", "16.12. brings a new limit", "16.12.2026: new limit", "2026-12-16: new limit", "December 16 changed it",
+    "*2026* is here", "2026 is the year of agents", "16 May: new limit", "16.12. brings a new limit", "16.12.2026: new limit", "2026-12-16: new limit", "December 16 changed it",
     "16 December: Claude got faster", "In December, Claude got faster", "12/16/2026 changed it", "\"2025\" was wrong",
     "Oct 21: waitlist opens", "October 21, 2026 changes everything", "2026: the year agents win", "In 2026 you need this",
     "Sep. 3 launch", "On Oct 21st it drops", "Dec 16 changed it", "2030: rows", "By 2030 rows slow Excel"])
@@ -170,7 +179,7 @@ def test_hook_mit_datum_oder_jahr_ist_pruefehler(hook):
     "Last year: 12 steps. Now: one prompt.", "May the best prompt win", "1/3 of your prompts fail", "3 prompts I reuse every Monday",
     "Claude Code hides your keys", "Your prompts fail because they are too polite", "2000 tokens fit in one prompt", "",
     "May 5 mistakes you make", "Sep 10 tips for Excel", "2030 rows slow Excel", "Mar 5 prompts for you", "June 3 tools you miss",
-    "May I show you a trick"])
+    "May I show you a trick", "2024 prompts tested: only 3 worked", "10 May be too many", "2025 rows slow Excel", "10 May tricks"])
 def test_hook_ohne_datum_kein_pruefehler(hook):
     assert texte.hook_datum_fehler(hook) == []
 
@@ -369,3 +378,67 @@ def test_karussell_sperre_unveraendert_nur_letzte_folie():
     d = texte.beispiel_karussell()
     d["folien"][2]["text"] = "Comment GUIDE below"
     assert not any("Kommentar" in x for x in texte.pruefe_karussell(d, ["rabatt"]))   # nur die letzte Folie ist gesperrt
+
+
+# ---------- Kommentar-Sperre: Wort in Grossbuchstaben, "type X in the comments" ----------
+@pytest.mark.parametrize("text", ["Want the prompt? Just comment AI", "Follow and comment GUIDE for the file",
+                                  "Type AI in the comments and I send it", "Drop GUIDE in the comments", "Leave YES in the comments",
+                                  "Comment \"AI\" below", "Comment your idea below", "comment for the link"])
+@pytest.mark.parametrize("wo", ["hook", "caption", "sprechertext"])
+def test_kommentar_wort_aufrufe_ueberall_gesperrt(wo, text):
+    d = entwurf()
+    if wo == "sprechertext":
+        d["szenen"][1]["sprechertext"] += " " + text
+    else:
+        d[wo] = text + " " + d[wo]
+    assert any("Kommentar-Aufruf" in x for x in texte.pruefe_drehbuch(d, "B", [], 5, THEMA2))
+
+
+@pytest.mark.parametrize("text", ["Claude can comment for you", "Add a comment in Excel", "Read the comments first", "Comment your code",
+                                  "Use comments to explain each step", "Write tests in your editor"])
+def test_kommentar_harmlose_saetze_gehen_durch(text):
+    assert texte.kommentar_fehler([text]) == []
+
+
+def test_kommentar_sperre_abschaltbar_standard_an():
+    assert texte.kommentar_fehler(["Just comment AI"]) and texte.kommentar_fehler(["Just comment AI"], sperre=True)
+    assert texte.kommentar_fehler(["Just comment AI"], sperre=False) == []
+
+
+# ---------- detail_tokens: Backtick-Paare je Zeile ----------
+def test_detail_tokens_lange_backtick_abschnitte_liefern_erste_vier_woerter():
+    f = ("- Prompt: `Write a short summary of the following meeting notes in five bullets` and then "
+         "`Now rewrite it for a manager who has no time at all`")
+    toks = texte.detail_tokens(f)
+    assert toks == ["write a short summary", "now rewrite it for"]   # kein Rest "and then" zwischen den Paaren
+
+
+def test_detail_tokens_nie_zeilenumbruch_nie_rand_leerzeichen():
+    f = "- `Summarize this email thread and list every open question for me`\n- step 2: `Reply to the sender in two short lines and add thanks`\n- `ab`"
+    toks = texte.detail_tokens(f)
+    assert toks == ["summarize this email thread", "reply to the sender", "ab"]
+    assert all("\n" not in t and t == t.strip() and "`" not in t for t in toks)
+
+
+def test_detail_tokens_kurze_abschnitte_wie_bisher_und_ausserhalb_von_backticks():
+    f = "- Run `ollama run llama3` on port 11434\n- the model is 4.7 GB, `claude --resume` and \"Save as PDF\" and 33%"
+    assert texte.detail_tokens(f) == ["ollama run llama3", "11434", "4.7", "claude --resume", "save as pdf", "33%"]
+
+
+def test_detail_tokens_klammer_und_satzzeichen_am_ende():
+    t = texte.detail_tokens("- `Summarize this (paste the whole text here) in three bullets, please do it now`")
+    assert t == ["summarize this"]
+    t = texte.detail_tokens("- `Explain it to me like I am five, then give three examples of it`")
+    assert t == ["explain it to me"]
+    t = texte.detail_tokens("- `Rewrite it, shorter, clearer, simpler, better, and faster than before please`")
+    assert t == ["rewrite it, shorter, clearer"]
+
+
+def test_detail_tokens_offenes_backtick_zaehlt_als_text():
+    assert texte.detail_tokens("- needs port 8080 and a stray ` here\n- `ab-cd` ok") == ["8080", "ab-cd"]
+
+
+def test_detail_zeile_enthaelt_keine_reste_zwischen_zwei_prompts():
+    f = "- `Write a short summary of the following meeting notes in five bullets`\n- step 2: `Now rewrite it for a manager who has no time`"
+    z = texte.detail_zeile({"version": 2, "fakten": f})
+    assert "step 2" not in z and "\\n" not in z and '"write a short summary"' in z

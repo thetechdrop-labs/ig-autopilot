@@ -1,5 +1,7 @@
 """Phase 1 Effizienz (15.12.2026): Prompt-Caching, genaues Kostenlog, Rückfall-Logik, Themen-Batch/Schwelle. Keine API-Aufrufe."""
 import json
+
+import pytest
 from types import SimpleNamespace
 
 from autopilot import texte, themen_auffuellen
@@ -197,7 +199,7 @@ def test_themen_abgeschnitten_kein_zweiter_lauf_muell_gibt_null(tmp_path):
 def test_themen_abgeschnitten_rettet_vollstaendige_objekte(tmp_path):
     """2 vollständige + 1 halbes Objekt: die 2 werden (nach Prüfung) übernommen, genau 1 API-Aufruf."""
     cfg, thema, s = _ts(tmp_path)
-    fk = "- Free and open source\n- Runs on `3` platforms\n- Install with `pip install x-tool`\n- Surprise: needs no account"
+    fk = "- Free and open source\n- Runs on `3 platforms`\n- Install with `pip install x-tool`\n- Surprise: needs no account"
     kand = [thema(f"neu-{i}", f"Distinct title {chr(97 + i)}z{i * 7919}", fakten=fk) for i in range(3)]
     text = "Hier:\n" + json.dumps(kand[:2])[:-1] + ", " + json.dumps(kand[2])[:60]
     c = Themen2([("max_tokens", text)])
@@ -215,17 +217,64 @@ def test_themen_abgeschnitten_gerettetes_objekt_wird_geprueft(tmp_path):
     assert len(c.prompts) == 1
 
 
-def test_themen_tool_use_bei_abbruch_wird_nicht_gelesen(tmp_path):
+def test_themen_tool_use_bei_abbruch_wird_gerettet_soweit_vollstaendig():
     from .test_autonomie import thema
-    tu = SimpleNamespace(type="tool_use", name="themen_abgeben", input={"themen": [thema("a", "A title")]})
-    assert themen_auffuellen._gerettete_objekte([tu]) == []
+    ts = [thema(f"n{i}", f"Title {i}") for i in range(3)]
+    abgebrochen = lambda eingabe: SimpleNamespace(type="tool_use", name="themen_abgeben", input=eingabe)
+    # SDK liefert den Input als Text: vollstaendige Objekte, das halbe letzte entfaellt
+    roh = '{"themen": ' + json.dumps(ts[:2])[:-1] + ", " + json.dumps(ts[2])[:50]
+    assert [t["id"] for t in themen_auffuellen._gerettete_objekte([abgebrochen(roh)])] == ["n0", "n1"]
+    # SDK liefert ein Teil-dict: das letzte Element kann halb sein und entfaellt
+    assert [t["id"] for t in themen_auffuellen._gerettete_objekte([abgebrochen({"themen": ts})])] == ["n0", "n1"]
+    assert themen_auffuellen._gerettete_objekte([abgebrochen({})]) == []
+    fremd = SimpleNamespace(type="tool_use", name="anderes_tool", input={"themen": ts})
+    assert themen_auffuellen._gerettete_objekte([fremd]) == []
+
+
+def test_themen_abgeschnittenes_tool_use_liefert_gerettete_themen_ueber_anfrage(tmp_path):
+    from .test_autonomie import thema
+    ts = [thema(f"n{i}", f"Title {i}") for i in range(3)]
+    c = Themen2([("max_tokens", "")], bloecke=[SimpleNamespace(type="tool_use", name="themen_abgeben", input={"themen": ts})])
+    with pytest.raises(themen_auffuellen.AbgeschnittenFehler) as ei:
+        themen_auffuellen._anfrage(c, "m", "s", "u", root=tmp_path)
+    assert [t["id"] for t in ei.value.gerettet] == ["n0", "n1"]
+
+
+def test_themen_zeitbudget_timeout_mal_versuche_unter_workflowlimit(tmp_path, monkeypatch):
+    n = themen_auffuellen.SDK_MAX_RETRIES + 1
+    assert themen_auffuellen.ANFRAGE_TIMEOUT * n <= themen_auffuellen.API_BUDGET < 25 * 60
+    c = Themen2([("pause_turn", ""), ("pause_turn", ""), ("end_turn", "[]")])
+    t = iter([0.0, 0.0, 500.0, 900.0, 900.0, 1000.0])
+    monkeypatch.setattr(themen_auffuellen.time, "monotonic", lambda: next(t))
+    themen_auffuellen._anfrage(c, "m", "s", "u", root=tmp_path)
+    to = [k["timeout"] for k in c.kw]
+    assert to[0] <= 600 and all(x * n <= themen_auffuellen.API_BUDGET for x in to)
+    # Summe der schlimmsten Faelle (Timeout x Versuche) je Aufruf bleibt im Budget: Restbudget wird nie ueberschritten
+    assert to == [600.0, min(600.0, (1200 - 500) / n), min(600.0, (1200 - 900) / n)]
+
+
+def test_themen_client_mit_max_retries(tmp_path, monkeypatch):
+    import anthropic
+    gesehen = {}
+
+    class FakeAnth(Themen2):
+        def __init__(self, **kw):
+            gesehen.update(kw)
+            super().__init__([("end_turn", "[]")])
+    monkeypatch.setattr(anthropic, "Anthropic", FakeAnth)
+    _vorrat(tmp_path, 0)
+    try:
+        themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path)
+    except ValueError:
+        pass
+    assert gesehen.get("max_retries") == themen_auffuellen.SDK_MAX_RETRIES
 
 
 def test_themen_aufruf_mit_timeout_und_32000(tmp_path):
     assert themen_auffuellen.MAX_TOKENS == 32000 and themen_auffuellen.ANFRAGE_TIMEOUT >= 600
     c = Themen2([("end_turn", "[]")])
     themen_auffuellen._anfrage(c, "m", "s", "u", root=tmp_path)
-    assert c.kw[0]["max_tokens"] == 32000 and c.kw[0]["timeout"] == themen_auffuellen.ANFRAGE_TIMEOUT
+    assert c.kw[0]["max_tokens"] == 32000 and c.kw[0]["timeout"] == pytest.approx(themen_auffuellen.ANFRAGE_TIMEOUT, abs=1)
 
 
 def test_themen_kostenlog_websuchen(tmp_path):
@@ -279,3 +328,15 @@ def test_freie_themen_zaehlt_arme_v2_themen_mit(tmp_path):
         {"id": "arm", "saeule": "tools", "thema": "B", "fakten": "nothing concrete", "version": 2},
         {"id": "v1", "saeule": "tools", "thema": "C", "fakten": "x"}]}))
     assert [t["id"] for t in themen_auffuellen.freie_themen(tmp_path)] == ["reich", "arm"]
+
+
+def test_freie_themen_sperre_verfaellt_nach_14_tagen(tmp_path):
+    from datetime import date
+    (tmp_path / "log").mkdir()
+    (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": [
+        {"id": f"t{i}", "saeule": "tools", "thema": f"Topic {i}", "fakten": "`a-1` `b-2`", "version": 2} for i in range(3)]}))
+    zeilen = [{"datum": "2026-12-10", "verworfen": ["t0"]}, {"datum": "2026-11-20", "verworfen": ["t1"]}, {"verworfen": ["t2"]}]
+    (tmp_path / "log" / "posts.jsonl").write_text("".join(json.dumps(z) + "\n" for z in zeilen))
+    heute = date(2026, 12, 16)
+    assert themen_auffuellen.verworfene_ids(tmp_path / "log" / "posts.jsonl", heute) == {"t0", "t2"}
+    assert [t["id"] for t in themen_auffuellen.freie_themen(tmp_path, heute)] == ["t1"]

@@ -77,6 +77,7 @@ class InstagramClient:
         self._sleep = sleep
         self.max_retries = max_retries
         self._abgelehnt = set()  # {(medientyp, metrik)}: im Lauf abgelehnte Zusatzmetriken
+        self._zusatz_aus = False  # nach Auth-/Sperr-/Rate-Limit-Code bei einer Zusatzmetrik: im Lauf keine Zusatzabfragen mehr
 
     def _clean(self, text):
         return str(text).replace(self._token, "***") if self._token else str(text)
@@ -231,16 +232,18 @@ class InstagramClient:
         return out
 
     def _zusatz_metrik(self, media_id, typ, metrik):
-        """Eigener Abruf je Zusatzmetrik. Ablehnung -> None und für diesen Medientyp nicht erneut fragen.
-        Auth-/Sperrcodes, Rate-Limit und Serverfehler werden nicht als Ablehnung gewertet, sondern neu ausgelöst
-        bzw. (Netz/5xx) als None ohne Merker geliefert."""
-        if (typ, metrik) in self._abgelehnt:
+        """Eigener Abruf je Zusatzmetrik. Scheitert er (egal mit welchem Code), ist der Wert None und die Basiswerte bleiben.
+        Ablehnung -> für diesen Medientyp nicht erneut fragen; Auth-/Sperrcode oder Rate-Limit (u. a. 4, 10, 200, 368) ->
+        im ganzen Lauf keine Zusatzabfragen mehr; Netz/5xx -> None ohne Merker."""
+        if self._zusatz_aus or (typ, metrik) in self._abgelehnt:
             return None
         try:
             body = self._get(f"{media_id}/insights", {"metric": metrik})
         except InstagramError as e:
             if e.status in (401, 403) or e.code in AUTH_SPERR_CODES or e.code in RETRY_CODES:
-                raise
+                self._zusatz_aus = True
+                log.warning("Zusatzmetrik %s abgelehnt (Code %s): keine weiteren Zusatzabfragen in diesem Lauf", metrik, e.code)
+                return None
             if e.status is None or e.status >= 500 or e.status == 429:
                 log.warning("Zusatzmetrik %s nicht abrufbar: %s", metrik, e)
                 return None

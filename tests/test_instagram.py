@@ -241,13 +241,25 @@ def test_zusatzmetrik_abgelehnt_none_rest_vollstaendig_kein_zweiter_abruf():
     assert ("feed", "profile_visits") in c._abgelehnt and ("reel", "profile_visits") not in c._abgelehnt
 
 
-@pytest.mark.parametrize("status,code", [(400, 190), (401, None), (403, 200), (400, 368), (400, 4)])
-def test_zusatzmetrik_auth_und_sperre_werden_geworfen(status, code):
+@pytest.mark.parametrize("status,code", [(400, 190), (401, None), (403, 200), (400, 368), (400, 4), (400, 10)])
+def test_zusatzmetrik_auth_und_sperre_geben_none_basiswerte_bleiben(status, code):
+    """Auch bei 4, 10, 200, 368: Basiswerte bleiben, Zusatzwert None, danach keine Zusatzabfragen mehr (auch nicht fuer m2)."""
     bad = FakeResp(status, {"error": {"message": "x", "code": code}})
-    c, _ = client({("GET", "/m1/insights"): [_voll(MEDIA_METRICS)] + [bad] * 5})
-    with pytest.raises(InstagramError):
-        c.media_insights("m1")
-    assert not c._abgelehnt
+    c, s = client({("GET", "/m1/insights"): [_voll(MEDIA_METRICS)] + [bad] * 5,
+                   ("GET", "/m2/insights"): [_voll(MEDIA_METRICS), _zus("follows", 3)]})
+    r = c.media_insights("m1")
+    assert r["profile_visits"] is None and r["follows"] is None and all(r[m] is not None for m in MEDIA_METRICS)
+    n = len(s.calls)
+    r2 = c.media_insights("m2")
+    assert r2["follows"] is None and all(r2[m] is not None for m in MEDIA_METRICS)
+    assert len(s.calls) == n + 1   # m2: nur der Sammelabruf
+
+
+def test_zusatzmetrik_basisabfrage_fehler_wirkt_wie_bisher():
+    bad = FakeResp(400, {"error": {"message": "x", "code": 190}})
+    c, _ = client({("GET", "/m1/insights"): [bad] * 40})
+    r = c.media_insights("m1")   # Basis scheitert je Metrik: None, kein Absturz
+    assert all(r[m] is None for m in MEDIA_METRICS)
 
 
 def test_permalink():
@@ -282,3 +294,28 @@ def test_insights_sammle_uebernimmt_zusatzwerte_und_permalink(tmp_path):
     m = [x for x in e if x["typ"] == "media"]
     if m:
         assert m[0]["permalink"] == "https://x/p" and m[0]["metriken"]["profile_visits"] == 7
+
+
+def test_insights_permalink_nur_holen_wenn_unbekannt(tmp_path):
+    import json
+    from autopilot import insights
+    from datetime import date, timedelta
+    d = (date(2026, 12, 8) - timedelta(days=3)).isoformat()
+    p = tmp_path / "posts.jsonl"
+    p.write_text("".join(json.dumps({"datum": d, "media_id": m, "art": "reel"}) + "\n" for m in ("m1", "m2")))
+    (tmp_path / "insights.jsonl").write_text(json.dumps({"typ": "media", "media_id": "m1", "permalink": "https://x/alt"}) + "\n"
+                                             + json.dumps({"typ": "media", "media_id": "m2", "permalink": None}) + "\n")
+    geholt = []
+
+    class C:
+        def media_insights(self, mid, reel=False):
+            return {"reach": 5}
+
+        def media_permalink(self, mid):
+            geholt.append(mid)
+            return "https://x/neu"
+
+        def account_insights(self):
+            return {}
+    e = {x["media_id"]: x for x in insights.sammle(C(), p, "2026-12-08") if x["typ"] == "media"}
+    assert geholt == ["m2"] and e["m1"]["permalink"] == "https://x/alt" and e["m2"]["permalink"] == "https://x/neu"

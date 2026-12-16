@@ -114,7 +114,7 @@ class FakeClaude:
         return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=self.text)])
 
 
-PUNKTE = "- Free and open source\n- Runs on `3` platforms\n- Install with `pip install x-tool`\n- Surprise: needs no account"
+PUNKTE = "- Free and open source\n- Runs on `3 platforms`\n- Install with `pip install x-tool`\n- Surprise: needs no account"
 
 
 def thema(i, titel, **kw):

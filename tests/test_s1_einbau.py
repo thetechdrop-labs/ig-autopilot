@@ -92,6 +92,22 @@ def test_waehle_thema_mit_details_v1_themen_zaehlen_nicht_als_arm():
     assert waehle_thema([v1, _arm("arm")], [], HEUTE, mit_details=True)["id"] == "v1"
 
 
+def test_sperre_gilt_14_tage_ab_datum_der_zeile():
+    log = lambda tag: [{"datum": tag, "verworfen": ["t2"]}]
+    t = themen("t1", "t2")
+    assert gesperrte_themen(log("2026-12-03"), HEUTE) == {"t2"}        # 13 Tage alt: gesperrt
+    assert gesperrte_themen(log("2026-12-02"), HEUTE) == set()         # 14 Tage alt: frei
+    assert waehle_thema(t, log("2026-12-03"), HEUTE, ausser={"t1"})["id"] == "t2"
+    assert gesperrte_themen([{"datum": "2025-01-01", "verworfen": ["a"]}, {"verworfen": ["b"]},
+                             {"datum": "kaputt", "verworfen": ["c"]}], HEUTE) == {"b", "c"}   # ohne lesbares Datum: gilt weiter
+
+
+def test_abgelaufene_sperre_thema_wird_wieder_gewaehlt():
+    t = themen("t1", "t2")   # t1 hat den hoechsten Score
+    assert waehle_thema(t, [{"datum": "2026-12-15", "verworfen": ["t1"]}], HEUTE)["id"] == "t2"
+    assert waehle_thema(t, [{"datum": "2026-11-01", "verworfen": ["t1"]}], HEUTE)["id"] == "t1"
+
+
 def test_waehle_thema_erster_post_ueberhaupt_und_altzeilen():
     t = themen("t1", "t2")
     assert waehle_thema(t, [], HEUTE)["id"] == "t1"
