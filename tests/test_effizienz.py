@@ -112,7 +112,7 @@ def test_themen_batch_12_und_schwelle():
 
 def _vorrat(tmp_path, n):
     (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": [
-        {"id": f"alt{i}", "saeule": "tools", "thema": f"Old topic number {i}", "fakten": "x", "version": 2} for i in range(n)]}))
+        {"id": f"alt{i}", "saeule": "tools", "thema": f"Old topic number {i}", "fakten": "`a-1` `b-2`", "version": 2} for i in range(n)]}))
 
 
 def test_ausloeser_schwelle_ohne_config_wert(tmp_path):
@@ -157,38 +157,125 @@ class Themen:
                                usage=SimpleNamespace(input_tokens=5, output_tokens=6))
 
 
-def test_themen_abgeschnitten_dann_halbe_zahl(tmp_path):
-    _vorrat(tmp_path, 0)
-    c = Themen([("max_tokens", '[{"id": "halb'), ("end_turn", "[]")])
-    try:
-        themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c)
-    except ValueError:   # leere gültige Antwort: egal, es zählt die zweite Anfrage
-        pass
-    assert len(c.prompts) == 2 and "Find 12 NEW" in c.prompts[0] and "Find 6 NEW" in c.prompts[1]
-    z = kosten(tmp_path)
-    assert len(z) == 2 and all(x["modul"] == "themen" and x["modell"] == "claude-sonnet-5-5" for x in z)
+class Themen2(Themen):
+    """Wie Themen, mit usage-Zusatz und gemerkten Aufruf-Argumenten."""
+    def __init__(self, antworten, server_tool_use=None, bloecke=None):
+        super().__init__(antworten)
+        self.kw, self.stu, self.bloecke = [], server_tool_use, bloecke
+
+    def create(self, **kw):
+        self.kw.append(kw)
+        r = super().create(**kw)
+        if self.bloecke is not None:
+            r.content = self.bloecke
+        if self.stu is not None:
+            r.usage.server_tool_use = self.stu
+        return r
 
 
-def test_themen_zweimal_abgeschnitten_null_themen_kein_absturz(tmp_path, caplog):
-    _vorrat(tmp_path, 0)
-    c = Themen([("max_tokens", "[{"), ("max_tokens", "[{")])
-    assert themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c) == 0
-    assert len(c.prompts) == 2 and "keine Themen übernommen" in caplog.text
-    assert len(json.loads((tmp_path / "themen.json").read_text())["themen"]) == 0
-
-
-def test_themen_abgeschnitten_zweiter_versuch_uebernimmt_themen(tmp_path):
-    """Erste Antwort bei max_tokens abgeschnitten, zweite (halbe Zahl) vollständig: Themen werden übernommen. Kein Netz."""
+def _ts(tmp_path):
     from .test_autonomie import thema, themenprojekt, FakeResp
-    cfg = themenprojekt(tmp_path, 0)
-    cfg["themen"]["min_vorrat"] = 100
-    kand = [thema(f"neu-{i}", f"Distinct title {chr(97 + i)}z{i * 7919}") for i in range(6)]
 
     class S:
         def head(self, *a, **k): return FakeResp(200)
         def get(self, *a, **k): return FakeResp(200, text="Distinct")
-    c = Themen([("max_tokens", '[{"id": "halb'), ("end_turn", json.dumps(kand))])
-    n = themen_auffuellen.auffuellen(cfg, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c, session=S())
-    assert n == 6 and len(c.prompts) == 2
-    assert "Find 12 NEW" in c.prompts[0] and "Find 6 NEW" in c.prompts[1]
-    assert len(json.loads((tmp_path / "themen.json").read_text())["themen"]) == 6
+    cfg = themenprojekt(tmp_path, 0)
+    cfg["themen"]["min_vorrat"] = 100
+    return cfg, thema, S()
+
+
+def test_themen_abgeschnitten_kein_zweiter_lauf_muell_gibt_null(tmp_path):
+    _vorrat(tmp_path, 0)
+    c = Themen2([("max_tokens", '[{"id": "halb')])
+    assert themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c) == 0
+    assert len(c.prompts) == 1 and len(kosten(tmp_path)) == 1
+    assert len(json.loads((tmp_path / "themen.json").read_text())["themen"]) == 0
+    c = Themen2([("max_tokens", "Müll [ ohne { Objekt")])
+    assert themen_auffuellen.auffuellen({}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c) == 0 and len(c.prompts) == 1
+
+
+def test_themen_abgeschnitten_rettet_vollstaendige_objekte(tmp_path):
+    """2 vollständige + 1 halbes Objekt: die 2 werden (nach Prüfung) übernommen, genau 1 API-Aufruf."""
+    cfg, thema, s = _ts(tmp_path)
+    fk = "- Free and open source\n- Runs on `3` platforms\n- Install with `pip install x-tool`\n- Surprise: needs no account"
+    kand = [thema(f"neu-{i}", f"Distinct title {chr(97 + i)}z{i * 7919}", fakten=fk) for i in range(3)]
+    text = "Hier:\n" + json.dumps(kand[:2])[:-1] + ", " + json.dumps(kand[2])[:60]
+    c = Themen2([("max_tokens", text)])
+    n = themen_auffuellen.auffuellen(cfg, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c, session=s)
+    assert n == 2 and len(c.prompts) == 1
+    ids = [t["id"] for t in json.loads((tmp_path / "themen.json").read_text())["themen"]]
+    assert ids == ["neu-0", "neu-1"]
+
+
+def test_themen_abgeschnitten_gerettetes_objekt_wird_geprueft(tmp_path):
+    cfg, thema, s = _ts(tmp_path)
+    schlecht = thema("neu-9", "Bad one", viral_score=2)
+    c = Themen2([("max_tokens", json.dumps([schlecht])[:-1] + ', {"id": "x')])
+    assert themen_auffuellen.auffuellen(cfg, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c, session=s) == 0
+    assert len(c.prompts) == 1
+
+
+def test_themen_tool_use_bei_abbruch_wird_nicht_gelesen(tmp_path):
+    from .test_autonomie import thema
+    tu = SimpleNamespace(type="tool_use", name="themen_abgeben", input={"themen": [thema("a", "A title")]})
+    assert themen_auffuellen._gerettete_objekte([tu]) == []
+
+
+def test_themen_aufruf_mit_timeout_und_32000(tmp_path):
+    assert themen_auffuellen.MAX_TOKENS == 32000 and themen_auffuellen.ANFRAGE_TIMEOUT >= 600
+    c = Themen2([("end_turn", "[]")])
+    themen_auffuellen._anfrage(c, "m", "s", "u", root=tmp_path)
+    assert c.kw[0]["max_tokens"] == 32000 and c.kw[0]["timeout"] == themen_auffuellen.ANFRAGE_TIMEOUT
+
+
+def test_themen_kostenlog_websuchen(tmp_path):
+    themen_auffuellen._anfrage(Themen2([("end_turn", "[]")]), "m", "s", "u", root=tmp_path)
+    assert kosten(tmp_path)[-1]["websuchen"] == 0   # Feld fehlt in usage
+    themen_auffuellen._anfrage(Themen2([("end_turn", "[]")], SimpleNamespace(web_search_requests=3)), "m", "s", "u", root=tmp_path)
+    assert kosten(tmp_path)[-1]["websuchen"] == 3
+    themen_auffuellen._anfrage(Themen2([("end_turn", "[]")], SimpleNamespace(web_search_requests=None)), "m", "s", "u", root=tmp_path)
+    assert kosten(tmp_path)[-1]["websuchen"] == 0
+
+
+def test_themen_verworfene_ids_nicht_frei(tmp_path):
+    (tmp_path / "log").mkdir()
+    (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": [
+        {"id": f"t{i}", "saeule": "tools", "thema": f"Topic {i}", "fakten": "`a-1` `b-2`", "version": 2} for i in range(4)]}))
+    zeilen = [{"thema": "t0"}, {"thema": "t1", "verworfen": ["t2", "t2"]}, {"thema": "t0", "verworfen": "t3"},
+              {"verworfen": [None, 5, ""]}]
+    (tmp_path / "log" / "posts.jsonl").write_text("".join(json.dumps(z) + "\n" for z in zeilen) + "kaputt\n")
+    assert themen_auffuellen.verworfene_ids(tmp_path / "log" / "posts.jsonl") == {"t2"}
+    assert [t["id"] for t in themen_auffuellen.freie_themen(tmp_path)] == ["t3"]   # t0,t1 benutzt, t2 verworfen
+    assert themen_auffuellen.verwendete_ids(tmp_path / "log" / "posts.jsonl") == {"t0", "t1"}
+    # Vorratszählung: 1 freies Thema < min_vorrat 21 -> Lauf; mit verworfenem t2 als frei wären es 2
+    c = Themen2([("end_turn", "[]")])
+    try:
+        themen_auffuellen.auffuellen({"themen": {"min_vorrat": 2}}, {"ANTHROPIC_API_KEY": "k"}, root=tmp_path, client=c)
+    except ValueError:
+        pass
+    assert len(c.prompts) == 1
+
+
+def test_themen_prompt_backtick_regel():
+    _, user = themen_auffuellen._prompt(12, ["a"], [])
+    assert "backticks" in user and "at least 2" in user and "file name" in user and "command" in user
+    assert "Find 12 NEW" in user
+
+
+# ---------- Themen mit wenig Einzelheiten: neu abgelehnt, vorhandene zählen weiter ----------
+def test_pruefe_thema_lehnt_duenne_neue_themen_ab():
+    from .test_content_v2 import _pruefe, v2_thema
+    assert _pruefe(v2_thema("neu", "Brand new tool")) == []
+    for fakten in ("- Free and open source\n- Runs on many platforms\n- Install with the package manager\n- Needs no account",
+                   "- Free and open source\n- Install with `pip install x-tool`\n- Runs on many platforms\n- Needs no account"):
+        f = _pruefe(v2_thema("neu", "Brand new tool") | {"fakten": fakten})
+        assert any("Einzelheiten" in x for x in f), f
+
+
+def test_freie_themen_zaehlt_arme_v2_themen_mit(tmp_path):
+    (tmp_path / "log").mkdir()
+    (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": [
+        {"id": "reich", "saeule": "tools", "thema": "A", "fakten": "`a-1` `b-2`", "version": 2},
+        {"id": "arm", "saeule": "tools", "thema": "B", "fakten": "nothing concrete", "version": 2},
+        {"id": "v1", "saeule": "tools", "thema": "C", "fakten": "x"}]}))
+    assert [t["id"] for t in themen_auffuellen.freie_themen(tmp_path)] == ["reich", "arm"]

@@ -47,6 +47,7 @@ class Post:
     woerter_gekuerzt: object = None  # Reel: Wörter nach LLM-Kürzung, None = nicht gekürzt
     dauer_erste_synthese: object = None  # Reel: Sprechdauer der ersten Synthese in s (vor Kürzung/Notnagel)
     qualitaet_vor_kuerzung: object = None  # Reel: True, wenn `qualitaet` zum Text vor der LLM-Kürzung gehört, sonst None
+    verworfen: object = None   # Thema-IDs, die in diesem Lauf durchgefallen sind (Note unter Mindestnote oder Inhaltsfehler) -> Log-Feld `verworfen`
 
 
 def _eintraege(log_pfade, art):
@@ -211,15 +212,34 @@ def _score(t):
     return s if isinstance(s, (int, float)) and not isinstance(s, bool) else 0
 
 
-def waehle_thema(themen, eintraege, heute=None, ausser=(), fmt=None):
+def gesperrte_themen(eintraege):
+    """Thema-IDs aus allen `verworfen`-Feldern des Logs (alte Zeilen ohne Feld, kaputte Werte: ignoriert)."""
+    out = set()
+    for e in eintraege:
+        v = e.get("verworfen") if isinstance(e, dict) else None
+        if isinstance(v, list):
+            out.update(x for x in v if isinstance(x, str))
+    return out
+
+
+def waehle_thema(themen, eintraege, heute=None, ausser=(), fmt=None, gesperrt=None, mit_details=False):
     """Nächstes Thema: freie v2-Themen (version 2, nicht abgelaufen) nach viral_score absteigend, ohne dieselbe Säule wie
     der letzte Log-Eintrag (falls es eine andere gibt); gibt es kein freies v2, die freien v1 (Reihenfolge der Datei) mit
     derselben Säulen-Regel; sind alle benutzt, das am seltensten benutzte (abgelaufene News zuletzt). `ausser`: Thema-IDs.
+    `gesperrt`: Thema-IDs, die in einem früheren Lauf durchgefallen sind (Standard: `verworfen` aus `eintraege`); sind alle
+    gesperrt, gilt die bisherige Wahl ohne Sperre.
+    `mit_details`: reiche Themen vor v2-Themen mit zu wenig Einzelheiten (texte.zu_wenig_details); arme dienen als Rückfall.
     `fmt`: Themen, deren `format_eignung` (Liste) das Format nennt, gehen vor (gibt es keine, gilt die bisherige Wahl)."""
     heute = heute or date.today()
     n = Counter(e.get("thema") for e in eintraege)
     letzte = next((e.get("saeule") for e in reversed(eintraege) if e.get("saeule")), None)
-    pool = [t for t in themen if t["id"] not in ausser] or list(themen)
+    gesperrt = gesperrte_themen(eintraege) if gesperrt is None else set(gesperrt)
+    ohne = [t for t in themen if t["id"] not in ausser]
+
+    def reich(kand):   # v2-Themen mit wenig Einzelheiten (texte.zu_wenig_details) nur als Rückfall, sie bleiben erlaubt
+        return [t for t in kand if not texte.zu_wenig_details(t)] if mit_details else kand
+    frei = [t for t in ohne if t["id"] not in gesperrt]
+    pool = reich(frei) or frei or reich(ohne) or ohne or list(themen)
     gueltig = [t for t in pool if not texte_abgelaufen(t, heute)] or pool
 
     def mit_rotation(kand):
@@ -243,21 +263,66 @@ def texte_abgelaufen(t, heute):
         return False
 
 
-def _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt=None):
+def _inhaltsfehler(e):
+    """True nur bei einem Fehler, der am Text/Thema liegt (DrehbuchFehler.inhalt), nie bei API-Ausfall."""
+    return getattr(e, "inhalt", False) is True
+
+
+def _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt=None, verworfen=None, gesperrt=None):
     """schreibe(thema) -> Drehbuch. Liegt die Gate-Note unter `mindest`: einmal das nächste Thema versuchen und den besseren
-    Entwurf nehmen (Note None = kein Gate, gilt als ok). Ein Fehler beim zweiten Thema ändert nichts. (Drehbuch, Thema)."""
-    dreh = schreibe(thema)
+    Entwurf nehmen (Note None = kein Gate, gilt als ok). Ein Fehler beim zweiten Thema ändert nichts. Scheitert schon das
+    erste Thema am Inhalt (DrehbuchFehler.inhalt), gilt das als Wechsel: das nächste Thema wird versucht (danach höchstens
+    noch der Notenwechsel). API-Fehler: kein Wechsel, keine Sperre. `verworfen` (Liste, wird ergänzt): Thema-IDs, die durchgefallen
+    sind (Note unter `mindest` oder Inhaltsfehler). `gesperrt`: Sperre aus früheren Läufen (Standard: aus `alle`). (Drehbuch, Thema)."""
+    verworfen = [] if verworfen is None else verworfen
+    versucht = {thema["id"]}
+
+    def merke(t):
+        if t["id"] not in verworfen:
+            verworfen.append(t["id"])
+
+    def naechstes():
+        return waehle_thema(themen, alle, ausser=versucht | set(verworfen), fmt=fmt, gesperrt=gesperrt, mit_details=True)
+    try:
+        dreh = schreibe(thema)
+    except Exception as e:
+        if not _inhaltsfehler(e):
+            raise
+        merke(thema)
+        if len(themen) < 2:
+            raise
+        log.warning("Inhaltsfehler bei %s (%s): versuche das nächste Thema", thema["id"], str(e)[:120])
+        thema = naechstes()
+        if thema["id"] in versucht:
+            raise
+        versucht.add(thema["id"])
+        try:
+            dreh = schreibe(thema)
+        except Exception as e2:
+            if _inhaltsfehler(e2):
+                merke(thema)
+            raise
     q = dreh.get("qualitaet")
-    if q is None or q >= mindest or len(themen) < 2:
+    if q is None or q >= mindest:
+        return dreh, thema
+    merke(thema)
+    if len(themen) < 2:
         return dreh, thema
     log.warning("Qualität %.1f unter %.1f bei %s: versuche das nächste Thema", q, mindest, thema["id"])
-    anderes = waehle_thema(themen, alle, ausser={thema["id"]}, fmt=fmt)
+    anderes = naechstes()
+    if anderes["id"] in versucht:
+        return dreh, thema
     try:
         dreh2 = schreibe(anderes)
     except Exception as e:
+        if _inhaltsfehler(e):
+            merke(anderes)
         log.warning("Zweites Thema fehlgeschlagen (%s): nehme den ersten Entwurf", type(e).__name__)
         return dreh, thema
-    if (dreh2.get("qualitaet") if dreh2.get("qualitaet") is not None else 0) > q:
+    q2 = dreh2.get("qualitaet")
+    if q2 is not None and q2 < mindest:
+        merke(anderes)
+    if (q2 if q2 is not None else 0) > q:
         return dreh2, anderes
     return dreh, thema
 
@@ -281,11 +346,28 @@ def logge_drehbuch(dreh, art):
 
 
 def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outdir=None, client=None, dry_run=False):
-    """Reel oder Karussell: Thema + Varianten wählen, Drehbuch (Claude oder Beispiel), rendern."""
+    """Reel oder Karussell: Thema + Varianten wählen, Drehbuch (Claude oder Beispiel), rendern.
+    Durchgefallene Themen stehen in `post.verworfen`, bei einem Fehler in `exception.verworfen` (run.py loggt sie)."""
+    verworfen = []
+    try:
+        post = _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_run, verworfen)
+    except Exception as e:
+        try:
+            e.verworfen = list(verworfen)
+        except Exception:   # Ausnahme ohne Attribute: nichts zu retten
+            pass
+        raise
+    post.verworfen = list(verworfen)
+    return post
+
+
+def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_run, verworfen):
     if art not in ("reel", "karussell"):
         raise ValueError(f"Unbekannte Art: {art}")
     env = os.environ if env is None else env
-    alle = [e for p in log_pfade for e in pruefen.lese_log(p) if not e.get("fehler")]
+    roh = [e for p in log_pfade for e in pruefen.lese_log(p)]
+    alle = [e for e in roh if not e.get("fehler")]
+    sperre = gesperrte_themen(roh)   # auch Läufe ohne Post (Zeile mit `fehler`) sperren ihre durchgefallenen Themen
     eintraege = [e for e in alle if e.get("art") == art]
     n = len(eintraege)
     try:  # nie ein Post-Ausfall wegen insights.jsonl: sonst bisherige Rotation
@@ -308,12 +390,12 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     else:
         erz = {k: v for k, v in erz.items() if k != "format"}
     formel = texte.waehle_hook_formel(fmt, n)
-    thema = waehle_thema(themen, alle, fmt=fmt)
+    thema = waehle_thema(themen, alle, fmt=fmt, gesperrt=sperre, mit_details=True)
     es = erz.get("saeule")
     if es:   # Dry-Run: nur Themen dieser Säule (themen.json `saeule`); gibt es keine, bleibt die normale Wahl
         passend = [t for t in themen if t.get("saeule") == es]
         if passend:
-            thema = waehle_thema(passend, alle, fmt=fmt)
+            thema = waehle_thema(passend, alle, fmt=fmt, gesperrt=sperre, mit_details=True)
         else:
             log.warning("ERZWINGEN saeule=%s: kein Thema mit dieser Säule, normale Wahl", es)
     eh = erz.get("hook_formel")
@@ -351,7 +433,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
                                       datetime.now(timezone.utc).strftime("%Y-%m-%d"), n, "karussell")
         dreh, thema = _mit_themenwechsel(
             lambda t: texte.drehbuch_karussell(t, config, env, client=client, nische=inh["nische"], root=root,
-                                               hook_art=hook_art, fmt=fmt, formel=formel, **rx(t)), thema, themen, alle, mindest, fmt)
+                                               hook_art=hook_art, fmt=fmt, formel=formel, **rx(t)), thema, themen, alle, mindest, fmt, verworfen, sperre)
         logge_drehbuch(dreh, art)
         kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
         out = Path(outdir or Path(root) / "out" / "karussell")
@@ -407,7 +489,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
             log.warning("Drehbuch mit hooktext=kurz gescheitert (%s): einmal neu mit lang", str(e)[:120])
             return ruf("lang")   # Rückfall nur für dieses Drehbuch
 
-    dreh, thema = _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt)
+    dreh, thema = _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt, verworfen, sperre)
     hooktext = ht_je.get(id(dreh), hooktext)   # hooktext des gewählten Drehbuchs (geloggt und gerendert)
     logge_drehbuch(dreh, art)
     beats_ok = None

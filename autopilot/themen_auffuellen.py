@@ -22,7 +22,10 @@ MAX_FORTSETZUNGEN = 2
 ABGABE_TOOL = {"name": "themen_abgeben", "description": "Submit the finished list of topics (final step).",
                "input_schema": {"type": "object", "required": ["themen"], "properties": {
                    "themen": {"type": "array", "items": {"type": "object"}}}}}
-MAX_TOKENS = 20000   # nicht senken: 12 v2-Themen je ca. 450 Token plus Tool-Rahmen und Suchrunden; unter der SDK-Grenze für nicht gestreamte Aufrufe (ca. 21300)
+MAX_TOKENS = 32000   # 12 v2-Themen je ca. 450 Token plus Tool-Rahmen und Suchrunden. Das SDK wirft bei nicht gestreamten Aufrufen
+# ab ca. 21300 Token (3600 s * max_tokens / 128000 > 600 s: "Streaming is required", _base_client._calculate_nonstreaming_timeout),
+# aber nur ohne explizites timeout: darum setzt _anfrage immer ANFRAGE_TIMEOUT.
+ANFRAGE_TIMEOUT = 600.0
 MAX_FAKTEN = 1200
 MIN_PUNKTE = 4
 MIN_SCORE = 6
@@ -123,6 +126,8 @@ def pruefe_thema(t, ids, titel, sperrwoerter=(), session=None, saeulen=SAEULEN):
         return f
     if zaehle_punkte(t["fakten"]) < MIN_PUNKTE:
         f.append(f"fakten unter {MIN_PUNKTE} Punkte")
+    if texte.zu_wenig_details({**t, "version": 2}):
+        f.append("fakten mit zu wenig erkennbaren Einzelheiten (Zahlen/Namen in Backticks)")
     if not _ID.fullmatch(t["id"]):
         f.append("id ungültig")
     if t["saeule"] not in saeulen:
@@ -188,7 +193,9 @@ def _prompt(anzahl, vorhandene, sperrwoerter, inspiration=(), inhalt=None, heute
         "Each item: {\"id\": lowercase-kebab-case unique id like tool-name, \"saeule\": \"" + "|".join(slugs) + "\", "
         "\"thema\": short title, "
         f"\"fakten\": {MIN_PUNKTE} to 8 concrete points, one per line starting with '- ', at most {MAX_FAKTEN} characters in total: "
-        "numbers, exact steps, commands, formulas or prompts, plus one surprising detail, "
+        "numbers, exact steps, commands, formulas or prompts, plus one surprising detail. Put every command, file name and exact "
+        "value (number, version, flag, path, prompt text) of the facts in backticks, like `claude --resume` or `CLAUDE.md`, so a "
+        f"checker can find them; at least 2 such backticked details per topic, taken from the source page, "
         "\"nutzen\": what the viewer can do afterwards, \"ueberraschung\": the non-obvious part, "
         "\"teilgrund\": who would you send this to and why, "
         "\"aktuell_bis\": ISO date until which the news is fresh (news only, else omit), "
@@ -221,20 +228,52 @@ def _frei(c):
 
 
 class AbgeschnittenFehler(Exception):
-    """Themen-Antwort bei max_tokens abgeschnitten (stop_reason max_tokens): Liste unvollständig, nicht verwenden."""
+    """Themen-Antwort bei max_tokens abgeschnitten (stop_reason max_tokens): Liste unvollständig. `gerettet` = die
+    vollständig lesbaren Themen-Objekte aus dem Antworttext (kann leer sein); sie müssen noch geprüft werden."""
+    def __init__(self, msg="", gerettet=()):
+        super().__init__(msg)
+        self.gerettet = list(gerettet)
 
+
+def _gerettete_objekte(bloecke):
+    """Vollständig geparste Objekte aus dem Text einer abgeschnittenen Antwort (nur Text; ein abgebrochener
+    tool_use-Input ist unvollständig und wird nie gelesen). Das halbe letzte Objekt wird verworfen."""
+    text = "".join(getattr(b, "text", "") for b in bloecke if getattr(b, "type", "") == "text" and isinstance(getattr(b, "text", None), str))
+    m = re.search(r"\[\s*\{", text)
+    if not m:
+        return []
+    dec, i, out = json.JSONDecoder(strict=False), m.start() + 1, []
+    while True:
+        while i < len(text) and text[i] in " \t\r\n,":
+            i += 1
+        if i >= len(text) or text[i] != "{":
+            break
+        try:
+            wert, i = dec.raw_decode(text, i)
+        except ValueError:
+            break
+        if isinstance(wert, dict):
+            out.append(wert)
+    return out
+
+
+def _websuchen(r):
+    n = getattr(getattr(getattr(r, "usage", None), "server_tool_use", None), "web_search_requests", 0)
+    return n if isinstance(n, int) and not isinstance(n, bool) else 0
 
 def _anfrage(client, modell, system, user, root=ROOT):
     messages = [{"role": "user", "content": user}]
     for _ in range(1 + MAX_FORTSETZUNGEN):  # pause_turn: serverseitige Schleife fortsetzen
         r = client.messages.create(model=modell, max_tokens=MAX_TOKENS, system=system, messages=messages,
-                                   tools=[WEB_SEARCH_TOOL, ABGABE_TOOL], tool_choice={"type": "auto"})
-        texte.logge_kosten(root, "themen", r, modell)
+                                   tools=[WEB_SEARCH_TOOL, ABGABE_TOOL], tool_choice={"type": "auto"},
+                                   timeout=ANFRAGE_TIMEOUT)
+        texte.logge_kosten(root, "themen", r, modell, extra={"websuchen": _websuchen(r)})
         if getattr(r, "stop_reason", None) != "pause_turn":
             break
         messages = messages[:1] + [{"role": "assistant", "content": r.content}]
     if getattr(r, "stop_reason", None) == "max_tokens":
-        raise AbgeschnittenFehler(f"Themen-Antwort bei max_tokens={MAX_TOKENS} abgeschnitten (Modell {modell})")
+        raise AbgeschnittenFehler(f"Themen-Antwort bei max_tokens={MAX_TOKENS} abgeschnitten (Modell {modell})",
+                                  _gerettete_objekte(r.content))
     ergebnis = [b.input for b in r.content if getattr(b, "type", "") == "tool_use"
                 and getattr(b, "name", "") == ABGABE_TOOL["name"] and isinstance(getattr(b, "input", None), dict)]
     ergebnis += [b.text for b in r.content if getattr(b, "type", "") == "text"]
@@ -300,12 +339,22 @@ def verwendete_ids(log_pfad):
     return {e.get("thema") for e in pruefen.lese_log(log_pfad) if e.get("thema")}
 
 
+def verworfene_ids(log_pfad):
+    """IDs aus dem Feld `verworfen` (Liste) in posts.jsonl: gesperrte Themen, zählen nicht als frei."""
+    ids = set()
+    for e in pruefen.lese_log(log_pfad):
+        v = e.get("verworfen") if isinstance(e, dict) else None
+        if isinstance(v, (list, tuple)):
+            ids.update(x for x in v if isinstance(x, str) and x)
+    return ids
+
+
 def freie_themen(root, heute=None):
     """Freie v2-Themen (unverwendet, nicht abgelaufen) aus root/themen.json."""
     heute = heute or date.today()
     root = Path(root)
     daten = json.loads((root / "themen.json").read_text(encoding="utf-8"))
-    verwendet = verwendete_ids(root / "log" / "posts.jsonl")
+    verwendet = verwendete_ids(root / "log" / "posts.jsonl") | verworfene_ids(root / "log" / "posts.jsonl")
     return [t for t in daten["themen"] if t["id"] not in verwendet and ist_v2(t) and not abgelaufen(t, heute)]
 
 
@@ -340,17 +389,15 @@ def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=Fals
         log.warning("Trends nicht verfügbar: %s", type(e).__name__)
         trend_repos = []
     modell = config.get("modell_stark", "claude-sonnet-5-5")
-    kandidaten = None
-    for n in (anzahl, anzahl // 2):   # abgeschnittene Antwort: verwerfen, einmal mit halber Themenzahl neu
-        system, user = _prompt(n, [t["thema"] for t in daten["themen"]], sperr, inspiration, inh, heute,
-                               texte.lade_playbook(config, root), trend_repos)
-        try:
-            kandidaten = _json_liste(_anfrage(client, modell, system, user, root))
-            break
-        except AbgeschnittenFehler as e:
-            log.warning("%s: %s", e, "neuer Versuch mit " + str(n // 2) + " Themen" if n == anzahl else "keine Themen übernommen")
-    if kandidaten is None:
-        return 0
+    system, user = _prompt(anzahl, [t["thema"] for t in daten["themen"]], sperr, inspiration, inh, heute,
+                           texte.lade_playbook(config, root), trend_repos)
+    try:   # genau ein Suchlauf: nach einem Abschneiden kein zweiter (die Suchkosten fielen doppelt an)
+        kandidaten = _json_liste(_anfrage(client, modell, system, user, root))
+    except AbgeschnittenFehler as e:
+        kandidaten = e.gerettet
+        log.warning("%s: %d vollständige Themen gerettet, kein zweiter Lauf", e, len(kandidaten))
+        if not kandidaten:
+            return 0
     ids = {t["id"] for t in daten["themen"]}
     titel = [normalisiere_titel(t["thema"]) for t in daten["themen"]]
     neu = []

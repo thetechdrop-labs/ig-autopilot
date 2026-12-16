@@ -114,7 +114,7 @@ class FakeClaude:
         return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=self.text)])
 
 
-PUNKTE = "- Free and open source\n- Runs on 3 platforms\n- Install with pip install x-tool\n- Surprise: needs no account"
+PUNKTE = "- Free and open source\n- Runs on `3` platforms\n- Install with `pip install x-tool`\n- Surprise: needs no account"
 
 
 def thema(i, titel, **kw):
@@ -126,7 +126,7 @@ def thema(i, titel, **kw):
 def themenprojekt(tmp_path, anzahl):
     cfg = lade_config(ROOT / "config.yaml")
     cfg["themen"] = {"min_vorrat": 3}
-    vor = [{"id": f"alt{i}", "saeule": "tools", "thema": f"Old topic number {i}", "fakten": "x", "version": 2} for i in range(anzahl)]
+    vor = [{"id": f"alt{i}", "saeule": "tools", "thema": f"Old topic number {i}", "fakten": "`a-1` `b-2`", "version": 2} for i in range(anzahl)]
     (tmp_path / "themen.json").write_text(json.dumps({"nische": "n", "themen": vor}))
     return cfg
 
@@ -146,7 +146,7 @@ def test_themen_auffuellen_validiert(tmp_path):
     kand.append(thema("neu-10", "Zorblax thing"))                          # Name nicht auf der Quellseite
     kand.append(thema("neu-11", "Tool eleven", fakten=PUNKTE + "\n- " + "x" * 1200))   # Fakten zu lang
     kand.append(thema("neu-12", "Tool twelve", viral_score=5))              # Score unter 6
-    kand.append(thema("neu-13", "Tool thirteen", fakten="- eins\n- zwei\n- drei"))   # unter 4 Punkte
+    kand.append(thema("neu-13", "Tool thirteen", fakten="- `eins-1`\n- `zwei-2`\n- drei"))   # unter 4 Punkte
     kand.append(thema("neu-14", "Tool fourteen", nutzen=""))                # v2-Feld leer
     kand.append(thema("neu-15", "Tool fifteen", viral_score="8"))           # Score kein int
     kand.append(thema("neu-16", "Tool sixteen", aktuell_bis="morgen"))      # kein ISO-Datum

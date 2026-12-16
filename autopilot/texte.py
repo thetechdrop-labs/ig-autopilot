@@ -186,7 +186,11 @@ MAX_INHALT_ZEICHEN = 200
 
 
 class DrehbuchFehler(Exception):
-    pass
+    """Drehbuch nicht erzeugt. `inhalt` True nur, wenn der Text nach allen Versuchen an der Prüfung scheitert oder das Thema
+    zu wenige erkennbare Einzelheiten hat (Thema ist dann schwach); bei API-Fehler, Überlast, Timeout, leerem Guthaben False."""
+    def __init__(self, *args, inhalt=False):
+        super().__init__(*args)
+        self.inhalt = bool(inhalt)
 
 
 def _texte_liste(v, standard):
@@ -257,6 +261,32 @@ def detail_tokens(fakten):
         if len(t) >= 2 and t not in out:
             out.append(t)
     return out
+
+
+MIN_DETAILS = 2   # so viele Einzelheiten aus den Fakten muss ein v2-Reel wörtlich nennen (weniger Fakten: so viele, wie es gibt)
+MAX_DETAILS_PROMPT = 12   # so viele Einzelheiten stehen höchstens im Prompt
+
+
+def detail_zeile(thema):
+    """Prompt-Zeile (v2-Themen): die vom Validator erkennbaren Einzelheiten wörtlich plus Vorgabe, mindestens 2 exakt zu
+    übernehmen und wo (detail_fehler liest Hook, Titel, Bildtext, Sprechtext, Code, Liste und Caption). '' bei v1 oder ohne Einzelheiten."""
+    if (thema or {}).get("version") != 2:
+        return ""
+    tokens = detail_tokens(thema.get("fakten"))[:MAX_DETAILS_PROMPT]
+    if not tokens:
+        return ""
+    return ("Details the validator recognises in the facts (exact strings, case does not matter): "
+            + ", ".join(json.dumps(k, ensure_ascii=False) for k in tokens) + ". "
+            f"Your script MUST contain at least {min(MIN_DETAILS, len(tokens))} of them exactly as written, "
+            "as whole words or numbers with no "
+            "character stuck to them, in the visible text: best in a bildtext, a code line or a liste item, or in the "
+            "caption; the hook and sprechertext count too. Paraphrases and rounded numbers do not count.\n")
+
+
+def zu_wenig_details(thema):
+    """True bei einem v2-Thema mit weniger als MIN_DETAILS erkennbaren Einzelheiten in den Fakten (arm: bleibt erlaubt, wird
+    aber nur als Rückfall gewählt; neue Themen müssen reich sein)."""
+    return (thema or {}).get("version") == 2 and len(detail_tokens((thema or {}).get("fakten"))) < MIN_DETAILS
 
 
 def detail_fehler(thema, sichtbar):
@@ -475,7 +505,7 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
         + beat_zeile(beat)
         + hooktext_zeile(hooktext)
         + f"Style {stil}: {STIL_BESCHREIBUNG[stil]}\n"
-        + _thema_block(thema) + "\n"
+        + _thema_block(thema) + detail_zeile(thema) + "\n"
         "Mandatory arc, one beat per scene (several scenes may share a beat): "
         f"(1) HOOK: a curiosity gap or pattern break, at most {MAX_WOERTER_HOOK_REEL} words; write {ANZ_HOOK_KANDIDATEN} different "
         "candidates in hook_kandidaten and copy the strongest into hook. "
@@ -651,7 +681,7 @@ def _entwurf(client, config, root, modelle, system, user, schema, pruefe, repara
     Fehlerliste. Rückgabe: bester gültiger Entwurf (dict, mit `qualitaet` oder None)."""
     ziel, _, runden_max = _gate_werte(config)
     gate_an = config.get("gate", True) is not False
-    fehler = []
+    fehler, inhalt_fehler = [], False   # inhalt_fehler: der letzte Versuch scheiterte an der Prüfung (nicht an der API)
     for modell in modelle:
         frage, versuche, limit, runden, bester, api_aus = user, 0, 3, 0, None, False
         while versuche < limit:
@@ -670,13 +700,14 @@ def _entwurf(client, config, root, modelle, system, user, schema, pruefe, repara
             except Exception as e:  # kaputtes JSON oder API-Fehler -> neue Anfrage
                 fehler.append(f"{modell}: {e}")
                 log.warning("Drehbuch-Versuch fehlgeschlagen (%s): %s", modell, e)
-                api_aus = _ist_api_fehler(e)
+                api_aus, inhalt_fehler = _ist_api_fehler(e), False
                 frage = user if api_aus else (
                     user + "\n\nYour previous answer was not a usable tool call (" + str(e)[:120] + "). "
                     "Call the tool with the complete script, no text before the call.")
                 continue
             api_aus = False
             probleme = pruefe(d)
+            inhalt_fehler = bool(probleme)
             if probleme:
                 fehler.append(f"{modell}: " + "; ".join(probleme))
                 log.warning("Schema-Prüfung fehlgeschlagen (%s): %s", modell, probleme)
@@ -699,7 +730,7 @@ def _entwurf(client, config, root, modelle, system, user, schema, pruefe, repara
             return bester
         if not api_aus:   # Inhaltsfehler: das schwächere Modell würde es nicht besser machen (kostet nur Aufrufe)
             break
-    raise DrehbuchFehler("Kein gültiges Drehbuch: " + " | ".join(fehler))
+    raise DrehbuchFehler("Kein gültiges Drehbuch: " + " | ".join(fehler), inhalt=inhalt_fehler)
 
 
 def beispiel_drehbuch(stil, root=ROOT):
@@ -820,6 +851,7 @@ def kuerze_drehbuch(dreh, ziel_woerter, config, env, client=None, thema=None, ro
 MIN_FOLIEN, MAX_FOLIEN = 7, 10
 MAX_WOERTER_FOLIE, MAX_WOERTER_HOOK = 40, 8
 MAX_MUSTER_ZEICHEN = 200
+KARUSSELL_ZIEL_WOERTER, KARUSSELL_ZIEL_PUNKT = 30, 60   # nur Prompt-Ziel; geprüft wird weiter gegen 40 Wörter und 80 Zeichen
 _SPEICHERN = re.compile(r"\b(save|share|send|bookmark|repost)\b", re.I)
 _KOMMENTAR = re.compile(r"\bcomment\b|\bdm\b", re.I)
 
@@ -941,7 +973,8 @@ def _prompt_karussell(thema, nische, ziel, hook_art=None, muster="", playbook=""
         format_zeile(fmt) + _thema_block(thema) + "\n"
         f"Write {MIN_FOLIEN} to {MAX_FOLIEN} slides. Slide 1 is the hook (title at most {MAX_WOERTER_HOOK} words, "
         "text optional and very short). Slide 2 must carry the main point on its own (Instagram may show the carousel "
-        "again starting at slide 2). Every slide at most " + str(MAX_WOERTER_FOLIE) + " words in total (title, text and punkte). "
+        "again starting at slide 2). Aim for at most " + str(KARUSSELL_ZIEL_WOERTER) + " words per slide in total (title, text and punkte; hard limit "
+        + str(MAX_WOERTER_FOLIE) + ") and at most " + str(KARUSSELL_ZIEL_PUNKT) + " characters per punkt (hard limit 80). "
         "Every middle slide carries ONE concrete point from the facts: an exact prompt text, formula, command, step with a number, "
         "or a before/after pair (use 'punkte' for steps or before/after); no vague filler slides. Use at least 2 concrete "
         "details from the facts word for word. " + _FLOSKEL_REGEL + "\n"

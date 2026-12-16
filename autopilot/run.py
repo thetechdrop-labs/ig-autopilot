@@ -62,6 +62,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                                          outdir=out / art, dry_run=bool(args.dry_run))
     except Exception as e:  # Drehbuch, Reel, ffmpeg usw.
         eintrag["fehler"] = f"Erzeugen fehlgeschlagen: {type(e).__name__}: {e}"[:500]
+        if getattr(e, "verworfen", None):   # durchgefallene Themen sperren auch ohne Post (erzeugen.erzeuge_post)
+            eintrag["verworfen"] = list(e.verworfen)
         schreibe_log(log_pfad, eintrag)
         log.error("%s: %s", art, eintrag["fehler"])
         return False
@@ -76,7 +78,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                     "format": getattr(post, "format", None) or "unbekannt",
                     "struktur": getattr(post, "format", None) or "unbekannt",   # Format-Id (R1/R2/C1/C2) für strategie.py
                     "remix": getattr(post, "remix", None),
-                    "hook_formel": getattr(post, "hook_formel", None)})
+                    "hook_formel": getattr(post, "hook_formel", None),
+                    "verworfen": list(getattr(post, "verworfen", None) or [])})
     fremd, api_nutzung, sicht_fehler = [], None, []
     if not args.dry_run:  # Tagesgrenze: auch frisches origin-Log und API-Quote
         try:
