@@ -1,0 +1,397 @@
+"""Breitentest-Kern: Schalter, Slots, Plan, Wort-Regeln, Vorrat (alles ohne Netz, Dateien nur in tmp_path)."""
+import json
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from autopilot import breitentest as bt
+from autopilot import taktgeber, texte
+from autopilot.konfig import lade_config
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG = lade_config(ROOT / "config.yaml", overlay=False)
+AN = {"BREITENTEST_AN": "ja"}
+AUS = [{}, {"BREITENTEST_AN": ""}, {"BREITENTEST_AN": "nein"}, {"BREITENTEST_AN": "JA"}, {"BREITENTEST_AN": "unsinn"}]
+PLAN = bt.lade_plan(ROOT)
+
+
+def utc(s):
+    return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+
+
+# --- Plan ---------------------------------------------------------------------------------------------------------
+
+def test_plan_gross_und_eindeutig():
+    assert len(PLAN) == 98
+    assert len({(z["tag"], z["slot"]) for z in PLAN}) == 98
+    assert len({bt.zeilen_id(z) for z in PLAN}) == 98
+    assert PLAN == sorted(PLAN, key=lambda z: (z["tag"], z["slot"]))
+    for t in range(1, 8):
+        assert [z["slot"] for z in PLAN if z["tag"] == t] == bt.slots_am(CFG, AN, f"2026-12-{17 + t}")
+
+
+def test_plan_verteilung_normal_und_wort():
+    normal, wort = [z for z in PLAN if not z["wort"]], [z for z in PLAN if z["wort"]]
+    assert (len(normal), len(wort)) == (84, 14)
+    for feld, werte in (("format", ("R1", "R2", "R4")), ("stil", ("A", "B")),
+                        ("hook_gruppe", ("widerlegen", "zahl", "luecke")), ("schluss", ("schicken", "frage", "serie"))):
+        assert Counter(z[feld] for z in normal) == {w: 84 // len(werte) for w in werte}
+    assert Counter(z["stil"] for z in wort) == {"A": 7, "B": 7}
+    assert sorted(z["wort"] for z in wort) == list(range(1, 15))
+    assert all(z["format"] == "R1" and z["trial"] is False and z["schluss"] == "schicken" for z in wort)
+
+
+def test_plan_zeitbloecke_und_je_block_gleich():
+    for b, (w, n) in enumerate([(3, 18), (3, 18), (4, 24), (4, 24)]):
+        zb = [z for z in PLAN if bt.zeitblock(z["slot"]) == b]
+        assert sum(1 for z in zb if z["wort"]) == w and sum(1 for z in zb if not z["wort"]) == n
+        normal = [z for z in zb if not z["wort"]]
+        for feld, k in (("format", 3), ("stil", 2), ("hook_gruppe", 3)):
+            assert set(Counter(z[feld] for z in normal).values()) == {n // k}
+
+
+def test_plan_tage_wort_und_trial():
+    for t in range(1, 8):
+        zt = [z for z in PLAN if z["tag"] == t]
+        assert len(zt) == 14
+        assert sum(1 for z in zt if z["wort"]) == 2
+        assert any(z["wort"] for z in zt[:7])
+        assert sum(1 for z in zt if z["trial"]) == 1
+    assert len({bt.zeitblock(z["slot"]) for z in PLAN if z["trial"]}) == 4   # Trial wandert ueber alle Bloecke
+
+
+def test_plan_felder_gueltig():
+    for z in PLAN:
+        assert z["hook_formel"] in texte.HOOK_FORMELN
+        assert z["hook_art"] in texte.HOOK_ARTEN
+        assert z["schluss"] in texte.SCHLUSS_ARTEN
+        assert z["stimme"] in CFG["stimmen"] and z["untertitel"] in CFG["untertitel"]
+        assert (z["beat"] is None) == (z["format"] == "R4") and z["beat"] in (None, *CFG["beats"])
+        assert z["wort"] is None or 1 <= z["wort"] <= 14
+        assert set(z) == {"tag", "slot", "format", "stil", "hook_gruppe", "hook_formel", "hook_art", "stimme",
+                          "untertitel", "beat", "schluss", "trial", "wort"}
+    assert Counter(z["stimme"] for z in PLAN).most_common()[0][1] <= 34   # gleichmaessig (98 / 3)
+
+
+def test_plan_cli(capsys):
+    assert bt.main(["--plan"]) == 0
+    zeilen = capsys.readouterr().out.splitlines()
+    tabelle = [z for z in zeilen if z[:3].strip().isdigit()]
+    assert len(tabelle) == 98
+    text = "\n".join(zeilen)
+    for stichwort in ("Zeitblock 00-06", "format normal", "stil normal", "hook_gruppe normal", "schluss normal", "Trial"):
+        assert stichwort in text
+    assert bt.main([]) == 2
+
+
+def test_lade_plan_defekt(tmp_path, capsys):
+    (tmp_path / "content").mkdir()
+    p = tmp_path / "content" / "breitentest_plan.json"
+    assert bt.lade_plan(tmp_path) == []                       # fehlt: still
+    assert capsys.readouterr().out == ""
+    for inhalt in ("{kaputt", "[]", '{"zeilen": "x"}', '{"zeilen": [1]}', '{"zeilen": [{"tag": 9, "slot": "00:10"}]}',
+                   '{"zeilen": [{"tag": 1, "slot": "00:10"}, {"tag": 1, "slot": "00:10"}]}'):
+        p.write_text(inhalt, encoding="utf-8")
+        assert bt.lade_plan(tmp_path) == []
+    assert "::warning::" in capsys.readouterr().out
+    p.write_bytes(b"\xff\xfe")
+    assert bt.lade_plan(tmp_path) == []
+
+
+# --- Schalter, Tage, Slots ----------------------------------------------------------------------------------------
+
+def test_fenster_mitternacht():
+    for d, erwartet in (("2026-12-17", False), ("2026-12-18", True), ("2026-12-24", True), ("2026-12-25", False)):
+        assert bt.aktiv(CFG, AN, d) is erwartet
+    assert [bt.testtag(CFG, d) for d in ("2026-12-17", "2026-12-18", "2026-12-24", "2026-12-25")] == [None, 1, 7, None]
+    assert bt.testtag(CFG, "unsinn") is None and bt.testtag(CFG, None) is None
+
+
+@pytest.mark.parametrize("env", AUS)
+@pytest.mark.parametrize("datum", ["2026-12-17", "2026-12-18", "2026-12-25"])
+def test_aus_wie_slots_utc(env, datum, tmp_path):
+    assert bt.aktiv(CFG, env, datum) is False
+    assert bt.slots_am(CFG, env, datum) == CFG["slots_utc"]
+    assert bt.takt_slots(CFG, env, utc(f"{datum}T00:05")) == CFG["slots_utc"]
+    assert bt.takt_slots(CFG, env, utc(f"{datum}T23:11")) == CFG["slots_utc"]
+    assert bt.planzeile(CFG, env, ROOT, datum, "00:10") is None
+    assert bt.planzeile(CFG, env, ROOT, datum, "02:10") is None
+
+
+@pytest.mark.parametrize("datum", ["2026-12-17", "2026-12-25"])
+def test_an_ausserhalb_wie_slots_utc(datum):
+    assert bt.slots_am(CFG, AN, datum) == CFG["slots_utc"]
+    assert bt.planzeile(CFG, AN, ROOT, datum, "02:10") is None
+
+
+def test_slots_am_im_test():
+    s = bt.slots_am(CFG, AN, "2026-12-20")
+    assert len(s) == 14 and s == sorted(s) and set(CFG["slots_utc"]) <= set(s)
+    assert s[:3] == ["00:10", "02:10", "04:10"]
+
+
+def test_ist_zusatz():
+    assert bt.ist_zusatz(CFG, "00:10") and bt.ist_zusatz(CFG, "22:10")
+    assert not bt.ist_zusatz(CFG, "02:10") and not bt.ist_zusatz(CFG, "05:55")
+    assert not bt.ist_zusatz({}, "00:10")
+
+
+def test_takt_slots_zusatz_je_vorkommen():
+    def s(zeit):
+        return bt.takt_slots(CFG, AN, utc(zeit))
+    assert "00:10" in s("2026-12-17T23:11")          # naechstes 00:10 ist der 18.12.
+    assert "00:10" not in s("2026-12-24T23:11")      # naechstes 00:10 waere der 25.12.
+    assert "00:10" in s("2026-12-18T00:12")          # 2 Min vorbei, Datum 18.12.
+    assert "00:10" not in s("2026-12-25T00:12")
+    assert "22:10" in s("2026-12-24T22:20") and "22:10" not in s("2026-12-24T23:30")
+    assert len(s("2026-12-20T12:00")) == 14 and s("2026-12-20T12:00") == sorted(s("2026-12-20T12:00"))
+    assert s("2026-12-16T10:00") == CFG["slots_utc"]
+    assert bt.takt_slots(CFG, AN, None) == CFG["slots_utc"]   # wirft nie
+
+
+def test_kette_um_mitternacht():
+    """Der Taktgeber (23:10 ist per ZULETZT schon ausgeloest) waehlt: 23:11 am 17.12 -> 00:10; am 24.12 -> 02:10."""
+    jetzt = utc("2026-12-17T23:11")
+    assert taktgeber.plan(bt.takt_slots(CFG, AN, jetzt), jetzt, ausser=["23:10"])[0] == "00:10"
+    jetzt = utc("2026-12-24T23:11")
+    assert taktgeber.plan(bt.takt_slots(CFG, AN, jetzt), jetzt, ausser=["23:10"])[0] == "02:10"
+    assert taktgeber.plan(CFG["slots_utc"], jetzt, ausser=["23:10"])[0] == "02:10"   # ohne Test dasselbe Ziel
+
+
+def test_planzeile_im_test():
+    z = bt.planzeile(CFG, AN, ROOT, "2026-12-18", "00:10")
+    assert z["tag"] == 1 and z["slot"] == "00:10" and bt.zeilen_id(z) == "t1_0010"
+    z["format"] = "X"                                                  # Kopie, nicht der Plan selbst
+    assert bt.planzeile(CFG, AN, ROOT, "2026-12-18", "00:10")["format"] != "X"
+    assert bt.planzeile(CFG, AN, ROOT, "2026-12-24", "23:10")["tag"] == 7
+    assert bt.planzeile(CFG, AN, ROOT, "2026-12-18", "05:10") is None   # kein Slot des Tages
+    assert bt.planzeile(CFG, AN, tmp_leer(), "2026-12-18", "00:10") is None   # Plan fehlt
+
+
+def tmp_leer():
+    return Path("/nonexistent-breitentest")
+
+
+def test_defekte_config_ist_aus(capsys):
+    for kaputt in ({"breitentest": "x"}, {"breitentest": {"von": "x", "bis": "2026-12-24"}},
+                   {"breitentest": {"von": "2026-12-24", "bis": "2026-12-18"}},
+                   {"breitentest": {"von": "2026-12-18", "bis": "2026-12-24", "zusatz_slots": ["25:99"]}},
+                   {"breitentest": {"von": "2026-12-18", "bis": "2026-12-24", "max_fehler_tag": "drei"}}):
+        cfg = {"slots_utc": CFG["slots_utc"], **kaputt}
+        assert bt.aktiv(cfg, AN, "2026-12-20") is False
+        assert bt.slots_am(cfg, AN, "2026-12-20") == CFG["slots_utc"]
+        assert bt.takt_slots(cfg, AN, utc("2026-12-20T05:00")) == CFG["slots_utc"]
+        assert bt.ist_zusatz(cfg, "00:10") is False
+    assert "::warning::" in capsys.readouterr().out
+    assert bt.aktiv({"slots_utc": CFG["slots_utc"]}, AN, "2026-12-20") is False   # ohne Block
+    assert bt.aktiv(None, AN, "2026-12-20") is False
+
+
+# --- Fehlerzaehlung -----------------------------------------------------------------------------------------------
+
+def _post(slot, datum="2026-12-20", **kw):
+    return {"datum": datum, "slot": slot, "art": "reel", **kw}
+
+
+def test_zusatz_gesperrt_zaehlt_slots_nicht_zeilen():
+    f = lambda s, d="2026-12-20": _post(s, d, fehler="boom", media_id=None)   # noqa: E731
+    doppelt = [f("00:10"), f("00:10"), f("00:10"), f("04:10"), f("04:10")]
+    assert bt.zusatz_gesperrt(CFG, doppelt, "2026-12-20") is False           # nur 2 verschiedene Slots
+    assert bt.zusatz_gesperrt(CFG, doppelt + [f("10:10"), f("10:10")], "2026-12-20") is True
+    assert bt.zusatz_gesperrt(CFG, [f("00:10"), f("04:10"), f("10:10")], "2026-12-21") is False   # anderer Tag
+    assert bt.zusatz_gesperrt(CFG, [f("00:10"), f("04:10"), f("10:10", "2026-12-21")], "2026-12-20") is False
+    assert bt.zusatz_gesperrt(CFG, [], "2026-12-20") is False
+    assert bt.zusatz_gesperrt(CFG, None, "2026-12-20") is False
+
+
+def test_zusatz_gesperrt_media_id_und_erfolg():
+    fehler = [_post(s, fehler="x") for s in ("00:10", "04:10", "10:10")]
+    assert bt.zusatz_gesperrt(CFG, fehler, "2026-12-20") is True
+    mit_id = [_post("00:10", fehler="x", media_id="1"), _post("04:10", fehler="x"), _post("10:10", fehler="x")]
+    assert bt.zusatz_gesperrt(CFG, mit_id, "2026-12-20") is False             # Fehler mit media_id zaehlt nicht
+    spaeter_ok = fehler + [_post("10:10", media_id="2", fehler=None)]
+    assert bt.zusatz_gesperrt(CFG, spaeter_ok, "2026-12-20") is False          # Slot spaeter doch gepostet
+    ohne_fehler = [_post(s) for s in ("00:10", "04:10", "10:10")]
+    assert bt.zusatz_gesperrt(CFG, ohne_fehler, "2026-12-20") is False
+    cfg2 = {**CFG, "breitentest": {**CFG["breitentest"], "max_fehler_tag": 2}}
+    assert bt.zusatz_gesperrt(cfg2, fehler[:2], "2026-12-20") is True
+    assert bt.zusatz_gesperrt({}, fehler, "2026-12-20") is True                 # ohne Block gilt 3
+
+
+# --- Kommentar-Frische, Abbruch, Wort -----------------------------------------------------------------------------
+
+def _stand(tmp_path, geprueft):
+    (tmp_path / "log").mkdir(exist_ok=True)
+    (tmp_path / "log" / "kommentare_stand.json").write_text(json.dumps({"geprueft": geprueft}), encoding="utf-8")
+
+
+def test_frische_grenzen(tmp_path):
+    jetzt = utc("2026-12-20T12:00")
+    zeit = lambda delta: (jetzt - delta).strftime("%Y-%m-%dT%H:%M:%SZ")   # noqa: E731
+    for delta, erwartet in ((timedelta(hours=5, minutes=59), True), (timedelta(hours=6), True),
+                            (timedelta(hours=6, minutes=1), False), (timedelta(minutes=0), True),
+                            (timedelta(minutes=-1), False)):
+        _stand(tmp_path, zeit(delta))
+        assert bt.kommentare_frisch(CFG, tmp_path, jetzt) is erwartet, delta
+
+
+def test_frische_fehlt_oder_defekt(tmp_path):
+    jetzt = utc("2026-12-20T12:00")
+    assert bt.kommentare_frisch(CFG, tmp_path, jetzt) is False
+    (tmp_path / "log").mkdir()
+    for inhalt in ("{kaputt", "[]", '{"geprueft": "gestern"}', '{"geprueft": null}', "{}"):
+        (tmp_path / "log" / "kommentare_stand.json").write_text(inhalt, encoding="utf-8")
+        assert bt.kommentare_frisch(CFG, tmp_path, jetzt) is False
+    _stand(tmp_path, "2026-12-20T11:00:00")                                   # ohne Zone: gilt als UTC
+    assert bt.kommentare_frisch(CFG, tmp_path, jetzt) is True
+
+
+def _reels(wort_reach, rest_reach, datum="2026-12-20", **kw):
+    """(posts, insights): Wort-Reels und uebrige Test-Reels mit Reach."""
+    posts, ins = [], []
+    for name, werte, wort in (("w", wort_reach, "AUDIT"), ("n", rest_reach, None)):
+        for i, r in enumerate(werte):
+            mid = f"{name}{i}"
+            posts.append({"datum": datum, "testtag": 3, "media_id": mid, "art": "reel", "wort": wort, **kw})
+            ins.append({"typ": "media", "media_id": mid, "metriken": {"reach": r}})
+    return posts, ins
+
+
+def test_abbruch_sieben_und_acht_reels():
+    posts, ins = _reels([10] * 7, [100] * 10)
+    assert bt.wort_abbruch(CFG, posts, ins) is False                           # erst 7 Wort-Reels
+    posts, ins = _reels([10] * 8, [100] * 10)
+    assert bt.wort_abbruch(CFG, posts, ins) is True
+    posts, ins = _reels([10] * 8, [100] * 10)
+    assert bt.wort_abbruch(CFG, posts[:7] + posts[8:], ins) is False           # nur 7 mit Post
+
+
+def test_abbruch_genau_fuenfzig_prozent():
+    posts, ins = _reels([50] * 8, [100] * 6)
+    assert bt.wort_abbruch(CFG, posts, ins) is False                           # 50 % ist nicht darunter
+    posts, ins = _reels([49] * 8, [100] * 6)
+    assert bt.wort_abbruch(CFG, posts, ins) is True
+    posts, ins = _reels([60] * 8, [100] * 6)
+    assert bt.wort_abbruch(CFG, posts, ins) is False
+
+
+def test_abbruch_trial_tage_und_letzte_zeile():
+    posts, ins = _reels([10] * 8, [100] * 6)
+    ins_letzte = ins + [{"typ": "media", "media_id": f"w{i}", "metriken": {"reach": 90}} for i in range(8)]
+    assert bt.wort_abbruch(CFG, posts, ins_letzte) is False                    # letzte Zeile je media_id zaehlt
+    trial = [{**p, "trial": True} if p["media_id"].startswith("n") else p for p in posts]
+    assert bt.wort_abbruch(CFG, trial, ins) is False                           # ohne Trial keine Vergleichsreels
+    trial_wort = [{**p, "trial": True} if p["media_id"] in ("w0", "w1") else p for p in posts]
+    assert bt.wort_abbruch(CFG, trial_wort, ins) is False                      # nur 6 Wort-Reels ohne Trial
+    anderer_tag = [{**p, "datum": "2026-12-21"} if p["media_id"].startswith("n") else p for p in posts]
+    assert bt.wort_abbruch(CFG, anderer_tag, ins) is False                     # Vergleich nur am selben Tag
+    kein_test = [{k: v for k, v in p.items() if k != "testtag"} if p["media_id"].startswith("n") else p for p in posts]
+    assert bt.wort_abbruch(CFG, kein_test, ins) is False                       # normale Reels zaehlen nicht
+    assert bt.wort_abbruch(CFG, [], []) is False and bt.wort_abbruch(CFG, None, None) is False
+
+
+def test_abbruch_ohne_reach_und_karussell():
+    posts, ins = _reels([10] * 8, [100] * 6)
+    ohne = [i for i in ins if i["media_id"] != "w0"]
+    assert bt.wort_abbruch(CFG, posts, ohne) is False                          # nur 7 mit Reach
+    kar = [{**p, "art": "karussell"} if p["media_id"].startswith("n") else p for p in posts]
+    assert bt.wort_abbruch(CFG, kar, ins) is False
+
+
+def test_wort_erlaubt_gruende(tmp_path):
+    jetzt = utc("2026-12-20T12:00")
+    env = {"BREITENTEST_AN": "ja", "WORT_AN": "ja"}
+    args = (CFG, env, tmp_path, "2026-12-20", jetzt)
+    assert bt.wort_erlaubt(*args, [], []) == (False, "nicht_frisch")
+    _stand(tmp_path, "2026-12-20T10:00:00Z")
+    assert bt.wort_erlaubt(*args, [], []) == (True, None)
+    posts, ins = _reels([10] * 8, [100] * 6)
+    assert bt.wort_erlaubt(*args, posts, ins) == (False, "abbruch")
+    for aus in ({"BREITENTEST_AN": "ja"}, {"BREITENTEST_AN": "ja", "WORT_AN": "test"}, {"BREITENTEST_AN": "ja", "WORT_AN": "nein"},
+                {"WORT_AN": "ja"}, {}):
+        assert bt.wort_erlaubt(CFG, aus, tmp_path, "2026-12-20", jetzt, [], []) == (False, "aus")
+    assert bt.wort_erlaubt(CFG, env, tmp_path, "2026-12-25", jetzt, [], []) == (False, "aus")
+    assert bt.wort_erlaubt(CFG, env, tmp_path, "unsinn", None, [], []) == (False, "aus")
+
+
+def test_wort_schluss():
+    s = bt.wort_schluss("AUDIT")
+    assert s == {"wort": "AUDIT", "bild": "Comment *AUDIT* for the full prompt",
+                 "sprech": "Comment Audit and I'll send you the full prompt.",
+                 "caption": "Comment AUDIT and I'll send you the full prompt by DM."}
+    assert len(s["sprech"].split()) == 9
+    assert bt.wort_schluss("ABCDEFGHIJKL")["wort"] == "ABCDEFGHIJKL"
+    for falsch in ("audit", "ABCD", "ABCDEFGHIJKLM", "AUDIT\n", "AUD1T", "AUDIT ", "", None, 5, "ÄUDIT"):
+        with pytest.raises(ValueError):
+            bt.wort_schluss(falsch)
+
+
+def test_lade_wort(tmp_path, capsys):
+    (tmp_path / "content").mkdir()
+    p = tmp_path / "content" / "wort_test.json"
+    assert bt.lade_wort(tmp_path, 1) is None                                   # fehlt
+    p.write_text(json.dumps({"woerter": [{"nr": 1, "wort": "AUDIT"}, {"nr": 2, "wort": "BUDGET"}, "x"]}), encoding="utf-8")
+    assert bt.lade_wort(tmp_path, 2)["wort"] == "BUDGET"
+    assert bt.lade_wort(tmp_path, 3) is None and bt.lade_wort(tmp_path, True) is None
+    for kaputt in ("{kaputt", "[]", '{"woerter": 5}', '{"woerter": null}'):
+        p.write_text(kaputt, encoding="utf-8")
+        assert bt.lade_wort(tmp_path, 1) is None
+    assert "::warning::" in capsys.readouterr().out
+
+
+# --- Vorrat -------------------------------------------------------------------------------------------------------
+
+def test_zeilen_id():
+    assert bt.zeilen_id({"tag": 1, "slot": "00:10"}) == "t1_0010"
+    assert bt.zeilen_id({"tag": 7, "slot": "23:10"}) == "t7_2310"
+    for falsch in ({}, {"tag": 8, "slot": "00:10"}, {"tag": 1, "slot": "../x"}, {"tag": "a", "slot": "00:10"}, None):
+        assert bt.zeilen_id(falsch) == ""
+
+
+def _vorrat(tmp_path, name, inhalt):
+    (tmp_path / "content" / "vorrat").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "content" / "vorrat" / name).write_text(inhalt if isinstance(inhalt, str) else json.dumps(inhalt),
+                                                          encoding="utf-8")
+
+
+def test_lade_vorrat(tmp_path):
+    z = {"tag": 1, "slot": "00:10"}
+    assert bt.lade_vorrat(tmp_path, z) is None                                 # fehlt
+    _vorrat(tmp_path, "t1_0010.json", {"id": "t1_0010", "gesperrt": False, "drehbuch": {}})
+    assert bt.lade_vorrat(tmp_path, z)["id"] == "t1_0010"
+    _vorrat(tmp_path, "t1_0010.json", {"id": "t1_0010", "gesperrt": True})
+    assert bt.lade_vorrat(tmp_path, z) is None
+    for kaputt in ("{kaputt", "[]", '"x"', json.dumps({"id": "t2_0010"})):
+        _vorrat(tmp_path, "t1_0010.json", kaputt)
+        assert bt.lade_vorrat(tmp_path, z) is None
+    assert bt.lade_vorrat(tmp_path, {"tag": 9}) is None
+
+
+@pytest.mark.parametrize("wert,erwartet", [("1", 1), ("7", 7), ("98", 98), (" 14 ", 14), ("0", 0), ("99", 0), ("-3", 0),
+                                           ("", 0), (None, 0), ("abc", 0), ("7.5", 0), ("1000", 0), ("²", 0), ("ja", 0)])
+def test_vorproduktion_ziel(wert, erwartet):
+    env = {} if wert is None else {"VORPRODUKTION_ZIEL": wert}
+    assert bt.vorproduktion_ziel(env) == erwartet
+
+
+def test_vorproduktion_faellig(tmp_path):
+    env = {"VORPRODUKTION_ZIEL": "7"}
+    jetzt = utc("2026-12-17T10:00")
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is True        # kein Vorrat, Fenster offen
+    assert bt.vorproduktion_faellig(CFG, {}, tmp_path, jetzt) is False
+    assert bt.vorproduktion_faellig(CFG, {"VORPRODUKTION_ZIEL": "0"}, tmp_path, jetzt) is False
+    assert bt.vorproduktion_faellig(CFG, {"VORPRODUKTION_ZIEL": "99"}, tmp_path, jetzt) is False
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-24T23:10")) is True
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-24T23:11")) is False
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-25T00:05")) is False
+    assert bt.vorproduktion_faellig({}, env, tmp_path, jetzt) is False
+    for z in PLAN[:97]:
+        _vorrat(tmp_path, f"{bt.zeilen_id(z)}.json", {"id": bt.zeilen_id(z)})
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is True        # 97 < 98
+    _vorrat(tmp_path, f"{bt.zeilen_id(PLAN[0])}.json", {"id": bt.zeilen_id(PLAN[0]), "gesperrt": True})
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is True        # gesperrte Datei zaehlt nicht
+    _vorrat(tmp_path, f"{bt.zeilen_id(PLAN[0])}.json", {"id": bt.zeilen_id(PLAN[0])})
+    _vorrat(tmp_path, f"{bt.zeilen_id(PLAN[97])}.json", {"id": bt.zeilen_id(PLAN[97])})
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is False       # 98 gueltige Dateien

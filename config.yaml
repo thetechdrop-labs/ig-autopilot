@@ -197,3 +197,12 @@ kommentare:
   max_je_tag: 20     # erste 14 Tage, Spam-Signal neues Konto; danach 15/60
   max_geprueft_je_lauf: 40   # Obergrenze Claude-geprüfter Kommentare je Lauf (SKIP/verworfen zählen mit)
   alter_tage: 7
+
+# Breitentest: wirkt nur mit Repo-Variable BREITENTEST_AN=ja und nur von..bis (UTC-Tage)
+breitentest:
+  von: "2026-12-18"
+  bis: "2026-12-24"
+  zusatz_slots: ["00:10", "04:10", "10:10", "13:10", "16:10", "19:10", "22:10"]
+  max_fehler_tag: 3
+  wort: {frische_h: 6, abbruch_min_reels: 8, abbruch_anteil: 0.5}
+  vorproduktion: {je_stapel: 5, usd_je_stapel: 1.5, usd_gesamt: 28}
