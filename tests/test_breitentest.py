@@ -318,10 +318,10 @@ def test_wort_erlaubt_gruende(tmp_path):
 
 def test_wort_schluss():
     s = bt.wort_schluss("AUDIT")
-    assert s == {"wort": "AUDIT", "bild": "Comment *AUDIT* for the full prompt",
-                 "sprech": "Comment Audit and I'll send you the full prompt.",
-                 "caption": "Comment AUDIT and I'll send you the full prompt by DM."}
-    assert len(s["sprech"].split()) == 9
+    assert s == {"wort": "AUDIT", "bild": "Follow + comment *AUDIT* for the full prompt",
+                 "sprech": "Follow and comment Audit for the full prompt.",
+                 "caption": "Follow me and comment AUDIT, and I'll send you the full prompt by DM."}
+    assert len(s["sprech"].split()) <= 9
     assert bt.wort_schluss("ABCDEFGHIJKL")["wort"] == "ABCDEFGHIJKL"
     for falsch in ("audit", "ABCD", "ABCDEFGHIJKLM", "AUDIT\n", "AUD1T", "AUDIT ", "", None, 5, "ÄUDIT"):
         with pytest.raises(ValueError):

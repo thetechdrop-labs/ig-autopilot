@@ -290,9 +290,9 @@ def wort_schluss(wort):
     if not isinstance(wort, str) or not _WORT.fullmatch(wort):
         raise ValueError(f"Wort ungueltig: {wort!r}")
     return {"wort": wort,
-            "bild": f"Comment *{wort}* for the full prompt",
-            "sprech": f"Comment {wort.capitalize()} and I'll send you the full prompt.",
-            "caption": f"Comment {wort} and I'll send you the full prompt by DM."}
+            "bild": f"Follow + comment *{wort}* for the full prompt",
+            "sprech": f"Follow and comment {wort.capitalize()} for the full prompt.",
+            "caption": f"Follow me and comment {wort}, and I'll send you the full prompt by DM."}
 
 
 def lade_wort(root, nr):
