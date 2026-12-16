@@ -1,4 +1,5 @@
 """Post erzeugen (Reel oder Karussell) und Beispiel-Post."""
+import copy
 import json
 import logging
 import os
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from datetime import date, datetime, timezone
 
-from . import karussell, lernen, optimierung, pruefen, reel, texte
+from . import breitentest, karussell, lernen, optimierung, pruefen, reel, texte
 from .konfig import ROOT
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,8 @@ class Post:
     qualitaet_vor_kuerzung: object = None  # Reel: True, wenn `qualitaet` zum Text vor der LLM-Kürzung gehört, sonst None
     schluss: object = None     # Reel: Schlussanlass "schicken" | "frage" | "serie" (Log-Feld `schluss`), sonst None
     verworfen: object = None   # Thema-IDs, die in diesem Lauf durchgefallen sind (Note unter Mindestnote oder Inhaltsfehler) -> Log-Feld `verworfen`
+    quelle_drehbuch: object = None  # Breitentest: "vorrat" | "live", sonst None
+    wort: object = None        # Breitentest: Wort, das wirklich im Reel steht (Bild, Sprache, Caption), sonst None
 
 
 def _eintraege(log_pfade, art):
@@ -359,12 +362,16 @@ def logge_drehbuch(dreh, art):
     log.info("::endgroup::")
 
 
-def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outdir=None, client=None, dry_run=False):
+def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outdir=None, client=None, dry_run=False,
+                 plan=None, wort_ok=False, vorrat=None):
     """Reel oder Karussell: Thema + Varianten wählen, Drehbuch (Claude oder Beispiel), rendern.
-    Durchgefallene Themen stehen in `post.verworfen`, bei einem Fehler in `exception.verworfen` (run.py loggt sie)."""
+    Durchgefallene Themen stehen in `post.verworfen`, bei einem Fehler in `exception.verworfen` (run.py loggt sie).
+    Breitentest: `plan` (Planzeile) legt Format, Stil, Hook-Formel usw. fest, `vorrat` (Vorratseintrag, schon geprüft) liefert
+    Thema und Drehbuch, sonst schreibt `schreibe_testdrehbuch` live; `wort_ok` erlaubt den Wort-Schluss."""
     verworfen = []
     try:
-        post = _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_run, verworfen)
+        test_kw = {"plan": plan, "wort_ok": wort_ok, "vorrat": vorrat} if plan else {}   # nur im Breitentest (Test-Attrappen kennen sie nicht)
+        post = _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_run, verworfen, **test_kw)
     except Exception as e:
         try:
             e.verworfen = list(verworfen)
@@ -375,7 +382,7 @@ def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outd
     return post
 
 
-def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_run, verworfen):
+def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_run, verworfen, plan=None, wort_ok=False, vorrat=None):
     if art not in ("reel", "karussell"):
         raise ValueError(f"Unbekannte Art: {art}")
     env = os.environ if env is None else env
@@ -404,6 +411,9 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
     else:
         erz = {k: v for k, v in erz.items() if k != "format"}
     formel = texte.waehle_hook_formel(fmt, n)
+    tv = _test_varianten(plan, config) if plan and art == "reel" else None   # Breitentest: Planzeile gewinnt
+    if tv:
+        fmt, formel = tv["format"], tv["formel"]
     thema = waehle_thema(themen, alle, fmt=fmt, gesperrt=sperre, mit_details=True)
     es = erz.get("saeule")
     if es:   # Dry-Run: nur Themen dieser Säule (themen.json `saeule`); gibt es keine, bleibt die normale Wahl
@@ -420,7 +430,7 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
             log.warning("ERZWINGEN hook_formel=%s: unbekannte Formel, normale Wahl", eh[:30])
     remix_id, remix_text, remix_thema = None, None, None
     try:   # Outlier-Remix: nie ein Post-Ausfall wegen gewinner.jsonl
-        gew = None if (erz.get("format") or erz.get("saeule") or erz.get("hook_formel")) else lernen.waehle_remix(root, datum, art, config, alle)   # erzwungenes Format, Säule oder Hook-Formel gewinnt
+        gew = None if (tv or erz.get("format") or erz.get("saeule") or erz.get("hook_formel")) else lernen.waehle_remix(root, datum, art, config, alle)   # erzwungenes Format, Säule oder Hook-Formel gewinnt
         gt = next((t for t in themen if gew and t["id"] == gew.get("thema")), None)
         if gew and gt:
             remix_id, remix_thema, thema, fmt = gew["media_id"], gt["id"], gt, gew["format"]
@@ -436,6 +446,8 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
     rx = lambda t: {"remix": remix_text} if remix_text and t["id"] == remix_thema else {}
     mindest = texte._gate_werte(config)[1]
     schluss, teil = waehle_schluss(alle) if art == "reel" else (None, None)
+    if tv:
+        schluss = tv["schluss"]
     designs = reel.lade_designs(config)
     design = waehle_design(config, art, n, insights)
     if erz.get("design") in designs:
@@ -479,6 +491,9 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
     hooktext = waehle_hooktext(config, n, insights) if fmt in ("R1", "R2") else None   # R4/Karussell: eigener Titel
     if erz.get("hooktext") in texte.HOOKTEXTE:
         hooktext = erz["hooktext"]
+    if tv:
+        stil, stimme, hook_art, untertitel, beat, laenge, hooktext = (tv[k] for k in (
+            "stil", "stimme", "hook_art", "untertitel", "beat", "laenge", "hooktext"))
     if fmt == "R4" or design == "glow":   # glow-Design hat eigene feste Titelgrößen: kein hooktext-Test (null, Verhalten wie lang)
         hooktext = None
     if erz.get("untertitel") in UNTERTITEL:
@@ -505,13 +520,21 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
             log.warning("Drehbuch mit hooktext=kurz gescheitert (%s): einmal neu mit lang", str(e)[:120])
             return ruf("lang")   # Rückfall nur für dieses Drehbuch
 
-    dreh, thema = _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt, verworfen, sperre)
+    if vorrat:   # Breitentest: Thema und Drehbuch aus dem Vorrat (run.py hat es geprüft)
+        dreh, thema = copy.deepcopy(vorrat["drehbuch"]), copy.deepcopy(vorrat["thema"])
+    elif tv:     # Breitentest ohne brauchbaren Vorrat: live, gleiche Funktion wie die Vorproduktion
+        e = schreibe_testdrehbuch(plan, config, root, env, roh, vergeben=vorrat_themen(root, plan), client=client, verworfen=verworfen)
+        dreh, thema = e["drehbuch"], e["thema"]
+    else:
+        dreh, thema = _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt, verworfen, sperre)
     hooktext = ht_je.get(id(dreh), hooktext)   # hooktext des gewählten Drehbuchs (geloggt und gerendert)
+    dreh.pop("wort_schluss", None)   # nie ein Wort-Schluss aus Modell oder Vorrat: nur der Code setzt ihn (unten)
     if schluss == "serie":   # Serie schreibt der Code, nicht das Modell
         dreh["outro"] = serie_outro(teil)
     elif schluss and not reel.outro_aus(dreh):   # outro fehlt/ungültig: alter Schluss (reel.segmente_aus), nicht als Anlass geloggt
         log.warning("Schlussanlass %s: outro fehlt oder ungültig, alter Schluss", schluss)
         schluss = None
+    wort = _setze_wort(dreh, root, plan) if tv and wort_ok else None
     logge_drehbuch(dreh, art)
     beats_ok = None
     if fmt == "R4" or beat == "mockup":
@@ -536,12 +559,166 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
                                     root=root, design=d, laenge=laenge, tempo=tempo, untertitel=untertitel, hooktext=hooktext,
                                     kuerzen=kuerzen), designs, design)
     log.info("Reel %s (%s): %.1fs, Hintergrund %s, Design %s", stil, thema["id"], info["dauer"], info["hintergrund"], design)
-    return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover, ai_generated=ai, stil=stil,
+    return Post("reel", dreh["hook"], _caption(dreh, wort), [video], cover=cover, ai_generated=ai, stil=stil,
                 thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
                 dauer=round(info["dauer"], 1), laenge=None if fmt == "R4" else laenge, tempo=tempo, tempo_wert=info.get("tempo_wert"), design=design, untertitel=untertitel, beat=beat, hooktext=hooktext, beats_ok=beats_ok, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
                 woerter=info.get("woerter"), woerter_gekuerzt=info.get("woerter_gekuerzt"), dauer_erste_synthese=info.get("dauer_erste_synthese"),
                 qualitaet_vor_kuerzung=True if dreh.get("qualitaet_vor_kuerzung") else None, schluss=schluss,
-                remix=remix_id if thema["id"] == remix_thema else None)
+                remix=remix_id if thema["id"] == remix_thema else None,
+                quelle_drehbuch=("vorrat" if vorrat else "live") if tv else None, wort=wort)
+
+
+# ---------- Breitentest: Planzeile, Vorrat, Wort-Reels ----------
+TEST_THEMEN_PFAD = "content/themen_test.json"
+VORRAT_VERGLEICH = ("format", "stil", "hook_formel", "hook_art", "beat", "schluss", "wort")   # Planfelder, die zum Vorrat passen müssen
+WORT_HINWEIS = ("This reel must be useful on its own: show the trick itself and the single most important line of the prompt, "
+                "word for word, in the scenes. Never claim or imply that this is the whole prompt or that more follows. "
+                "Never mention comments, DMs, messages, following or links.")
+
+
+class KeineThemen(Exception):
+    """Kein Thema mehr frei (Testpool leer, bei nur_pool ohne Rückfall auf themen.json)."""
+
+
+def _test_varianten(plan, config):
+    """Varianten einer Planzeile (Format, Hook-Formel, Stil, Stimme, Hook-Art, Untertitel, Beat, Schluss); Länge kurz.
+    Hook-Text wie im normalen Pfad: R4 und Design glow ohne, sonst lang."""
+    fmt = plan.get("format")
+    formel = plan.get("hook_formel")
+    return {"format": fmt, "formel": formel if formel in texte.HOOK_FORMELN else texte.waehle_hook_formel(fmt, 0),
+            "stil": plan.get("stil"), "stimme": plan.get("stimme"), "hook_art": plan.get("hook_art"),
+            "untertitel": plan.get("untertitel") if plan.get("untertitel") in UNTERTITEL else "gruppe",
+            "beat": plan.get("beat") if fmt in ("R1", "R2") and plan.get("beat") in BEATS else None,
+            "schluss": plan.get("schluss"), "laenge": "kurz",
+            "hooktext": None if fmt == "R4" or waehle_design(config, "reel", 0, []) == "glow" else "lang"}
+
+
+def _lese_themen(pfad):
+    """Themen aus {"themen": [...]}; fehlt die Datei oder ist sie defekt: []. Nur Einträge mit Id."""
+    try:
+        liste = json.loads(Path(pfad).read_text(encoding="utf-8"))["themen"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [t for t in liste if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"]] if isinstance(liste, list) else []
+
+
+def vorrat_eintraege(root, ohne=None):
+    """Gültige Vorratseinträge (content/vorrat, nicht gesperrt) als Liste; `ohne`: Zeilen-Id, die fehlen soll."""
+    out = []
+    for pfad in sorted((Path(root) / breitentest.VORRAT_VERZ).glob("t[1-7]_[0-9][0-9][0-9][0-9].json")):
+        e = breitentest._vorrat(pfad)
+        if e is not None and pfad.stem != ohne:
+            out.append(e)
+    return out
+
+
+def vorrat_themen(root, plan=None):
+    """Themen (dicts) aller gültigen Vorratsdateien, ohne die der eigenen Planzeile."""
+    return [e["thema"] for e in vorrat_eintraege(root, breitentest.zeilen_id(plan) if plan else None)
+            if isinstance(e.get("thema"), dict) and e["thema"].get("id")]
+
+
+def pruefe_vorrat(vorrat, plan, eintraege, heute, config):
+    """Fehlertexte (leer = brauchbar): Plan passt nicht, Thema abgelaufen oder schon benutzt, Hook-Dublette, Drehbuch fällt
+    durch `texte.pruefe_drehbuch(..., laenge="kurz")`."""
+    d, t, p = vorrat.get("drehbuch"), vorrat.get("thema"), vorrat.get("plan")
+    if not (isinstance(d, dict) and isinstance(t, dict) and t.get("id") and isinstance(p, dict)):
+        return ["Vorrat unvollständig"]
+    f = []
+    if any(p.get(k) != plan.get(k) for k in VORRAT_VERGLEICH):
+        f.append("Plan seit dem Schreiben geändert")
+    if texte_abgelaufen(t, heute):
+        f.append("Thema abgelaufen")
+    eintraege = [e for e in eintraege if isinstance(e, dict)]
+    if any(e.get("thema") == t["id"] for e in eintraege if not e.get("fehler")):
+        f.append("Thema schon benutzt")
+    f += pruefen.pruefe_dublette(d.get("hook"), eintraege)
+    return f + texte.pruefe_drehbuch(d, plan.get("stil"), config.get("sperrwoerter", []), config.get("max_hashtags", 5), t,
+                                     laenge="kurz", hooktext=_test_varianten(plan, config)["hooktext"])
+
+
+def _stand_verworfen(root):
+    """Thema-Ids aus content/vorrat/_stand.json (`verworfen`); fehlt oder defekt: leer."""
+    try:
+        v = json.loads((Path(root) / breitentest.VORRAT_VERZ / "_stand.json").read_text(encoding="utf-8"))["verworfen"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+    return {x for x in v if isinstance(x, str)} if isinstance(v, list) else set()
+
+
+def schreibe_testdrehbuch(plan, config, root, env, eintraege, vergeben=(), client=None, verworfen=None, nur_pool=False):
+    """Vorratseintrag für eine Planzeile (Vorproduktion und Slot nutzen diese Funktion). `eintraege`: Log (auch Fehlerzeilen,
+    für Sperre, Rotation und Hook-Dubletten); `vergeben`: schon vergebene Themen (dicts oder Ids), sie zählen als Pseudo-Einträge,
+    damit die Säulen wechseln; `verworfen` (Liste, wird ergänzt): durchgefallene Thema-Ids, Vorgabe sperrt sie. Thema: bei einer
+    Wort-Zeile das Wort-Thema, sonst der Testpool (ohne Vergebene und Verworfene), sonst themen.json; mit `nur_pool` ohne
+    diesen Rückfall (`KeineThemen`). `kosten_usd` füllt der Aufrufer."""
+    verworfen = [] if verworfen is None else verworfen
+    vorher = set(verworfen)
+    tv = _test_varianten(plan, config)
+    roh = [e for e in (eintraege or []) if isinstance(e, dict)]
+    alle = [e for e in roh if not e.get("fehler")]
+    sperre = gesperrte_themen(roh) | vorher | _stand_verworfen(root)   # auch die in der Vorproduktion durchgefallenen Themen
+    belegt = [t if isinstance(t, dict) else {"id": t} for t in vergeben]
+    belegt_ids = {t["id"] for t in belegt}
+    mit_pseudo = alle + [{"thema": t["id"], "saeule": t.get("saeule")} for t in belegt]
+    root = Path(root)
+    try:
+        nische_datei, themen_json = texte.lade_themen(root / "themen.json")
+    except (OSError, ValueError, KeyError):
+        nische_datei, themen_json = "", []
+    inh = texte.inhalt(config, nische_datei)
+    wort = breitentest.lade_wort(root, plan["wort"]) if plan.get("wort") is not None else None
+    wort_thema = wort.get("thema") if isinstance(wort, dict) else None
+    wort_thema = wort_thema if isinstance(wort_thema, dict) and wort_thema.get("id") else None
+    if wort_thema:
+        pool = [wort_thema]
+    else:
+        benutzt = {e.get("thema") for e in alle}
+        pool = [t for t in _lese_themen(root / TEST_THEMEN_PFAD)
+                if t["id"] not in belegt_ids and t["id"] not in sperre and t["id"] not in benutzt]
+        if not pool:
+            if nur_pool or not themen_json:
+                raise KeineThemen("Testpool leer")
+            pool = themen_json   # Rückfall: normale Wahl wie sonst
+    mindest = texte._gate_werte(config)[1]
+
+    def schreibe(t):
+        extra = {"remix": WORT_HINWEIS} if wort_thema and t["id"] == wort_thema["id"] else {}
+        return texte.erzeuge_drehbuch(tv["stil"], t, config, env, client=client, nische=inh["nische"], root=root,
+                                      hook_art=tv["hook_art"], fmt=tv["format"], formel=tv["formel"], laenge=tv["laenge"],
+                                      beat=tv["beat"], hooktext=tv["hooktext"], schluss=tv["schluss"], **extra)
+    hooks = [{"hook": e.get("hook")} for e in roh] + [{"hook": (e.get("drehbuch") or {}).get("hook")}
+                                                      for e in vorrat_eintraege(root, breitentest.zeilen_id(plan))]
+    for versuch in (1, 2):
+        thema = waehle_thema(pool, mit_pseudo, fmt=tv["format"], gesperrt=sperre, mit_details=True)
+        dreh, thema = _mit_themenwechsel(schreibe, thema, pool, mit_pseudo, mindest, tv["format"], verworfen, sperre)
+        if not pruefen.pruefe_dublette(dreh.get("hook"), hooks):
+            break
+        if versuch == 2:
+            raise texte.DrehbuchFehler(f"Hook-Dublette bei {thema['id']}", inhalt=True)
+        log.warning("Hook-Dublette bei %s: einmal neu", thema["id"])
+    dreh.pop("wort_schluss", None)
+    return {"id": breitentest.zeilen_id(plan), "plan": dict(plan), "thema": thema, "drehbuch": dreh,
+            "qualitaet": dreh.get("qualitaet"), "verworfen": [x for x in verworfen if x not in vorher], "kosten_usd": None,
+            "erzeugt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "gesperrt": False}
+
+
+def _setze_wort(dreh, root, plan):
+    """Wort-Schluss ins Drehbuch (nur der Code): das Wort der Planzeile; fehlt der Eintrag oder ist das Wort ungültig: None."""
+    try:
+        ws = breitentest.wort_schluss(breitentest.lade_wort(root, plan["wort"])["wort"])
+    except (KeyError, TypeError, ValueError):
+        log.warning("Wort-Eintrag %s fehlt oder ist ungültig: Reel ohne Wort", plan.get("wort"))
+        return None
+    dreh["wort_schluss"] = ws
+    return ws["wort"]
+
+
+def _caption(dreh, wort):
+    """Caption mit Hashtags; bei Wort steht die Aufforderung als eigene Zeile davor."""
+    if not wort:
+        return texte.caption_text(dreh)
+    return dreh["caption"].strip() + "\n\n" + dreh["wort_schluss"]["caption"] + "\n\n" + " ".join(dreh["hashtags"])
 
 
 def _dummy_jpeg(pfad, w, h):

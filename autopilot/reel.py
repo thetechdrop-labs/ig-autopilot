@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import beat, pruefen, texte
+from . import beat, breitentest, pruefen, texte
 from .konfig import ROOT
 
 log = logging.getLogger(__name__)
@@ -423,6 +423,19 @@ def outro_aus(dreh):
     return bild, sprech
 
 
+def wort_schluss_aus(dreh):
+    """(bild, sprech) des Wort-Schlusses oder None. Gilt nur, wenn dreh["wort_schluss"] genau dem entspricht, was
+    breitentest.wort_schluss für das Wort ergibt (nur der Code setzt es; alles Abweichende, auch vom Modell, zählt nicht)."""
+    ws = dreh.get("wort_schluss") if isinstance(dreh, dict) else None
+    if not isinstance(ws, dict):
+        return None
+    try:
+        soll = breitentest.wort_schluss(ws.get("wort"))
+    except ValueError:
+        return None
+    return (soll["bild"], soll["sprech"]) if ws == soll else None
+
+
 def glow_renderer():
     """GlowRenderer mit größerem Spielraum für das Schlussbild: glow.py gibt dem Schlusstitel nur (112, 92) und höchstens zwei Zeilen,
     ein langer outro-Text liefe in das Lesezeichen (y 560). Hier: weiter bis Schrift 56, bis die Ebene über y 550 endet.
@@ -442,7 +455,7 @@ def glow_renderer():
 
 
 def segmente_aus(dreh):
-    """Intro (Titelbild, spricht den Hook), Inhaltsszenen, Schluss aus dreh["outro"] (sonst 'Save this for later')."""
+    """Intro (Titelbild, spricht den Hook), Inhaltsszenen, Schluss: Wort-Schluss, dreh["outro"] (sonst 'Save this for later')."""
     doppelt = bool(dreh["szenen"]) and texte.gleicher_satz(dreh["szenen"][0].get("sprechertext"), dreh["hook"]) \
         and not any(dreh["szenen"][0].get(k) for k in ("code", "liste", "zustand", "ui"))   # Szene 1 wiederholt nur den Hook: ganz überspringen
     szenen = dreh["szenen"][1:] if doppelt else dreh["szenen"]   # Renderer nummeriert Inhaltsszenen selbst neu (nr), keine Kopplung an dreh["szenen"]-Index
@@ -456,7 +469,7 @@ def segmente_aus(dreh):
         segs.append({"bild": s["bildtext"], "sprech": sprech, "code": s.get("code"),
                      "liste": s.get("liste"), "art": "inhalt",
                      "zustand": s.get("zustand"), "ui": s.get("ui")})
-    bild, sprech = outro_aus(dreh) or OUTRO_ALT
+    bild, sprech = wort_schluss_aus(dreh) or outro_aus(dreh) or OUTRO_ALT
     segs.append({"bild": bild, "sprech": sprech, "code": None, "liste": None, "art": "outro",
                  "handle": dreh.get("handle")})
     return segs
