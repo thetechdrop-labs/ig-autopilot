@@ -335,7 +335,8 @@ def main(argv=None, root=ROOT, env=None, client=None, claude=None, jetzt=None, s
             claude = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"])
         lauf(client, claude, root, jetzt or datetime.now(timezone.utc), args.dry_run, session, modell)
     except InstagramError as e:
-        if client.recht_fehlt(e) or e.code == 190:
+        # Code 100 mit "permission" beim Listenabruf: wie bisher nur warnen (recht_fehlt zählt ihn wegen gelöschter Reels nicht)
+        if client.recht_fehlt(e) or e.code == 190 or (e.code == 100 and "permission" in str(e).lower()):
             print("::warning::Recht instagram_manage_messages fehlt", flush=True)
             return 0
         log.error("Vorbilder fehlgeschlagen: %s", e)
