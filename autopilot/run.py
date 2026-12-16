@@ -318,6 +318,9 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
         datum = takt.lauf_datum(slot, jetzt)   # 23:10-Lauf nach Mitternacht gehört zum Vortag
         test = breitentest.aktiv(config, env, datum)
         test_slots = breitentest.slots_am(config, env, datum) if test else []
+        if test != breitentest.aktiv(config, env, jetzt.strftime("%Y-%m-%d")):   # Lauf nach Mitternacht für den Vortag: Slots und Karussell-Slot des Lauf-Datums
+            slots = test_slots if test else (config.get("slots_utc") or [])
+            kslot = kar.get("slot") if kar.get("an") is True and kar.get("slot") in slots else None
         if slot and slot not in (test_slots if test else config.get("slots_utc") or []) and breitentest.ist_zusatz(config, slot):
             print(f"::notice::Zusatz-Slot {slot} am {datum} außerhalb des Tests, übersprungen", flush=True)
             return 0
