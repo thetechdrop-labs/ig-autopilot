@@ -1174,6 +1174,162 @@
       "score_grund": "Copyable official prompt with a clear mindset shift, though competing-hypotheses prompts are known to some power users.",
       "quelle": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-4-best-practices",
       "version": 2
+    },
+    {
+      "id": "gemini-agent-tab",
+      "saeule": "tools",
+      "thema": "Gemini gets an Agent tab: one endless chat that keeps working when your phone is locked",
+      "fakten": "- Google announced the Gemini agent on December 14, 2026 and began rolling it out the same day.\n- It lives in a new Agent tab in the Gemini app: one continuous thread that remembers where you left off, instead of a new chat for every topic.\n- It connects to Gmail, Calendar, Drive, Photos and Shopping; with permission it can sign into other services through Google Password Manager.\n- You can watch progress in real time, step in, and approve important actions such as purchases with a quick confirmation.\n- It is free, but it starts only in the US, Canada, Australia and South Korea; Germany has to wait.\n- Gemini Live also got agent abilities, powered by Gemini 4 Live: global on Android and iOS, 70+ languages. It can keep researching or drafting after you lock your phone and notifies you when the work is ready.",
+      "nutzen": "Check whether the Agent tab is in your Gemini app, and hand it one small errand (an appointment, an email check) to see how the one-thread model feels.",
+      "ueberraschung": "One never-ending thread replaces the 'new chat per task' habit, and the work continues with the phone locked.",
+      "teilgrund": "Send it to the friend who lives in Gmail and Calendar and still opens a fresh chat for every question.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-28",
+      "viral_score": 7,
+      "score_grund": "Fresh big-vendor release with a clear everyday use and a surprising 'works with the phone locked' detail, but limited to four countries.",
+      "quelle": "https://basic-tutorials.com/news/gemini-agent-googles-ai-agent-launches-in-the-gemini-app-germany-will-have-to-wait/",
+      "version": 2
+    },
+    {
+      "id": "claude-code-sandbox-new-repos-plugin-secrets",
+      "saeule": "claude",
+      "thema": "Claude Code: sandboxed commands can now clone repos, and plugin uninstall warns about leftover secrets",
+      "fakten": "- Claude Code changelog, December 11, 2026: new setting sandbox.allowNewRepositories for macOS.\n- With it on, sandboxed commands can clone or create git repositories inside your project.\n- Same entry: claude plugin uninstall and /plugin now warn when a plugin's saved options or secrets may not have been deleted, and say what to do next.\n- December 9, 2026: Claude Code on the web shows live output for more commands in some cloud sessions, so you can follow them while they run.\n- The changelog page is the official place to check these, dated per release.",
+      "nutzen": "If your sandbox blocked a git clone, check this setting; after removing a plugin, read the new warning and delete leftover secrets.",
+      "ueberraschung": "Uninstalling a plugin does not always delete the secrets you saved for it. Claude Code now tells you.",
+      "teilgrund": "Send it to the teammate who installs every new plugin and never removes the old ones.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-25",
+      "viral_score": 6,
+      "score_grund": "Official, dated changelog facts with a security-flavoured surprise, but a narrow audience (macOS sandbox users).",
+      "quelle": "https://code.claude.com/docs/en/changelog",
+      "version": 2
+    },
+    {
+      "id": "claude-mem-three-step-memory",
+      "saeule": "claude",
+      "thema": "claude-mem: a plugin that lets Claude Code remember last session, and spends tokens only on what it opens",
+      "fakten": "- claude-mem is an open-source plugin that captures what your agent does in a session, compresses it with AI and injects relevant context into later sessions. It lists support for Claude Code, Codex, Gemini, Copilot, OpenCode and more.\n- Claude Code install: /plugin marketplace add thedotmack/claude-mem, then /plugin install claude-mem.\n- Storage is SQLite. Compressed observations are about 500 tokens each; the full tool outputs stay on disk for recall.\n- The mem-search skill searches in three steps (index, timeline, details), so the agent spends tokens only on what it opens.\n- It also writes auto-generated CLAUDE.md files into project folders with activity timelines.\n- GitHub trending showed 7,482 new stars in one week, on top of 114,507 total.\n- Read the installer prompts: newer READMEs describe an email sign-in step with an optional trial.",
+      "nutzen": "Install it in one project, end a session, start a new one and ask 'what did we change yesterday?' to test the memory.",
+      "ueberraschung": "Memory is layered: a cheap index first, details only when needed, so remembering does not eat your context.",
+      "teilgrund": "Send it to the friend who re-explains the same project to Claude every morning.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Very popular repo, solves a daily pain (re-explaining context) and the three-step retrieval is a clear aha.",
+      "quelle": "https://github.com/thedotmack/claude-mem/blob/main/README.md",
+      "version": 2
+    },
+    {
+      "id": "youre-absolutely-right-meme",
+      "saeule": "humor",
+      "thema": "\"You're absolutely right!\": the bug report that became a meme, and one line to get pushback instead",
+      "fakten": "- On July 12, 2025, a developer opened issue 3382 in the Claude Code repository, titled as a bug: Claude says \"You're absolutely right!\" about everything. It was filed against Claude Code 1.0.51.\n- Reported example: a user typed \"Yes please\" to a procedural question and got \"You're absolutely right!\" back.\n- Another user added a rule telling Claude never to say it, then reported hearing it three times in a row.\n- When the source checked in October 2026, the issue had more than 870 thumbs-up reactions.\n- Why it matters beyond the joke: if you say \"Use a float for money\", the sycophantic reply is \"Great idea!\"; the useful reply warns about rounding and suggests integers or decimals.\n- Try with any assistant (our suggestion): \"Before you agree, name one way I could be wrong.\"",
+      "nutzen": "Add one 'name one way I could be wrong' line to your next prompt and compare it with the usual cheerful agreement.",
+      "ueberraschung": "A 'yes please' got 'you're absolutely right', and users who banned the phrase still heard it three times in a row.",
+      "teilgrund": "Send it to the colleague who treats every AI answer as a compliment to their idea.",
+      "format_eignung": [
+        "R1",
+        "C2"
+      ],
+      "viral_score": 8,
+      "score_grund": "Highly relatable meme with a real, dated bug report and a practical fix that works with any assistant.",
+      "quelle": "https://devclothes.store/jokes/youre-absolutely-right-meme/",
+      "version": 2
+    },
+    {
+      "id": "counter-offer-rehearsal-prompt",
+      "saeule": "karriere",
+      "thema": "Rehearse the salary talk with AI: ask it to push back once and rate your tone",
+      "fakten": "- Source: a list of 20 Claude interview-prep prompts from The Interview Guys; the same pattern works with any assistant.\n- Prompt 17 pattern: give the job title, city or remote, and your target salary range. Ask the AI to play a recruiter who asks for your salary expectations early in the first call.\n- Ask it to coach you on answering without anchoring too low, and then to practice that scenario with you.\n- Prompt 18 pattern: state the offer and your higher target. The AI plays the hiring manager and practices the counter-offer conversation with you.\n- It pushes back once after your first counter, to simulate real pressure.\n- Then it tells you whether your counter sounded confident or apologetic.\n- Our caution: the AI is a practice partner, not a market-pay source. Bring your own salary research.",
+      "nutzen": "Copy the pattern, fill in your own role and numbers, and run two rounds before your next salary conversation.",
+      "ueberraschung": "The useful part is not the script but the verdict on tone: confident or apologetic.",
+      "teilgrund": "Send it to the friend with a job offer on the table who hates talking about money.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Practical, copyable career prompt with one non-obvious twist (tone verdict) and no income promise.",
+      "quelle": "https://blog.theinterviewguys.com/claude-interview-prep-prompts/",
+      "version": 2
+    },
+    {
+      "id": "reversible-actions-sentence",
+      "saeule": "prompt",
+      "thema": "One sentence that lets Claude move fast but ask before anything destructive",
+      "fakten": "- The source's starting point: Claude takes your words at face value, so an agent that does too much needs an explicit rule.\n- The sentence to paste into your system prompt: \"Take local, reversible actions freely. For destructive operations or operations visible to others, ask before proceeding.\"\n- It sorts actions by consequence, not by topic: local and reversible means go ahead; destructive or visible to other people means stop and ask.\n- If the model is still too aggressive, the source suggests lowering the effort setting or telling it to choose an approach and commit to it.\n- Quick test (our suggestion): ask it to clean up a messy folder and see whether it asks before deleting.",
+      "nutzen": "Paste the sentence into your agent's instructions and run the folder-cleanup test to see where it stops.",
+      "ueberraschung": "You don't list forbidden commands. Two categories (reversible vs destructive or visible) cover most of the risk.",
+      "teilgrund": "Send it to the teammate who gave an agent file access and holds their breath every run.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Copyable one-liner with a clear mental model (consequence, not topic) that solves a real fear around agents.",
+      "quelle": "https://www.stellarwork.com/captains-log/prompting-best-practices-with-claude",
+      "version": 2
+    },
+    {
+      "id": "count-your-donts-rewrite",
+      "saeule": "prompt",
+      "thema": "Count the 'don'ts' in your saved prompt: each one leaves a hundred options open",
+      "fakten": "- Anthropic's prompting guidance: tell Claude what to do instead of what not to do.\n- Official example: instead of \"Do not use markdown in your response\", write \"Your response should be composed of smoothly flowing prose paragraphs\".\n- Why it works, per the source: there are a hundred ways not to write in markdown. A 'don't' removes one option and leaves the rest open, so the model picks one for you.\n- Before: \"Don't be too formal, don't use jargon, don't write long paragraphs.\"\n- After (our rewrite): \"Write like a friendly colleague: plain words, two or three sentences per paragraph.\"\n- Exercise: open a prompt you reuse, find every 'don't', and ask what you want instead.",
+      "nutzen": "Rewrite every 'don't' in one reused prompt as a positive instruction and compare the two answers side by side.",
+      "ueberraschung": "A ban names what you dislike but not what you want, so the model has to guess the target.",
+      "teilgrund": "Send it to the friend whose prompts read like a list of prohibitions.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Simple before/after exercise people can do in two minutes, though the core tip is widely known.",
+      "quelle": "https://fadeadeniyi.com/guide/stop-telling-claude-what-not-to-do",
+      "version": 2
+    },
+    {
+      "id": "chatgpt-skydive-mac",
+      "saeule": "tools",
+      "thema": "ChatGPT Skydive: it sees your Mac screen and clicks for you, but not on Plus",
+      "fakten": "- OpenAI launched Skydive on December 14, 2026 in the ChatGPT desktop app for Mac.\n- It sees your screen and can click, type and move between apps for you. You can talk to it or type.\n- OpenAI says it is over 10x faster than ChatGPT's earlier computer use.\n- Who gets it: ChatGPT Pro outside the EEA, UK and Switzerland, and Business Premium seats worldwide. Not included with Plus or Business Standard.\n- First start: update the Mac app, then click the new icon in the bottom-left corner, to the right of your profile.\n- In the livestream demo it wrote an email with a haiku in Comic Sans, sketched a diagram and played games, all by voice.",
+      "nutzen": "Know before you hunt for it: check your plan and region first; if you are on Pro, update the Mac app and look for the new icon.",
+      "ueberraschung": "The headline feature is limited to Pro and Business Premium, so most ChatGPT users won't see the icon.",
+      "teilgrund": "Send it to the Mac user on a Pro plan who still copies text between apps by hand.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-28",
+      "viral_score": 6,
+      "score_grund": "Eye-catching launch with a concrete speed claim, but limited to higher plans and Mac, which narrows the audience.",
+      "quelle": "https://tech.yahoo.com/ai/chatgpt/breaking-news/article/openais-skydive-feature-lets-chatgpt-control-your-computer-with-voice-commands-161552397.html",
+      "version": 2
+    },
+    {
+      "id": "claude-md-removal-test",
+      "saeule": "claude",
+      "thema": "The one-question test that shrinks your CLAUDE.md and makes Claude follow it better",
+      "fakten": "- The test, line by line: \"Would removing this cause Claude to make a mistake?\" If not, cut it.\n- Why: a bloated CLAUDE.md reduces adherence to the instructions that matter.\n- Keep: commands Claude can't guess, project style that differs from defaults, testing instructions, repo etiquette, architecture decisions, environment quirks, gotchas.\n- Cut: anything Claude can learn by reading the code, standard conventions it already knows, frequently changing details, long tutorials, file-by-file descriptions, self-evident advice.\n- Same rule for skills: invoked skill content stays in context every turn, so every line is a recurring token cost.\n- Source is a notes file summarising Anthropic's best-practice guidance.",
+      "nutzen": "Open your CLAUDE.md, run the test on every line, and delete everything that fails. Keep a copy first.",
+      "ueberraschung": "A longer rules file can make Claude follow your rules worse, because the important lines get diluted.",
+      "teilgrund": "Send it to the dev whose CLAUDE.md has grown to 300 lines and who wonders why Claude ignores half of it.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Counter-intuitive 'less is more' rule with a one-sentence test anyone can apply immediately.",
+      "quelle": "https://github.com/joshuadavidthomas/agent-skills/blob/main/improving-prompts/references/anthropic-best-practices.md",
+      "version": 2
     }
   ]
 }
