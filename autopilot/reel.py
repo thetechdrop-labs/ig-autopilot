@@ -75,7 +75,7 @@ KARTE_TXT_MIN = 24     # Untergrenze der Kartenschrift, wenn die Grenze sonst ni
 TITEL_OBEN_MIN = 340   # Titel beginnt frühestens hier (unter der Kategorie bei y 300)
 SERIE_Y_INTRO = 240    # Serien-Zeile oben (innerhalb der 220-px-Oberkante), unten gehört der Platz dem Untertitel
 STUMME_SZENE = 1.2   # Mindestdauer einer Szene ohne Sprechertext (Szene 1 gleich Hook): Bildtext bleibt kurz sichtbar, Stimme pausiert
-SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.05, 0.05, 0.10, 0.40   # Pausenanteil Ziel <= 8 % (Nische 2-4 %, vorher 24 %)
+SATZ_PAUSE, SZENEN_PAUSE, VORLAUF, NACHLAUF = 0.20, 0.35, 0.10, 0.40   # hörbare Pausen: rund 0,25 s zwischen Sätzen, 0,4 s zwischen Szenen (Hörprobe 16.12.2026, vorher 0,05)
 STILLE_VOR, STILLE_NACH = 480, 720   # Kokoro-Rand je Satz: max. 20 ms vor / 30 ms nach dem ersten/letzten lauten Sample (24 kHz)
 STILLE_INNEN, STILLE_RMS = 0.08, 120  # Kokoro-interne Pausen (Komma, Satzteile) werden auf max. 0,08 s gekürzt (Stille = RMS je 10 ms unter 120 von 32767)
 

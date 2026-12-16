@@ -383,7 +383,7 @@ def test_baue_stimme_doppelte_szene1_hook_einmal_ohne_stille(monkeypatch, tmp_pa
     gesamt = reel.baue_stimme(segs, None, tmp_path / "v.wav", tempo=FIX)
     assert len([s for s in aufrufe if s.startswith("Stop tuning")]) == 1   # Hook genau einmal synthetisiert
     assert all(s.strip() for s in aufrufe)
-    assert segs[1]["woerter"] and segs[1]["dauer"] < reel.STUMME_SZENE      # Szene 2 folgt direkt, keine Stille
+    assert segs[1]["woerter"] and segs[1]["dauer"] == pytest.approx(1.0 + reel.SZENEN_PAUSE)      # Szene 2 folgt direkt, keine Stille
     saetze = sum(len(reel.saetze(s["sprech"])) for s in segs)
     assert gesamt == pytest.approx(reel.VORLAUF + len(segs) * (reel.SZENEN_PAUSE - reel.SATZ_PAUSE) + saetze * (1.0 + reel.SATZ_PAUSE) + reel.NACHLAUF)
 
