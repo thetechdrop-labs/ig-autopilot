@@ -1,0 +1,340 @@
+{
+ "woerter": [
+  {
+   "nr": 1,
+   "wort": "UNSURE",
+   "thema": {
+    "id": "t5-claude-allow-i-dont-know",
+    "saeule": "prompt",
+    "thema": "Give Claude permission to say 'I don't know' and it invents less",
+    "fakten": "- Anthropic's guide on reducing hallucinations lists this as the first basic strategy\n- Explicitly allow Claude to admit uncertainty; the page says this can drastically reduce false information\n- Wording from the guide's example: `If you're unsure about any aspect or if the report lacks necessary information, say \"I don't have enough information to confidently assess this.\"`\n- Put the sentence after your task, next to the document you pasted\n- The page adds: validate critical information, especially for high-stakes decisions, because these techniques do not eliminate hallucinations",
+    "nutzen": "Add the permission sentence to your next summary or analysis prompt and see where Claude admits a gap.",
+    "ueberraschung": "The chatbot fills gaps with confident guesses unless you tell it that a gap is an acceptable answer.",
+    "teilgrund": "Send to the colleague who got a made-up fact in a report and blamed the AI.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 9,
+    "score_grund": "One copyable sentence that fixes the most feared chatbot problem, straight from the vendor's doc.",
+    "quelle": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+    "version": 2
+   },
+   "prompt": "Read the text below and [your task, for example: summarize the main points or assess the risks]. Base your answer only on the text. If you are unsure about any part, or if the text does not contain the information you need, say \"I don't have enough information to confidently assess this\" instead of guessing. At the end, list every point where you were unsure, so I know what to double check myself. Text: [paste your text here]",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the full no guessing prompt to my followers. Follow @brunobarkington, reply UNSURE here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nRead the text below and [your task, for example: summarize the main points or assess the risks]. Base your answer only on the text. If you are unsure about any part, or if the text does not contain the information you need, say \"I don't have enough information to confidently assess this\" instead of guessing. At the end, list every point where you were unsure, so I know what to double check myself. Text: [paste your text here]\n\nFill in the brackets and send it in a new chat with your text.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 2,
+   "wort": "EVIDENCE",
+   "thema": {
+    "id": "t5-claude-quotes-first-long-documents",
+    "saeule": "prompt",
+    "thema": "Long document? Make Claude pull exact quotes first, then analyze",
+    "fakten": "- Anthropic's guide: for tasks with long documents (over `20k` tokens), ask Claude to extract word-for-word quotes first\n- This grounds the answer in the actual text and reduces hallucinations\n- Step 1 in the guide's example: `Extract exact quotes from the policy that are most relevant`\n- Add a fallback: `If you can't find relevant quotes, state \"No relevant quotes found.\"`\n- Step 2: use the quotes for the analysis, referencing them by number\n- Tell it to base the analysis only on the extracted quotes",
+    "nutzen": "Paste your contract or report, run step 1, check the quotes, then ask for step 2.",
+    "ueberraschung": "Splitting the job in two steps lets you check the evidence before the conclusion is written.",
+    "teilgrund": "Send to the person who asks AI to summarize 40-page documents in one go.",
+    "format_eignung": [
+     "C1",
+     "R2"
+    ],
+    "viral_score": 8,
+    "score_grund": "Two-step method with exact wording from an official guide; works best with documents you supply.",
+    "quelle": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+    "version": 2
+   },
+   "prompt": "I will give you a long document. Work in two steps. Step 1: extract the exact quotes, word for word, that are most relevant to this question: [your question]. Number each quote. If you cannot find relevant quotes, state \"No relevant quotes found.\" Step 2: answer my question using only those quotes, and refer to them by number. Show me both steps. Document: [paste your document here]",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the quotes first prompt to my followers. Follow @brunobarkington, reply EVIDENCE here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nI will give you a long document. Work in two steps. Step 1: extract the exact quotes, word for word, that are most relevant to this question: [your question]. Number each quote. If you cannot find relevant quotes, state \"No relevant quotes found.\" Step 2: answer my question using only those quotes, and refer to them by number. Show me both steps. Document: [paste your document here]\n\nFill in the brackets, paste your document, and send it in a new chat.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 3,
+   "wort": "BLUEPRINT",
+   "thema": {
+    "id": "t5-claude-code-interview-spec",
+    "saeule": "claude",
+    "thema": "Don't know what to ask Claude Code? Tell it to interview you and write a spec",
+    "fakten": "- Anthropic's best-practices page: when you haven't thought it through, ask Claude to interview you instead\n- Prompt from the docs: `Interview me until you could write the spec, then write it to SPEC.md.`\n- Claude comes back with multiple-choice questions about the parts you haven't pinned down\n- It keeps asking until the answers add up to a spec\n- Once `SPEC.md` exists, start a fresh session to build from it, so the build begins with clean context and a written definition of done",
+    "nutzen": "Describe your rough idea in one sentence, add the interview line, and answer the questions before any building starts.",
+    "ueberraschung": "You don't have to know what you want: the AI asks the questions and writes the brief for you.",
+    "teilgrund": "Send to the friend with a project idea who doesn't know how to start.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 8,
+    "score_grund": "A copyable prompt that removes the blank-page problem, directly from official docs.",
+    "quelle": "https://code.claude.com/docs/en/best-practices",
+    "version": 2
+   },
+   "prompt": "I have a rough idea: [describe your idea in one sentence]. I have not thought it through yet. Interview me until you could write a clear spec. Ask multiple choice questions about the parts I have not pinned down, and keep asking until my answers add up to a full picture. Then write the spec to SPEC.md and list what you still consider open. Do not start building anything yet.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the interview me prompt to my followers. Follow @brunobarkington, reply BLUEPRINT here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nI have a rough idea: [describe your idea in one sentence]. I have not thought it through yet. Interview me until you could write a clear spec. Ask multiple choice questions about the parts I have not pinned down, and keep asking until my answers add up to a full picture. Then write the spec to SPEC.md and list what you still consider open. Do not start building anything yet.\n\nFill in the bracket and paste it into Claude Code, which can write the spec to SPEC.md.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 4,
+   "wort": "TRADEOFF",
+   "thema": {
+    "id": "t2-openai-compare-options-risk",
+    "saeule": "prompt",
+    "thema": "Two OpenAI prompts for a tough decision: compare options, then assess risks",
+    "fakten": "- OpenAI Academy's prompt pack for any role has a decisions section\n- Step 1, compare: `Compare the following two or more possible solutions: [list options]. The decision needs to be made in [timeframe].`\n- Step 2, risks: `Assess the potential risks of the following plan: [describe plan]. The plan is set to start on [date].`\n- Both prompts include a time anchor (a deadline or start date)\n- Fill in the bracketed parts with your own details\n- The pack also has `Summarize the following document into 5 key points and 3 recommended actions.`",
+    "nutzen": "List your options in step 1, take the winner into step 2, and read the risks before you decide.",
+    "ueberraschung": "Both prompts carry a date, so the answer is shaped by your deadline, not by an abstract pros-and-cons list.",
+    "teilgrund": "Send to the friend stuck choosing between two job offers, tools or vendors.",
+    "format_eignung": [
+     "C1",
+     "R2"
+    ],
+    "viral_score": 7,
+    "score_grund": "Two copyable prompts for a universal problem; templates are simple and partly known.",
+    "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-for-any-role?facet1=spreadsheets",
+    "version": 2
+   },
+   "prompt": "Compare the following possible solutions: [option A], [option B] and [option C]. The decision needs to be made by [date]. Use these criteria: [what matters most, for example cost, time, effort]. Give me a short comparison table, then name the option that fits best and why. After that, assess the potential risks of that plan if it starts on [start date]. Name the three biggest risks and one way to reduce each.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the decision helper prompt to my followers. Follow @brunobarkington, reply TRADEOFF here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nCompare the following possible solutions: [option A], [option B] and [option C]. The decision needs to be made by [date]. Use these criteria: [what matters most, for example cost, time, effort]. Give me a short comparison table, then name the option that fits best and why. After that, assess the potential risks of that plan if it starts on [start date]. Name the three biggest risks and one way to reduce each.\n\nReplace the brackets with your own options and dates, then send it in a new chat.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 5,
+   "wort": "AGENDA",
+   "thema": {
+    "id": "t2-openai-meeting-before-after",
+    "saeule": "prompt",
+    "thema": "Meetings in two prompts: the agenda before, the follow-up after",
+    "fakten": "- OpenAI Academy's prompt pack for any role covers email and meetings\n- Before: `Create a structured agenda for a meeting about [topic]. The meeting will last [time] and include [attendees].`\n- After: `Write a professional follow-up email after a meeting about [topic].`\n- The general email template: `Write a professional email to [recipient]. The email is about [topic] and should be polite, clear, and concise.`\n- Time and attendees in the agenda prompt shape how many items fit\n- The pack's page date is November 2025, updated September 2026",
+    "nutzen": "Fill in topic, minutes and attendees for tomorrow's meeting and run the agenda prompt first.",
+    "ueberraschung": "Giving the meeting length is part of the prompt, so the agenda is sized to your time.",
+    "teilgrund": "Send to the team lead whose meetings run over.",
+    "format_eignung": [
+     "C1",
+     "R2"
+    ],
+    "viral_score": 7,
+    "score_grund": "Practical office use with two literal prompts; basic templates, so low surprise.",
+    "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-for-any-role?facet1=spreadsheets",
+    "version": 2
+   },
+   "prompt": "Create a structured agenda for a meeting about [topic]. The meeting will last [number] minutes and include [attendees]. Give each item a time slot that fits the length, and end with a short slot for next steps. Then list what each attendee should prepare, and write one sentence that says what must be decided by the end. If something important is missing, ask me before you write.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the meeting agenda prompt to my followers. Follow @brunobarkington, reply AGENDA here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nCreate a structured agenda for a meeting about [topic]. The meeting will last [number] minutes and include [attendees]. Give each item a time slot that fits the length, and end with a short slot for next steps. Then list what each attendee should prepare, and write one sentence that says what must be decided by the end. If something important is missing, ask me before you write.\n\nFill in the brackets for your next meeting and run it before the meeting starts.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 6,
+   "wort": "FOLLOWUP",
+   "thema": {
+    "id": "t2-openai-send-ready-email",
+    "saeule": "prompt",
+    "thema": "Ask for a send-ready email: subject, opening, next step",
+    "fakten": "- OpenAI Academy's writing page (April 2026) gives this email prompt: `Write a follow-up email to [audience] after a call about [topic].`\n- For send-ready emails, request a subject line, a concise opening and a clear next step\n- State limits up front, e.g. `Keep it under [X] words`\n- Set the tone explicitly, such as warm, clear and jargon-free\n- Check any specific numbers, policies or claims before sending\n- Match the format to the channel: email, memo, FAQ, slide copy or script",
+    "nutzen": "Add the three email parts and a word limit to your next follow-up prompt, then check the numbers.",
+    "ueberraschung": "OpenAI lists what a good email contains, so you can ask for exactly those parts.",
+    "teilgrund": "Send to the person who spends 20 minutes on every follow-up email.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 7,
+    "score_grund": "Daily office task with a copyable recipe; widely covered ground.",
+    "quelle": "https://openai.com/academy/writing",
+    "version": 2
+   },
+   "prompt": "Write a follow up email to [audience] after a call about [topic]. Include a subject line, a concise opening and one clear next step: [next step and date]. Keep it under [number] words. The tone should be warm, clear and free of jargon. Use only the facts I give you here: [key facts from the call]. If you need a number or a policy that I did not provide, leave a note in brackets instead of making it up.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the send ready email prompt to my followers. Follow @brunobarkington, reply FOLLOWUP here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nWrite a follow up email to [audience] after a call about [topic]. Include a subject line, a concise opening and one clear next step: [next step and date]. Keep it under [number] words. The tone should be warm, clear and free of jargon. Use only the facts I give you here: [key facts from the call]. If you need a number or a policy that I did not provide, leave a note in brackets instead of making it up.\n\nFill in the brackets and check any numbers or claims before you send the email.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 7,
+   "wort": "PUSHBACK",
+   "thema": {
+    "id": "t2-openai-boss-pushback",
+    "saeule": "prompt",
+    "thema": "Ask ChatGPT what your boss might push back on",
+    "fakten": "- OpenAI's ChatGPT 101 guide has a personalization demo: `What do you think my boss might push back on?`\n- The demo comes after a data analysis and a question like `Give me three things we could try next month.`\n- The guide says to push back yourself when an answer feels generic\n- It suggests checking at least one important claim, calculation, source or assumption before use\n- Personalization is for default style and tone; add task context in each chat\n- Memory is only for preferences you choose to share, and you can review or delete it",
+    "nutzen": "Before a proposal or report goes up, add the push-back question as the last prompt.",
+    "ueberraschung": "OpenAI's own demo uses AI as a rehearsal partner for objections, not only as a writer.",
+    "teilgrund": "Send to the person presenting to management this week.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 8,
+    "score_grund": "Very relatable one-liner from an official guide; the result depends on how much context the chat already holds.",
+    "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-101-webinar-resource-guide-interactive",
+    "version": 2
+   },
+   "prompt": "Here is my [proposal, report or plan]: [paste it here]. Context: it goes to [boss or audience] on [date], and what they care about most is [their priorities]. Before I send it, play my [boss or audience]. What do you think they might push back on? List the five most likely objections, with a short suggested answer for each. Then tell me which claim or number in my text I should double check first.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the boss pushback prompt to my followers. Follow @brunobarkington, reply PUSHBACK here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nHere is my [proposal, report or plan]: [paste it here]. Context: it goes to [boss or audience] on [date], and what they care about most is [their priorities]. Before I send it, play my [boss or audience]. What do you think they might push back on? List the five most likely objections, with a short suggested answer for each. Then tell me which claim or number in my text I should double check first.\n\nFill in the brackets, run it before your proposal goes out, and check one key claim yourself.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 8,
+   "wort": "PROFILE",
+   "thema": {
+    "id": "t3-chatgpt-custom-instructions-memory",
+    "saeule": "tools",
+    "thema": "Stop re-explaining yourself to ChatGPT: custom instructions and one memory sentence",
+    "fakten": "- OpenAI's academy page: custom instructions tell ChatGPT about you and how to answer, and apply to new chats until you change them.\n- Open the `Personalization` menu in ChatGPT settings to add them.\n- Suggested content: your role, preferred tone, output formats like bullets or tables, and guardrails such as `Ask clarifying questions if requirements are unclear`.\n- Tip from the page: use them for stable preferences; put task-specific requests in the chat.\n- Memory: say `Remember that...` to save something and `Forget that.` to remove it.\n- You can ask ChatGPT what it remembers about you.\n- Save recurring context like your role, not one-off details.",
+    "nutzen": "Write four lines in Personalization: role, tone, format, and the clarifying-question rule.",
+    "ueberraschung": "You can manage memory by just talking to it: remember that, forget that, and what do you remember.",
+    "teilgrund": "Send to the friend who pastes the same intro into every new chat.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 7,
+    "score_grund": "Immediately usable with exact phrases, but known to regular ChatGPT users.",
+    "quelle": "https://openai.com/academy/personalization",
+    "version": 2
+   },
+   "prompt": "About me: I work as [your role] in [your field]. How to answer: use a [tone, for example friendly and direct] tone. Format: prefer [bullets, tables or short paragraphs]. Keep answers to [length] unless I ask for more. Ask clarifying questions if requirements are unclear. Do not invent facts: tell me when you are unsure. Language: answer in [language]. I will give task details in each chat, so treat these as my permanent preferences.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the custom instructions template to my followers. Follow @brunobarkington, reply PROFILE here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nAbout me: I work as [your role] in [your field]. How to answer: use a [tone, for example friendly and direct] tone. Format: prefer [bullets, tables or short paragraphs]. Keep answers to [length] unless I ask for more. Ask clarifying questions if requirements are unclear. Do not invent facts: tell me when you are unsure. Language: answer in [language]. I will give task details in each chat, so treat these as my permanent preferences.\n\nFill in the brackets and paste it into ChatGPT under Settings, Personalization, in the custom instructions.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 9,
+   "wort": "FLASHCARD",
+   "thema": {
+    "id": "t3-gemini-quiz-flashcards-prompts",
+    "saeule": "tools",
+    "thema": "Four Gemini prompts that turn your notes into quizzes, flashcards and practice tests",
+    "fakten": "- Google's help page names four study materials in Gemini Apps: quizzes, flashcards, practice tests and study guides.\n- Prompt starters from the page: `Create a quiz about`, `Create flashcards about`, `Create a study guide about`.\n- For a full test: `Generate a full length practice test for the [test name]`.\n- Click Add files to upload your own source material; results open in the Canvas panel.\n- Quizzes offer hints and a More questions button; flashcards can be shuffled and read aloud with text to speech.\n- You can share a quiz with a link and turn on an anonymous leaderboard.\n- Work or school Google accounts cannot share these materials.",
+    "nutzen": "Upload your lecture notes or manual, then ask for flashcards about it and test yourself.",
+    "ueberraschung": "The quiz can have a shareable link and a leaderboard, so a team can take the same test.",
+    "teilgrund": "Send to the student or trainer who still writes flashcards by hand.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 7,
+    "score_grund": "Copyable prompt starters from an official page; useful but the idea of AI quizzes is already common.",
+    "quelle": "https://support.google.com/gemini/answer/16275879",
+    "version": 2
+   },
+   "prompt": "Create flashcards about [topic] based on the attached notes. Write [number] cards. Put a short question on the front and a clear answer of no more than two sentences on the back. Cover the key terms, definitions and [other focus, for example formulas or dates]. Then create a quiz about the same topic with [number] questions, and leave the answers for the end so I can test myself first.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the flashcards and quiz prompt to my followers. Follow @brunobarkington, reply FLASHCARD here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nCreate flashcards about [topic] based on the attached notes. Write [number] cards. Put a short question on the front and a clear answer of no more than two sentences on the back. Cover the key terms, definitions and [other focus, for example formulas or dates]. Then create a quiz about the same topic with [number] questions, and leave the answers for the end so I can test myself first.\n\nAdd your notes with Add files in Gemini, fill in the brackets and send it.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 10,
+   "wort": "TRACKER",
+   "thema": {
+    "id": "t4-gemini-sheets-build-prompt",
+    "saeule": "prompt",
+    "thema": "One prompt to have Gemini build a whole Google Sheet",
+    "fakten": "- Open Google Sheets on a computer; the side panel opens with `Build`\n- Prompt from the page: `Create a sheet to track my monthly expenses with columns for date, category, amount, and notes.`\n- Edit prompt from the page: `Update my budget based on last year's revenue.`\n- Gemini may ask clarification questions and shows a plan and template outline to review\n- Works best with native Sheets files; for Excel use `File > Save as Google Sheets` first\n- Personal accounts may get Canvas and Build up to `3 times` a month\n- Do not enter confidential information in prompts",
+    "nutzen": "Paste the expense-tracker prompt, answer the questions, and review the outline before accepting.",
+    "ueberraschung": "You review a plan first; Gemini does not just dump a sheet on you.",
+    "teilgrund": "Send to the friend who still builds budget sheets column by column.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 8,
+    "score_grund": "Exact prompt from the official page and a clear Excel workaround; personal-account limit is small.",
+    "quelle": "https://support.google.com/docs/answer/16959434",
+    "version": 2
+   },
+   "prompt": "Create a sheet to track my [monthly expenses, a project budget or a habit] with columns for [date, category, amount and notes]. Add a summary section at the top that shows the total per [category] and the total for the month. Before you build it, ask me any clarification questions you need, and show me a plan of the layout so I can review it first. Keep the formulas simple and easy to read.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the sheet builder prompt to my followers. Follow @brunobarkington, reply TRACKER here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nCreate a sheet to track my [monthly expenses, a project budget or a habit] with columns for [date, category, amount and notes]. Add a summary section at the top that shows the total per [category] and the total for the month. Before you build it, ask me any clarification questions you need, and show me a plan of the layout so I can review it first. Keep the formulas simple and easy to read.\n\nOpen Google Sheets on a computer, paste it into the Build panel, and keep confidential details out.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 11,
+   "wort": "CONFLICTS",
+   "thema": {
+    "id": "t4-claude-calendar-first-questions",
+    "saeule": "claude",
+    "thema": "Connect Google Calendar to Claude and ask three questions about your week",
+    "fakten": "- Select `+` at the lower left of the message box, find Google Calendar under Connectors, turn it on\n- Ask `What meetings do I have tomorrow?`\n- Ask `Do I have any conflicts next week?`\n- Ask `Add a 30-minute budget review to my calendar on Friday at 2 PM`\n- Available on every plan: Free, Pro, Max, Ultra, Team, Enterprise\n- Claude can add, change or delete events; guests may get an email, so tell Claude not to notify them\n- Your existing calendar permissions apply",
+    "nutzen": "Connect the calendar once, then ask for conflicts before your Monday starts.",
+    "ueberraschung": "The connector is not read-only: Claude can add, change and delete events.",
+    "teilgrund": "Send to the person who double-books themselves every week.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 8,
+    "score_grund": "Relatable office pain with three copyable prompts from the official docs.",
+    "quelle": "https://claude.com/docs/connectors/google/calendar",
+    "version": 2
+   },
+   "prompt": "Look at my calendar for [this week or next week]. List the meetings by day. Point out any conflicts or double bookings, and any day with more than [number] meetings. Tell me which free blocks of at least [30 minutes] I have. Do not add, change or delete any events, and do not notify any guests. Just show me what you found and suggest what I could move.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the week check prompt to my followers. Follow @brunobarkington, reply CONFLICTS here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nLook at my calendar for [this week or next week]. List the meetings by day. Point out any conflicts or double bookings, and any day with more than [number] meetings. Tell me which free blocks of at least [30 minutes] I have. Do not add, change or delete any events, and do not notify any guests. Just show me what you found and suggest what I could move.\n\nConnect Google Calendar under Connectors with the + button in Claude, then paste it in.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 12,
+   "wort": "SLIDES",
+   "thema": {
+    "id": "t4-copilot-powerpoint-from-word-tips",
+    "saeule": "tools",
+    "thema": "Turn a Word document into a deck with Copilot: four tips from Microsoft",
+    "fakten": "- Start a new presentation in PowerPoint and open Copilot Chat with the `Copilot` icon at the bottom right\n- Describe the deck; Copilot may ask about audience, length, template and imagery\n- Tip 1: organize the Word file with `Word Styles`, so Copilot knows how to split slides\n- Tip 2: include the images you want in the Word file\n- Tip 3: start from your organization's template\n- Tip 4: keep the file under `24 MB`\n- Without the Copilot icon your plan or organization may not include it",
+    "nutzen": "Apply Heading styles to your Word report before you ask Copilot for slides.",
+    "ueberraschung": "Heading styles decide how Copilot cuts the document into slides.",
+    "teilgrund": "Send to the colleague who rebuilds a report as slides by hand.",
+    "format_eignung": [
+     "C1",
+     "R2"
+    ],
+    "viral_score": 8,
+    "score_grund": "Practical tips from the vendor for a very common task; needs a Copilot license.",
+    "quelle": "https://support.microsoft.com/office/create-a-new-presentation-with-copilot-in-powerpoint-3222ee03-f5a4-4d27-8642-9c387ab4854d",
+    "version": 2
+   },
+   "prompt": "Create a presentation from my Word document [file name]. The audience is [audience] and the deck should have about [number] slides. Use the headings of the document to split the slides, and keep each slide to [number] short bullet points. Use the images from the document where they fit. Use our [template name] template. At the end, tell me which parts of the document you left out.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the Word to slides prompt to my followers. Follow @brunobarkington, reply SLIDES here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nCreate a presentation from my Word document [file name]. The audience is [audience] and the deck should have about [number] slides. Use the headings of the document to split the slides, and keep each slide to [number] short bullet points. Use the images from the document where they fit. Use our [template name] template. At the end, tell me which parts of the document you left out.\n\nOpen a new presentation in PowerPoint, paste it into Copilot Chat, and use heading styles in your Word file first.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 13,
+   "wort": "FORMULA",
+   "thema": {
+    "id": "t1-excel-prompts-keep-formulas",
+    "saeule": "claude",
+    "thema": "Three Excel prompts that make Claude explain, flex and debug your workbook",
+    "fakten": "- Claude for Excel answers questions about open workbooks with cell-level citations you can click\n- Explain: `Walk me through how the revenue number in cell C42 is calculated.`\n- Change: `Change the [rate name] to 8% and update dependent calculations.` The docs say formula relationships stay intact\n- Debug: `Find the source of the #REF! error in the summary tab.`\n- It can also sort, filter, edit pivot tables, apply conditional formatting and create dropdowns\n- Persistent rules go into `Instructions` in the add-in settings, for example thousand separators\n- Available on Pro, Max, Team and Enterprise",
+    "nutzen": "Copy one of the three prompts, swap in your own cell and tab names, and run it on a copy of your workbook.",
+    "ueberraschung": "Answers come with clickable cell citations, so you can check each claim in the sheet.",
+    "teilgrund": "Send to the colleague who loses an hour tracing one broken cell.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 8,
+    "score_grund": "Copy-paste prompts for a tool everyone in an office uses, with official wording.",
+    "quelle": "https://claude.com/docs/office-agents/excel",
+    "version": 2
+   },
+   "prompt": "I have the workbook open. Do three things and wait for my answer between them. First, walk me through how the number in cell [cell, for example C42] on the sheet [sheet name] is calculated, step by step. Second, change [input name] to [new value] and update all dependent calculations, keeping the formulas intact. Third, find the source of any errors such as #REF! in the [tab name] tab and explain how to fix them. Cite the cells you used.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the Excel helper prompt to my followers. Follow @brunobarkington, reply FORMULA here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nI have the workbook open. Do three things and wait for my answer between them. First, walk me through how the number in cell [cell, for example C42] on the sheet [sheet name] is calculated, step by step. Second, change [input name] to [new value] and update all dependent calculations, keeping the formulas intact. Third, find the source of any errors such as #REF! in the [tab name] tab and explain how to fix them. Cite the cells you used.\n\nFill in the brackets and try it on a copy of your workbook first.\n\nTell me how it worked for you."
+  },
+  {
+   "nr": 14,
+   "wort": "RECALL",
+   "thema": {
+    "id": "t1-chat-search-prompts",
+    "saeule": "claude",
+    "thema": "Find an old Claude chat with one sentence",
+    "fakten": "- Chat search works on paid plans (Pro, Max, Ultra, Team, Enterprise) on web, desktop and mobile\n- Ask `What did we discuss about [topic]?`\n- Or `Can you find our conversation about [subject]?`\n- To pick up an old thread: `Let's continue where we left off with [project]`\n- Searches show as tool calls in the chat, with citations to the original chats\n- It searches all chats outside projects, or only the chats inside one project\n- Switch it off with `Search and reference chats` under `Settings > Your Claude`\n- The search is designed not to look into chats where Claude used your linked Personal Finance accounts",
+    "nutzen": "Next time you can't find a good answer, ask Claude to find the conversation instead of scrolling the sidebar.",
+    "ueberraschung": "Claude shows the search as a visible tool call and cites the chats it found.",
+    "teilgrund": "Send to the person who scrolls through weeks of chats to find that one answer.",
+    "format_eignung": [
+     "C2",
+     "R1"
+    ],
+    "viral_score": 8,
+    "score_grund": "Relatable pain, three copyable prompts, official source.",
+    "quelle": "https://support.claude.com/en/articles/11817273-use-claude-s-chat-search-and-memory-to-build-on-previous-context",
+    "version": 2
+   },
+   "prompt": "Search our past chats for what we discussed about [topic]. Find the conversation about [subject] and tell me what we decided. If several chats match, list them first and let me choose. Then summarize the key points in [number] bullets and name the chats you used. Let's continue where we left off with [project]: start by listing the open questions that are still unresolved.",
+   "nachricht_folgen": "Hi! Thanks for your comment. I send the chat finder prompt to my followers. Follow @brunobarkington, reply RECALL here, and I'll send it over.",
+   "nachricht": "Thanks for following! Here is the prompt you asked for.\n\nSearch our past chats for what we discussed about [topic]. Find the conversation about [subject] and tell me what we decided. If several chats match, list them first and let me choose. Then summarize the key points in [number] bullets and name the chats you used. Let's continue where we left off with [project]: start by listing the open questions that are still unresolved.\n\nUse it in Claude on a paid plan, and fill in the brackets.\n\nTell me how it worked for you."
+  }
+ ]
+}

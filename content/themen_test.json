@@ -1,0 +1,1534 @@
+{
+ "themen": [
+  {
+   "id": "t1-projects-claude-cant-see-name",
+   "saeule": "claude",
+   "thema": "Claude can't see your project's name: put the context in the instructions",
+   "fakten": "- Claude can't see a project's name or description, so a title like Q3 Client Pitch tells it nothing\n- Put what it needs into `Set project instructions`, then click `Save instructions`\n- Files added with `+` in the knowledge base are used in every chat of that project\n- Chats don't share context unless the information sits in the project knowledge base\n- On paid plans Claude switches on RAG mode automatically when knowledge nears the context window limit\n- Each project has its own memory; switch off `Use account memory` on the project page to separate it fully\n- Free accounts can create up to five projects",
+   "nutzen": "Open one of your projects, copy the facts hidden in its title into the project instructions, and save.",
+   "ueberraschung": "The careful project name you chose is invisible to Claude.",
+   "teilgrund": "Send to the friend who names projects like 'Client Report' and expects Claude to know what that means.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "A widespread wrong assumption with a one-minute fix, straight from the Help Center.",
+   "quelle": "https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects",
+   "version": 2
+  },
+  {
+   "id": "t1-incognito-is-not-memory-off",
+   "saeule": "claude",
+   "thema": "Incognito and memory-off are not the same thing in Claude",
+   "fakten": "- Incognito: click the ghost icon in a new chat outside projects; it isn't saved to chat history, memory or search results\n- Memory off for one chat: start a chat, click `+`, click `Memory` to turn it off, then send your first message\n- That chat stays in your history and remains searchable\n- The memory switch can't be changed after the first message\n- Account-wide: `Settings > Your Claude`, toggle `Generate memory from chats`; `Pause memory` keeps old memory but stops using it\n- Team and Enterprise incognito chats are still included in data exports and follow retention policies\n- Sensitive topics like health or politics aren't saved unless you turn on `Include sensitive topics in memory`",
+   "nutzen": "Pick the right mode before you type: incognito for a chat that leaves no trace, memory off for a chat you want to find later.",
+   "ueberraschung": "On Team and Enterprise plans an incognito chat is not invisible to the organization.",
+   "teilgrund": "Send to the colleague who thinks incognito mode keeps work chats private from the company.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Privacy irrtum with a clear distinction between two similar buttons, official source.",
+   "quelle": "https://support.claude.com/en/articles/11817273-use-claude-s-chat-search-and-memory-to-build-on-previous-context",
+   "version": 2
+  },
+  {
+   "id": "t1-ai-artifacts-use-your-own-limits",
+   "saeule": "claude",
+   "thema": "Share a Claude artifact and the viewer's plan pays, not yours",
+   "fakten": "- Artifacts can call Claude directly, so people using them can ask questions and generate content\n- No API keys are needed\n- Usage counts against each user's own plan limits\n- On Team and Enterprise an owner can disable it under `Organization settings > Capabilities` with the `AI-powered artifacts` setting\n- Artifacts start private; sharing is a separate step\n- Everyone connects their own apps, even in a shared artifact, and approves the tools on first use\n- Shared storage is visible to everyone, personal storage keeps each person's entries separate, so check which one is in use before entering sensitive data",
+   "nutzen": "Build a small tool in Claude, share it with the team and know that nobody needs a key and your own limit stays untouched.",
+   "ueberraschung": "A shared AI tool does not drain the creator's usage: every user runs it on their own limits.",
+   "teilgrund": "Send to the teammate who hesitates to share a Claude-built tool for fear of API costs.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Removes a common fear (keys, costs) and the storage warning adds a useful safety point.",
+   "quelle": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them",
+   "version": 2
+  },
+  {
+   "id": "t1-built-in-skills-need-no-invoking",
+   "saeule": "claude",
+   "thema": "You don't have to call Claude's built-in skills: they switch on by themselves",
+   "fakten": "- Anthropic ships built-in skills for Excel, Word, PowerPoint and PDF files\n- With code execution on, Claude uses them automatically when relevant\n- Turn it on: `Settings > Capabilities`, toggle `Code execution and file creation` (called `Create and edit files` in the updated layout)\n- Skills are available on Free, Pro, Max, Ultra, Team and Enterprise\n- If Claude isn't using a skill, say so: `Use my brand guidelines skill to create a presentation.`\n- The description of a skill tells Claude when to use it, so make it specific\n- Test a custom skill with several different prompts",
+   "nutzen": "Check the file-creation toggle once, then just ask for a deck or spreadsheet. For your own skill, name it in the prompt.",
+   "ueberraschung": "Even if you never open the skills list, Claude already uses Excel, Word, PowerPoint and PDF skills for them.",
+   "teilgrund": "Send to the friend who thinks skills are only for developers.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Corrects the 'skills are complicated' belief with one setting and one sentence to copy.",
+   "quelle": "https://support.claude.com/en/articles/12512180-using-skills-in-claude",
+   "version": 2
+  },
+  {
+   "id": "t1-claude-code-starts-in-auto-mode",
+   "saeule": "claude",
+   "thema": "Claude Code doesn't always ask first: since v2.1.283 it starts in auto mode",
+   "fakten": "- In the interactive terminal and VS Code, Claude Code v2.1.283 and later starts in `auto` mode by default\n- Older versions use auto only on Pro, Max, Ultra and Team, and `default` otherwise\n- `claude -p` and the Agent SDK (v2.1.302+) start in `default`; calls needing approval are denied unless you add allow rules or pass `--permission-mode auto`\n- Auto mode runs actions with background safety checks by a classifier model\n- The docs say auto reduces prompts but does not guarantee safety\n- Press `Shift+Tab` to cycle modes; set a default with `permissions.defaultMode`\n- `bypassPermissions` is meant for isolated containers and VMs only",
+   "nutzen": "Press Shift+Tab, read the mode in the status line, and pick default when you work on sensitive files.",
+   "ueberraschung": "The assistant that supposedly always asks permission now runs most actions on its own by default.",
+   "teilgrund": "Send to the person who still believes Claude Code asks before every command.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Overturns a common belief with exact version numbers and a control the viewer can try now.",
+   "quelle": "https://code.claude.com/docs/en/permission-modes",
+   "version": 2
+  },
+  {
+   "id": "t1-claude-code-works-in-notes-folders",
+   "saeule": "claude",
+   "thema": "Claude Code isn't only for programmers: point it at a folder of notes",
+   "fakten": "- The docs say Claude Code works in any directory, including a notes vault or a folder of markdown files\n- Use it to search, edit and reorganize content the same way you would code\n- Start: `cd /path/to/project`, then `claude`\n- Claude reads files fresh on each tool call, so it sees edits you make in another application\n- Overview prompt from the docs: `give me an overview of this codebase` (own tweak: say 'folder' instead of 'codebase')\n- Drag an image into the window or paste it with `Ctrl+V` to show a screenshot or diagram\n- You type requests in plain language, no special syntax needed",
+   "nutzen": "Open a terminal in your notes folder, type claude, and ask for an overview of what is in there.",
+   "ueberraschung": "The docs say it works in any directory, so a folder of meeting notes is fair game too.",
+   "teilgrund": "Send to the friend with a messy notes or documents folder who thinks Claude Code is for developers only.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Widens the audience of a known tool with a simple, clearly stated use outside code.",
+   "quelle": "https://code.claude.com/docs/en/common-workflows",
+   "version": 2
+  },
+  {
+   "id": "t1-claude-for-excel-safe-habits",
+   "saeule": "claude",
+   "thema": "Before you let Claude edit your Excel file: four habits from the docs",
+   "fakten": "- Claude for Excel is an add-in for Pro, Max, Team and Enterprise plans; find it as `Claude for Microsoft 365` in Microsoft AppSource\n- The docs warn: use it only with trusted spreadsheets, because files from outside can hide instructions\n- Habit 1: start with a trusted copy of the workbook before asking Claude to edit widely\n- Habit 2: be specific about what you want changed\n- Habit 3: always review changes before finalizing; Claude warns before overwriting existing data and asks to confirm risky operations\n- Not recommended: final client deliverables without human review or audit-critical calculations without verification\n- Unsupported: `Data tables` and `Macros and VBA`",
+   "nutzen": "Save a copy of the workbook, then work in the copy and check every change before it replaces the original.",
+   "ueberraschung": "A spreadsheet from a vendor can carry hidden instructions meant for the AI, not for you.",
+   "teilgrund": "Send to the finance colleague who opens vendor spreadsheets with an AI add-in.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Clear checklist from the vendor for a very common office tool, with a security twist few expect.",
+   "quelle": "https://claude.com/docs/office-agents/excel",
+   "version": 2
+  },
+  {
+   "id": "t1-connectors-per-chat-and-on-demand",
+   "saeule": "claude",
+   "thema": "Connect apps to Claude per chat, and switch to On demand at 10 connectors",
+   "fakten": "- Open `+` (or type `/`), hover over `Connectors` and toggle the services you want for this conversation\n- Find new ones via `Manage connectors`; select, review, click `Connect` and sign in\n- `Tool access` is `Auto` by default; with 10 or more connectors active the guide suggests `On demand`\n- Claude inherits your permissions from the connected service\n- Free users can add one custom connector: `Add > Custom > Web` plus a remote MCP server URL\n- Only connect services you trust; custom connectors are not verified by Anthropic\n- Disconnect any time on the connector's page or in its three-dot menu",
+   "nutzen": "Turn on only the two connectors a chat needs, and set Tool access to On demand when your list grows.",
+   "ueberraschung": "Connectors don't have to stay on: you pick them chat by chat, and Claude only sees what you can see.",
+   "teilgrund": "Send to the colleague who connected every app at once and now gets cluttered answers.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Practical and official, but connector handling is a mid-level topic for newcomers.",
+   "quelle": "https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities",
+   "version": 2
+  },
+  {
+   "id": "t1-cowork-first-task-and-modes",
+   "saeule": "claude",
+   "thema": "Cowork: Claude's Code engine for non-coding work, in four steps",
+   "fakten": "- Cowork applies the agentic architecture of Claude Code to non-coding work, no terminal needed\n- It is available on paid plans only (Pro, Max, Ultra, Team, Enterprise)\n- Steps: open the app, select `Cowork` in the message box, describe the task, review Claude's plan, let it run\n- On desktop, connect a folder; Claude asks permission before permanently deleting files in it\n- Permission modes are `Manual`, `Auto` and `Skip`; the docs say the Auto check can miss risks\n- Create a recurring task with `/schedule`\n- Example tasks: organize a Downloads folder, build an expense report from receipts",
+   "nutzen": "Give Cowork one small folder job, like sorting Downloads by type and date, and read the plan before it starts.",
+   "ueberraschung": "Cowork tasks run in the cloud, but jobs on local files need the Claude desktop app to stay open.",
+   "teilgrund": "Send to the office colleague with a chaotic Downloads folder.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Concrete everyday tasks for non-developers and an easy first step.",
+   "quelle": "https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork",
+   "version": 2
+  },
+  {
+   "id": "t1-claude-in-chrome-setup",
+   "saeule": "claude",
+   "thema": "Claude in Chrome: set it up and know the limits",
+   "fakten": "- Claude in Chrome is an extension that lets Claude read pages, click, navigate and fill forms next to you\n- It is for paid plans and works in `Google Chrome` only, not other Chromium browsers or mobile\n- Setup: `install from the Chrome Web Store`, `sign in with your Claude account`, `pin the extension`, `grant permissions`\n- Save prompts as shortcuts and call them with `/` in the chat box\n- It can work across several tabs through a designated `tab group`, so Claude's tabs stay separate from yours\n- Team and Enterprise admins can use allowlists and blocklists for sites\n- The page says safety classifiers are used, but the tool 'is still risky'",
+   "nutzen": "Install it, pin it, and test with a harmless task like comparing two open tabs before trusting it with forms.",
+   "ueberraschung": "Claude works in its own tab group, so it doesn't mix with your tabs, but the docs still call it risky.",
+   "teilgrund": "Send to the friend who copies page details into spreadsheets by hand.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Clear setup steps and an honest risk statement from the vendor, limited to Chrome and paid plans.",
+   "quelle": "https://support.claude.com/en/articles/12012173-getting-started-with-claude-in-chrome",
+   "version": 2
+  },
+  {
+   "id": "t1-artifacts-templates-edit-export",
+   "saeule": "claude",
+   "thema": "Artifacts workflow: start from a template, edit one passage, export to Word",
+   "fakten": "- Start from a template in the `Artifacts` tab: Docs, Slides and Design on all plans, Data on Pro and above\n- Needs `Create and edit files` under `Settings > Capabilities`\n- In a doc, highlight text and select `Edit with Claude` to change only that passage\n- If an artifact shows an error, click `Try fixing with Claude`; success isn't guaranteed\n- In the in-artifact beta each change saves a version and you can click `Undo`\n- Export docs to Word, PDF, Markdown, HTML, plain text or Google Docs\n- Export slides to PowerPoint, PDF or Google Slides",
+   "nutzen": "Make a doc from the Docs template, fix one paragraph with Edit with Claude, and export it as .docx.",
+   "ueberraschung": "You can change a single paragraph without regenerating the whole document.",
+   "teilgrund": "Send to the colleague who asks Claude to rewrite a whole document for one wrong sentence.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Saves time and uses exact button names, but is a familiar productivity topic.",
+   "quelle": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them",
+   "version": 2
+  },
+  {
+   "id": "t1-upload-custom-skill-zip",
+   "saeule": "claude",
+   "thema": "Upload your own Claude skill: ZIP, three clicks, and what makes uploads fail",
+   "fakten": "- Package the skill folder as a ZIP file\n- Click `Plugins` in the sidebar, then `Add`, then `Upload plugin`; the skill appears under Your plugins\n- Uploads fail without the required skill file\n- The skill folder name must match the skill name\n- Custom skills don't transfer when you move a personal account to a Team or Enterprise organization, so download them first\n- Skills can install third-party packages, so use only trusted sources and review bundled code\n- In Claude Code (v2.1.273 or later), `/skills` also lists the synced skills",
+   "nutzen": "Zip one folder with your repeated task described in the skill file and upload it, instead of re-pasting instructions.",
+   "ueberraschung": "A skill you upload on the web can also appear in Claude Code, with one-way sync about every 10 minutes.",
+   "teilgrund": "Send to the teammate who pastes the same long instructions into Claude every day.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Concrete steps for the most talked-about feature; fail reasons make it save-worthy.",
+   "quelle": "https://support.claude.com/en/articles/12512180-using-skills-in-claude",
+   "version": 2
+  },
+  {
+   "id": "t1-claude-creates-real-office-files",
+   "saeule": "claude",
+   "thema": "Ask Claude for a real Excel, Word, PowerPoint or PDF file, not just text",
+   "fakten": "- Claude can create `.xlsx`, `.pptx` and `.docx` files, PDFs, PNG charts and `.csv` files\n- Turn it on: `Settings > Capabilities`, toggle `Code execution and file creation`\n- Prompt: `Convert this Word document to a presentation.`\n- Prompt: `Extract all the data from this PDF into an Excel spreadsheet and create a summary chart.`\n- Limit: 30MB per file for uploads and downloads\n- Download from the conversation or save to Google Drive\n- File creation uses more of your plan's usage limit than normal chats\n- The docs say results may need review and refinement",
+   "nutzen": "Upload a PDF table and ask for an Excel file with a chart, then download it from the chat.",
+   "ueberraschung": "Each file counts more against your usage limit than a normal chat answer.",
+   "teilgrund": "Send to the colleague who retypes PDF tables into Excel.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Immediate office use with official prompts and a clear limit warning.",
+   "quelle": "https://support.claude.com/en/articles/12111783-create-and-edit-files-with-claude",
+   "version": 2
+  },
+  {
+   "id": "t1-claude-code-voice-tap-mode",
+   "saeule": "claude",
+   "thema": "Talk to Claude Code: /voice tap, three-word rule and 20 languages",
+   "fakten": "- Run `/voice` to enable dictation; the default is hold mode, where you hold `Space` to record\n- `/voice tap` switches to tap mode: tap Space to start, tap again to send\n- Three words or more are submitted automatically; fewer are inserted but not sent\n- It needs a sign-in with your Claude account: not available with an API key, Amazon Bedrock or Microsoft Foundry, and not in cloud or SSH sessions\n- Transcription doesn't use messages or tokens and doesn't count toward `/usage`\n- Recording stops after 60 seconds without words or after 10 minutes\n- Dictation defaults to English; set a language such as `de` in `/config`; `Esc` cancels a recording",
+   "nutzen": "Type /voice tap once, tap Space on an empty prompt and say your request out loud.",
+   "ueberraschung": "Dictation doesn't use up your usage limit, and a tap with fewer than three words won't send by accident.",
+   "teilgrund": "Send to the friend who types long prompts and would rather just talk.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Simple trick with exact commands and a surprising no-limit detail; the audience is Claude Code users.",
+   "quelle": "https://code.claude.com/docs/en/voice-dictation",
+   "version": 2
+  },
+  {
+   "id": "t1-claude-code-powerup-ask-itself",
+   "saeule": "claude",
+   "thema": "Stuck in Claude Code? Ask Claude Code, or run /powerup",
+   "fakten": "- Claude can answer questions about its own features and limits, using the current Claude Code docs\n- Try `can Claude Code create pull requests?`\n- Or `what skills are available?`\n- Or `how does Claude Code handle permissions?`\n- Answers aren't limited to the version you run\n- For hands-on demos run `/powerup`, which gives interactive lessons with animated demos\n- Pick up yesterday's work with `claude --continue` (most recent session in the folder) or `claude --resume` to choose from a list",
+   "nutzen": "Start Claude Code, run /powerup, and ask it one question about a feature you don't understand yet.",
+   "ueberraschung": "The tool is its own tutor: it answers from the live docs, not from a frozen memory.",
+   "teilgrund": "Send to the friend who just installed Claude Code and doesn't know where to begin.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Helpful for beginners with exact commands, but less surprising for experienced users.",
+   "quelle": "https://code.claude.com/docs/en/common-workflows",
+   "version": 2
+  },
+  {
+   "id": "t1-claude-research-when-to-use",
+   "saeule": "claude",
+   "thema": "When to use Claude's Research instead of a quick web search",
+   "fakten": "- `Research` gathers information from the web and your connected integrations and writes an in-depth report\n- Best for tasks needing five or more tool calls over 1-3 minutes\n- One- or two-step lookups are better handled by `web search`\n- The article says it typically takes 1 to 3 minutes\n- Pair it with `extended thinking` for complex projects: thinking plans the approach, Research gathers the information\n- Example uses: compare business competitors, update outdated internal documents with web information, prioritize action items from calendar and email",
+   "nutzen": "Use a quick search for a single fact and Research for a competitor comparison, then add extended thinking when the question is complex.",
+   "ueberraschung": "The right tool depends on the number of steps, not on how important the question feels.",
+   "teilgrund": "Send to the colleague who waits for Research on questions a quick search would answer.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Simple decision rule from the Help Center; the page leaves plan availability open, so the topic stays general.",
+   "quelle": "https://support.claude.com/en/articles/11095361-use-research-in-claude",
+   "version": 2
+  },
+  {
+   "id": "t2-copilot-goal-only-required",
+   "saeule": "prompt",
+   "thema": "You do not need a long prompt: Microsoft says only the goal is required",
+   "fakten": "- Microsoft's Copilot prompt guide names four parts: goal, context, source, expectations\n- Only a clear goal is required; add the rest when you need more specific results\n- Goal only: `Create a short presentation about time management.`\n- Goal plus source: `Write a summary based on all emails from Sam in the past two weeks.`\n- Goal plus expectations: `Write a warm, casual thank-you note to my neighbor for watering my plants. Keep it under 80 words.`\n- Follow-up prompts are normal, so expect back-and-forth\n- The same prompt can give different results because of built-in randomness",
+   "nutzen": "Start with a one-line goal, then add exactly one missing part (source or expectations) only if the first answer is too generic.",
+   "ueberraschung": "The official guide does not ask for a perfect, long prompt: the goal alone is enough to begin.",
+   "teilgrund": "Send to the coworker who thinks prompting needs a 10-line template.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Relatable myth (long prompts only) corrected by an official source, with three copyable examples; the four-part idea is known to some.",
+   "quelle": "https://support.microsoft.com/en-us/topic/learn-about-copilot-prompts-f6c3b467-f07c-4db1-ae54-ffac96184dd5",
+   "version": 2
+  },
+  {
+   "id": "t2-gemini-power-prompt",
+   "saeule": "prompt",
+   "thema": "Let Gemini rewrite your prompt: the 'power prompt' line",
+   "fakten": "- Google's Workspace prompt guide lists six quick tips; the last one is to ask Gemini to improve your prompt\n- Start with: `Make this a power prompt: [original prompt text here]`\n- Then paste the improved prompt back in to get the output\n- Tip 1: write in natural, full sentences, as you would to a person\n- Tip 3: keep requests brief and specific, and avoid jargon\n- You can tag your own files by typing `@` followed by the file name\n- Google says the final output is your responsibility: review it for clarity, relevance and accuracy",
+   "nutzen": "Paste your weakest prompt after the power-prompt line, then run the improved version and compare.",
+   "ueberraschung": "Google's own guide tells you to let the assistant write the better prompt for you.",
+   "teilgrund": "Send to the friend who says 'I am bad at prompts'.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "One copyable line, official source, immediate result for beginners; similar in spirit to asking AI what is missing.",
+   "quelle": "https://workspace.google.com/intl/en_us/resources/ai/writing-effective-prompts/",
+   "version": 2
+  },
+  {
+   "id": "t2-gemini-nine-words-vs-21",
+   "saeule": "prompt",
+   "thema": "Your first prompt is probably under nine words: Google says the good ones are longer",
+   "fakten": "- Google's Gemini for Workspace tips (July 2024) say the most successful prompts average around 21 words\n- First attempts are often under nine words\n- Use persona, task, context and format; you do not need all four, a few help\n- Google's example, built from four clauses: `I'm a project manager` `and need to create a detailed project tracker` `for a website redesign project` `in a simple table with fields for dates, status and tasks.`\n- Test different wording, detail levels and personas, and ask follow-up questions\n- Google's own example of a persona test: ask Gemini to act as a colleague, then as a teacher, and compare",
+   "nutzen": "Take your last short prompt and stretch it to about 20 words with role, task, context and format.",
+   "ueberraschung": "The gap between a first prompt (under nine words) and a successful one (about 21) is just one extra sentence.",
+   "teilgrund": "Send to anyone who types three words into an AI and calls the result useless.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Concrete numbers from the vendor and a clear before/after; the page is from 2024, so it is evergreen advice, not news.",
+   "quelle": "https://blog.google/products-and-platforms/products/workspace/google-gemini-workspace-ai-prompt-tips/",
+   "version": 2
+  },
+  {
+   "id": "t2-copilot-reference-symbols",
+   "saeule": "prompt",
+   "thema": "Three symbols that point Copilot at the right file, meeting or person",
+   "fakten": "- Microsoft Learn: references make prompts more specific, so you spend less time explaining\n- `/` references a file or folder, example: `Summarize the key points from /Q4MarketingStrategy.pptx`\n- `#` references a topic or meeting, example: `What were the action items from #WeeklyOpsSync?`\n- `@` mentions a person to include their perspective in shared work\n- References to meetings and chats need a Microsoft 365 Copilot license\n- Chat also has dictation, so you can speak the prompt\n- After a reply, select the sources to see how it was cited",
+   "nutzen": "Next time you ask about a document or meeting, type the symbol and pick the item instead of describing it.",
+   "ueberraschung": "Copilot can look up a named meeting with a hash sign, no pasting of notes needed (with a license).",
+   "teilgrund": "Send to the colleague who pastes whole documents into Copilot Chat.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Three-item list that is easy to save and use at work; limited to Microsoft users and partly license-bound.",
+   "quelle": "https://learn.microsoft.com/en-us/training/modules/write-effective-prompts-do-more-prompting/2-write-effective-prompt",
+   "version": 2
+  },
+  {
+   "id": "t2-copilot-excel-formula-prompts",
+   "saeule": "prompt",
+   "thema": "Excel without formulas: five plain-English prompts from Microsoft",
+   "fakten": "- Microsoft's Copilot in Excel page lists sample prompts you can adapt\n- Percentages: `Calculate the percentage increase from cell A1 to cell B1.`\n- Text: `Extract the first name from a full name in cell C1.`\n- Lookup: `Create a column that looks up the quantity in stock for each item from the inventory sheet.`\n- Learn from it: `Explain the formula in the selected cell.`\n- Also listed: `Add a column that calculates the profit margin for each product.`\n- The samples are starting points; replace names and cells with your own",
+   "nutzen": "Pick one formula you always google, say it in plain English, then ask Copilot to explain the result.",
+   "ueberraschung": "You can ask Copilot to explain a formula you inherited, not just write a new one.",
+   "teilgrund": "Send to the colleague who dreads VLOOKUP-type tasks.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Excel is the top pain point for office users and the prompts are literal and copyable; needs Copilot access.",
+   "quelle": "https://support.microsoft.com/en-us/excel/copilot/data-insights-with-copilot-in-excel",
+   "version": 2
+  },
+  {
+   "id": "t2-excel-name-your-columns",
+   "saeule": "prompt",
+   "thema": "Asking Copilot about 'the data'? Name the columns instead",
+   "fakten": "- Microsoft's Excel Copilot page gives one tip: be specific\n- Naming the columns you want analyzed produces more accurate results\n- Broad question (our label): `Are there any outliers or anomalies in this data?`\n- Names the column: `Which region had the highest and lowest sales?`\n- Names the column: `Add a column that shows each region's percentage of total sales.`\n- Text columns work too: `Review the customer feedback on this sheet and identify major themes.`\n- Try the broad and the column-named version on the same sheet and compare",
+   "nutzen": "Rewrite your next sheet question so it names the exact columns, e.g. the region and sales columns.",
+   "ueberraschung": "Microsoft's tip: naming the columns you want analyzed gives more accurate results.",
+   "teilgrund": "Send to the analyst who says Copilot gives them vague insights.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Simple before/after with an official tip; the vague-versus-named test is my framing of the page's advice.",
+   "quelle": "https://support.microsoft.com/en-us/excel/copilot/data-insights-with-copilot-in-excel",
+   "version": 2
+  },
+  {
+   "id": "t2-openai-show-exact-source",
+   "saeule": "prompt",
+   "thema": "The follow-up that makes ChatGPT show where a number came from",
+   "fakten": "- In OpenAI's ChatGPT 101 demo the user asks about a result, then asks: `Where did the on-time delivery result come from? Show me the exact source.`\n- The earlier prompt used files in a Project: `Create a Q2 performance lookback presentation for Cavenridge leadership using the files in this Project.`\n- For a quick check of a file: `Tell me the three most important things I should know from this file.`\n- The guide advises checking at least one important claim, calculation, source or assumption\n- Confirm that your data is allowed in your organization's approved workspace",
+   "nutzen": "After any report or summary, ask for the exact source of the one number you will quote.",
+   "ueberraschung": "The trust check is a normal follow-up question, not a special setting.",
+   "teilgrund": "Send to the colleague who copies AI numbers into slides.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Directly fixes the fear of made-up numbers with a literal prompt; it works best when files are attached.",
+   "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-101-webinar-resource-guide-interactive",
+   "version": 2
+  },
+  {
+   "id": "t2-openai-ticket-chain",
+   "saeule": "prompt",
+   "thema": "You don't need a perfect prompt: OpenAI's own demo starts casual and refines in five steps",
+   "fakten": "- OpenAI's ChatGPT 101 guide says: start with what you know, you do not need a perfect prompt\n- Demo step 1: `My support team has been feeling really overloaded lately. Can you help me figure out what might be going on?`\n- Step 2: `Here are our tickets from last month. What stands out to you?`\n- Step 3: `Can you show me the top issues in a simple chart?`\n- Step 4: `If you also look at resolution time and customer tier, what do you think we should prioritize?`\n- Step 5: `Give me three things we could try next month.`\n- Between steps: review, add context, attach a file or push back",
+   "nutzen": "Copy the chain and swap in your own topic: problem, data, chart, priority, next steps.",
+   "ueberraschung": "The official demo starts with a casual, unspecific question and builds up through follow-ups.",
+   "teilgrund": "Send to the friend who rewrites a prompt ten times before sending it.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "A five-step chain that is easy to follow and save, with a clear permission-to-start-messy message.",
+   "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-101-webinar-resource-guide-interactive",
+   "version": 2
+  },
+  {
+   "id": "t2-openai-two-options-priorities",
+   "saeule": "prompt",
+   "thema": "Ask for two versions and name what matters most",
+   "fakten": "- OpenAI's prompting guide for work: ask for options, e.g. `Suggest two different ways to present this report.`\n- Set priorities: name what matters most, such as accuracy, creativity or speed\n- For deeper reasoning the guide suggests phrases like `think carefully`\n- Be specific but keep it simple, because extra detail can make answers less helpful\n- Break big tasks into smaller steps\n- If the first answer misses, clarify or adjust mid-conversation instead of starting over\n- GPT-5 can produce tables, outlines or JSON if you ask",
+   "nutzen": "Next time, ask for two options and add one priority word before you read the answer.",
+   "ueberraschung": "The guide warns that more detail can make answers worse, so simple plus a priority wins.",
+   "teilgrund": "Send to the coworker who accepts the first draft every time.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Two small moves with an official source; the advice is simple, so novelty is moderate.",
+   "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/prompting",
+   "version": 2
+  },
+  {
+   "id": "t2-openai-revise-not-redraft",
+   "saeule": "prompt",
+   "thema": "Stop asking for 'a new draft': revise with one specific change",
+   "fakten": "- OpenAI Academy's writing page recommends a Plan, Draft, Revise, Package workflow\n- Give specific revision feedback instead of general requests\n- Its example: shorten by `25%` and clarify the final call to action\n- A few focused revision passes usually work better than repeatedly asking for new drafts\n- For longer pieces, ask for an outline first\n- Give a starting point, even a rough draft\n- Ask for a brief explanation of the changes if you want to understand the edits",
+   "nutzen": "Replace 'try again' with a measurable edit, for example: shorten this by 25% and clarify the final call to action.",
+   "ueberraschung": "Re-rolling a whole new draft is the less effective way, per the page.",
+   "teilgrund": "Send to the friend who keeps typing 'make it better'.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Clear before/after habit change; the 30% example is my own illustration of the page's percentage idea.",
+   "quelle": "https://openai.com/academy/writing",
+   "version": 2
+  },
+  {
+   "id": "t2-study-mode-quiz-vs-answer",
+   "saeule": "prompt",
+   "thema": "Studying with ChatGPT? Stop asking for answers, switch on study mode",
+   "fakten": "- On the web, type `@study` at the start of a message; on mobile, type `@study` and select Study\n- Prompt: `Quiz me one question at a time and explain anything I miss.`\n- Stuck on a quiz: `I know the answer is B, but I do not understand why.`\n- It asks one question, waits, then gives feedback; it uses hints and guiding questions instead of answers\n- You can upload notes, slides, PDFs and images\n- Not available in Work, custom GPTs or projects; it can make mistakes and can sometimes give a direct answer\n- Delete 'Study' from the message box to turn it off",
+   "nutzen": "Upload your notes, type @study and use the quiz prompt before your next exam or training.",
+   "ueberraschung": "The assistant holds back the answer on purpose and asks you questions first.",
+   "teilgrund": "Send to the student or colleague preparing for a certification.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Clear before/after for learners, literal commands, official help center; limited by plan and workspace.",
+   "quelle": "https://help.openai.com/en/articles/11780217-study-mode-faq",
+   "version": 2
+  },
+  {
+   "id": "t2-gemini-one-prompt-per-step",
+   "saeule": "prompt",
+   "thema": "Google's tip for complex tasks: one prompt per instruction",
+   "fakten": "- Google's Gemini prompting page: instead of many instructions in one prompt, create one prompt per instruction\n- For multistep work, make each step a prompt and chain them in sequence\n- For parallel work, run different operations on separate parts of the data, then combine the results\n- Say what to do and what to avoid\n- Name the format: `table`, `bulleted list`, `elevator pitch`, keywords, sentence or paragraph\n- Too many examples can make the model overfit; keep few-shot examples in the same format",
+   "nutzen": "Split your next long request into steps, e.g. summarize first, then extract actions, then draft the email.",
+   "ueberraschung": "Google recommends smaller prompts chained together over one giant instruction block.",
+   "teilgrund": "Send to the person whose single mega-prompt keeps missing half the instructions.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official advice that contradicts the pile-everything-in-one-prompt habit; the example split is my own.",
+   "quelle": "https://aistudio.google.com/docs/prompting-strategies",
+   "version": 2
+  },
+  {
+   "id": "t2-claude-plain-text-no-latex",
+   "saeule": "prompt",
+   "thema": "Claude shows math as strange symbols? One instruction fixes it",
+   "fakten": "- Anthropic's prompting guide says Claude's latest models default to LaTeX for math and technical explanations\n- If you prefer plain text, add: `Format your response in plain text only.`\n- Also tell it not to use LaTeX, MathJax or markup such as dollar signs\n- Ask for standard characters: `/` for division, `*` for multiplication, `^` for exponents\n- The guide's full snippet is a three-sentence instruction block\n- Tell Claude what to do (plain text) rather than only what not to do",
+   "nutzen": "Paste the plain-text line into your Claude custom instructions or at the start of a finance or Excel chat.",
+   "ueberraschung": "The odd symbols are not a bug: LaTeX is the default, and one line turns it off.",
+   "teilgrund": "Send to the friend who copies Claude's math answers into email or Excel.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Relatable annoyance with an official copyable fix; affects Claude users with math content only.",
+   "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+   "version": 2
+  },
+  {
+   "id": "t2-openai-goal-not-steps",
+   "saeule": "prompt",
+   "thema": "For reasoning models, give the goal, not a step-by-step recipe",
+   "fakten": "- OpenAI's prompt engineering guide: reasoning models generally do better with only high-level guidance\n- Think of a reasoning model as a senior coworker you give a goal to\n- A GPT model is more like a junior coworker who needs explicit instructions\n- Developer messages are prioritized ahead of `user` messages\n- Prompt parts: Identity, Instructions, Examples, Context; put long context near the end\n- Markdown headers and XML tags can mark sections and where a document starts and ends\n- Diverse input and output examples work better than one",
+   "nutzen": "With a reasoning model, write the outcome you want in one or two sentences before adding any steps.",
+   "ueberraschung": "The detailed step list that helps one model type can hold back another.",
+   "teilgrund": "Send to the teammate who writes ten-step recipes for every AI request.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Counter-intuitive official guidance, but aimed at API and developer users and fewer copyable prompts.",
+   "quelle": "https://developers.openai.com/api/docs/guides/prompt-engineering",
+   "version": 2
+  },
+  {
+   "id": "t3-sheets-ai-function",
+   "saeule": "tools",
+   "thema": "Google Sheets has a built-in =AI() formula: classify 100 rows without copy-pasting",
+   "fakten": "- Syntax on Google's help page: `AI(\"prompt\", [optional range])`; `=Gemini()` works the same.\n- Example from the page: `=AI(\"Categorize the customer inquiry as a compliment, exchange request, or return request.\",C2)`\n- Listed tasks: generate text, summarize, categorize, sentiment, and real-time info from Google Search.\n- It cannot see the whole sheet or other Drive files: pass the data through the range argument.\n- Only the first `350` selected cells with AI functions are generated per selection.\n- Results do not refresh by themselves when referenced cells change; you refresh manually.\n- Needs an eligible Google Workspace or Google AI plan.",
+   "nutzen": "Put feedback or emails in one column, write one =AI() category formula next to it, and fill down.",
+   "ueberraschung": "Edited cells do not update the AI result on their own, so a changed input can sit next to an old answer.",
+   "teilgrund": "Send to the colleague who sorts customer comments by hand in a spreadsheet.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "A one-line formula with a clear everyday use and an honest limit, but it needs an eligible plan.",
+   "quelle": "https://support.google.com/docs/answer/15877199",
+   "version": 2
+  },
+  {
+   "id": "t3-chatgpt-study-mode",
+   "saeule": "tools",
+   "thema": "Type @study in ChatGPT and it quizzes you instead of just answering",
+   "fakten": "- On the web, type `@study` at the start of a message, or pick Study from the + menu.\n- It asks guiding questions, explains step by step and checks whether you understood.\n- It can quiz you, create practice questions and work with uploaded notes, slides or photos of problems.\n- Example request from the help page: a one-question-at-a-time quiz on an exam topic, with explanations for missed answers.\n- It is not available in Work, custom GPTs or projects.\n- It works with the models in Chat and adds no extra usage.\n- Turn it off by removing Study from the message box.",
+   "nutzen": "Upload your notes, type @study, and ask for a one-question-at-a-time quiz instead of a summary.",
+   "ueberraschung": "It is a built-in mode on every plan, yet it does not work inside projects.",
+   "teilgrund": "Send to the student or exam-prep friend who only asks ChatGPT for finished answers.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Official, free on all plans, one keyword to try and a clear learning payoff.",
+   "quelle": "https://help.openai.com/en/articles/11780217-study-mode-in-chatgpt",
+   "version": 2
+  },
+  {
+   "id": "t3-audio-overview-brief-immersive",
+   "saeule": "tools",
+   "thema": "Audio Overview: a 2-minute brief or a two-host chat from your own documents",
+   "fakten": "- Google's help page lists three Audio Overview formats: `Deep Dive`, `Brief` and `Immersive`.\n- Deep Dive: two hosts discuss and connect topics from your sources in depth.\n- Brief: one speaker gives the key takeaways in under two minutes.\n- Immersive: a multi-speaker dialogue with music and sound effects; you can prompt for accents, tone and vibe.\n- Open a notebook with sources, select `Audio Overview` in the Studio panel, customize it, then choose Generate now or Generate later.\n- Output is available in 80+ languages; Interactive mode is English only.\n- Use View custom prompt in the three-dot menu to see the prompt that was used.",
+   "nutzen": "Upload one long report, choose Brief, and listen to the key takeaways in under two minutes.",
+   "ueberraschung": "You can pick a one-voice 2-minute brief, not only the long two-host podcast, and you can see the prompt behind it.",
+   "teilgrund": "Send to the colleague who never gets through the 40-page PDF before the meeting.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Audio from your own files is a strong hook and the Brief option is little known; Immersive has a daily cap.",
+   "quelle": "https://support.google.com/notebooklm/answer/16212820",
+   "version": 2
+  },
+  {
+   "id": "t3-anythingllm-desktop",
+   "saeule": "tools",
+   "thema": "AnythingLLM: chat with your own PDFs in a desktop app, no cloud needed",
+   "fakten": "- Open-source (MIT) app for a private ChatGPT-style assistant: you connect a local or cloud model, add your documents and chat.\n- A desktop version exists for Mac, Windows and Linux.\n- The README says it runs locally by default, with a built-in local engine for CPU or GPU.\n- Document chat supports PDF, TXT, DOCX and more, with drag-and-drop upload and source citations.\n- Telemetry can be switched off with `DISABLE_TELEMETRY`.\n- Developers can start it from the repo with `yarn setup` and `yarn dev:server`.\n- The README does not state a price for the app, so check the site before you rely on it.",
+   "nutzen": "Install the desktop app, drag in one PDF and ask it questions with citations.",
+   "ueberraschung": "A document chat tool can run entirely on your own machine and still show sources for each answer.",
+   "teilgrund": "Send to the friend who is not allowed to upload contracts to a cloud chatbot.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Practical privacy angle and drag-and-drop simplicity; pricing is unclear on the README, so the claim stays careful.",
+   "quelle": "https://github.com/Mintplex-Labs/anything-llm",
+   "version": 2
+  },
+  {
+   "id": "t3-gemini-notebook-sources",
+   "saeule": "tools",
+   "thema": "Gemini Notebook: what you can feed it, and how to let it find sources for you",
+   "fakten": "- Google's help page covers Gemini Notebook; free users can include up to `50` sources per notebook.\n- Each source can hold up to `500,000` words, or up to 200MB for uploaded files.\n- Supported types include PDF, Word, PowerPoint, CSV, Markdown, EPUB, audio files, images, web URLs, public YouTube videos and Gemini chats.\n- Google Slides up to 100 slides; Google Sheets up to 100k tokens.\n- Step 1: open a notebook and select `Add sources`.\n- Fast Research: type a query, choose Web or Drive, review results and import the ones you want.\n- Deep Research: turn on Web and Deep Research, ask a research question and import selected sources.",
+   "nutzen": "Start a notebook with a research question, import the sources it finds, and drop your own PDFs next to them.",
+   "ueberraschung": "You do not have to find the sources yourself: the notebook can search the web or your Drive and import what you choose.",
+   "teilgrund": "Send to the colleague who collects dozens of tabs and PDFs for every research task.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Free, concrete limits and a clear step list; the product name changed recently, which can confuse viewers.",
+   "quelle": "https://support.google.com/gemininotebook/answer/16215270",
+   "version": 2
+  },
+  {
+   "id": "t3-gemini-deep-research-steps",
+   "saeule": "tools",
+   "thema": "Gemini Deep Research: check the plan before it spends 10 minutes on the wrong question",
+   "fakten": "- Steps from Google's help page: open Gemini, choose Add Files, then `Deep Research`.\n- Optional: upload files or an image; under Sources, Google Search is included by default and you can deselect it.\n- Gmail and Drive as sources require connecting Google Workspace.\n- Gemini first creates a research plan; click `Edit plan` to change it, then `Start research`.\n- Reports usually take about 5 to 10 minutes and you can leave the chat meanwhile.\n- In Canvas, `Create` can make an Audio Overview or a custom visualization from the report; Share & export offers Export to Docs.\n- You must be 18 or older; daily limits apply, higher for Pro and Ultra.",
+   "nutzen": "Edit the research plan before you start: remove side topics and add the angle you need.",
+   "ueberraschung": "Before the report starts, Gemini shows a plan you can change with `Edit plan`.",
+   "teilgrund": "Send to the friend who got a generic report and blamed the AI.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official step list with a useful hidden control; Deep Research is already well known.",
+   "quelle": "https://support.google.com/gemini/answer/15719111",
+   "version": 2
+  },
+  {
+   "id": "t3-copilot-notebooks-300-files",
+   "saeule": "tools",
+   "thema": "Copilot Notebooks: Copilot answers only from the files you add",
+   "fakten": "- Microsoft's support page: a notebook gathers references such as `.docx`, `.pptx`, `.xlsx`, `.pdf`, OneNote pages and specific web URLs.\n- Copilot uses only that curated content to answer.\n- It does not access your entire OneDrive, email, Teams chats or the web.\n- Steps: create a notebook, add files and Copilot pages, ask questions about the content.\n- You can set custom instructions such as tone or format.\n- Audio overviews let you listen to your material in 8 languages.\n- Copilot grounds answers on up to `300` files; from a shared folder it picks the 300 most relevant, so add a key file directly.\n- Notebooks cannot generate images or charts; deleting is permanent.",
+   "nutzen": "Create one notebook per project, add the key files directly, and ask questions only about those.",
+   "ueberraschung": "More files is not always better: from a shared folder only the 300 most relevant are used, and your key file may miss the cut.",
+   "teilgrund": "Send to the project lead whose Word, Excel and PowerPoint files are spread over many folders.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official, relevant to office users and has a practical gotcha; needs a Copilot or Copilot Chat license.",
+   "quelle": "https://support.microsoft.com/en-US/microsoft-365-copilot/how-microsoft-365-copilot-notebooks-works",
+   "version": 2
+  },
+  {
+   "id": "t3-microsoft-generative-ai-for-beginners",
+   "saeule": "tools",
+   "thema": "Microsoft's free 21-lesson generative AI course on GitHub: start at any lesson",
+   "fakten": "- The repo `microsoft/generative-ai-for-beginners` is an open-source course with `21` lessons, MIT license.\n- Each lesson is labeled Learn (concepts) or Build (hands-on code); most have a video introduction.\n- The README says each lesson covers its own topic, so you can start wherever you like.\n- Lesson 00 covers environment setup; code examples use Python and TypeScript.\n- You need one model provider, for example Azure OpenAI Service, the OpenAI API or Foundry Local for fully offline use.\n- The README lists translations in 50+ languages.\n- A sparse checkout can skip the translation folders to clone faster.",
+   "nutzen": "Fork the repo, run the setup lesson, and pick the one lesson that matches what you want to build.",
+   "ueberraschung": "It is not a fixed path: every lesson stands alone, and there is an offline option for the model.",
+   "teilgrund": "Send to the friend who wants to learn how AI apps are built but does not know where to start.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official, free, huge repo with a clear start path, though it targets people who can read code.",
+   "quelle": "https://github.com/microsoft/generative-ai-for-beginners",
+   "version": 2
+  },
+  {
+   "id": "t3-microsoft-ai-agents-for-beginners",
+   "saeule": "tools",
+   "thema": "Microsoft's AI Agents for Beginners: 18 self-contained lessons on GitHub",
+   "fakten": "- The repo `microsoft/ai-agents-for-beginners` is described as `18` lessons to get started building AI agents; MIT license.\n- Each lesson has a README, a video where available, Python and/or .NET code samples and extra links.\n- Lessons are self-contained, so you can start anywhere.\n- Topics include design patterns, tool use, agentic RAG, multi-agent systems, protocols (MCP, A2A, NLWeb), memory, security and local agents.\n- A Study Guide offers a suggested learning path.\n- Cloud examples need an Azure subscription; a personal Microsoft account can be used; the local-agents lesson points to Foundry Local.\n- The page does not state a free tier.",
+   "nutzen": "Open the Study Guide, pick the tool-use lesson, and run its notebook to see an agent call a tool.",
+   "ueberraschung": "The course covers MCP and security, not only a hello-world agent.",
+   "teilgrund": "Send to the developer friend who keeps hearing the word agents and wants a guided path.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official course with a clear structure; cloud setup needs an Azure subscription, which lowers the beginner appeal.",
+   "quelle": "https://github.com/microsoft/ai-agents-for-beginners",
+   "version": 2
+  },
+  {
+   "id": "t3-hugging-face-agents-course",
+   "saeule": "tools",
+   "thema": "Hugging Face Agents Course: free, four units, ends with an agent you test",
+   "fakten": "- The repo `huggingface/agents-course` holds the Hugging Face Agents Course; the sign-up page says it is free.\n- Unit 0: welcome and setup. Unit 1: agents, LLMs and special tokens.\n- Unit 2: frameworks `smolagents`, LlamaIndex and LangGraph.\n- Unit 3: agentic RAG.\n- Unit 4: a final project where you create, test and certify an agent, with automated evaluation and a leaderboard.\n- Bonus units: fine-tuning an LLM for function-calling, and agents in games with Pokemon.\n- Prerequisites: basic Python and basic knowledge of LLMs; license Apache-2.0.",
+   "nutzen": "Read Unit 0, then do Unit 1 first: it explains what an agent is before any framework.",
+   "ueberraschung": "The final unit puts your agent on a leaderboard with other students' results.",
+   "teilgrund": "Send to the friend who knows basic Python and wants a free, structured way into AI agents.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Free, structured course with a concrete end project; a certificate detail is not described on the page.",
+   "quelle": "https://github.com/huggingface/agents-course",
+   "version": 2
+  },
+  {
+   "id": "t3-excel-copilot-function-retired",
+   "saeule": "tools",
+   "thema": "The =COPILOT() formula in Excel is gone: what to do with your old sheets",
+   "fakten": "- Microsoft's help page says: starting September 14, 2026, the `COPILOT` function is no longer available in Excel.\n- It was only a preview in the Frontier and Microsoft 365 Insider programs.\n- Already calculated results stay as cached values; when a cell recalculates, it returns `#NAME?`.\n- Replacement: Copilot in Excel, opened with the Copilot icon in the lower-right corner.\n- Old formula examples from the page: `=COPILOT(\"Summarize this feedback\", A2:A20)` and `=COPILOT(\"Classify sentiment\", B2:B100)`.\n- Equivalent request in the pane: classify the sentiment entries in B2:B100 and add the result in a new column.",
+   "nutzen": "Search your workbooks for =COPILOT( and replace each formula with a one-time request in the Copilot pane, then keep the values.",
+   "ueberraschung": "A tutorial formula you copied last year now ends in #NAME? the moment the sheet recalculates.",
+   "teilgrund": "Send to the colleague whose monthly report was built on a COPILOT formula from a tutorial.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "A viral formula that no longer works is a strong before/after, with a clear fix; affects only people who used the preview.",
+   "quelle": "https://support.microsoft.com/en-us/Excel/functions/copilot-function",
+   "version": 2
+  },
+  {
+   "id": "t3-chatgpt-temporary-chat-30-days",
+   "saeule": "tools",
+   "thema": "ChatGPT Temporary Chat is not a delete button: OpenAI may keep a copy for 30 days",
+   "fakten": "- OpenAI's help page: open a new chat and select `Temporary` or `Temporary chat`.\n- The chat stays out of your history and is not used to improve models while it stays temporary.\n- A personalized temporary chat can draw on existing memories and custom instructions, but it creates or updates no memories.\n- OpenAI may keep a copy for up to `30 days` for safety purposes.\n- If you do not save it, you cannot reopen it from history after you leave.\n- Saving converts it into a regular chat that follows your memory and model-improvement settings.\n- With GPTs, data sent through actions to third parties may be kept longer than 30 days.",
+   "nutzen": "Use Temporary Chat for one-off questions, but do not treat it as a safe place for secrets.",
+   "ueberraschung": "No history and no training does not mean no copy: up to 30 days of safety retention still applies.",
+   "teilgrund": "Send to the colleague who thinks incognito-style chat means nothing is stored.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "A common privacy belief corrected by an official page, with an easy rule to follow.",
+   "quelle": "https://help.openai.com/en/articles/8914046",
+   "version": 2
+  },
+  {
+   "id": "t3-notebooklm-is-gemini-notebook",
+   "saeule": "tools",
+   "thema": "NotebookLM is now called Gemini Notebook: same product, new name",
+   "fakten": "- Google's blog post dated July 16, 2026 says it is renaming NotebookLM to `Gemini Notebook`.\n- The blog calls it the same standalone product, positioned as a primary research tool.\n- You can create and access notebooks directly in the Gemini app, and they sync fully with the standalone product.\n- Notebooks are coming to AI Mode in Search.\n- Each notebook gets a secure cloud computer that can write and run code to analyze data from your sources.\n- That feature is live for Google AI Ultra and some Workspace customers; Pro users on the web follow.\n- The post reports over `30 million` users.",
+   "nutzen": "Search for Gemini Notebook when you look for help pages, and try creating a notebook inside the Gemini app.",
+   "ueberraschung": "The name you know is gone, but the product is the same and now also lives inside the Gemini app.",
+   "teilgrund": "Send to the friend who says they cannot find NotebookLM anymore.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official, clear and relatable confusion, but a rename is not a skill, and the news is months old.",
+   "quelle": "https://blog.google/innovation-and-ai/products/gemini-notebook/notebooklm-gemini-notebook/",
+   "version": 2
+  },
+  {
+   "id": "t3-chatgpt-project-instructions-override",
+   "saeule": "tools",
+   "thema": "ChatGPT Projects: your project instructions silently beat your global custom instructions",
+   "fakten": "- OpenAI's help page: projects keep related chats, files and instructions together.\n- Create one on the web: hover over `Projects` in the sidebar, select the plus icon, name it and select Create project.\n- `Project instructions apply only within that project and override your global custom instructions.`\n- Files per project: 5 on Free, 25 on Go and Plus, 40 on Edu, Pro, Business and Enterprise; only 10 can be uploaded at once.\n- Memory is either default or project-only; with project-only, saved memories are not used in project chats.\n- Shared projects always use project-only memory.\n- Slack channels and Google Drive files can be added as sources.",
+   "nutzen": "Create one project per client or topic, put the tone and format rules in the project settings, and check if your global rules still apply.",
+   "ueberraschung": "Your global custom instructions do not add to project instructions; they get overridden.",
+   "teilgrund": "Send to the freelancer who juggles several clients in one endless chat history.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official fact that corrects a common assumption, with clear setup steps; plan limits may change.",
+   "quelle": "https://help.openai.com/en/articles/10169521-projects-in-chatgpt",
+   "version": 2
+  },
+  {
+   "id": "t3-excel-copilot-edits-without-approval",
+   "saeule": "tools",
+   "thema": "Copilot in Excel edits your workbook directly: use Plan mode or Undo all",
+   "fakten": "- Microsoft's support page lists three modes: `Allow editing` (default), `Plan` and `Chat`.\n- In the default mode, Copilot changes your workbook directly; the page says you do not need to approve each edit.\n- Plan mode proposes a step-by-step approach for you to confirm before any change.\n- Chat mode analyzes your data and answers questions without changing the workbook.\n- After a response, select `Review edits` to see what changed; `Undo this edit` reverses one change and `Undo all` reverses the whole request.\n- Review and undo may not be available for all customers yet.\n- Select Stop at any time to halt Copilot; Windows, Mac and web support all three modes.",
+   "nutzen": "On an important file, start with Plan or Chat mode, and check Review edits after a change if you have it.",
+   "ueberraschung": "By default Copilot does not ask before each edit, so it can change a whole workbook in one request.",
+   "teilgrund": "Send to the colleague who let Copilot loose on the master spreadsheet.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "A mild scare with a concrete fix on a tool many office users have; needs a Copilot license.",
+   "quelle": "https://support.microsoft.com/office/agent-mode-in-excel-a2fd6fe4-97ac-416b-b89a-22f4d1357c7a",
+   "version": 2
+  },
+  {
+   "id": "t4-claude-training-switch-location",
+   "saeule": "claude",
+   "thema": "Claude has a training switch: here is where to find it and what it does not undo",
+   "fakten": "- Desktop or browser: open your name menu, then `Settings/Privacy`\n- Toggle `Help Improve our AI models` off or on\n- Mobile: your name menu, then `Settings`, then `Privacy`, same toggle\n- Off: new chats and coding sessions are not used for future training\n- Data already in a started training run or in trained models stays there\n- Covers `Free/Pro/Max` plans and Claude Code on those plans\n- Chats flagged by safety classifiers may still be used for safety research",
+   "nutzen": "Open the privacy page once, read the toggle, and decide on purpose instead of by default.",
+   "ueberraschung": "Turning it off protects new chats only: data already used in a training run stays in those models.",
+   "teilgrund": "Send to the colleague who pastes client text into Claude and never checked its privacy settings.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Privacy check with exact menu path from the vendor and a clear limit most people miss.",
+   "quelle": "https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings",
+   "version": 2
+  },
+  {
+   "id": "t4-gmail-gemini-side-panel-prompts",
+   "saeule": "prompt",
+   "thema": "Five prompts to run your Gmail inbox from the Gemini side panel",
+   "fakten": "- Click `Ask Gemini` at the top right of Gmail, type the request, click Submit\n- Ask `When is my package arriving?` or `What time is my next flight?`\n- Ask `What's my first meeting tomorrow?` to check your calendar\n- Ask `Create a 30 minute meeting with Kevin this week.` to schedule\n- For web facts add `Use Google Search` to the prompt, otherwise it will not search the web\n- It reads and creates events only on your primary calendar\n- Needs an eligible Google Workspace or Google AI plan",
+   "nutzen": "Open Ask Gemini in Gmail and replace one manual search with a plain question.",
+   "ueberraschung": "Gemini only searches the web when you say so in the prompt.",
+   "teilgrund": "Send to the friend who digs through old emails for tracking numbers and flight times.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Copyable prompts from the official page for a tool everyone uses; needs an eligible plan.",
+   "quelle": "https://support.google.com/mail/answer/14355636",
+   "version": 2
+  },
+  {
+   "id": "t4-meet-in-person-notes-phone",
+   "saeule": "tools",
+   "thema": "Put your phone on the table: Google Meet can take notes for in-person meetings",
+   "fakten": "- Open the Google Meet app on Android, tap `Take notes`, then `Start taking notes`\n- Set the device nearby and Gemini documents the meeting\n- `Pause` halts both transcription and note-taking; tap Continue to resume\n- After the meeting Gemini emails the notes and saves them privately in Drive\n- Notes go to whoever turned the feature on\n- Only one language at a time; mixed-language meetings are not supported\n- Meetings shorter than the recommended `15 minutes` may give incomplete summaries",
+   "nutzen": "Start notes on your phone at the next in-person meeting and read the emailed summary afterwards.",
+   "ueberraschung": "The notes land in your own Drive and inbox, not with the whole invite list.",
+   "teilgrund": "Send to the colleague who writes minutes by hand in every meeting.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Simple trick with clear steps; needs an eligible Workspace edition or Google AI plan and Android is the described path.",
+   "quelle": "https://support.google.com/meet/answer/17020724",
+   "version": 2
+  },
+  {
+   "id": "t4-chatgpt-spreadsheet-upload-no-token-cap",
+   "saeule": "tools",
+   "thema": "Upload a spreadsheet to ChatGPT: the 2 million token cap does not apply",
+   "fakten": "- Supported spreadsheet formats: `XLSX`, `XLS`, `CSV`, `TSV` and `ODS`\n- CSV files and spreadsheets are about `50 MB`, depending on row size\n- Text and document files are capped at `2 million tokens` per file; the page says this does not apply to spreadsheets\n- Attach with the + button, then Add photos & files\n- You can explore trends, create visualizations and count rows with a certain attribute\n- With Data Analysis available, ChatGPT can use tools on the data\n- Google Docs files cannot be uploaded directly: export to PDF or DOCX first",
+   "nutzen": "Attach a CSV export instead of pasting rows, and ask for a count or a chart.",
+   "ueberraschung": "A long table is limited by file size, not by the token cap that applies to text documents.",
+   "teilgrund": "Send to the colleague who pastes spreadsheet rows into the chat box.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Official numbers and a clear everyday use; tool availability depends on plan.",
+   "quelle": "https://help.openai.com/en/articles/8555545-file-uploads-faq",
+   "version": 2
+  },
+  {
+   "id": "t4-outlook-summarize-a-file",
+   "saeule": "tools",
+   "thema": "Outlook Copilot can summarize the attachment, not just the email thread",
+   "fakten": "- Open the conversation and select `Summary by Copilot` (or `Summarize`) at the top of the thread\n- The summary may carry numbered citations that link to the matching emails\n- New Outlook and Outlook on the web: for PDF, PowerPoint or Word attachments select `Summarize a file`\n- On Mac use the Summarize button in the Summary by Copilot box; legacy Outlook is not supported\n- On Mac and mobile, summaries default to the language of the email\n- Changing the summary language does not persist after a restart",
+   "nutzen": "Open a long thread with a PDF attached, click Summarize a file, and read the key points before replying.",
+   "ueberraschung": "The summary links back to the exact email in the thread, so you can check it.",
+   "teilgrund": "Send to the colleague who gets 40-page PDFs by email every Monday.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Practical office trick from the vendor; needs a Copilot license and the page gives no size limits.",
+   "quelle": "https://support.microsoft.com/en-us/outlook/summarize-an-email-thread-with-copilot-in-outlook",
+   "version": 2
+  },
+  {
+   "id": "t4-gemini-history-auto-delete-options",
+   "saeule": "tools",
+   "thema": "Gemini deletes your chats after 18 months by default: you can change it",
+   "fakten": "- Default: Gemini history older than `18 months` is deleted\n- Open Gemini, click the Gemini History icon, then `Choose an auto-delete option`\n- Options: `3`, `18` or `36 months`, or `Don't auto-delete history`\n- Click Next and follow the on-screen steps\n- With History off, conversations are still saved for around two months for service, feedback and safety\n- Work or school accounts: a Google Workspace admin may limit retention changes",
+   "nutzen": "Open Gemini History and set the auto-delete period you actually want.",
+   "ueberraschung": "A default clock is already running on your chats, and you never set it.",
+   "teilgrund": "Send to the friend who uses Gemini for private questions.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Quick privacy setting from the official page; the page also shows the shorter retention that applies when History is off.",
+   "quelle": "https://support.google.com/gemini/answer/13278892",
+   "version": 2
+  },
+  {
+   "id": "t4-chatgpt-upload-limits-list",
+   "saeule": "tools",
+   "thema": "ChatGPT upload limits in one list: size, rate and storage",
+   "fakten": "- Documents and presentations: up to `512 MB` per file\n- Text and document files are capped at `2 million tokens` per file\n- Images: `20 MB` each; audio up to `512 MB`\n- Rate: `80 files every 3 hours`; Free users get 3 uploads per day\n- Storage: `25 GB` per user, 100 GB per organization\n- Failed uploads can count toward the rate limit\n- Deleting a chat does not delete a file saved in Library",
+   "nutzen": "Check the file size and your 3-hour count before you upload a whole folder of contracts.",
+   "ueberraschung": "A failed upload can still use up part of your rate limit.",
+   "teilgrund": "Send to the colleague who got an upload error in the middle of a deadline.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official numbers in one list; useful but limits can change at peak hours.",
+   "quelle": "https://help.openai.com/en/articles/8555545-file-uploads-faq",
+   "version": 2
+  },
+  {
+   "id": "t4-meet-take-notes-for-me-steps",
+   "saeule": "tools",
+   "thema": "Google Meet notes in four steps, and where they end up",
+   "fakten": "- Join a meeting on a computer and click `Take notes for me` at the top right\n- Optional: click Settings for recipients, notes length, screenshots and language\n- Click `Start taking notes`\n- Or set it before the meeting in Calendar: `Video call options > Meeting records > Take notes with Gemini`\n- Notes are saved in the organizer's Drive in a Google Meet folder and attached to the Calendar event\n- The notes doc has a `Quick notes` tab and a `Full notes` tab\n- Spoken languages: 25; recommended meeting length 15 minutes to 8 hours",
+   "nutzen": "Switch on Take notes with Gemini in the calendar invite, so you never forget to start it.",
+   "ueberraschung": "The default tab is a short summary; the longer overview sits in a second tab.",
+   "teilgrund": "Send to the colleague who always asks who writes the minutes.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Official steps for a tool many offices use; needs an eligible Workspace edition or Google AI plan.",
+   "quelle": "https://support.google.com/meet/answer/14754931",
+   "version": 2
+  },
+  {
+   "id": "t4-meet-notes-for-zoom-teams-calls",
+   "saeule": "tools",
+   "thema": "Use Google Meet notes for Zoom and Teams calls too: five steps",
+   "fakten": "- On a computer, click `Take notes` in Google Meet\n- Select `Video calls outside Meet`\n- Click `Select window` and share a tab, window or screen with audio sharing on\n- When the call ends click `Stop`, enter a title and click `Save`\n- Only Google Chrome on macOS, Windows or ChromeOS; Safari, Firefox and Linux are not supported\n- Microphone permission must be on and the computer must not go to sleep\n- Summaries can be incomplete if audio sharing was off",
+   "nutzen": "Before the next Teams call, open Meet notes, share the call window with audio, and press Stop at the end.",
+   "ueberraschung": "You do not need the call to be in Meet; a shared Chrome tab with audio is enough.",
+   "teilgrund": "Send to the colleague stuck in back-to-back Teams meetings without notes.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Concrete workaround with exact limits; Chrome-only and plan requirements narrow the audience.",
+   "quelle": "https://support.google.com/meet/answer/14754931",
+   "version": 2
+  },
+  {
+   "id": "t4-gmail-ai-overview-and-reminder",
+   "saeule": "tools",
+   "thema": "Gmail thread summary and one-click reminder: the steps and the setting it needs",
+   "fakten": "- Open an email thread in Gmail on a computer\n- Click `Summarize this email` at the top of the thread\n- Wrong summary: click `Bad suggestion` below the card; click Minimize to hide it\n- With a deadline task in the summary click `Remind me`; change it with `Edit reminder`\n- Reminders appear in Google Tasks and Google Calendar\n- A reminder card stays visible for `4 days` or until dismissed\n- Needs `Smart features in Gmail, Chat, and Meet` and Smart features in Google Workspace turned on",
+   "nutzen": "Summarize the longest thread in your inbox and click Remind me on the deadline it finds.",
+   "ueberraschung": "The summary can turn a deadline into a reminder in Tasks and Calendar with one click.",
+   "teilgrund": "Send to the friend who misses deadlines buried in long reply chains.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Official steps for an everyday inbox problem; turning smart features off disables other tools.",
+   "quelle": "https://support.google.com/mail/answer/16561387",
+   "version": 2
+  },
+  {
+   "id": "t4-outlook-prioritize-my-inbox-setup",
+   "saeule": "tools",
+   "thema": "Set up Copilot's Prioritize in Outlook: one rule and what it skips",
+   "fakten": "- Windows: select the arrow next to the Copilot button, then `Prioritize`\n- Give it at least one high priority instruction, such as `It's from my manager.`\n- Customize later in `Settings > Copilot > Prioritize` with phrases like it's from, mentions, contains\n- High mail gets an up arrow; low is off by default and gets a down arrow\n- Skipped: other folders than Inbox, meeting invites, Out-of-Office mail and messages received before you turned it on\n- Changes to criteria apply only to future mail",
+   "nutzen": "Write one rule with your manager's name or your top topic, then watch the arrows appear on new mail.",
+   "ueberraschung": "It never touches your old mail: only messages arriving after you switch it on get a priority.",
+   "teilgrund": "Send to the colleague with 300 unread emails and one boss.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Clear setup steps and honest skip list; the rollout is gradual and may not show for every account.",
+   "quelle": "https://support.microsoft.com/en-US/Outlook/copilot-outlook/prioritize-my-inbox",
+   "version": 2
+  },
+  {
+   "id": "t4-teams-intelligent-recap-toggle",
+   "saeule": "tools",
+   "thema": "Teams meeting summary without a transcript: switch it on before the meeting ends",
+   "fakten": "- Before: open the meeting in Calendar, `Options > Copilot`, set `Start Intelligent Recap when Copilot is turned on`, select Apply\n- During: select `Meeting AI`, then turn the `Intelligent recap` toggle on\n- After: open the meeting chat and select `Recap`\n- The toggle must be on when the meeting ends; the summary covers only what was captured while it was on\n- Scheduled meetings only; instant meetings are not supported\n- Needs the Microsoft 365 Copilot add-on license\n- The summary is a read-only Word document in the organizer's OneDrive",
+   "nutzen": "Set the toggle in the calendar invite, so the recap starts without you remembering.",
+   "ueberraschung": "If the toggle is off at the end of the meeting, no summary is generated at all.",
+   "teilgrund": "Send to the team lead who organizes weekly meetings and wants a record without a transcript.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official steps and a gotcha with the toggle; license and admin policy limit the audience.",
+   "quelle": "https://support.microsoft.com/teams/meetings/use-intelligent-recap-microsoft-teams-meetings-without-transcription",
+   "version": 2
+  },
+  {
+   "id": "t4-chatgpt-record-meeting-steps",
+   "saeule": "tools",
+   "thema": "ChatGPT Record: turn a meeting into a transcript and summary, with its limits",
+   "fakten": "- Open a chat in ChatGPT Classic for macOS and select `Record meeting`\n- Select `Stop` to pause, `Resume` to continue, `Send` to finish\n- ChatGPT uploads the transcript and summarizes it in a canvas\n- Up to `2 hours` (120 minutes) per session; pauses do not count\n- Unidentified speakers appear as `Speaker 1` and so on; you can rename them\n- Works best in English; not available in Temporary Chat\n- Needs microphone and Screen & System Audio Recording access in macOS settings",
+   "nutzen": "Record the next call, rename Speaker 1, and check names and dates in the summary.",
+   "ueberraschung": "The audio is deleted after transcription, but the transcript follows your chat's retention.",
+   "teilgrund": "Send to the Mac user who takes meeting notes by hand.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Clear steps from the help page; limited to the macOS Classic app and paid plans, and recording others may need consent.",
+   "quelle": "https://help.openai.com/en/articles/11487532-chatgpt-record",
+   "version": 2
+  },
+  {
+   "id": "t4-claude-pdf-100-pages-text-only",
+   "saeule": "claude",
+   "thema": "Claude only looks at the charts in the first 100 pages of your PDF",
+   "fakten": "- Pages `1-100`: Claude analyzes text and visual elements such as images, charts and graphics\n- Pages `101-1000`: text only\n- Over 1000 pages: upload fails with an Uploaded file is too large error\n- Chat limits: `500MB` per file and 20 files per chat\n- To ask about specific pages use the page numbers from your PDF viewer, not the printed ones\n- Split large files into smaller sections\n- Project files: `30MB` per file",
+   "nutzen": "If the chart you need sits beyond page 100, cut that section into its own PDF and upload it.",
+   "ueberraschung": "Past page 100 your charts are invisible to Claude, even though the PDF uploads fine.",
+   "teilgrund": "Send to the analyst who feeds annual reports to Claude and trusts the chart answers.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 9,
+   "score_grund": "A hidden limit that changes answer quality, with exact numbers from the Help Center.",
+   "quelle": "https://support.claude.com/en/articles/8241126-uploading-files-to-claude",
+   "version": 2
+  },
+  {
+   "id": "t4-chatgpt-pdf-project-images-missing",
+   "saeule": "tools",
+   "thema": "A PDF saved in a ChatGPT project may lose its charts: attach it to the chat instead",
+   "fakten": "- ChatGPT can analyze text and images in PDFs, including charts and diagrams\n- Attach the PDF directly with the + button, then `Add photos & files`\n- PDFs saved as GPT knowledge or project files are handled differently; embedded images may not be included\n- For a specific chart attach the PDF directly or upload the image as `PNG`, `JPEG` or non-animated GIF\n- Project file limits: `5` on Free, 25 on Go and Plus, 40 on Edu, Pro, Business and Enterprise\n- Custom GPTs: up to 20 files as knowledge",
+   "nutzen": "When a question is about a chart, drag the PDF into the chat itself, not into the project files.",
+   "ueberraschung": "The same PDF can give different answers depending on where you saved it.",
+   "teilgrund": "Send to the colleague whose project assistant keeps ignoring the graphs in the report.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Official, explains a common wrong answer, and has an easy fix.",
+   "quelle": "https://help.openai.com/en/articles/8555545-file-uploads-faq",
+   "version": 2
+  },
+  {
+   "id": "t4-chatgpt-thumbs-up-overrides-opt-out",
+   "saeule": "tools",
+   "thema": "You switched off ChatGPT training, but one thumbs up can send the whole chat anyway",
+   "fakten": "- Switch: `Improve the model for everyone` under `Settings > Data controls`\n- On personal Free, Plus and Pro workspaces it is on by default\n- OpenAI says: with feedback like thumbs up or down, the whole conversation may be used for training, even if you opted out\n- Turning it off does not delete or hide saved chats\n- Temporary chats are not used for training but may be kept up to `30 days` for safety\n- Business, Enterprise, Edu and Healthcare content is not used for training by default",
+   "nutzen": "Skip the thumbs buttons on chats with private content, and delete such chats yourself.",
+   "ueberraschung": "Giving feedback on one answer can include the whole conversation, even with training off.",
+   "teilgrund": "Send to the colleague who rates every ChatGPT answer.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 9,
+   "score_grund": "A surprising exception from the official page that contradicts what the toggle suggests.",
+   "quelle": "https://help.openai.com/en/articles/7730893-data-controls-faq",
+   "version": 2
+  },
+  {
+   "id": "t4-gemini-history-off-still-saved-two-months",
+   "saeule": "tools",
+   "thema": "Gemini History off does not mean nothing is saved: around two months stay",
+   "fakten": "- Turn it off: open Gemini, click the Gemini History icon, click `On`, choose `Turn off` or `Turn off and delete history`\n- Even with History off, conversations are saved for around two months for service, feedback and safety\n- That history does not show up in Gemini History\n- With History off, only Device assistance, Gemini Notebook, Messages, Phone and WhatsApp remain available\n- Default auto-delete: history older than `18 months`\n- Deleting a shared chat does not delete its public link",
+   "nutzen": "Pick Turn off and delete for sensitive topics, and never put secrets into any chat.",
+   "ueberraschung": "Turning history off hides your chats from you, but a copy stays for around two months.",
+   "teilgrund": "Send to the friend who thinks switching off history makes Gemini forget.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Common privacy assumption corrected by the official page with a clear time frame.",
+   "quelle": "https://support.google.com/gemini/answer/13278892",
+   "version": 2
+  },
+  {
+   "id": "t4-meet-notes-reach-outside-guests",
+   "saeule": "tools",
+   "thema": "Meet notes can go to every invited guest, even outside your company",
+   "fakten": "- Setting `Send notes to` has three options\n- `All invited guests, including those outside my organization`\n- `Invited guests in my organization`\n- `Hosts and co-hosts only`\n- Invited guests means everyone on the calendar invite, not only those who attended\n- All participants see a notice and a pencil icon; internal participants can stop the notes unless host controls limit this to hosts and co-hosts\n- Recipients get an email with access to the notes doc after the meeting",
+   "nutzen": "Before you click Start taking notes, open Settings and set Send notes to Hosts and co-hosts only.",
+   "ueberraschung": "Invited guests means everyone on the calendar invite, not only the people who showed up.",
+   "teilgrund": "Send to the manager who runs sensitive meetings with external guests on the invite.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 9,
+   "score_grund": "A real data-sharing risk with an exact setting name from the official page.",
+   "quelle": "https://support.google.com/meet/answer/14754931",
+   "version": 2
+  },
+  {
+   "id": "t4-claude-calendar-auto-mode-changes",
+   "saeule": "claude",
+   "thema": "In Auto mode Claude can change your calendar without asking",
+   "fakten": "- The docs say: in some settings, such as `Auto`, Claude can change your calendar without asking first\n- By default Claude reads your calendar without asking once connected\n- To approve each change, select `Manual` in Permission mode\n- Tool permissions per tool: `Needs approval`, `Always allow` or `Blocked`\n- Tools that make changes start at Needs approval\n- Scheduled tasks have their own approval mode; choose Manual for tasks that use the calendar\n- The automated check can miss risky actions",
+   "nutzen": "Before you ask Claude to move meetings, set the permission mode to Manual and read each request.",
+   "ueberraschung": "The assistant that moves your meetings may not ask first, and guests can get an email.",
+   "teilgrund": "Send to the executive assistant who lets AI handle a shared calendar.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Safety setting from the official docs with clear names; relevant for people who connect their calendar.",
+   "quelle": "https://claude.com/docs/connectors/google/calendar",
+   "version": 2
+  },
+  {
+   "id": "t4-excel-copilot-calculation-automatic",
+   "saeule": "tools",
+   "thema": "Copilot in Excel does nothing? Check Calculation Options and the file format",
+   "fakten": "- Copilot editing works only when `Calculation Options` is set to `Automatic`\n- Strict Open XML Spreadsheet files are not supported: save as `Excel Workbook (.xlsx)`\n- Error `Unsupported file state`: the file is checked out in SharePoint; check it in, close and reopen it\n- If your organization requires check-out, Windows and Mac Copilot will not work with that site's files; Excel for the web still works\n- Copilot was trained mainly on English sources, so other languages may perform worse\n- It applies changes directly to the workbook without a separate approval step",
+   "nutzen": "When Copilot does not edit, set calculation to Automatic and save the file as a normal .xlsx.",
+   "ueberraschung": "One calculation setting decides whether Copilot may edit your workbook at all.",
+   "teilgrund": "Send to the colleague who says Copilot in Excel is broken.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official troubleshooting facts with a quick fix; needs a Copilot license.",
+   "quelle": "https://support.microsoft.com/office/7a13758f-d61e-4a56-8440-f2c9a07802ec",
+   "version": 2
+  },
+  {
+   "id": "t4-gemini-gmail-bulk-actions-undo-60-seconds",
+   "saeule": "tools",
+   "thema": "Gemini can clean your Gmail in bulk, but you get 60 seconds to undo",
+   "fakten": "- Gemini can archive, delete, label, mark read or unread and star emails\n- Bulk actions need your explicit confirmation\n- After confirming you have `60 seconds` to undo; submitting a new prompt closes the undo window\n- It will not process actions on more than `10,000` email threads\n- It can only apply labels that already exist; it cannot create labels\n- It cannot mark multiple emails as spam\n- Deleted emails stay in Trash for 30 days",
+   "nutzen": "Create the label first, run the cleanup prompt on one sender, and check the result before the 60 seconds pass.",
+   "ueberraschung": "Sending one more prompt closes the undo window for the last bulk action.",
+   "teilgrund": "Send to the friend with 20,000 unread emails who wants an AI to clean up.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Hard numbers and a practical risk from the official page; needs an eligible plan.",
+   "quelle": "https://support.google.com/mail/answer/14355636",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-retract-unsupported-claims",
+   "saeule": "prompt",
+   "thema": "After Claude drafts, make it find a quote for every claim or delete the claim",
+   "fakten": "- Anthropic's guide: make the answer auditable by having Claude cite quotes and sources for each claim\n- You can also verify after the draft: Claude finds a supporting quote per claim, and if it cannot, it must retract the claim\n- Prompt pattern from the guide: `After drafting, review each claim in your press release.`\n- Then: `If you can't find a supporting quote for a claim, remove that claim`\n- The guide's example marks removed claims with empty `[]` brackets\n- Pair it with limiting Claude to the documents you provide, not its general knowledge",
+   "nutzen": "Paste your source text, ask for a draft, then add the review-each-claim sentence as a second message.",
+   "ueberraschung": "You can make the AI fact-check its own draft against your documents and cut what it cannot back up.",
+   "teilgrund": "Send to anyone who writes reports or press texts from source documents with AI help.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Practical two-step check from an official guide; works only when you supply the source documents.",
+   "quelle": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+   "version": 2
+  },
+  {
+   "id": "t5-chatgpt-ask-it-to-search",
+   "saeule": "tools",
+   "thema": "ChatGPT answered from memory? Ask it to search the web in a follow-up",
+   "fakten": "- OpenAI's help page: ChatGPT may search on its own when a question needs current information\n- If it answered without searching, ask it to search the web in a new message\n- Manual route: select `+` in the message box, then `Web search`\n- Shortcut: type `@` in the message box and select Web search\n- Local results use an approximate location from your IP address; adding your city or postal code to the question helps\n- Search is available on Free, Go, Plus, Pro, Business, Enterprise and Edu, within usage limits",
+   "nutzen": "When an answer sounds out of date, send one line: search the web for this and show your sources.",
+   "ueberraschung": "ChatGPT does not always search; a plain follow-up is enough to make it check the web.",
+   "teilgrund": "Send to the friend who trusts ChatGPT's old answers about prices, news or opening hours.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Simple trick against outdated answers with exact menu names; the menu labels may change.",
+   "quelle": "https://help.openai.com/en/articles/9237897-chatgpt-search",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-images-before-text",
+   "saeule": "prompt",
+   "thema": "Uploading a screenshot to Claude? Put the image before your question",
+   "fakten": "- Anthropic's vision guide says Claude works best when images come before text\n- Images placed after text or mixed in still perform well, so this is a preference, not a rule\n- In the chat app you can upload an image like a file or drag and drop it into the window\n- The guide's own simple test prompt is `Describe this image.`\n- The same page compares this to putting long documents before your query in text prompts\n- On the API, images are `image` content blocks sent before the `text` block in the guide's examples",
+   "nutzen": "Next time, upload the photo first, then type the question, and compare with your usual order.",
+   "ueberraschung": "The order of image and question changes how well the model works, according to the vendor's own docs.",
+   "teilgrund": "Send to the friend who pastes screenshots into AI chats and gets vague answers.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Tiny habit change from an official page; the effect is described as 'works best', not guaranteed.",
+   "quelle": "https://platform.claude.com/docs/en/build-with-claude/vision",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-code-be-ambitious",
+   "saeule": "claude",
+   "thema": "Claude Code builds the smallest thing unless you tell it to be ambitious",
+   "fakten": "- Anthropic's best-practices page: Claude tends to read a request conservatively and build the smallest thing that satisfies it\n- It can't see how much you were hoping for\n- One phrase that still helps: `be ambitious`\n- Docs example: `build the settings page from the mockup. be ambitious: empty and error states, the save flow wired up, keyboard navigation, not just the layout`\n- This tells Claude about scope, which only you know, not how hard to think",
+   "nutzen": "Add 'be ambitious' plus a list of what you also want to your next build request.",
+   "ueberraschung": "A short, bare request gets a minimal result because the AI can't read your hopes.",
+   "teilgrund": "Send to the person who says Claude's first result is always too basic.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "One phrase with a clear before/after effect from the official page; applies to build-style requests.",
+   "quelle": "https://code.claude.com/docs/en/best-practices",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-code-pipe-error-log",
+   "saeule": "claude",
+   "thema": "Pipe an error log straight into Claude Code with one command",
+   "fakten": "- Anthropic's best-practices page: if you already have the thing Claude needs, hand it over instead of describing it\n- Command output can be piped in from your shell: `cat error.log | claude -p \"what's going on here\"`\n- `claude -p \"query\"` runs one query, then exits\n- A file can be included by typing `@` and its path\n- An image such as a screenshot can be pasted into the prompt",
+   "nutzen": "Next time a program prints an error, pipe the log into claude -p instead of copying it by hand.",
+   "ueberraschung": "You can use Claude Code like a normal command-line tool: text goes in, an answer comes out, no chat window.",
+   "teilgrund": "Send to the friend who copies error messages into a chatbot by hand.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "A neat one-liner from official docs; useful mainly for people who already see logs.",
+   "quelle": "https://code.claude.com/docs/en/best-practices",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-code-remind-me-at-3pm",
+   "saeule": "claude",
+   "thema": "Set a reminder inside Claude Code by just saying it",
+   "fakten": "- Anthropic's scheduling docs: for one-shot reminders, describe what you want in natural language\n- Example: `remind me at 3pm to push the release branch`\n- Example: `in 45 minutes, check whether the integration tests passed`\n- Claude schedules a single task that deletes itself after running\n- It pins the fire time to a specific minute and confirms when it will fire\n- Ask `what scheduled tasks do I have?` to list them; a session can hold up to `50` tasks",
+   "nutzen": "Say 'in 45 minutes, check ...' during a long job and let the session ping you back.",
+   "ueberraschung": "No cron knowledge needed: a plain sentence creates the schedule.",
+   "teilgrund": "Send to the friend who waits on long builds and forgets to check back.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Easy sentence-level trick from official docs; the reminder only fires while the session is open.",
+   "quelle": "https://code.claude.com/docs/en/scheduled-tasks",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-code-rename-screenshots",
+   "saeule": "claude",
+   "thema": "Rename your messy screenshots by what is in them: a first Claude Code task",
+   "fakten": "- Anthropic's terminal guide for new users shows Claude working with files you already have\n- Prompt from the guide: `look at the screenshots on my Desktop and rename them based on what's in each image`\n- If Claude asks permission before changing files, press `Enter` to choose Yes\n- Open the terminal on a Mac with `Cmd + Space`, type Terminal, press Enter\n- Start Claude with `claude`; press `Esc` to interrupt it",
+   "nutzen": "Copy the prompt into Claude Code in a copy of your screenshot folder and check the new names.",
+   "ueberraschung": "The official beginner guide's first file example is renaming images by looking at them.",
+   "teilgrund": "Send to the person whose Desktop is full of 'Screenshot 2025-...' files.",
+   "format_eignung": [
+    "C2",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Relatable mess, official copyable prompt; works on a copy of the folder first as a safety habit (my advice).",
+   "quelle": "https://code.claude.com/docs/en/terminal-guide",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-code-install-first-time",
+   "saeule": "claude",
+   "thema": "Install Claude Code on a Mac in four steps, even if you never used a terminal",
+   "fakten": "- Anthropic's terminal guide covers macOS, Linux and Windows\n- Step 1 on Mac: press `Cmd + Space`, type `Terminal`, press Enter\n- Step 2: paste the installer line and press Enter; it shows no progress while downloading, so wait for 'Claude Code successfully installed!'\n- Step 3: type `claude` and press Enter, then log in with your Claude account in the browser\n- Step 4: type `/help`; use arrow keys, since you can't click in the terminal\n- Windows: use PowerShell (`Win + X`), not CMD; leave with `Ctrl + D` twice",
+   "nutzen": "Follow the four steps once and type your first request in plain English.",
+   "ueberraschung": "The installer shows no progress while it downloads, so leave the window open and wait.",
+   "teilgrund": "Send to the friend who is curious about Claude Code but afraid of the terminal.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Clear beginner steps with the one trap (silent install) that makes newcomers quit; terminal first-timers only.",
+   "quelle": "https://code.claude.com/docs/en/terminal-guide",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-code-four-shell-commands",
+   "saeule": "claude",
+   "thema": "Four commands to start, ask once, continue and resume Claude Code",
+   "fakten": "- Anthropic's quickstart lists the most important shell commands\n- `claude` starts interactive mode\n- `claude \"task\"` starts it with a first prompt, for example `claude \"fix the build error\"`\n- `claude -p \"query\"` runs a one-off query, then exits\n- `claude -c` continues the most recent conversation in the current directory\n- `claude -r` lets you resume a previous conversation\n- Inside a session: `/clear` starts a new conversation, `/help` lists commands, `/exit` leaves",
+   "nutzen": "Save the list; next morning use claude -c to pick up yesterday's chat in the same folder.",
+   "ueberraschung": "Closing the terminal doesn't lose the conversation: one flag brings it back.",
+   "teilgrund": "Send to the friend who just installed Claude Code and restarts from scratch each day.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Compact save-worthy list from official docs; basic for existing users.",
+   "quelle": "https://code.claude.com/docs/en/quickstart",
+   "version": 2
+  },
+  {
+   "id": "t5-gemini-guided-learning-steps",
+   "saeule": "tools",
+   "thema": "Gemini Guided Learning: ask questions instead of reading answers",
+   "fakten": "- Google's help page lists the steps on a computer: open Gemini, click the `Add Files` icon, click `More tools`, select `Guided Learning`\n- Enter your question or topic, optionally attach files or an image, then click Submit\n- Responses may include images and YouTube videos; you can also request a diagram\n- You can paste a YouTube link and ask Gemini to make study materials from it\n- Videos appear only when `Gemini Apps Activity` is turned on\n- You must be signed in; the mobile app gets the feature gradually",
+   "nutzen": "Pick a topic you need for work, switch on Guided Learning and answer its questions before asking for a summary.",
+   "ueberraschung": "You can turn a YouTube video into study material by pasting its link into the chat.",
+   "teilgrund": "Send to the student or career changer who learns new topics by watching videos.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Clear official steps for a learning mode; availability varies by app and account.",
+   "quelle": "https://support.google.com/gemini/answer/16448384",
+   "version": 2
+  },
+  {
+   "id": "t5-chatgpt-view-sources-steps",
+   "saeule": "tools",
+   "thema": "Open ChatGPT's sources before you quote its answer",
+   "fakten": "- OpenAI's help page: select a citation to open its source\n- For all sources: open the `•••` menu of the response and select `View sources`\n- If the response has a `Sources` button, select that instead\n- Select an image to view where it came from\n- The page says to open cited sources and confirm they support the answer\n- Also check publication or update dates",
+   "nutzen": "Before you quote an AI answer, open its sources, then check the date and whether the page says the same thing.",
+   "ueberraschung": "OpenAI itself tells you to open the cited pages and confirm they back the answer.",
+   "teilgrund": "Send to the colleague who pastes AI answers into reports without opening a single link.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Quick checking routine from the vendor; the menu names differ between app versions.",
+   "quelle": "https://help.openai.com/en/articles/9237897-chatgpt-search",
+   "version": 2
+  },
+  {
+   "id": "t5-chatgpt-voice-video-share-screen",
+   "saeule": "tools",
+   "thema": "Show ChatGPT your screen or camera while you talk: how to start it",
+   "fakten": "- OpenAI's voice FAQ: video and screen sharing work only in the iOS and Android apps, for eligible subscribers\n- Tap `Voice` to start, then tap `+`, then `More`\n- Choose `Live video` or `Share screen` and follow your device's prompts\n- To stop video, tap the camera button\n- Locking your phone stops screen sharing, but the voice conversation can continue\n- Video and screen sharing can have separate limits; voice limits show in `Settings > Usage`",
+   "nutzen": "Open a confusing app on your phone, start Share screen and ask ChatGPT to walk you through it.",
+   "ueberraschung": "You can talk to ChatGPT about what is on your screen instead of typing a description.",
+   "teilgrund": "Send to the relative who needs phone help and can't explain what they see.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Concrete steps for a feature few use; limited to mobile and eligible plans.",
+   "quelle": "https://help.openai.com/en/articles/8400625-voice-mode-faq",
+   "version": 2
+  },
+  {
+   "id": "t5-chatgpt-scheduled-task-steps",
+   "saeule": "tools",
+   "thema": "Make ChatGPT do a task on a schedule: four steps",
+   "fakten": "- OpenAI's help page: open `Scheduled` in the sidebar and select `New task`\n- Describe what you want ChatGPT to do and choose when it should run; or just ask in a chat\n- Notifications: `Settings > Notifications`, choose Push, Email, or both\n- Active tasks by plan: Free and Go `3`, Plus `5`, Business and Edu `10`, Pro and Enterprise `15`\n- Free plan: one-time tasks, or recurring up to once per day\n- Paid plans: up to once per hour; start time can be off by up to five minutes",
+   "nutzen": "Create one daily task, such as a morning summary, and check the notification setting.",
+   "ueberraschung": "The free plan already includes scheduled tasks, with a limit of 3 active ones.",
+   "teilgrund": "Send to the friend who asks ChatGPT the same question every morning.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Steps plus exact limits from the vendor; the page says availability depends on account and app version.",
+   "quelle": "https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-voice-mode-start",
+   "saeule": "claude",
+   "thema": "Talk to Claude: two voice modes and one setting worth checking",
+   "fakten": "- Anthropic's help page: voice mode is on all plans, on iOS, Android, desktop and the web\n- Web or desktop: start a new chat, click the sound-wave icon in the lower right\n- `Hands-free` is the default: Claude listens continuously and replies when you pause\n- `Push-to-talk`: hold a button while speaking, good for noisy places\n- Set the spoken language under `Settings > Capabilities > Voice > Spoken language`; changing the display language does not change it\n- Voice conversations count toward your normal usage limits",
+   "nutzen": "In a noisy place switch to push-to-talk; if Claude answers in the wrong language, set the spoken language.",
+   "ueberraschung": "The app language and the voice language are two separate settings.",
+   "teilgrund": "Send to the friend who types long prompts on the phone.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official steps with one useful gotcha; non-English voice support is described as beta.",
+   "quelle": "https://support.claude.com/en/articles/11101966-using-voice-mode",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-code-rewind-menu",
+   "saeule": "claude",
+   "thema": "Claude Code messed up your files? Press Esc twice to rewind",
+   "fakten": "- Anthropic's checkpointing docs: every prompt that starts a turn creates a checkpoint of Claude's file edits\n- Open the rewind menu with `/rewind` (alias `/undo`), or press `Esc` twice on an empty prompt\n- Options: Restore code and conversation, Restore conversation, Restore code, Summarize from here, Summarize up to here\n- Snapshots are kept for the `100` most recent checkpoints in a session\n- By default session snapshots are deleted about `30` days after the last save\n- After a restore, the original prompt returns to the input field to edit and re-send",
+   "nutzen": "When a change goes wrong, press Esc twice, pick the prompt before it, and choose Restore code.",
+   "ueberraschung": "You can undo only the code and keep the conversation, or the other way round.",
+   "teilgrund": "Send to the friend who is afraid to let an AI edit their files.",
+   "format_eignung": [
+    "C1",
+    "R2"
+   ],
+   "viral_score": 8,
+   "score_grund": "Safety net with exact keys and menu entries from official docs; caveats are covered in a separate topic.",
+   "quelle": "https://code.claude.com/docs/en/checkpointing",
+   "version": 2
+  },
+  {
+   "id": "t5-hallucination-accuracy-never-100",
+   "saeule": "tools",
+   "thema": "Myth: \"Hallucinations will disappear once chatbots get accurate enough.\" OpenAI says accuracy will never reach 100%",
+   "fakten": "- OpenAI's post 'Why language models hallucinate' (September 5, 2025) lists several myths\n- Myth: accuracy will eliminate hallucinations; reply: accuracy will never reach `100%`, since some questions are unanswerable\n- Myth: avoiding them requires larger models; reply: small models can sometimes know their limits more easily\n- Being calibrated takes much less computation than being accurate\n- OpenAI says GPT-5 hallucinates less, especially when reasoning, but still hallucinates\n- Models can abstain when uncertain, so hallucinations are not inevitable",
+   "nutzen": "Treat every answer as a draft: ask for sources and check the one number or name you will use.",
+   "ueberraschung": "A smaller model that knows its limits can be more honest than a bigger one that always answers.",
+   "teilgrund": "Send to the friend who says 'the new model won't make things up anymore'.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 9,
+   "score_grund": "Primary source from the maker that corrects a popular belief; the post is from 2025, so evergreen, not news.",
+   "quelle": "https://openai.com/index/why-language-models-hallucinate/",
+   "version": 2
+  },
+  {
+   "id": "t5-benchmarks-reward-guessing",
+   "saeule": "tools",
+   "thema": "Why chatbots guess instead of saying 'I don't know': the scoring rewards it",
+   "fakten": "- OpenAI's post explains that most benchmarks score accuracy alone, so a guess is never penalized more than 'I don't know'\n- Birthday example: a guess has a `1-in-365` chance of being right, while abstaining guarantees zero\n- SimpleQA comparison: o4-mini had slightly higher accuracy (`24%` vs `22%`) but a `75%` error rate\n- gpt-5-thinking-mini had a `26%` error rate and abstained `52%` of the time\n- OpenAI wants confident errors penalized more than uncertainty, with partial credit for uncertainty",
+   "nutzen": "Ask the model to answer only if it is sure and to say 'not sure' otherwise.",
+   "ueberraschung": "The model with the higher accuracy score was also the one that was wrong 75% of the time.",
+   "teilgrund": "Send to anyone who wonders why AI never admits it does not know.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 9,
+   "score_grund": "Primary source with concrete numbers explaining a daily annoyance; numbers come from one benchmark.",
+   "quelle": "https://openai.com/index/why-language-models-hallucinate/",
+   "version": 2
+  },
+  {
+   "id": "t5-search-citation-not-proof",
+   "saeule": "tools",
+   "thema": "A source link next to the answer is not proof: OpenAI's own warning",
+   "fakten": "- OpenAI's ChatGPT search page says results and citations can be incomplete, outdated, or incorrect\n- Open the cited sources to confirm they support the answer\n- Check publication or update dates\n- For important matters, use an authoritative source\n- If a result looks wrong, ask again with a specific source, date, or location\n- A missing result for events or movies does not mean the event is sold out or canceled",
+   "nutzen": "Click the citation, find the sentence that backs the claim, and check the date before you pass it on.",
+   "ueberraschung": "The footnote exists, but the vendor says to open it and verify it says what the chatbot claims.",
+   "teilgrund": "Send to the colleague who thinks 'it has sources' means 'it is true'.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Official warning that corrects a common trust shortcut; short and easy to act on.",
+   "quelle": "https://help.openai.com/en/articles/9237897-chatgpt-search",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-voice-audio-not-kept",
+   "saeule": "claude",
+   "thema": "Does Claude keep recordings of your voice chats? What the help page says",
+   "fakten": "- Anthropic's voice mode page: by default Claude doesn't keep your audio\n- Speech is converted to text, the recording is deleted, and the transcript is saved in your chat history\n- On Free, Pro, Max and Ultra you can opt in to share recordings to help improve voice mode and dictation\n- On Apple Watch the iPhone sharing setting applies; if it's set to `Ask each time`, nothing is shared\n- Any recording there is usually deleted within `two days`\n- So the words you said stay in your chat history as text",
+   "nutzen": "Check your recording-sharing setting once, and remove voice chats that contain private details from your history.",
+   "ueberraschung": "The audio is deleted, but the written transcript stays in your chat list.",
+   "teilgrund": "Send to the friend who is afraid to speak to an AI because 'it records everything'.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Official page that corrects a privacy fear with a clear distinction; the advice to remove chats is my own conclusion.",
+   "quelle": "https://support.claude.com/en/articles/11101966-using-voice-mode",
+   "version": 2
+  },
+  {
+   "id": "t5-chatgpt-voice-clips-30-days",
+   "saeule": "tools",
+   "thema": "ChatGPT voice or video call: the clips are stored for 30 days",
+   "fakten": "- OpenAI's voice FAQ: a transcript is added to the chat after the call, and it may not exactly match what was said\n- Audio and video clips are stored with the transcript for `30 days`\n- Deleting a chat also deletes its clips within 30 days\n- Archiving does not delete them\n- Background conversations are controlled in `Settings > Voice`; the call continues while you use other apps or lock the phone",
+   "nutzen": "After a sensitive voice call, delete the chat instead of archiving it.",
+   "ueberraschung": "Archiving a chat looks like cleaning up, but it leaves the audio and video clips in place.",
+   "teilgrund": "Send to the colleague who uses voice chat for work ideas and thinks it vanishes.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Clear official retention fact with a small action; archive vs delete is the hook.",
+   "quelle": "https://help.openai.com/en/articles/8400625-voice-mode-faq",
+   "version": 2
+  },
+  {
+   "id": "t5-checkpoints-are-not-git",
+   "saeule": "claude",
+   "thema": "Claude Code's undo has gaps: rewind doesn't track every change",
+   "fakten": "- Anthropic's checkpointing docs name limits of `/rewind`\n- A file that only Bash commands changed isn't tracked and stays as it is\n- Edits by most subagents usually aren't captured in your checkpoints\n- Restoring code can discard changes you or another session made to a file after the checkpoint\n- Symlinked and hard-linked files are skipped, with a warning\n- The docs say checkpoints are not a replacement for version control such as Git",
+   "nutzen": "Before a big Claude Code session, commit or copy your files so Git can undo what rewind cannot.",
+   "ueberraschung": "Files changed through terminal commands may be outside the undo history.",
+   "teilgrund": "Send to the friend who thinks the undo button covers everything the AI does.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Official limits that overturn the 'I can always undo' belief with a clear safeguard; mainly for Claude Code users.",
+   "quelle": "https://code.claude.com/docs/en/checkpointing",
+   "version": 2
+  },
+  {
+   "id": "t5-claude-md-short-200-lines",
+   "saeule": "claude",
+   "thema": "A longer CLAUDE.md makes Claude Code worse, not better",
+   "fakten": "- Anthropic's best-practices page: `CLAUDE.md` is loaded into every session, so every line takes a little attention on every task\n- Keep only what Claude can't work out from the code: test commands, misleading spots, team decisions, anything corrected twice\n- Generate a starting version with `/init`, then mostly remove lines; the memory guide recommends staying under `200`\n- `/doctor` suggests cuts; `/doctor prompt-audit` flags outdated or contradicting lines\n- Personal preferences go in `CLAUDE.local.md`, kept out of the repo with `.gitignore`\n- Adding IMPORTANT probably won't fix a line that is ignored",
+   "nutzen": "Open your CLAUDE.md, delete everything Claude could find by reading the code, and aim for under 200 lines.",
+   "ueberraschung": "Adding more instructions, or shouting them, can make Claude miss the ones that matter.",
+   "teilgrund": "Send to the person whose instruction file has grown to several pages.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Counter-intuitive official advice with exact commands; for Claude Code users.",
+   "quelle": "https://code.claude.com/docs/en/best-practices",
+   "version": 2
+  },
+  {
+   "id": "t5-think-step-by-step-not-a-keyword",
+   "saeule": "prompt",
+   "thema": "\"Think step by step\" is plain text in Claude Code, not a keyword. `ultrathink` is the exception",
+   "fakten": "- Anthropic's best-practices page: phrases like `think step by step` or `be thorough` are ordinary prompt text, not keywords\n- The main control for how hard Claude thinks is the effort level\n- Such wording can nudge Claude within its effort setting but won't lift it past it\n- What helps more: a specific prompt that names the file, describes the symptom and says what fixed looks like\n- Docs example: `users report login fails after the session times out. look at token refresh in src/auth/, write a failing test that reproduces it, then fix it`",
+   "nutzen": "Replace 'think harder' with the file name, the symptom and what done looks like.",
+   "ueberraschung": "Think harder is read as ordinary text, while `ultrathink` still asks for deeper reasoning on that turn.",
+   "teilgrund": "Send to the friend who ends every prompt with 'think very hard'.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 8,
+   "score_grund": "Debunks a widespread prompt habit from an official page, with a before/after example.",
+   "quelle": "https://code.claude.com/docs/en/best-practices",
+   "version": 2
+  },
+  {
+   "id": "t5-loop-needs-open-session-30-days",
+   "saeule": "claude",
+   "thema": "Claude Code's /loop is not a background robot: it stops when you close the terminal",
+   "fakten": "- Anthropic's scheduling docs: `/loop` tasks only fire while Claude Code is running and idle\n- Closing the terminal stops them; there is no catch-up for missed runs\n- Recurring tasks expire `30 days` after creation\n- Example: `/loop 5m check if the deployment finished and tell me what happened`\n- Units: `s`, `m`, `h`, `d`; seconds round up to the nearest minute\n- For work that must run without your machine, the docs point to cloud scheduled tasks",
+   "nutzen": "Use /loop for quick checks while you work, and use cloud tasks for anything that has to run overnight.",
+   "ueberraschung": "'Scheduled' doesn't mean it runs while your laptop is off: the session has to stay open.",
+   "teilgrund": "Send to the friend who set up a Claude Code check and wonders why nothing ran overnight.",
+   "format_eignung": [
+    "R4",
+    "R1"
+   ],
+   "viral_score": 7,
+   "score_grund": "Official limit that corrects a natural assumption; narrow audience of Claude Code users.",
+   "quelle": "https://code.claude.com/docs/en/scheduled-tasks",
+   "version": 2
+  }
+ ]
+}
