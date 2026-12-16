@@ -48,6 +48,7 @@ class FakeClaude:
 
 
 def projekt(tmp_path, kommentare_log=()):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     (tmp_path / "config.yaml").write_text("sperrwoerter: [rabatt]\nkommentare: {max_je_lauf: 15, max_je_tag: 60, alter_tage: 7}\n")
     (tmp_path / "log").mkdir()
     (tmp_path / "log" / "posts.jsonl").write_text(
@@ -253,3 +254,393 @@ def test_max_geprueft_je_lauf_begrenzt_claude_aufrufe(tmp_path):
     claude = FakeClaude(text="SKIP")
     kommentare.lauf({"kommentare": {"max_geprueft_je_lauf": 3}}, ig, claude, root, JETZT)
     assert len(claude.aufrufe) == 3 and ig.gesendet == []
+
+
+# --- Wort-Meldung (Breitentest) ---
+NAME, TEXT = "geheim_nutzer_77", "Ich will AUDIT bitte Geheimsatz"
+NACHRICHT = "Here is the full prompt:\n```\ncode `x` ````\n```\nend"
+FOLGEN = "Please follow me first, then I send the prompt."
+
+
+class FakeGH:
+    """runner-Attrappe: merkt Aufrufe; antwortet wie gh (Liste offener Issues, Rückgabecodes)."""
+    def __init__(self, offen=(), fehler=False, stderr=""):
+        self.calls, self.offen, self.fehler, self.stderr = [], list(offen), fehler, stderr
+
+    def __call__(self, args):
+        self.calls.append(list(args))
+        rc = 1 if self.fehler and args[:2] in (["issue", "create"], ["issue", "comment"]) else 0
+        out = json.dumps(self.offen) if args[:2] == ["issue", "list"] else ""
+        return SimpleNamespace(returncode=rc, stdout=out, stderr=self.stderr)
+
+    def issues(self):
+        return [c for c in self.calls if c[:2] in (["issue", "create"], ["issue", "comment"])]
+
+
+class WortIG(FakeIG):
+    def __init__(self, daten, permalink="https://www.instagram.com/reel/ABC/", **kw):
+        super().__init__(daten, **kw)
+        self.permalink = permalink
+
+    def media_permalink(self, mid):
+        if self.permalink == "boom":
+            raise InstagramError("Permalink kaputt " + NAME, status=500, code=1)
+        return self.permalink
+
+
+def wort_projekt(tmp_path, folgen=True, kommentare_log=(), extra_posts=()):
+    root = projekt(tmp_path, kommentare_log)
+    posten = [{"datum": "2026-12-09", "slot": "13:10", "media_id": "w1", "hook": "H", "thema": "w1-audit",
+               "wort": "AUDIT", "wort_nr": 1}, *extra_posts]
+    with open(root / "log" / "posts.jsonl", "a") as f:
+        f.write("".join(json.dumps(p) + "\n" for p in posten))
+    (root / "content").mkdir()
+    w = {"nr": 1, "wort": "AUDIT", "thema": {"id": "w1-audit", "thema": "Audit", "fakten": "Fakt A"},
+         "prompt": "p", "nachricht": NACHRICHT}
+    if folgen:
+        w["nachricht_folgen"] = FOLGEN
+    (root / "content" / "wort_test.json").write_text(json.dumps({"woerter": [w]}))
+    return root
+
+
+def wlauf(root, ig, claude=None, gh=None, wort_an="ja", dry=False):
+    gh = gh or FakeGH()
+    return kommentare.lauf(json.loads('{"kommentare": {}}'), ig, claude or FakeClaude(), root, JETZT, dry,
+                           wort_an=wort_an, runner=gh)
+
+
+def zeilen(root, name="kommentare.jsonl"):
+    p = root / "log" / name
+    return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+
+
+def wdaten(n=2, text=TEXT):
+    return {"w1": [k(i, text=text, username=NAME) for i in range(n)]}
+
+
+def test_meldung_issue_und_log(tmp_path):
+    root = wort_projekt(tmp_path)
+    gh, ig, c = FakeGH(), WortIG({"w1": [k(1, text=TEXT, username=NAME), k(2, text="nice", username="x2")]}), FakeClaude()
+    assert wlauf(root, ig, c, gh) == (0, 0)
+    (cmd,) = gh.issues()
+    assert cmd[:2] == ["issue", "create"] and cmd[cmd.index("--label") + 1] == "wort-meldung"
+    assert cmd[cmd.index("--title") + 1] == "Kommentar-Wort AUDIT: Reel 2026-12-09 13:10 UTC"
+    body = cmd[cmd.index("--body") + 1]
+    assert body.startswith("Reel: https://www.instagram.com/reel/ABC/\nWort: AUDIT\nNeue Kommentare: 2, davon mit Wort: 1\n")
+    assert "Geprüft: 2026-12-10 12:00 UTC" in body and "Issue schließen, wenn alle den Prompt haben." in body
+    assert "1) Folgt die Person noch nicht" in body and "2) Folgt die Person, oder nach ihrer Antwort:" in body
+    assert body.index(FOLGEN) < body.index("Here is the full prompt:")
+    z = zeilen(root)
+    assert [(e["comment_id"], e["status"], e["wort_treffer"]) for e in z] == [("c1", "gemeldet", True), ("c2", "gemeldet", False)]
+    assert not ig.gesendet and not c.aufrufe          # unter Wort-Reels nie eine öffentliche Antwort
+    assert json.loads((root / "log" / "kommentare_stand.json").read_text())["geprueft"] == "2026-12-10T12:00:00Z"
+
+
+def test_ohne_nachricht_folgen_nur_teil_2(tmp_path):
+    root = wort_projekt(tmp_path, folgen=False)
+    gh = FakeGH()
+    wlauf(root, WortIG(wdaten(1)), gh=gh)
+    body = gh.issues()[0][gh.issues()[0].index("--body") + 1]
+    assert "Nachricht zum Einfügen:" in body and "1)" not in body and "Nach dem Versand dieses Issue schließen." in body
+
+
+def test_zaun_laenger_als_jede_backtickfolge(tmp_path):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH()
+    wlauf(root, WortIG(wdaten(1)), gh=gh)
+    body = gh.issues()[0][-1]
+    # Der Block mit der Nachricht: Zaun aus 5 Backticks (längste Folge im Text: 4), Text unverändert dazwischen
+    assert f"`````text\n{NACHRICHT}\n`````\n" in body
+    assert kommentare.zaun("a ``` b") == "````" and kommentare.zaun("kein backtick") == "```"
+    # Rückprobe wie ein Markdown-Leser: der Block endet erst an der Zeile mit dem schließenden Zaun
+    zaun = "`````"
+    inhalt = body.split(zaun + "text\n", 1)[1].split("\n" + zaun, 1)[0]
+    assert inhalt == NACHRICHT
+
+
+def test_zweiter_lauf_ohne_doppel(tmp_path):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH()
+    ig = WortIG(wdaten(2))
+    wlauf(root, ig, gh=gh)
+    assert len(gh.issues()) == 1
+    assert wlauf(root, ig, gh=gh) == (0, 0) and len(gh.issues()) == 1
+    # auch mit Log nur aus origin
+    root2 = wort_projekt(tmp_path / "b")
+    gh2 = FakeGH()
+    fremd = [{"datum": "2026-12-10", "comment_id": f"c{i}", "status": "gemeldet"} for i in range(2)]
+    kommentare.lauf({}, WortIG(wdaten(2)), FakeClaude(), root2, JETZT, fremd=fremd, wort_an="ja", runner=gh2)
+    assert gh2.issues() == []
+
+
+def test_grenze_erreicht_und_trotzdem_meldung(tmp_path):
+    root = wort_projekt(tmp_path, extra_posts=[{"datum": "2026-12-09", "media_id": "n1", "hook": "H", "thema": "t"}])
+    gh = FakeGH()
+    ig = WortIG({**wdaten(1), "n1": [k(i + 10) for i in range(5)]})
+    gesendet, fehler = kommentare.lauf({"kommentare": {"max_je_lauf": 1}}, ig, FakeClaude(), root, JETZT,
+                                       wort_an="ja", runner=gh)
+    assert gesendet == 1 and fehler == 0 and len(gh.issues()) == 1
+    assert [c for c, _ in ig.gesendet] == ["c10"]        # nur unter dem normalen Reel
+    # Tagesgrenze voll: Meldung läuft trotzdem
+    root2 = wort_projekt(tmp_path / "b")
+    voll = [{"datum": "2026-12-10", "comment_id": f"v{i}", "status": "gesendet"} for i in range(60)]
+    gh2 = FakeGH()
+    kommentare.lauf({}, WortIG(wdaten(1)), FakeClaude(), root2, JETZT, fremd=voll, wort_an="ja", runner=gh2)
+    assert len(gh2.issues()) == 1
+
+
+def test_offenes_issue_wird_ergaenzt(tmp_path):
+    root = wort_projekt(tmp_path)
+    titel = "Kommentar-Wort AUDIT: Reel 2026-12-09 13:10 UTC"
+    gh = FakeGH(offen=[{"number": 7, "title": "anderes"}, {"number": 9, "title": titel}])
+    wlauf(root, WortIG(wdaten(1)), gh=gh)
+    (cmd,) = gh.issues()
+    assert cmd[:3] == ["issue", "comment", "9"] and not any(c[:2] == ["issue", "create"] for c in gh.calls)
+    assert len(zeilen(root)) == 1
+
+
+def test_gh_fehler_kein_log_kein_lebenszeichen(tmp_path, capsys, caplog):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH(fehler=True, stderr=f"boom {NAME} {TEXT}")
+    ig = WortIG(wdaten(2))
+    assert wlauf(root, ig, gh=gh) == (0, 1)
+    assert zeilen(root) == [] and not (root / "log" / "kommentare_stand.json").exists()
+    # nächster Lauf (gh wieder ok) meldet nach: nichts ging verloren
+    gh2 = FakeGH()
+    assert wlauf(root, ig, gh=gh2) == (0, 0) and len(gh2.issues()) == 1
+    # Exit-Code über main
+    root2 = wort_projekt(tmp_path / "b")
+    assert kommentare.lauf({}, WortIG(wdaten(1)), FakeClaude(), root2, JETZT, wort_an="ja",
+                           runner=FakeGH(fehler=True))[1] == 1
+
+
+def test_gh_fehlt_oder_wirft_kein_lebenszeichen(tmp_path):
+    root = wort_projekt(tmp_path)
+
+    def kaputt(args):
+        raise FileNotFoundError(f"gh nicht da {NAME}")
+
+    assert wlauf(root, WortIG(wdaten(1)), gh=kaputt) == (0, 1)
+    assert zeilen(root) == [] and not (root / "log" / "kommentare_stand.json").exists()
+
+
+def test_recht_fehlt_kein_lebenszeichen_und_keine_meldung(tmp_path, capsys):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH()
+    code = kommentare.main([], root=root, env={"WORT_AN": "ja"}, client=WortIG({}, recht=False), claude=FakeClaude(),
+                           jetzt=JETZT)
+    assert code == 0 and "::warning::Recht instagram_manage_comments fehlt" in capsys.readouterr().out
+    assert not (root / "log" / "kommentare_stand.json").exists() and gh.calls == []
+
+
+def test_50_kommentare_hinweis(tmp_path):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH()
+    wlauf(root, WortIG(wdaten(50)), gh=gh)
+    assert "Mehr als 50 möglich, bitte im Reel nachsehen." in gh.issues()[0][-1]
+    assert "Neue Kommentare: 50, davon mit Wort: 50" in gh.issues()[0][-1]
+    root2 = wort_projekt(tmp_path / "b")
+    gh2 = FakeGH()
+    wlauf(root2, WortIG(wdaten(49)), gh=gh2)
+    assert "Mehr als 50" not in gh2.issues()[0][-1]
+
+
+def test_permalink_fehler_datum_und_slot(tmp_path):
+    for perm in (None, "boom"):
+        root = wort_projekt(tmp_path / str(perm))
+        gh = FakeGH()
+        assert wlauf(root, WortIG(wdaten(1), permalink=perm), gh=gh) == (0, 0)
+        assert gh.issues()[0][-1].startswith("Reel: 2026-12-09 13:10 UTC\n")
+
+
+def test_neu_regeln_eigen_alt_bekannt(tmp_path):
+    root = wort_projekt(tmp_path, kommentare_log=[{"datum": "2026-12-09", "comment_id": "c2", "status": "gemeldet"}])
+    gh = FakeGH()
+    ig = WortIG({"w1": [k(1, text=TEXT, username="ich"), k(2, text=TEXT), k(3, text=TEXT, tage=8),
+                        k(4, text="audit!"), k(5, text="Audits sind gut"), k(6, text=None)]})
+    wlauf(root, ig, gh=gh)
+    body = gh.issues()[0][-1]
+    assert "Neue Kommentare: 3, davon mit Wort: 1" in body       # c4 (Wort), c5 (kein ganzes Wort), c6
+    assert [e["comment_id"] for e in zeilen(root)[1:]] == ["c4", "c5", "c6"]
+
+
+def test_kein_treffer_keine_meldung(tmp_path):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH()
+    wlauf(root, WortIG({"w1": [k(1, text="nice")]}), gh=gh)
+    assert gh.calls == [] and zeilen(root) == []
+
+
+def test_testmeldung_einmalig(tmp_path):
+    root = projekt(tmp_path)
+    gh, ig = FakeGH(), WortIG({"m1": [k(1)]})
+    wlauf(root, ig, gh=gh, wort_an="test")
+    (cmd,) = gh.issues()
+    assert cmd[cmd.index("--title") + 1] == "Testmeldung Kommentar-Wort"
+    body = cmd[cmd.index("--body") + 1]
+    assert "1) Folgt die Person noch nicht" in body and "2) Folgt die Person" in body and "Beispiel" in body
+    assert [e["comment_id"] for e in zeilen(root) if e["comment_id"] == "testmeldung"] == ["testmeldung"]
+    wlauf(root, ig, gh=gh, wort_an="test")
+    assert len(gh.issues()) == 1
+    gh3 = FakeGH()                                           # bei ja: keine Testmeldung
+    wlauf(projekt(tmp_path / "b"), ig, gh=gh3, wort_an="ja")
+    assert gh3.calls == []
+    gh4 = FakeGH()                                           # Dry-Run: keine
+    wlauf(projekt(tmp_path / "c"), ig, gh=gh4, wort_an="test", dry=True)
+    assert gh4.calls == []
+
+
+def test_testmeldung_mit_echter_wort_datei(tmp_path):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH()
+    wlauf(root, WortIG({"w1": []}), gh=gh, wort_an="test")
+    body = gh.issues()[0][-1]
+    assert FOLGEN in body and "Here is the full prompt:" in body and "Wort: AUDIT" in body
+
+
+def test_lebenszeichen_nur_ja_test_nicht_dry_run(tmp_path):
+    for i, (an, erwartet) in enumerate((("ja", True), ("test", True), ("", False), ("nein", False), ("JA", False),
+                                         ("Unsinn", False))):
+        root = projekt(tmp_path / f"x{i}")
+        wlauf(root, WortIG({"m1": [k(1)]}), gh=FakeGH(), wort_an=an)
+        assert (root / "log" / "kommentare_stand.json").exists() is erwartet, an
+    root = projekt(tmp_path / "dry")
+    wlauf(root, WortIG({"m1": [k(1)]}), gh=FakeGH(), wort_an="ja", dry=True)
+    assert not (root / "log" / "kommentare_stand.json").exists()
+
+
+def test_lebenszeichen_braucht_erfolgreichen_abruf(tmp_path):
+    root = projekt(tmp_path)
+
+    class IG(WortIG):
+        def kommentare(self, mid):
+            raise InstagramError("kaputt", status=500, code=1)
+
+    assert wlauf(root, IG({}), gh=FakeGH(), wort_an="ja") == (0, 1)
+    assert not (root / "log" / "kommentare_stand.json").exists()
+
+
+def test_aus_wie_vorher(tmp_path):
+    """Ohne Wort-Posts und WORT_AN leer/nein/Unsinn: kein gh, keine neuen Log-Schlüssel, Antworten wie früher."""
+    for an in ("", "nein", "Unsinn"):
+        root = projekt(tmp_path / f"a{an}")
+        gh, ig = FakeGH(), WortIG({"m1": [k(1), k(2)]})
+        assert wlauf(root, ig, gh=gh, wort_an=an) == (2, 0)
+        assert gh.calls == [] and [c for c, _ in ig.gesendet] == ["c1", "c2"]
+        assert {e["status"] for e in zeilen(root)} == {"gesendet"}
+        assert not (root / "log" / "kommentare_stand.json").exists()
+
+
+def test_wort_nein_meldet_trotzdem_ohne_lebenszeichen(tmp_path):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH()
+    wlauf(root, WortIG(wdaten(1)), gh=gh, wort_an="nein")
+    assert len(gh.issues()) == 1 and not (root / "log" / "kommentare_stand.json").exists()
+
+
+def test_dry_run_meldet_nicht(tmp_path, caplog):
+    root = wort_projekt(tmp_path)
+    gh = FakeGH()
+    with caplog.at_level(logging.INFO):
+        wlauf(root, WortIG(wdaten(1)), gh=gh, dry=True)
+    assert gh.calls == [] and zeilen(root) == [] and "DRY-RUN Meldung" in caplog.text
+
+
+def test_wort_nachricht_fehlt_ist_fehler(tmp_path):
+    root = wort_projekt(tmp_path)
+    (root / "content" / "wort_test.json").unlink()
+    gh = FakeGH()
+    assert wlauf(root, WortIG(wdaten(1)), gh=gh) == (0, 1)
+    assert gh.calls == [] and not (root / "log" / "kommentare_stand.json").exists()
+
+
+def test_haiku_kosten_im_kostenlog_nicht_im_dry_run(tmp_path):
+    root = projekt(tmp_path)
+
+    class C(FakeClaude):
+        def create(self, **kw):
+            r = super().create(**kw)
+            r.usage = SimpleNamespace(input_tokens=100, output_tokens=20, cache_read_input_tokens=0,
+                                      cache_creation_input_tokens=0)
+            return r
+
+    wlauf(root, WortIG({"m1": [k(1)]}), C(), FakeGH(), wort_an="")
+    z = zeilen(root, "kosten.jsonl")
+    assert len(z) == 2 and {e["modul"] for e in z} == {"kommentare"} and z[0]["modell"] == "claude-haiku-5-5"
+    root2 = projekt(tmp_path / "d")
+    wlauf(root2, WortIG({"m1": [k(1)]}), C(), FakeGH(), wort_an="", dry=True)
+    assert not (root2 / "log" / "kosten.jsonl").exists()
+
+
+def test_themen_kontext_liest_testdateien(tmp_path):
+    root = wort_projekt(tmp_path)
+    (root / "content" / "themen_test.json").write_text(json.dumps({"themen": [{"id": "tt", "thema": "T", "fakten": "F"}]}))
+    (root / "themen.json").write_text("{kaputt")
+    ctx = kommentare.themen_kontext(root)
+    assert ctx["tt"] == "T: F" and ctx["w1-audit"] == "Audit: Fakt A"
+    assert kommentare.themen_kontext(tmp_path / "leer") == {}
+
+
+def test_datenschutz_nirgends_name_oder_text(tmp_path, capsys, caplog):
+    """Name und Kommentartext erscheinen weder in Issue, Log, stdout noch stderr, auch nicht bei Fehlern."""
+    geheim = (NAME, "Geheimsatz", TEXT)
+
+    class IG(WortIG):          # Fehlertexte mit Nutzerdaten
+        def kommentare(self, mid):
+            if mid in ("bad", "bad2"):
+                raise InstagramError(f"Fehler {NAME} {TEXT}", status=500, code=1)
+            return super().kommentare(mid)
+
+        def antworte(self, cid, text):
+            raise InstagramError(f"Antwort {NAME} {TEXT}", status=400, code=100)
+
+    def gh_stderr(args):
+        return SimpleNamespace(returncode=1, stdout="", stderr=f"{NAME} {TEXT}")
+
+    extra = [{"datum": "2026-12-09", "media_id": "bad2", "hook": "H", "thema": "t"},
+             {"datum": "2026-12-09", "media_id": "n1", "hook": "H", "thema": "t"},
+             {"datum": "2026-12-09", "slot": "16:10", "media_id": "bad", "wort": "AUDIT", "wort_nr": 1}]
+    daten = {**wdaten(2), "n1": [k(30, text=TEXT, username=NAME)]}
+    ausgaben = []
+    with caplog.at_level(logging.DEBUG):
+        # 1) alles ok: Meldung wird gebaut
+        root = wort_projekt(tmp_path / "ok", extra_posts=extra)
+        gh = FakeGH(stderr=f"{NAME} {TEXT}")
+        wlauf(root, IG(daten), gh=gh, wort_an="test")
+        # 2) gh scheitert mit Nutzerdaten im Fehlertext
+        root2 = wort_projekt(tmp_path / "gh", extra_posts=extra)
+        wlauf(root2, IG(daten), gh=gh_stderr)
+        # 3) gh wirft Ausnahme mit Nutzerdaten
+        root3 = wort_projekt(tmp_path / "ex", extra_posts=extra)
+
+        def wirft(args):
+            raise RuntimeError(f"{NAME} {TEXT}")
+
+        wlauf(root3, IG(daten), gh=wirft)
+        # 4) Permalink-Fehler mit Nutzerdaten, Dry-Run
+        root4 = wort_projekt(tmp_path / "pl", extra_posts=extra)
+        wlauf(root4, IG(daten, permalink="boom"), gh=FakeGH())
+        wlauf(root4, IG(daten), gh=FakeGH(), dry=True)
+        # 5) main: unerwartete Ausnahme und InstagramError mit Nutzerdaten
+        class Kaputt(IG):
+            def me(self):
+                raise InstagramError(f"me {NAME} {TEXT}", status=500, code=1)
+
+        class Kaputt2(IG):
+            def me(self):
+                raise ValueError(f"me {NAME} {TEXT}")
+
+        for kl in (Kaputt, Kaputt2):
+            kommentare.main([], root=root4, env={"WORT_AN": "ja"}, client=kl(daten), claude=FakeClaude(), jetzt=JETZT)
+        kommentare.main([], root=root4, env={"WORT_AN": "ja"}, client=IG(daten), claude=FakeClaude(), jetzt=JETZT)
+    out = capsys.readouterr()
+    alles = out.out + out.err + caplog.text + " ".join(r.getMessage() for r in caplog.records)
+    for g in geheim:
+        assert g not in alles, g
+    for r in (root, root2, root3, root4):
+        for datei in (r / "log").iterdir():
+            text = datei.read_text()
+            if datei.name == "kommentare.jsonl":
+                assert NAME not in text and "Geheimsatz" not in text and TEXT not in text, datei
+    for c in gh.calls:
+        assert not any(g in a for a in c for g in geheim)

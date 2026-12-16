@@ -2,6 +2,8 @@ name: kommentare
 on:
   schedule:
     - cron: "25 */2 * * *"
+  repository_dispatch:
+    types: [kommentare]
   workflow_dispatch:
     inputs:
       modus:
@@ -16,10 +18,12 @@ concurrency:
 
 permissions:
   contents: write
+  issues: write
 
 # Schalter: Kommentare sind AUS, bis die Repo-Variable KOMMENTARE_AN=ja gesetzt ist (Hand-Dispatch geht immer, Standard dry-run).
 #   an:  gh variable set KOMMENTARE_AN -b ja   -R thetechdrop-labs/ig-autopilot
 #   aus: gh variable set KOMMENTARE_AN -b nein -R thetechdrop-labs/ig-autopilot
+# Wort-Reels brauchen KOMMENTARE_AN=ja (Meldung per Issue, Label wort-meldung); WORT_AN: ja, test oder aus.
 # Wochenlauf: im Log nach "::warning::Recht" suchen (Recht instagram_manage_comments fehlt; Lauf endet mit Exit 0, wird also nicht rot).
 jobs:
   kommentare:
@@ -40,6 +44,8 @@ jobs:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          WORT_AN: ${{ vars.WORT_AN }}
           MODUS: ${{ inputs.modus || 'echt' }}
         run: |
           args=""
@@ -50,7 +56,9 @@ jobs:
         run: |
           git config user.name ig-autopilot
           git config user.email ig-autopilot@users.noreply.github.com
-          git add log/kommentare.jsonl || true
+          for f in log/kommentare.jsonl log/kommentare_stand.json log/kosten.jsonl; do
+            [ -e "$f" ] && git add "$f" || true
+          done
           git diff --cached --quiet && exit 0
           git commit -m "kommentare $(date -u +%F)"
           for i in 1 2 3 4; do
