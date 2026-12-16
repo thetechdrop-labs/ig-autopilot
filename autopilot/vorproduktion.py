@@ -24,6 +24,7 @@ STANDARD = {"je_stapel": 5, "usd_je_stapel": 1.5, "usd_gesamt": 28.0}
 PREIS_MIO = {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_read": 0.1}   # USD je Mio Tokens, alle Modelle
 AUFSCHLAG = 1.15
 MAX_API_FEHLER = 3          # so viele Zeilen in Folge an der API gescheitert: Stopp
+MAX_FEHLVERSUCHE = 2        # so viele Inhaltsfehler je Zeile: die Zeile wird ausgelassen (blockiert die Schlange nicht)
 GUTHABEN_LEER = "credit balance is too low"
 
 
@@ -71,16 +72,31 @@ def schreibe_atomar(pfad, daten):
     os.replace(tmp, pfad)
 
 
+class StandDefekt(Exception):
+    """_stand.json ist da, aber unlesbar: die Kosten wären unbekannt."""
+
+
 def lese_stand(root):
-    """{"kosten_usd": float, "verworfen": [Ids]}; fehlt oder defekt: leer."""
+    """{"kosten_usd": float, "verworfen": [Ids], "fehlversuche": {Zeilen-Id: Zahl}}; fehlt die Datei: leer (Kosten 0).
+    Defekt (kein JSON, kein Objekt, keine gültigen Kosten): StandDefekt. Altes Format ohne `fehlversuche`: leer."""
     try:
-        d = json.loads((Path(root) / STAND_PFAD).read_text(encoding="utf-8"))
+        text = (Path(root) / STAND_PFAD).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {"kosten_usd": 0.0, "verworfen": [], "fehlversuche": {}}
+    except OSError as e:
+        raise StandDefekt(type(e).__name__) from e
+    try:
+        d = json.loads(text)
         k = d["kosten_usd"]
-        k = float(k) if isinstance(k, (int, float)) and not isinstance(k, bool) and k >= 0 else 0.0
+        if not isinstance(k, (int, float)) or isinstance(k, bool) or not k >= 0 or k == float("inf"):
+            raise ValueError("kosten_usd")
         v = [x for x in d.get("verworfen", []) if isinstance(x, str)]
-        return {"kosten_usd": k, "verworfen": v}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {"kosten_usd": 0.0, "verworfen": []}
+        f = d.get("fehlversuche")
+        f = {z: n for z, n in f.items() if isinstance(z, str) and isinstance(n, int) and not isinstance(n, bool) and n > 0} \
+            if isinstance(f, dict) else {}
+        return {"kosten_usd": float(k), "verworfen": v, "fehlversuche": f}
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise StandDefekt(type(e).__name__) from e
 
 
 def werte(config):
@@ -138,9 +154,20 @@ def main(argv=None, env=None, root=ROOT, client=None, jetzt=None):
     if ziel <= 0:
         print("::notice::Vorproduktion: VORPRODUKTION_ZIEL fehlt oder ungültig, nichts zu tun", flush=True)
         return 3
+    try:
+        stand = lese_stand(root)
+    except StandDefekt as e:
+        print(f"::warning::Vorproduktion: {STAND_PFAD} ist defekt ({e}), die Kosten sind unbekannt: kein Stapel, kein API-Aufruf",
+              flush=True)
+        return 3
     je_stapel, usd_stapel, usd_gesamt = werte(config)
     posts = pruefen.lese_log(root / "log" / "posts.jsonl")
     offen = offene_zeilen(config, root, ziel, jetzt, posts)
+    ausgelassen = [breitentest.zeilen_id(z) for z in offen if stand["fehlversuche"].get(breitentest.zeilen_id(z), 0) >= MAX_FEHLVERSUCHE]
+    if ausgelassen:
+        print(f"::warning::Vorproduktion: {len(ausgelassen)} Zeilen nach {MAX_FEHLVERSUCHE} Fehlversuchen ausgelassen: "
+              f"{', '.join(ausgelassen)}", flush=True)
+        offen = [z for z in offen if breitentest.zeilen_id(z) not in ausgelassen]
     if not offen:
         print("::notice::Vorproduktion: nichts mehr zu schreiben (Ziel erreicht oder Fenster vorbei)", flush=True)
         return 3
@@ -151,7 +178,6 @@ def main(argv=None, env=None, root=ROOT, client=None, jetzt=None):
         import anthropic
         client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"])
 
-    stand = lese_stand(root)
     bisher = stand["kosten_usd"]   # Kosten früherer Prozesse; dieser zählt über `kosten`
     kosten = Kosten(root)
     plan = breitentest.lade_plan(root)
@@ -159,6 +185,7 @@ def main(argv=None, env=None, root=ROOT, client=None, jetzt=None):
     vergeben = {e["id"]: e["thema"] for e in erzeugen.vorrat_eintraege(root)
                 if isinstance(e.get("thema"), dict) and e["thema"].get("id")}
     hier, fehler, api_folge, stopp, versucht = 0, 0, 0, None, 0
+    fehlversuche = dict(stand["fehlversuche"])
     for zeile in offen[:je_stapel]:
         zid = breitentest.zeilen_id(zeile)
         if bisher + kosten.summe() >= usd_gesamt:
@@ -187,11 +214,13 @@ def main(argv=None, env=None, root=ROOT, client=None, jetzt=None):
             else:
                 inhalt = getattr(e, "inhalt", False) is True
                 api_folge = 0 if inhalt else api_folge + 1
+                if inhalt:   # nur Fehler am Text zählen, nie API-Ausfall
+                    fehlversuche[zid] = fehlversuche.get(zid, 0) + 1
                 print(f"::warning::Vorproduktion: {zid} fehlgeschlagen ({type(e).__name__}: {text[:150]})", flush=True)
                 if api_folge >= MAX_API_FEHLER:
                     stopp = f"{MAX_API_FEHLER} API-Fehler in Folge"
         ausgabe = max(kosten.summe() - vorher_usd, 0.0)
-        stand = {"kosten_usd": round(bisher + kosten.summe(), 4), "verworfen": verworfen}   # auch bei Fehlern: Geld ist weg
+        stand = {"kosten_usd": round(bisher + kosten.summe(), 4), "verworfen": verworfen, "fehlversuche": fehlversuche}   # auch bei Fehlern: Geld ist weg
         if eintrag is not None:
             eintrag["kosten_usd"] = round(ausgabe, 4)
             schreibe_atomar(root / breitentest.VORRAT_VERZ / f"{zid}.json", eintrag)

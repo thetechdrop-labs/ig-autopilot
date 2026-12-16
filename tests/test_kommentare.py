@@ -1,10 +1,18 @@
 """Kommentar-Antworten ohne Netz."""
 import json
 import logging
+import os
+import shutil
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import pytest
+import yaml
+
 from autopilot import kommentare
+from autopilot.konfig import ROOT
 from autopilot.instagram import AntwortUnklar, InstagramClient, InstagramError
 from .fakes import FakeResp, FakeSession
 
@@ -499,9 +507,10 @@ def test_testmeldung_mit_echter_wort_datei(tmp_path):
 
 
 def test_lebenszeichen_nur_ja_test_nicht_dry_run(tmp_path):
+    gemeldet = [{"datum": "2026-12-09", "media_id": "w1", "comment_id": "c9", "status": "gemeldet"}]
     for i, (an, erwartet) in enumerate((("ja", True), ("test", True), ("", False), ("nein", False), ("JA", False),
                                          ("Unsinn", False))):
-        root = projekt(tmp_path / f"x{i}")
+        root = projekt(tmp_path / f"x{i}", gemeldet)   # bei ja: erst nach einer erfolgreichen Meldung im Log
         wlauf(root, WortIG({"m1": [k(1)]}), gh=FakeGH(), wort_an=an)
         assert (root / "log" / "kommentare_stand.json").exists() is erwartet, an
     root = projekt(tmp_path / "dry")
@@ -644,3 +653,183 @@ def test_datenschutz_nirgends_name_oder_text(tmp_path, capsys, caplog):
                 assert NAME not in text and "Geheimsatz" not in text and TEXT not in text, datei
     for c in gh.calls:
         assert not any(g in a for a in c for g in geheim)
+
+
+def test_ja_ohne_je_erfolgreiche_meldung_kein_lebenszeichen(tmp_path):
+    """N1: gh hat nie funktioniert (keine Testmeldung, kein gemeldet im Log): bei ja kein Lebenszeichen."""
+    ohne = [{"datum": "2026-12-09", "media_id": "m1", "comment_id": "c9", "status": "gesendet"}]
+    root = projekt(tmp_path / "ohne", ohne)
+    wlauf(root, WortIG({"m1": [k(1)]}), gh=FakeGH(), wort_an="ja")
+    assert not (root / "log" / "kommentare_stand.json").exists()
+    for n, z in enumerate(({"comment_id": "testmeldung", "status": "gemeldet"}, {"comment_id": "c9", "status": "gemeldet"},
+                           {"comment_id": "testmeldung"})):
+        r = projekt(tmp_path / f"mit{n}", [z])
+        wlauf(r, WortIG({"m1": [k(1)]}), gh=FakeGH(), wort_an="ja")
+        assert (r / "log" / "kommentare_stand.json").exists(), z
+    r = projekt(tmp_path / "test")          # bei test wie bisher: ohne Vorgeschichte
+    wlauf(r, WortIG({"m1": [k(1)]}), gh=FakeGH(), wort_an="test")
+    assert (r / "log" / "kommentare_stand.json").exists()
+
+
+def test_ja_erste_meldung_in_diesem_lauf_zaehlt(tmp_path):
+    root = wort_projekt(tmp_path)
+    assert wlauf(root, WortIG(wdaten(1)), gh=FakeGH(), wort_an="ja") == (0, 0)
+    assert (root / "log" / "kommentare_stand.json").exists()
+
+
+def test_ja_gemeldet_nur_im_origin_log_zaehlt(tmp_path):
+    root = projekt(tmp_path)
+    kommentare.lauf({"kommentare": {}}, WortIG({"m1": [k(1)]}), FakeClaude(), root, JETZT, False,
+                    fremd=[{"comment_id": "c8", "status": "gemeldet"}], wort_an="ja", runner=FakeGH())
+    assert (root / "log" / "kommentare_stand.json").exists()
+
+
+GELOESCHT = InstagramError("Unsupported get request. Object with ID 'x' does not exist, cannot be loaded due to missing "
+                           "permissions, or does not support this operation", status=400, code=100)
+
+
+class WegIG(WortIG):
+    """kommentare() wirft für die Medien in `weg` den Meta-Fehler für ein gelöschtes Objekt (Code 100)."""
+    def __init__(self, daten, weg=(), **kw):
+        super().__init__(daten, **kw)
+        self.weg = set(weg)
+
+    def kommentare(self, mid):
+        if mid in self.weg:
+            raise GELOESCHT
+        return super().kommentare(mid)
+
+
+def test_geloeschtes_wort_reel_neben_sichtbarem_meldung_und_lebenszeichen(tmp_path):
+    zweites = {"datum": "2026-12-09", "slot": "09:10", "media_id": "w2", "hook": "H", "thema": "w1-audit", "wort": "AUDIT",
+               "wort_nr": 1}
+    root = wort_projekt(tmp_path, extra_posts=[zweites])   # w2 steht im Log nach w1: neuester zuerst, das gelöschte Reel kommt vor dem sichtbaren
+    gh = FakeGH()
+    assert wlauf(root, WegIG(wdaten(1), weg=["w2"]), gh=gh) == (0, 0)
+    assert len(gh.issues()) == 1 and [e["status"] for e in zeilen(root)] == ["gemeldet"]
+    assert (root / "log" / "kommentare_stand.json").exists()
+
+
+def test_geloeschtes_normales_reel_lebenszeichen_und_kein_abbruch(tmp_path, capsys):
+    root = projekt(tmp_path)
+    with open(root / "log" / "posts.jsonl", "a") as f:
+        f.write(json.dumps({"datum": "2026-12-09", "media_id": "m2", "hook": "H", "thema": "t"}) + "\n")
+    ig = WegIG({"m1": [k(1)]}, weg=["m2"])
+    assert wlauf(root, ig, gh=FakeGH(), wort_an="test") == (1, 0)      # m1 beantwortet, m2 übersprungen, kein Fehler
+    assert (root / "log" / "kommentare_stand.json").exists()
+    root2 = projekt(tmp_path / "nur")
+    assert wlauf(root2, WegIG({}, weg=["m1"]), gh=FakeGH(), wort_an="test") == (0, 0)
+    assert (root2 / "log" / "kommentare_stand.json").exists()
+
+
+def test_main_geloeschtes_reel_ist_kein_rechte_warnung_exit_0(tmp_path, capsys):
+    root = projekt(tmp_path)
+    assert lauf(root, WegIG({}, weg=["m1"]), FakeClaude()) == 0
+    assert "::warning::Recht" not in capsys.readouterr().out
+
+
+def test_echter_rechtefehler_bricht_weiter_ab(tmp_path):
+    for code in (10, 200, 230):
+        root = projekt(tmp_path / str(code))
+
+        class IG(FakeIG):
+            def kommentare(self, mid):
+                raise InstagramError("fehlt", status=400, code=code)
+        with pytest.raises(InstagramError):
+            kommentare.lauf({"kommentare": {}}, IG({}), FakeClaude(), root, JETZT)
+
+
+# ---------- Workflow-Shell im lokalen Test-Repo (M3) ----------
+def schritte():
+    d = yaml.safe_load((ROOT / ".github" / "workflows" / "kommentare.yml").read_text(encoding="utf-8"))
+    return {x["name"]: x["run"] for x in d["jobs"]["kommentare"]["steps"] if "name" in x}
+
+
+def git(cwd, *a):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], cwd=cwd, check=True,
+                          capture_output=True, text=True)
+
+
+def baue_repo(tmp_path):
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", "origin.git")
+    start = tmp_path / "start"
+    git(tmp_path, "clone", "-q", "origin.git", "start")
+    git(start, "checkout", "-q", "-b", "main")
+    shutil.copy(ROOT / ".gitattributes", start / ".gitattributes")
+    (start / "log").mkdir()
+    (start / "log" / "kommentare.jsonl").write_text("")
+    git(start, "add", "-A")
+    git(start, "commit", "-q", "-m", "start")
+    git(start, "push", "-q", "origin", "main")
+    for n in ("a", "b"):
+        git(tmp_path, "clone", "-q", "origin.git", n)
+    return tmp_path / "a", tmp_path / "b"
+
+
+def workflow_lauf(klon, tmp_path, zeile, schritte_=("Stand holen", "Lauf", "Sichern"), schritte_text=None):
+    """Führt die Shell-Schritte des Jobs im Klon aus. `python` ist ein Ersatz: hängt eine Logzeile an und schreibt das
+    Lebenszeichen (wie lauf() bei Erfolg). Rückgabe: Ergebnisse je Schritt."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir(exist_ok=True)
+    (bin_ / "python").write_text(f"""#!{sys.executable}
+import json, os, sys
+assert sys.argv[1:2] == ["-m"] and sys.argv[2] == "autopilot.kommentare"
+with open("log/kommentare.jsonl", "a") as f:
+    f.write(json.dumps({{"comment_id": os.environ["ZEILE"], "status": "gemeldet"}}) + "\\n")
+json.dump({{"geprueft": os.environ["ZEILE"]}}, open("log/kommentare_stand.json", "w"))
+""")
+    (bin_ / "python").chmod(0o755)
+    (bin_ / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (bin_ / "sleep").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "GITHUB_REF_NAME": "main", "ZEILE": zeile, "MODUS": "echt",
+           "GIT_TERMINAL_PROMPT": "0"}
+    texte = schritte_text or schritte()
+    out = []
+    for name in schritte_:
+        r = subprocess.run(["bash", "-e", "-c", texte[name]], cwd=klon, env=env, capture_output=True, text=True, timeout=60)
+        out.append(r)
+        if r.returncode != 0 and name != "Lauf":   # Sichern läuft in Actions immer (if: always()), alles andere stoppt
+            break
+    return out
+
+
+def test_zwei_kommentarlaeufe_vom_selben_ausgangscommit_behalten_beide_logzeilen(tmp_path):
+    a, b = baue_repo(tmp_path)
+    assert all(r.returncode == 0 for r in workflow_lauf(a, tmp_path, "zeile-a"))
+    # b hat noch den Ausgangs-Commit (wartender Lauf): Schritt "Stand holen" bringt den Stand von a
+    assert (b / "log" / "kommentare.jsonl").read_text() == ""
+    ergebnis = workflow_lauf(b, tmp_path, "zeile-b")
+    assert [r.returncode for r in ergebnis] == [0, 0, 0], [r.stderr for r in ergebnis]
+    git(b, "fetch", "-q", "origin")
+    log = git(b, "show", "origin/main:log/kommentare.jsonl").stdout
+    assert [json.loads(x)["comment_id"] for x in log.splitlines()] == ["zeile-a", "zeile-b"]
+    assert json.loads(git(b, "show", "origin/main:log/kommentare_stand.json").stdout) == {"geprueft": "zeile-b"}
+
+
+def test_ohne_stand_holen_geht_der_wartende_lauf_beim_sichern_verloren(tmp_path):
+    """Gegenprobe: ohne den Schritt kollidiert log/kommentare_stand.json, der Push scheitert, die Logzeile geht verloren."""
+    a, b = baue_repo(tmp_path)
+    assert all(r.returncode == 0 for r in workflow_lauf(a, tmp_path, "zeile-a"))
+    ergebnis = workflow_lauf(b, tmp_path, "zeile-b", schritte_=("Lauf", "Sichern"))
+    assert ergebnis[-1].returncode != 0
+    git(b, "fetch", "-q", "origin")
+    assert "zeile-b" not in git(b, "show", "origin/main:log/kommentare.jsonl").stdout
+
+
+def test_stand_holen_scheitert_nichts_gesendet_lauf_rot(tmp_path):
+    a, _ = baue_repo(tmp_path)
+    git(a, "remote", "set-url", "origin", str(tmp_path / "gibt-es-nicht.git"))
+    ergebnis = workflow_lauf(a, tmp_path, "zeile-a")
+    assert len(ergebnis) == 1 and ergebnis[0].returncode == 1          # Lauf wird nicht erreicht
+    assert "::error::Aktueller Stand von main nicht geholt, kein Lauf" in ergebnis[0].stdout
+    assert (a / "log" / "kommentare.jsonl").read_text() == ""
+
+
+def test_kommentare_workflow_schalter_unveraendert():
+    t = (ROOT / ".github" / "workflows" / "kommentare.yml").read_text(encoding="utf-8")
+    d = yaml.safe_load(t)
+    assert d["jobs"]["kommentare"]["if"] == "github.event_name == 'workflow_dispatch' || vars.KOMMENTARE_AN == 'ja'"
+    namen = [x.get("name") for x in d["jobs"]["kommentare"]["steps"]]
+    assert namen.index("Stand holen") < namen.index("Lauf") < namen.index("Sichern")
+    lauf_env = next(x for x in d["jobs"]["kommentare"]["steps"] if x.get("name") == "Lauf")["env"]
+    assert lauf_env["WORT_AN"] == "${{ vars.WORT_AN }}" and lauf_env["MODUS"] == "${{ inputs.modus || 'echt' }}"

@@ -344,8 +344,16 @@ class InstagramClient:
 
     @staticmethod
     def recht_fehlt(e):
-        """Graph-Fehlercode 10/200 oder "permission" im Text: Berechtigung fehlt."""
-        return isinstance(e, InstagramError) and (e.code in (10, 200) or "permission" in str(e).lower())
+        """Graph-Fehlercode 10 oder 200-299, sonst "permission" im Text: Berechtigung fehlt. Code 100 nie: Meta nennt dort für
+        ein gelöschtes oder unsichtbares Objekt auch "missing permissions"; das ist kein Rechtefehler."""
+        if not isinstance(e, InstagramError) or e.code == 100:
+            return False
+        return e.code == 10 or (isinstance(e.code, int) and 200 <= e.code <= 299) or "permission" in str(e).lower()
+
+    @staticmethod
+    def objekt_weg(e):
+        """Code 100 (Objekt gelöscht, unsichtbar oder nicht lesbar): nur dieses Medium überspringen."""
+        return isinstance(e, InstagramError) and e.code == 100
 
     # --- Token ---
     def refresh_token(self):

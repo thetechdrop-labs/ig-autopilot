@@ -2,8 +2,11 @@
 nie echte log/ oder content/vorrat."""
 import copy
 import json
+import os
 import re
 import shutil
+import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -396,3 +399,202 @@ def test_workflow_kann_nicht_posten_und_hat_die_vorgaben():
 def test_modul_importiert_keinen_posting_code():
     q = (ROOT / "autopilot" / "vorproduktion.py").read_text(encoding="utf-8")
     assert not re.search(r"instagram|medien|IG_TOKEN|publish", q)
+
+
+# ---------- Fehlversuche je Zeile (M2) und defekter Stand (N2) ----------
+def scheitern_lassen(monkeypatch, root, ids, text="Hook-Dublette", inhalt=True):
+    """schreibe_testdrehbuch wirft für die Zeilen `ids` einen Fehler; sonst echter Ablauf. Zählt die Aufrufe je Zeile."""
+    echt = erzeugen.schreibe_testdrehbuch
+    aufrufe = []
+
+    def falsch(zeile, *a, **kw):
+        zid = breitentest.zeilen_id(zeile)
+        aufrufe.append(zid)
+        if zid in ids:
+            raise texte.DrehbuchFehler(text, inhalt=inhalt)
+        return echt(zeile, *a, **kw)
+    monkeypatch.setattr(erzeugen, "schreibe_testdrehbuch", falsch)
+    return aufrufe
+
+
+def stand(root):
+    return json.loads((root / "content" / "vorrat" / "_stand.json").read_text())
+
+
+def test_fuenf_immer_scheiternde_zeilen_blockieren_die_schlange_nicht(tmp_path, monkeypatch, capsys):
+    root = projekt(tmp_path)
+    schlecht = plan_ids(root, 5)
+    scheitern_lassen(monkeypatch, root, set(schlecht))
+    assert lauf(root, 20) == 1 and lauf(root, 20) == 1          # Stapel 1 und 2: je ein Fehlversuch, nichts geschrieben
+    assert dateien(root) == [] and {stand(root)["fehlversuche"][z] for z in schlecht} == {2}
+    capsys.readouterr()
+    assert lauf(root, 20) == 0                                   # ab 2 Fehlversuchen ausgelassen: die übrigen kommen dran
+    aus = capsys.readouterr().out
+    assert dateien(root)[:1] and set(dateien(root)) == {f"{z}.json" for z in plan_ids(root, 10)[5:]}
+    assert aus.count("::warning::Vorproduktion: 5 Zeilen nach 2 Fehlversuchen ausgelassen") == 1
+    assert all(z in aus for z in schlecht)
+
+
+def test_nur_noch_ausgelassene_zeilen_offen_ist_exit_3_ohne_api(tmp_path, capsys):
+    root = projekt(tmp_path)
+    ids = plan_ids(root, 3)
+    (root / "content" / "vorrat").mkdir(parents=True)
+    (root / "content" / "vorrat" / "_stand.json").write_text(
+        json.dumps({"kosten_usd": 0.1, "verworfen": [], "fehlversuche": {z: 2 for z in ids}}))
+    api = FakeApi()
+    assert lauf(root, 3, api) == 3 and api.n == 0 and dateien(root) == []
+    assert "::warning::Vorproduktion: 3 Zeilen nach 2 Fehlversuchen ausgelassen" in capsys.readouterr().out
+
+
+def test_ein_fehlversuch_laesst_die_zeile_im_naechsten_stapel_wieder_zu(tmp_path, monkeypatch):
+    root = projekt(tmp_path)
+    erste = plan_ids(root, 1)[0]
+    aufrufe = scheitern_lassen(monkeypatch, root, {erste})
+    lauf(root, 5)
+    assert stand(root)["fehlversuche"] == {erste: 1} and f"{erste}.json" not in dateien(root)
+    lauf(root, 5)
+    assert aufrufe.count(erste) == 2 and stand(root)["fehlversuche"] == {erste: 2}
+
+
+def test_api_ausfall_und_leeres_guthaben_zaehlen_nicht_als_fehlversuch(tmp_path, monkeypatch):
+    root = projekt(tmp_path)
+    scheitern_lassen(monkeypatch, root, set(plan_ids(root, 20)), text="Overloaded", inhalt=False)
+    assert lauf(root, 20) == 3                                   # drei API-Fehler in Folge
+    assert stand(root).get("fehlversuche") == {}
+    monkeypatch.undo()
+    (tmp_path / "g").mkdir()
+    root2 = projekt(tmp_path / "g")
+    api = FakeApi(fehler=lambda n: "Error code: 400 - Your credit balance is too low" if n >= 1 else None)
+    assert lauf(root2, 20, api) == 3
+    assert stand(root2).get("fehlversuche") == {}
+
+
+def test_kostendeckel_zaehlt_nicht_als_fehlversuch(tmp_path):
+    root = projekt(tmp_path, usd_stapel=0.01)
+    api = FakeApi(usage=(1_000_000, 0))
+    assert lauf(root, 20, api) == 0
+    assert stand(root)["fehlversuche"] == {}
+
+
+def test_alter_stand_ohne_fehlversuche_bleibt_lesbar(tmp_path):
+    root = projekt(tmp_path)
+    (root / "content" / "vorrat").mkdir(parents=True)
+    (root / "content" / "vorrat" / "_stand.json").write_text(json.dumps({"kosten_usd": 0.5, "verworfen": ["tp-0"]}))
+    assert vorproduktion.lese_stand(root) == {"kosten_usd": 0.5, "verworfen": ["tp-0"], "fehlversuche": {}}
+    assert lauf(root, 3) == 3 and len(dateien(root)) == 3
+    assert stand(root)["kosten_usd"] >= 0.5 and stand(root)["fehlversuche"] == {}
+
+
+@pytest.mark.parametrize("inhalt", ["{kaputt", "[]", "null", "{}", '{"kosten_usd": "viel"}', '{"kosten_usd": -1}', ""])
+def test_defekter_stand_ist_exit_3_ohne_api_aufruf(tmp_path, capsys, inhalt):
+    root = projekt(tmp_path)
+    (root / "content" / "vorrat").mkdir(parents=True)
+    (root / "content" / "vorrat" / "_stand.json").write_text(inhalt)
+    api = FakeApi()
+    assert lauf(root, 20, api) == 3
+    assert api.n == 0 and dateien(root) == []
+    assert "::warning::Vorproduktion: content/vorrat/_stand.json ist defekt" in capsys.readouterr().out
+    assert (root / "content" / "vorrat" / "_stand.json").read_text() == inhalt   # nicht überschrieben
+
+
+def test_fehlender_stand_bleibt_kosten_null(tmp_path):
+    root = projekt(tmp_path)
+    assert vorproduktion.lese_stand(root) == {"kosten_usd": 0.0, "verworfen": [], "fehlversuche": {}}
+    assert lauf(root, 3) == 3
+    assert len(dateien(root)) == 3
+
+
+# ---------- Workflow-Shell im lokalen Test-Repo (M1) ----------
+def schritt(name):
+    d = yaml.safe_load((ROOT / ".github" / "workflows" / "vorproduktion.yml").read_text(encoding="utf-8"))
+    return next(x["run"] for x in d["jobs"]["vorproduktion"]["steps"] if x.get("name") == name)
+
+
+def git(cwd, *a, check=True):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], cwd=cwd, check=check,
+                          capture_output=True, text=True)
+
+
+def baue_repo(tmp_path):
+    """origin (bare), ein frisch gesetztes Ausgangs-Commit und zwei Klone: `alt` bleibt auf dem Ausgangs-Commit stehen."""
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", "origin.git")
+    start = tmp_path / "start"
+    git(tmp_path, "clone", "-q", "origin.git", "start")
+    git(start, "checkout", "-q", "-b", "main")
+    shutil.copy(ROOT / ".gitattributes", start / ".gitattributes")
+    (start / "README").write_text("x")
+    git(start, "add", "-A")
+    git(start, "commit", "-q", "-m", "start")
+    git(start, "push", "-q", "origin", "main")
+    for n in ("alt", "neu"):
+        git(tmp_path, "clone", "-q", "origin.git", n)
+    return tmp_path / "alt", tmp_path / "neu"
+
+
+def stapel_lauf(klon, tmp_path, ziel_zeile, ok_kosten=0.3, ref="main"):
+    """Führt den Shell-Teil des Schritts "Stapel" im Klon aus. `python` ist ein Ersatz: sieht den Stand beim Start (-> OBS),
+    schreibt die Zeile nur, wenn ihre Datei fehlt, und addiert Kosten zu _stand.json; Exit 3 beendet den Job grün."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir(exist_ok=True)
+    py = bin_ / "python"
+    py.write_text(f"""#!{sys.executable}
+import json, os, sys
+assert sys.argv[1:] == ["-m", "autopilot.vorproduktion"]
+os.makedirs("content/vorrat", exist_ok=True)
+zid = os.environ["ZEILE"]
+try:
+    k = json.load(open("content/vorrat/_stand.json"))["kosten_usd"]
+except FileNotFoundError:
+    k = 0.0
+with open(os.environ["OBS"], "a") as f:
+    f.write(json.dumps({{"kosten_beim_start": k, "datei_da": os.path.exists(f"content/vorrat/{{zid}}.json"),
+                        "stand_da": os.path.exists("content/vorrat/_stand.json")}}) + "\\n")
+if not os.path.exists(f"content/vorrat/{{zid}}.json"):
+    open(f"content/vorrat/{{zid}}.json", "w").write(json.dumps({{"von": os.environ["LAUF"]}}))
+json.dump({{"kosten_usd": k + float(os.environ["KOSTEN"])}}, open("content/vorrat/_stand.json", "w"))
+sys.exit(3)
+""")
+    py.chmod(0o755)
+    (bin_ / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (bin_ / "sleep").chmod(0o755)
+    obs = tmp_path / f"obs-{klon.name}.jsonl"
+    env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "GITHUB_REF_NAME": ref, "ZEILE": ziel_zeile,
+           "OBS": str(obs), "LAUF": klon.name, "KOSTEN": str(ok_kosten), "GIT_TERMINAL_PROMPT": "0"}
+    r = subprocess.run(["bash", "-e", "-c", schritt("Stapel")], cwd=klon, env=env, capture_output=True, text=True, timeout=60)
+    beob = [json.loads(x) for x in obs.read_text().splitlines()] if obs.exists() else []
+    return r, beob
+
+
+def test_wartender_lauf_holt_vor_dem_ersten_stapel_den_aktuellen_stand(tmp_path):
+    alt, neu = baue_repo(tmp_path)
+    r, _ = stapel_lauf(neu, tmp_path, "t1_0010", 0.5)               # Lauf A schreibt Zeile 1 und 0,50 USD und pusht
+    assert r.returncode == 0, r.stderr
+    # Lauf B hat noch den Ausgangs-Commit ausgecheckt (er hat in der Warteschlange gestanden)
+    assert not (alt / "content").exists()
+    r, beob = stapel_lauf(alt, tmp_path, "t1_0010", 0.3)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert beob == [{"kosten_beim_start": 0.5, "datei_da": True, "stand_da": True}]   # sah Zeile und Kosten von A
+    git(alt, "fetch", "-q", "origin")
+    stand_ = json.loads(git(alt, "show", "origin/main:content/vorrat/_stand.json").stdout)
+    assert round(stand_["kosten_usd"], 2) == 0.8                                       # Kosten beider Läufe
+    assert json.loads(git(alt, "show", "origin/main:content/vorrat/t1_0010.json").stdout) == {"von": "neu"}   # nicht neu geschrieben
+
+
+def test_ohne_holen_waere_der_alte_lauf_rot_und_schreibt_neu(tmp_path, monkeypatch):
+    """Gegenprobe: der Schritt ohne die Zeilen zum Holen scheitert am Konflikt (Beweis, dass der Test die Korrektur prüft)."""
+    alt, neu = baue_repo(tmp_path)
+    assert stapel_lauf(neu, tmp_path, "t1_0010", 0.5)[0].returncode == 0
+    text = re.sub(r"git fetch origin.*?kein Stapel\"; exit 1; \}\n", "", schritt("Stapel"), flags=re.S)
+    assert "git fetch" not in text
+    monkeypatch.setattr(sys.modules[__name__], "schritt", lambda name: text)
+    r, beob = stapel_lauf(alt, tmp_path, "t1_0010", 0.3)
+    assert beob == [{"kosten_beim_start": 0.0, "datei_da": False, "stand_da": False}]
+    assert r.returncode != 0
+
+
+def test_holen_scheitert_kein_stapel_lauf_rot(tmp_path):
+    alt, _ = baue_repo(tmp_path)
+    git(alt, "remote", "set-url", "origin", str(tmp_path / "gibt-es-nicht.git"))
+    r, beob = stapel_lauf(alt, tmp_path, "t1_0010")
+    assert r.returncode == 1 and beob == [] and "::error::Aktueller Stand von main nicht geholt, kein Stapel" in r.stdout
+    assert not (alt / "content").exists()

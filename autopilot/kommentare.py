@@ -196,6 +196,10 @@ def wort_durchgang(c, client, root, jetzt, dry_run, wort_posts, bekannt, eigen, 
         except InstagramError as e:
             if client.recht_fehlt(e):
                 raise
+            if InstagramClient.objekt_weg(e):
+                log.warning("Reel %s nicht abrufbar (gelöscht?): übersprungen", mid)
+                abrufe += 1
+                continue
             log.error("Kommentare zu %s nicht lesbar: %s", mid, _kurz(e))
             fehler += 1
             continue
@@ -243,6 +247,11 @@ def wort_durchgang(c, client, root, jetzt, dry_run, wort_posts, bekannt, eigen, 
     return fehler, abrufe
 
 
+def _meldung_gelaufen(zeilen):
+    """True, wenn im Kommentar-Log eine Testmeldung oder eine Zeile mit status gemeldet steht (gh hat einmal funktioniert)."""
+    return any(isinstance(e, dict) and (e.get("comment_id") == "testmeldung" or e.get("status") == "gemeldet") for e in zeilen)
+
+
 def schreibe_stand(root, jetzt):
     """Lebenszeichen: log/kommentare_stand.json {"geprueft": ...}, atomar. Schreibfehler: nur Warnung."""
     pfad = Path(root) / STAND_PFAD
@@ -283,7 +292,8 @@ def lauf(config, client, claude, root, jetzt, dry_run=False, fremd=(), wort_an="
     gesendet, f2, a2 = _antworten(c, config, client, claude, root, jetzt, dry_run,
                                   [p for p in posts if p["media_id"] not in ausgeschlossen],
                                   alt, bekannt, eigen, datum, heute, pfad, kontexte, modell)
-    if wort_an in ("ja", "test") and not dry_run and wort_fehler == 0 and abrufe + a2 > 0:
+    if (wort_an in ("ja", "test") and not dry_run and wort_fehler == 0 and abrufe + a2 > 0
+            and (wort_an == "test" or _meldung_gelaufen(pruefen.lese_log(pfad) + list(fremd)))):
         schreibe_stand(root, jetzt)
     return gesendet, fehler + f2
 
@@ -299,6 +309,10 @@ def _antworten(c, config, client, claude, root, jetzt, dry_run, posts, alt, beka
         except InstagramError as e:
             if client.recht_fehlt(e):
                 raise
+            if InstagramClient.objekt_weg(e):
+                log.warning("Reel %s nicht abrufbar (gelöscht?): übersprungen", post["media_id"])
+                abrufe += 1
+                continue
             log.error("Kommentare zu %s nicht lesbar: %s", post["media_id"], _kurz(e))
             fehler += 1
             continue

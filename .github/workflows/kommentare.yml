@@ -39,6 +39,13 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Stand holen
+        # Ein wartender Lauf (concurrency) hat den Stand vom Ereignis-Zeitpunkt: ohne aktuellen Stand kollidiert das Sichern
+        # (log/kommentare_stand.json) und Logzeilen gehen verloren. Scheitert das Holen: nichts senden, Lauf rot.
+        run: |
+          git fetch origin "+refs/heads/${GITHUB_REF_NAME}:refs/remotes/origin/${GITHUB_REF_NAME}" \
+            && git reset --hard "refs/remotes/origin/${GITHUB_REF_NAME}" \
+            || { echo "::error::Aktueller Stand von ${GITHUB_REF_NAME} nicht geholt, kein Lauf"; exit 1; }
       - name: Lauf
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
