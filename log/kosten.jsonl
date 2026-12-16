@@ -626,3 +626,17 @@
 {"datum": "2026-12-15", "modul": "drehbuch", "input": 3285, "output": 4458, "cache_read": 6487, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 4}
 {"datum": "2026-12-15", "modul": "gate", "input": 2284, "output": 362, "cache_read": 5649, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 4, "note": 5.8}
 {"datum": "2026-12-16", "modul": "themen", "input": 155923, "output": 21709, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5"}
+{"datum": "2026-12-16", "modul": "drehbuch", "input": 1255, "output": 2933, "cache_read": 0, "cache_write": 6015, "modell": "claude-sonnet-5-5", "versuch": 1, "anfrage": 1}
+{"datum": "2026-12-16", "modul": "gate", "input": 1347, "output": 375, "cache_read": 0, "cache_write": 5649, "modell": "claude-sonnet-5-5", "versuch": 1, "anfrage": 1, "note": 5.8}
+{"datum": "2026-12-16", "modul": "drehbuch", "input": 2247, "output": 2810, "cache_read": 6015, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 2, "anfrage": 2}
+{"datum": "2026-12-16", "modul": "drehbuch", "input": 2169, "output": 1991, "cache_read": 6015, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 2, "anfrage": 3}
+{"datum": "2026-12-16", "modul": "gate", "input": 1393, "output": 369, "cache_read": 5649, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 2, "anfrage": 3, "note": 6.0}
+{"datum": "2026-12-16", "modul": "drehbuch", "input": 2281, "output": 2307, "cache_read": 6015, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 4}
+{"datum": "2026-12-16", "modul": "drehbuch", "input": 2142, "output": 2465, "cache_read": 6015, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 5}
+{"datum": "2026-12-16", "modul": "gate", "input": 1405, "output": 361, "cache_read": 5649, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 5, "note": 5.5}
+{"datum": "2026-12-16", "modul": "drehbuch", "input": 1452, "output": 3489, "cache_read": 6015, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 1, "anfrage": 1}
+{"datum": "2026-12-16", "modul": "gate", "input": 1561, "output": 370, "cache_read": 5649, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 1, "anfrage": 1, "note": 6.8}
+{"datum": "2026-12-16", "modul": "drehbuch", "input": 2456, "output": 3093, "cache_read": 6015, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 2, "anfrage": 2}
+{"datum": "2026-12-16", "modul": "gate", "input": 1610, "output": 358, "cache_read": 5649, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 2, "anfrage": 2, "note": 7.0}
+{"datum": "2026-12-16", "modul": "drehbuch", "input": 2516, "output": 4890, "cache_read": 6015, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3}
+{"datum": "2026-12-16", "modul": "gate", "input": 1671, "output": 365, "cache_read": 5649, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3, "note": 6.8}
