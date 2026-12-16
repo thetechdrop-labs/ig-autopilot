@@ -14,7 +14,7 @@ MIN_ALTER_TAGE = 7  # jüngere Posts haben noch keine aussagekräftigen Werte
 
 # Einzige Liste der Dimensionsfelder von Posts/Insights (insights.py importiert sie; ergaenze_aus_posts heilt alle)
 DIM_FELDER = ("saeule", "format", "struktur", "hook_formel", "design", "stil", "stimme", "laenge", "tempo", "hook_art",
-              "untertitel", "beat", "einstieg", "hooktext")
+              "untertitel", "beat", "einstieg", "hooktext", "schluss")
 
 
 # Viral-Umbau 11.12.: Reels laufen fest auf glow/fix, diese Dimensionen zählen für Reels nicht mehr in der Leistungswahl

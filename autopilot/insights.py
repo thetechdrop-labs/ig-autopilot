@@ -69,7 +69,12 @@ def sammle(client, posts_pfad, heute=None):
         except Exception as e:
             log.warning("Insights für %s fehlgeschlagen: %s", p["media_id"], type(e).__name__)
             continue
-        eintraege.append({"typ": "media", "datum": heute, "media_id": p["media_id"], "post_datum": p["datum"],
+        try:
+            link = client.media_permalink(p["media_id"])
+        except Exception as e:
+            log.warning("Permalink für %s fehlgeschlagen: %s", p["media_id"], type(e).__name__)
+            link = None
+        eintraege.append({"typ": "media", "permalink": link, "datum": heute, "media_id": p["media_id"], "post_datum": p["datum"],
                           "metriken": m, "kennzahlen": kennzahlen(m, p.get("dauer")), "dauer": p.get("dauer"),
                           "format": p.get("format") or "unbekannt", "stil": p.get("stil"), "stimme": p.get("stimme"),
                           "hook_art": p.get("hook_art"), "thema": p.get("thema"),

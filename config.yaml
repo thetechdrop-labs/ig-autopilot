@@ -163,8 +163,8 @@ trends:
     - {q: "topic:mcp-server", feld: created, tage: 60}
     - {q: '"claude code" in:name,description,readme', feld: created, tage: 60}
 
-# Leer: Handle wird nicht ins Video eingeblendet.
-handle: ""
+# Handle im Video: dezent im Fortschrittsbalken (glow) bzw. unter dem Schlussbild und in der Serienzeile. Leer = nichts einblenden.
+handle: "@brunobarkington"
 ai_kennzeichnung: true   # is_ai_generated setzen (synthetische Stimme/KI-Text)
 
 ziel_hashtags: 5

@@ -83,9 +83,15 @@ def waehle_hook_formel(fmt, n=0):
     return f
 
 
+HOOK_REGEL = ("Hook rule: prefer to refute a mistake or a habit of the viewer (e.g. 'Your prompts fail because ...'); open with the "
+              "viewer's problem or result, never with a date, a year, a product name or a technical term first "
+              "(a date or year in the first words is rejected). ")
+
+
 def hook_formel_zeile(formel, hook_art=None):
-    """Prompt-Zeile: Formel aus dem Playbook (Abschnitt 3) statt Hook-Art."""
-    return f"Hook formula for this post: {formel} (see the hook formulas table in the playbook, adapt it to the topic).\n"
+    """Prompt-Zeile: Formel aus dem Playbook (Abschnitt 3) statt Hook-Art, plus Hook-Regel."""
+    return (f"Hook formula for this post: {formel} (see the hook formulas table in the playbook, adapt it to the topic). "
+            + HOOK_REGEL + "\n")
 
 
 FORMAT_START = datetime(2026, 12, 7)   # Tag 0 der Karussell-Folge
@@ -303,6 +309,49 @@ def detail_fehler(thema, sichtbar):
                                          f"(z. B. {', '.join(tokens[:4])})"]
 
 
+_MONAT = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|"
+          r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+_JAHR = r"20[123]\d(?![\d%]|[.,]\d)"
+_VORWORT = r"(?:in|on|since|by|until|as of|back in|last|from)\s+"
+# Zahl + Mehrzahlwort ("May 5 mistakes", "Sep 10 tips") ist eine Aufzählung, kein Datum; Verben wie "brings" bleiben Datum
+_ZAEHLT = r"(?!\s+(?!(?:brings|drops|changes|launches|opens|ends|starts|hits|arrives|lands|ships|comes|goes|makes|breaks|means)\b)" \
+          r"[a-z]{2,}s(?<!is)(?<!us)(?<!ss)\b)"
+_HOOK_DATUM = re.compile("^(?:" + "|".join([
+    _VORWORT + _JAHR,                                                                  # In 2026 ... / By 2030 ...
+    r"20[2]\d(?![\d%]|[.,]\d)",                                                       # 2026 ... (2020-2029 am Anfang)
+    r"20[13]\d(?![\d%]|[.,]\d)(?=\s*(?:[:;,!?.\-\u2013\u2014)]|$))",                     # 2030: ... (nicht "2030 rows slow Excel")
+    r"\d{4}-\d{2}-\d{2}",                                                              # 2026-12-16
+    r"\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})?(?!\d)",                                       # 16.12. / 16.12.2026 (nicht 2.1.341)
+    r"\d{1,2}/\d{1,2}/\d{2,4}",                                                        # 12/16/2026
+    "(?:" + _VORWORT + ")?" + _MONAT + r"\.?\s+(?:\d{1,2}(?:st|nd|rd|th)\b|\d{1,2}\b" + _ZAEHLT + "|" + _JAHR + ")",   # Oct 21: / December 2026
+    r"\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?" + _MONAT + r"\b",                          # 16 December
+    r"(?:in|since|by|until|as of)\s+" + _MONAT + r"\b"]) + ")", re.I)
+
+
+def hook_datum_fehler(hook):
+    """Fehlertext, wenn der Hook mit Datum oder Jahreszahl beginnt (Produktname/Fachwort zuerst prüft nur der Prompt), sonst []."""
+    if not isinstance(hook, str):
+        return []
+    start = re.sub(r"^[\W_]+", "", ohne_marker(hook).strip())
+    return ["hook beginnt mit Datum oder Jahreszahl (zuerst das Problem oder Ergebnis des Zuschauers)"] if _HOOK_DATUM.match(start) else []
+
+
+_Q = "\"“„'‘«"
+_KOMMENTAR_AUFRUF = re.compile(
+    rf"\b(?:comment|dm)\s*[{_Q}]"                                   # Comment "X", DM 'X'
+    rf"|(?:^|[.!?:;\n{_Q}]\s*)(?:comment|dm)\s+\w"                  # Satzanfang: Comment AI, DM me
+    r"|\b(?:comment|dm)\s+(?:below|down below|me|us|for)\b"           # comment below, DM me, DM for
+    r"|\b(?:leave|drop|write|post|add)\s+(?:me\s+|us\s+)?a\s+(?:comment|dm)\s+(?:below|with)\b"
+    r"|\b(?:send|shoot|drop)\s+(?:me|us)\s+a\s+dm\b",
+    re.I)
+
+
+def kommentar_fehler(texte_liste):
+    """Fehlertexte für Kommentar-/DM-Aufrufe (_KOMMENTAR: comment, dm) in sichtbaren Reel-Texten; Fragen ohne Schlüsselwort sind erlaubt."""
+    t = "\n".join(x for x in texte_liste if isinstance(x, str))
+    return [f"Kommentar-Aufruf verboten: {m.group(0).lower()}" for m in [_KOMMENTAR_AUFRUF.search(ohne_marker(t))] if m]
+
+
 def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None, laenge=None, hooktext=None):
     """Liste von Fehlertexten (leer = ok). Mit `thema`: zusätzlich 5 Hook-Kandidaten und Einzelheiten aus den Fakten."""
     f = []
@@ -319,6 +368,7 @@ def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None, laenge
         f.append(f"hook über {MAX_WOERTER_HOOK_REEL} Wörter")
     if isinstance(d.get("titel_hook"), str) and zaehle_woerter(d["titel_hook"]) > MAX_WOERTER_TITEL:
         f.append(f"titel_hook über {MAX_WOERTER_TITEL} Wörter")
+    f += hook_datum_fehler(d.get("hook"))
     mx = HOOKTEXTE.get(hooktext)
     if mx:
         for name, wert in (("titel_hook", d.get("titel_hook")), ("szene 1 bildtext", (sz[0] or {}).get("bildtext") if isinstance(sz[0], dict) else None)):
@@ -363,6 +413,8 @@ def pruefe_drehbuch(d, stil, sperrwoerter=(), max_hashtags=5, thema=None, laenge
                                                   for x in [s.get("code")] + list(s.get("liste") or [])
                                                   if isinstance(x, str)]
     f += floskel_fehler(alle_texte)
+    outro = d.get("outro") if isinstance(d.get("outro"), dict) else {}
+    f += kommentar_fehler(alle_texte + [outro.get("bild"), outro.get("sprech")])   # alle Reels: Hook, Szenen, outro, Caption
     if thema is not None:
         f += detail_fehler(thema, alle_texte)
     ht = d.get("hashtags")
@@ -440,7 +492,7 @@ def pruefe_zusatz(dreh, thema=None):
     return dreh
 
 
-def drehbuch_schema(stil, fmt=None, beat=None, hooktext=None):
+def drehbuch_schema(stil, fmt=None, beat=None, hooktext=None, schluss=None):
     """JSON-Schema des Drehbuchs (Tool-Eingabe); Feinprüfung bleibt pruefe_drehbuch."""
     szene = {"type": "object", "properties": {
         "bildtext": {"type": "string", "description": "on-screen text, max 12 words, *asterisks* around 1-2 key words"},
@@ -455,6 +507,7 @@ def drehbuch_schema(stil, fmt=None, beat=None, hooktext=None):
         szene["properties"]["bildtext"]["description"] = "on-screen text, max 12 words (scene 1 ONLY: max 4 words), *asterisks* around 1-2 key words"
     if beat == "mockup" and "ui" in szene["properties"]:
         szene["required"] = szene["required"] + ["ui"]
+    outro = {"outro": outro_schema()} if schluss_wert(schluss) in OUTRO_SCHLUSS else {}   # nicht required: fehlt es, gilt der alte Schluss
     return {"type": "object", "properties": {
         "stil": {"type": "string", "enum": [stil]},
         "thema_id": {"type": "string"},
@@ -466,7 +519,7 @@ def drehbuch_schema(stil, fmt=None, beat=None, hooktext=None):
         "titel_hook": {"type": "string", "description": "on-screen cover text, max 4 words" if hooktext == "kurz" else "on-screen cover text, max 7 words"},
         "szenen": {"type": "array", "minItems": MIN_SZENEN, "maxItems": MAX_SZENEN, "items": szene},
         "caption": {"type": "string", "description": "1-2 sentences, no hashtags, no links"},
-        "hashtags": {"type": "array", "items": {"type": "string", "pattern": r"^#\w+$"}}},
+        "hashtags": {"type": "array", "items": {"type": "string", "pattern": r"^#\w+$"}}, **outro},
         "required": ["stil", "thema_id", "hook_kandidaten", "hook", "titel_hook", "szenen", "caption", "hashtags"]}
 
 
@@ -489,7 +542,95 @@ def hooktext_zeile(hooktext):
     return ""
 
 
-def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, formel=None, laenge=None, beat=None, hooktext=None):
+# Schlussanlass (Welle 1): schicken/frage schreibt das Modell als Feld outro, serie setzt der Code (erzeugen.py), None = alter Schluss
+SCHLUSS_ARTEN = ("schicken", "frage", "serie")
+OUTRO_SCHLUSS = ("schicken", "frage")
+MAX_WOERTER_OUTRO = 9
+MAX_WOERTER_OUTRO_BILD = 12
+_OUTRO_EMPFAENGER = re.compile(r"\b(send|share|forward|tag|show|text)\b", re.I)
+
+
+def schluss_wert(schluss):
+    """Erlaubter Schlussanlass oder None (alles andere gilt wie None: alter Schluss)."""
+    return schluss if schluss in SCHLUSS_ARTEN else None
+
+
+def payoff_zeile(schluss=None):
+    """Prompt-Teil (5) PAYOFF; ersetzt je Schlussanlass die Vorgabe 'save or send'."""
+    if schluss_wert(schluss) in OUTRO_SCHLUSS:
+        return ("(5) PAYOFF: what the viewer gets. Write NO closing call to save, send or answer inside the scenes: "
+                "the closing call goes only into the separate field outro. ")
+    if schluss_wert(schluss) == "serie":
+        return ("(5) PAYOFF: what the viewer gets. This reel is one part of a numbered series: write no closing call "
+                "and no outro, we add the series line ourselves. ")
+    return "(5) PAYOFF: what the viewer gets, plus one clear reason to save or send this to someone. "
+
+
+def outro_zeile(schluss=None):
+    """Prompt-Zeile zum Feld outro ('' ausser bei schicken/frage)."""
+    s = schluss_wert(schluss)
+    if s not in OUTRO_SCHLUSS:
+        return ""
+    form = ("name ONE concrete recipient, e.g. \"Send this to the coworker who still ...\" (finish the sentence for this topic)"
+            if s == "schicken" else
+            "ask ONE real opinion or experience question about this topic that people can answer from their own life, "
+            "e.g. \"Which of these have you tried?\" (it ends with a question mark)")
+    return ("Also write the field outro, the closing frame of the reel: {\"bild\": on-screen text, 3-8 words, at most one "
+            "*key word* in asterisks, \"sprech\": the spoken closing line in English, at most " + str(MAX_WOERTER_OUTRO)
+            + " words}. The spoken line must " + form + ". "
+            "Never write 'Comment ...', never promise a DM, never mention a link or 'link in bio'. ")
+
+
+def outro_schema():
+    return {"type": "object", "properties": {
+        "bild": {"type": "string", "description": "closing on-screen text, 3-8 words, at most one *key word* in asterisks"},
+        "sprech": {"type": "string", "description": f"spoken closing line, English, at most {MAX_WOERTER_OUTRO} words"}},
+        "required": ["bild", "sprech"]}
+
+
+def pruefe_outro(o, schluss, sperrwoerter=(), max_hashtags=5):
+    """Fehlertexte zum Feld outro (leer = gültig): Objekt mit bild und sprech (Texte), sprech höchstens 9 Wörter, bild höchstens
+    12 Wörter und 0 oder 1 *Markierung*, kein Kommentar-/DM-Aufruf, kein Link, keine Floskel; schicken nennt einen Empfänger,
+    frage ist eine Frage."""
+    if not isinstance(o, dict):
+        return ["outro ist kein Objekt"]
+    bild, sprech = o.get("bild"), o.get("sprech")
+    if not (isinstance(bild, str) and bild.strip() and isinstance(sprech, str) and sprech.strip()):
+        return ["outro: bild und sprech müssen Texte sein"]
+    f = []
+    if zaehle_woerter(sprech) > MAX_WOERTER_OUTRO:
+        f.append(f"outro sprech über {MAX_WOERTER_OUTRO} Wörter")
+    if zaehle_woerter(bild) > MAX_WOERTER_OUTRO_BILD:
+        f.append(f"outro bild über {MAX_WOERTER_OUTRO_BILD} Wörter")
+    if bild.count("*") not in (0, 2) or "*" in sprech:
+        f.append("outro: höchstens eine *Markierung* im bild, keine im sprech")
+    if _KOMMENTAR_AUFRUF.search(ohne_marker(bild) + "\n" + ohne_marker(sprech)):
+        f.append("outro: kein Kommentar-Aufruf (comment/dm)")
+    if schluss == "schicken" and not _OUTRO_EMPFAENGER.search(sprech):
+        f.append("outro schicken: sprech nennt keinen Empfänger (Send this to ...)")
+    if schluss == "frage" and "?" not in sprech:
+        f.append("outro frage: sprech ist keine Frage")
+    for x in (bild, sprech):
+        f += [m for m in pruefen.pruefe_caption(x, sperrwoerter, max_hashtags) if "Hashtags" not in m]
+    return f + floskel_fehler([bild, sprech])
+
+
+def bereinige_outro(d, schluss, sperrwoerter=(), max_hashtags=5):
+    """Setzt d['outro'] auf das geprüfte {bild, sprech} oder entfernt es (nie ein neuer Aufruf): gültig nur bei schicken/frage
+    mit gültigem Feld; bei serie und None schreibt das Modell kein outro. Fehlt es, gilt der alte Schluss (Aufrufer, reel.py)."""
+    o = d.get("outro")
+    s = schluss_wert(schluss)
+    if s in OUTRO_SCHLUSS and not pruefe_outro(o, s, sperrwoerter, max_hashtags):
+        d["outro"] = {"bild": " ".join(o["bild"].split()), "sprech": " ".join(o["sprech"].split())}
+    else:
+        if s in OUTRO_SCHLUSS and "outro" in d:
+            log.warning("outro ungültig (%s): alter Schluss", "; ".join(pruefe_outro(o, s, sperrwoerter, max_hashtags))[:200])
+        d.pop("outro", None)
+    return d
+
+
+def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, formel=None, laenge=None, beat=None, hooktext=None,
+            schluss=None):
     lo, hi = prompt_grenzen(laenge)
     smin = 6 if laenge == "lang" else PROMPT_SZENEN[0]
     smax = PROMPT_SZENEN[1]
@@ -512,7 +653,7 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
         "(2) PROBLEM: the situation or what is at stake. "
         "(3) TRICK: the concrete trick with a real detail (exact command, prompt, number or formula from the facts). "
         "(4) PROOF: a before/after, a result or an example. "
-        "(5) PAYOFF: what the viewer gets, plus one clear reason to save or send this to someone. "
+        + payoff_zeile(schluss) +
         "Scene 1 continues after the hook; never repeat the hook sentence in any sprechertext. "
         "Use at least 2 concrete details from the facts word for word (numbers, commands, names, prompts). "
         + _FLOSKEL_REGEL + "\n"
@@ -523,7 +664,8 @@ def _prompt(stil, thema, nische, ziel, hook_art=None, playbook="", fmt=None, for
         + "\"code\": optional formula/command (style A only)}], "
         "\"caption\": 1-2 sentences, no hashtags, no links, \"hashtags\": exactly " + str(ziel) + " strings like #excel}.\n"
         + (hook_formel_zeile(formel) if formel and playbook else
-           f"Hook type for this reel: {HOOK_ARTEN.get(hook_art, hook_art)}. " if hook_art else "")
+           (f"Hook type for this reel: {HOOK_ARTEN.get(hook_art, hook_art)}. " if hook_art else "") + HOOK_REGEL)
+        + outro_zeile(schluss)
         + "Mark 1-2 key words in bildtext and titel_hook with *asterisks*. "
         + f"Total spoken words (hook plus all sprechertext) between {lo} and {hi}; each sprechertext at most {MAX_WOERTER_SZENE} words (hard limit, count them, shorten sentences). "
         f"Aim for {smin}-{smax} scenes with {w_lo}-{w_hi} spoken words each, short punchy sentences, a new visual idea every scene. "
@@ -603,7 +745,8 @@ def _reparatur_prompt(user, d, probleme, laenge=None):
 
 
 def _kritik_prompt(user, d, kritik):
-    return (user + "\n\nYour previous script:\n" + json.dumps(d, ensure_ascii=False)
+    return (user + "\n\nYour previous script:\n"
+            + json.dumps({k: v for k, v in d.items() if k != "gate_hook_formel"}, ensure_ascii=False)
             + "\n\nA strict reviewer found it too weak:\n" + kritik
             + "\n\nRewrite it to fix this critique: more concrete, more surprising, more useful, keep every hard limit "
               "and the required arc. Return the complete new script.")
@@ -612,8 +755,10 @@ def _kritik_prompt(user, d, kritik):
 def bewertung_schema():
     return {"type": "object", "properties": {
         **{k: {"type": "integer", "minimum": 1, "maximum": 10} for k in GATE_KRITERIEN},
-        "kritik": {"type": "string", "description": f"what is weak and how to fix it, at most {MAX_KRITIK} characters"}},
-        "required": list(GATE_KRITERIEN) + ["kritik"]}
+        "kritik": {"type": "string", "description": f"what is weak and how to fix it, at most {MAX_KRITIK} characters"},
+        "hook_formel": {"type": "string", "description": "the hook formula the script's hook actually uses, exactly one of: "
+                                                         + ", ".join(HOOK_FORMELN) + "; none if it fits none"}},
+        "required": list(GATE_KRITERIEN) + ["kritik"]}   # hook_formel nicht Pflicht: fehlt sie, gilt die vorgegebene Formel
 
 
 def _gate_prompt(thema, d, art, playbook=""):
@@ -622,13 +767,20 @@ def _gate_prompt(thema, d, art, playbook=""):
               + ((" Your rubric is the rating norm in the playbook below (its rules and anti-patterns decide the grades; "
                   "the six criteria and the 1-10 scale stay as given)." + playbook_block(playbook)) if playbook else ""))
     user = (_thema_block(thema) + f"\nScript ({art}):\n" + json.dumps(
-        {k: v for k, v in d.items() if k not in ("qualitaet",)}, ensure_ascii=False)
+        {k: v for k, v in d.items() if k not in ("qualitaet", "gate_hook_formel")}, ensure_ascii=False)
         + "\n\nRate each from 1 to 10: neuheit (new or non-obvious for the audience), konkretheit (exact steps, numbers, "
           "commands, prompts instead of generalities), nutzen (viewer can do something useful right after), hook (stops "
           "the scroll within 2 seconds, curiosity gap), teilbarkeit (reason to save or send it), faktentreue (nothing "
           "beyond or against the facts above). Then kritik: what is weakest and how to fix it, at most "
-          f"{MAX_KRITIK} characters.")
+          f"{MAX_KRITIK} characters. Also set hook_formel: the hook formula the script's hook actually uses, exactly one of "
+          + ", ".join(HOOK_FORMELN) + " (or none if it fits none).")
     return system, user
+
+
+def bekannte_formel(wert):
+    """Formel-Name aus der Gate-Antwort, nur wenn er in HOOK_FORMELN steht (auch 'F7 stop_mistake'); sonst None."""
+    m = re.fullmatch(r"(?:f\d+[\s:=-]*)?([a-z_]+)", wert.strip().lower()) if isinstance(wert, str) else None
+    return m.group(1) if m and m.group(1) in HOOK_FORMELN else None
 
 
 def bewerte(client, config, thema, d, art, root=ROOT, kosten_extra=None):
@@ -647,6 +799,9 @@ def bewerte(client, config, thema, d, art, root=ROOT, kosten_extra=None):
         kritik = b.get("kritik") if isinstance(b.get("kritik"), str) else ""
         note = round(sum(noten) / len(noten), 1)
         ergebnis = (note, kritik.strip()[:MAX_KRITIK])
+        formel = bekannte_formel(b.get("hook_formel"))
+        if formel:
+            d["gate_hook_formel"] = formel   # tatsächliche Formel laut Gate; erzeuge_drehbuch/drehbuch_karussell übernehmen sie
     except Exception as e:
         log.warning("Qualitäts-Gate nicht verfügbar (%s): Entwurf ohne Note", type(e).__name__)
     for modul, antwort in spaeter:
@@ -738,9 +893,10 @@ def beispiel_drehbuch(stil, root=ROOT):
 
 
 def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT, hook_art=None, fmt=None, formel=None,
-                     remix=None, laenge=None, beat=None, hooktext=None):
+                     remix=None, laenge=None, beat=None, hooktext=None, schluss=None):
     """Drehbuch-Dict (modell_stark zuerst, modell nur Rückfall, mit Qualitäts-Gate). Ohne ANTHROPIC_API_KEY (und ohne
-    client): Beispiel-JSON."""
+    client): Beispiel-JSON. `schluss`: "schicken"/"frage" (Modell schreibt outro {bild, sprech}), "serie" (kein outro, der Code
+    setzt es), None oder anderes (alter Schluss). Fehlt outro oder ist es ungültig: Feld entfällt, alter Schluss, kein neuer Aufruf."""
     if stil not in STILE:
         raise DrehbuchFehler(f"Unbekannter Stil: {stil}")
     if client is None:
@@ -751,15 +907,19 @@ def erzeuge_drehbuch(stil, thema, config, env, client=None, nische="", root=ROOT
         import anthropic
         client = anthropic.Anthropic(api_key=key)
     pb = lade_playbook(config, root)
-    system, user = _prompt(stil, thema, nische, config.get("ziel_hashtags", 5), hook_art, pb, fmt, formel, laenge, beat, hooktext)
+    schluss = schluss_wert(schluss)
+    system, user = _prompt(stil, thema, nische, config.get("ziel_hashtags", 5), hook_art, pb, fmt, formel, laenge, beat, hooktext,
+                           schluss)
     user += ("\n" + remix) if remix else ""
     modelle = [config.get("modell_stark", "claude-sonnet-5-5"), config.get("modell", "claude-haiku-5-5")]
     sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 5)
-    d = _entwurf(client, config, root, modelle, system, user, drehbuch_schema(stil, fmt, beat, hooktext),
-                 lambda x: pruefe_drehbuch(x, stil, sperr, mh, thema, laenge, hooktext),
+    d = _entwurf(client, config, root, modelle, system, user, drehbuch_schema(stil, fmt, beat, hooktext, schluss),
+                 lambda x: pruefe_drehbuch(bereinige_outro(x, schluss, sperr, mh) if isinstance(x, dict) else x,
+                                           stil, sperr, mh, thema, laenge, hooktext),
                  lambda u, d0, pr: _reparatur_prompt(u, d0, pr, laenge), thema, "reel", stil)
     d["stil"], d["thema_id"] = stil, thema["id"]
-    d["hook_formel"] = formel if (formel and pb) else None
+    gate_formel = d.pop("gate_hook_formel", None)
+    d["hook_formel"] = gate_formel if gate_formel in HOOK_FORMELN else (formel if (formel and pb) else None)
     pruefe_zusatz(d, thema)
     return d
 
@@ -1023,5 +1183,6 @@ def drehbuch_karussell(thema, config, env, client=None, nische="", root=ROOT, ho
                  lambda x: pruefe_karussell(x, sperr, mh, thema), reparatur, thema, "carousel")
     d["thema_id"] = thema["id"]
     d["hook"] = ohne_marker(d["folien"][0]["titel"])
-    d["hook_formel"] = formel if (formel and pb) else None
+    gate_formel = d.pop("gate_hook_formel", None)
+    d["hook_formel"] = gate_formel if gate_formel in HOOK_FORMELN else (formel if (formel and pb) else None)
     return d

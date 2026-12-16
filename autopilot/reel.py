@@ -392,8 +392,57 @@ def baue_stimme(segmente, voice, wav_pfad, tempo=1.0):
     return t + NACHLAUF
 
 
+OUTRO_HOEHE_MAX = 700   # höchste Textebene des Schlussbilds (Unterkante spätestens y 950, Handle-Ebene y 960-1060)
+OUTRO_UNTEN = 950
+OUTRO_ALT = ("Save this *for later*", "Save this for later.")   # bisheriger Schluss (kein/ungültiges outro)
+OUTRO_MAX_WOERTER = 9        # gesprochen (Vertrag Welle 1)
+OUTRO_MAX_BILD_WOERTER = 14  # Schlussbild
+_OUTRO_VERBOTEN = re.compile(r"https?://|www\.|\blink in (?:the )?bio\b|\bdms?\b|\bcomment\s+\S", re.I)   # kein Link, kein DM-Versprechen, kein "Comment X"
+
+
+def outro_aus(dreh):
+    """(bild, sprech) aus dreh["outro"] = {"bild", "sprech"} oder None (fehlt/ungültig: alter Schluss, kein neuer Aufruf).
+    Gültig: beide Texte nicht leer, sprech höchstens OUTRO_MAX_WOERTER Wörter, Bild höchstens OUTRO_MAX_BILD_WOERTER, kein Link/DM/Comment-Aufruf.
+    Sternchen im Sprechtext fallen weg, im Bild bleibt genau eine Markierung (*Wort*), mehr oder offene Paare: keine Markierung."""
+    o = dreh.get("outro") if isinstance(dreh, dict) else None
+    if not isinstance(o, dict):
+        return None
+    bild, sprech = o.get("bild"), o.get("sprech")
+    if not isinstance(bild, str) or not isinstance(sprech, str):
+        return None
+    bild = " ".join(bild.split())
+    sprech = " ".join(sprech.replace("*", "").split())
+    if not bild.replace("*", "").strip() or not sprech:
+        return None
+    if len(sprech.split()) > OUTRO_MAX_WOERTER or len(bild.replace("*", "").split()) > OUTRO_MAX_BILD_WOERTER:
+        return None
+    if _OUTRO_VERBOTEN.search(bild) or _OUTRO_VERBOTEN.search(sprech):
+        return None
+    if bild.count("*") not in (0, 2):
+        bild = bild.replace("*", "")
+    return bild, sprech
+
+
+def glow_renderer():
+    """GlowRenderer mit größerem Spielraum für das Schlussbild: glow.py gibt dem Schlusstitel nur (112, 92) und höchstens zwei Zeilen,
+    ein langer outro-Text liefe in das Lesezeichen (y 560). Hier: weiter bis Schrift 56, bis die Ebene über y 550 endet.
+    Der alte Text 'Save this for later' bleibt bei 112 (pixelgleich). TODO: nach Änderung in glow._szene (outro) entfällt das."""
+    from .glow import GlowRenderer
+
+    class GlowMitOutro(GlowRenderer):
+        def _titel(self, text, groessen):
+            if tuple(groessen) != (112, 92):   # nur der Schlusstitel (glow._szene, art == "outro")
+                return super()._titel(text, groessen)
+            for g in (112, 92, 76, 66, 56):
+                e = text_ebene(text.upper(), font("Inter", g, 900), 900, (255, 255, 255), None, self.acc, zeilenhoehe=1.12)
+                if e.height <= 300:
+                    break
+            return e
+    return GlowMitOutro
+
+
 def segmente_aus(dreh):
-    """Intro (Titelbild, spricht den Hook), Inhaltsszenen, Schluss 'Save this for later'."""
+    """Intro (Titelbild, spricht den Hook), Inhaltsszenen, Schluss aus dreh["outro"] (sonst 'Save this for later')."""
     doppelt = bool(dreh["szenen"]) and texte.gleicher_satz(dreh["szenen"][0].get("sprechertext"), dreh["hook"]) \
         and not any(dreh["szenen"][0].get(k) for k in ("code", "liste", "zustand", "ui"))   # Szene 1 wiederholt nur den Hook: ganz überspringen
     szenen = dreh["szenen"][1:] if doppelt else dreh["szenen"]   # Renderer nummeriert Inhaltsszenen selbst neu (nr), keine Kopplung an dreh["szenen"]-Index
@@ -407,7 +456,8 @@ def segmente_aus(dreh):
         segs.append({"bild": s["bildtext"], "sprech": sprech, "code": s.get("code"),
                      "liste": s.get("liste"), "art": "inhalt",
                      "zustand": s.get("zustand"), "ui": s.get("ui")})
-    segs.append({"bild": "Save this *for later*", "sprech": "Save this for later.", "code": None, "liste": None, "art": "outro",
+    bild, sprech = outro_aus(dreh) or OUTRO_ALT
+    segs.append({"bild": bild, "sprech": sprech, "code": None, "liste": None, "art": "outro",
                  "handle": dreh.get("handle")})
     return segs
 
@@ -699,14 +749,21 @@ class Renderer:
                 self._vorbereiten(s)
         self.glow = None
         if glow:
-            from .glow import GlowRenderer
-            self.glow = GlowRenderer(self)
+            self.glow = glow_renderer()(self)
+
+    def _outro_ebene(self, bild):
+        """Schlussbild: Schrift 104 abwärts, bis die Ebene höchstens OUTRO_HOEHE_MAX hoch ist; Standardtext bleibt 104 (eine Zeile)."""
+        for g in (104, 88, 76, 64, 56):
+            e = text_ebene(bild, font("Inter", g, 700), 900, self.ink, None, self.acc)
+            if e.height <= OUTRO_HOEHE_MAX:
+                break
+        return e
 
     def _vorbereiten(self, s):
         if s["art"] == "intro":
             s["ebene"] = self._titelbild(s)
         elif s["art"] == "outro":
-            s["ebene"] = text_ebene(s["bild"], font("Inter", 104, 700), 900, self.ink, None, self.acc)
+            s["ebene"] = self._outro_ebene(s["bild"])
             if s.get("handle"):   # dezent, nur in den letzten Sekunden
                 s["handle_e"] = text_ebene(s["handle"], font("Inter", 52, 600), 900, self.grau, None, self.grau)
         elif self.stil == "A":
@@ -818,7 +875,7 @@ class Renderer:
             self._untertitel(img, t, SUB_Y_INTRO)     # Wort-Untertitel ab dem ersten Wort, unter der Karte
             return img
         if s["art"] == "outro":
-            pop(img, s["ebene"], W / 2, 860, lt)
+            pop(img, s["ebene"], W / 2, min(860, OUTRO_UNTEN - s["ebene"].height / 2), lt)   # mehrzeilig: nach oben, nie in den Handle
             if "handle_e" in s:
                 pop(img, s["handle_e"], W / 2, 1010, max(0.0, lt - 0.3))
             return img

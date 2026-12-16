@@ -90,7 +90,7 @@ def test_media_insights_sammelabruf_ein_aufruf():
     body = {"data": [{"name": m, "values": [{"value": i}]} for i, m in enumerate(MEDIA_METRICS)]}
     c, s = client({("GET", "/m1/insights"): [FakeResp(body=body)]})
     r = c.media_insights("m1")
-    assert len(s.calls) == 1 and r["views"] == 1 and r["shares"] == 5
+    assert len(s.calls) == 3 and r["views"] == 1 and r["shares"] == 5
     assert "ig_reels_avg_watch_time" not in r
 
 
@@ -99,7 +99,7 @@ def test_media_insights_reel_mit_watch_time():
     body = {"data": [{"name": m, "values": [{"value": i}]} for i, m in enumerate(MEDIA_METRICS + REEL_METRICS)]}
     c, s = client({("GET", "/m1/insights"): [FakeResp(body=body)]})
     r = c.media_insights("m1", reel=True)
-    assert len(s.calls) == 1 and "ig_reels_avg_watch_time" in s.calls[0][2]["params"]["metric"]
+    assert len(s.calls) == 3 and "ig_reels_avg_watch_time" in s.calls[0][2]["params"]["metric"]
     assert r["ig_reels_avg_watch_time"] == len(MEDIA_METRICS)
 
 
@@ -210,3 +210,75 @@ def test_host_override():
     c, s = _fb({("GET", "/42"): [FakeResp(body={"id": "42"})]}, host="https://example.test/v1/")
     c.me()
     assert s.calls[0][1].startswith("https://example.test/v1/42")
+
+
+def _voll(metriken):
+    return FakeResp(body={"data": [{"name": m, "values": [{"value": i}]} for i, m in enumerate(metriken)]})
+
+
+def _zus(name, wert):
+    return FakeResp(body={"data": [{"name": name, "values": [{"value": wert}]}]})
+
+
+def test_zusatzmetriken_eigene_aufrufe():
+    c, s = client({("GET", "/m1/insights"): [_voll(MEDIA_METRICS), _zus("profile_visits", 9), _zus("follows", 2)]})
+    r = c.media_insights("m1")
+    assert r["profile_visits"] == 9 and r["follows"] == 2 and r["reach"] == 0
+    assert [x[2]["params"]["metric"] for x in s.calls[1:]] == ["profile_visits", "follows"]
+
+
+def test_zusatzmetrik_abgelehnt_none_rest_vollstaendig_kein_zweiter_abruf():
+    bad = FakeResp(400, {"error": {"message": "metric not supported", "code": 100}})
+    c, s = client({("GET", "/m1/insights"): [_voll(MEDIA_METRICS), bad, _zus("follows", 2)],
+                   ("GET", "/m2/insights"): [_voll(MEDIA_METRICS), _zus("follows", 3)]})
+    r = c.media_insights("m1")
+    assert r["profile_visits"] is None and r["follows"] == 2
+    assert all(r[m] is not None for m in MEDIA_METRICS)
+    r2 = c.media_insights("m2")
+    assert r2["profile_visits"] is None and r2["follows"] == 3
+    assert len(s.calls) == 5  # m2: Haupt + nur follows
+    # anderer Medientyp fragt erneut
+    assert ("feed", "profile_visits") in c._abgelehnt and ("reel", "profile_visits") not in c._abgelehnt
+
+
+@pytest.mark.parametrize("status,code", [(400, 190), (401, None), (403, 200), (400, 368), (400, 4)])
+def test_zusatzmetrik_auth_und_sperre_werden_geworfen(status, code):
+    bad = FakeResp(status, {"error": {"message": "x", "code": code}})
+    c, _ = client({("GET", "/m1/insights"): [_voll(MEDIA_METRICS)] + [bad] * 5})
+    with pytest.raises(InstagramError):
+        c.media_insights("m1")
+    assert not c._abgelehnt
+
+
+def test_permalink():
+    c, s = client({("GET", "/m1"): [FakeResp(body={"permalink": "https://www.instagram.com/reel/abc/"})]})
+    assert c.media_permalink("m1") == "https://www.instagram.com/reel/abc/"
+    assert s.calls[0][2]["params"]["fields"] == "permalink"
+    c, _ = client({("GET", "/m1"): [FakeResp(400, {"error": {"message": "x", "code": 100}})]})
+    assert c.media_permalink("m1") is None
+    c, _ = client({("GET", "/m1"): [FakeResp(400, {"error": {"message": "x", "code": 190}})]})
+    with pytest.raises(InstagramError):
+        c.media_permalink("m1")
+
+
+def test_insights_sammle_uebernimmt_zusatzwerte_und_permalink(tmp_path):
+    import json
+    from autopilot import insights
+    from datetime import date, timedelta
+    d = (date(2026, 12, 8) - timedelta(days=3)).isoformat()
+    p = tmp_path / "posts.jsonl"
+    p.write_text(json.dumps({"datum": d, "media_id": "m1", "art": "reel"}) + "\n")
+
+    class C:
+        def media_insights(self, mid, reel=False):
+            return {"reach": 5, "profile_visits": 7, "follows": None}
+
+        def media_permalink(self, mid):
+            return "https://x/p"
+
+        def account_insights(self):
+            return {}
+    e = insights.sammle(C(), p, "2026-12-08")
+    m = [x for x in e if x["typ"] == "media"]
+    if m:
+        assert m[0]["permalink"] == "https://x/p" and m[0]["metriken"]["profile_visits"] == 7

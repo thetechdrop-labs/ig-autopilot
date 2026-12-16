@@ -38,6 +38,11 @@ REEL_METRICS = ["ig_reels_avg_watch_time"]
 # Konto: follower_count nur mit period=day; reach/views als total_value.
 ACCOUNT_METRICS_TOTAL = ["reach", "views", "accounts_engaged"]
 
+# Zusatzmetriken je Post: jede in eigenem Aufruf, Ablehnung -> None (kein Abbruch).
+ZUSATZ_METRIKEN = ["profile_visits", "follows"]
+# Auth-/Sperrcodes: nie als "Metrik abgelehnt" verschlucken (Token ungültig, Berechtigung, Aktion gesperrt).
+AUTH_SPERR_CODES = {10, 102, 190, 200, 368, 463, 467}
+
 RETRY_CODES = {4, 17, 32, 613}  # Meta-Rate-Limit-Fehlercodes
 
 
@@ -71,6 +76,7 @@ class InstagramClient:
         self.session = session or requests.Session()
         self._sleep = sleep
         self.max_retries = max_retries
+        self._abgelehnt = set()  # {(medientyp, metrik)}: im Lauf abgelehnte Zusatzmetriken
 
     def _clean(self, text):
         return str(text).replace(self._token, "***") if self._token else str(text)
@@ -219,7 +225,40 @@ class InstagramClient:
         for m in metriken:
             if out[m] is None:
                 out[m] = self._metric(f"{media_id}/insights", m)
+        typ = "reel" if reel else "feed"
+        for m in ZUSATZ_METRIKEN:
+            out[m] = self._zusatz_metrik(media_id, typ, m)
         return out
+
+    def _zusatz_metrik(self, media_id, typ, metrik):
+        """Eigener Abruf je Zusatzmetrik. Ablehnung -> None und für diesen Medientyp nicht erneut fragen.
+        Auth-/Sperrcodes, Rate-Limit und Serverfehler werden nicht als Ablehnung gewertet, sondern neu ausgelöst
+        bzw. (Netz/5xx) als None ohne Merker geliefert."""
+        if (typ, metrik) in self._abgelehnt:
+            return None
+        try:
+            body = self._get(f"{media_id}/insights", {"metric": metrik})
+        except InstagramError as e:
+            if e.status in (401, 403) or e.code in AUTH_SPERR_CODES or e.code in RETRY_CODES:
+                raise
+            if e.status is None or e.status >= 500 or e.status == 429:
+                log.warning("Zusatzmetrik %s nicht abrufbar: %s", metrik, e)
+                return None
+            self._abgelehnt.add((typ, metrik))
+            log.warning("Zusatzmetrik %s für %s abgelehnt: %s", metrik, typ, e)
+            return None
+        data = body.get("data") or []
+        return self._value(data[0]) if data else None
+
+    def media_permalink(self, media_id):
+        """Permalink des Mediums oder None bei Fehler (Auth-/Sperrcodes werden neu ausgelöst)."""
+        try:
+            return self._get(media_id, {"fields": "permalink"}).get("permalink")
+        except InstagramError as e:
+            if e.status in (401, 403) or e.code in AUTH_SPERR_CODES or e.code in RETRY_CODES:
+                raise
+            log.warning("Permalink nicht abrufbar: %s", e)
+            return None
 
     def account_insights(self):
         out = {}

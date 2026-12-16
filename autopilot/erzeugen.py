@@ -47,6 +47,7 @@ class Post:
     woerter_gekuerzt: object = None  # Reel: Wörter nach LLM-Kürzung, None = nicht gekürzt
     dauer_erste_synthese: object = None  # Reel: Sprechdauer der ersten Synthese in s (vor Kürzung/Notnagel)
     qualitaet_vor_kuerzung: object = None  # Reel: True, wenn `qualitaet` zum Text vor der LLM-Kürzung gehört, sonst None
+    schluss: object = None     # Reel: Schlussanlass "schicken" | "frage" | "serie" (Log-Feld `schluss`), sonst None
     verworfen: object = None   # Thema-IDs, die in diesem Lauf durchgefallen sind (Note unter Mindestnote oder Inhaltsfehler) -> Log-Feld `verworfen`
 
 
@@ -263,6 +264,23 @@ def texte_abgelaufen(t, heute):
         return False
 
 
+SCHLUESSE = ("schicken", "frage", "serie")   # Schlussanlässe der Reels, im Wechsel
+
+
+def waehle_schluss(eintraege):
+    """(schluss, teil): nächster Schlussanlass nach dem zuletzt veröffentlichten Reel (Zeile mit media_id und Feld `schluss`;
+    alte Zeilen ohne Feld zählen nicht, erster Post: "schicken"). teil = Zahl der veröffentlichten Serien-Reels + 1."""
+    reels = [e for e in eintraege if isinstance(e, dict) and e.get("art") == "reel" and e.get("media_id")]
+    letzter = next((e["schluss"] for e in reversed(reels) if e.get("schluss") in SCHLUESSE), None)
+    schluss = SCHLUESSE[(SCHLUESSE.index(letzter) + 1) % len(SCHLUESSE)] if letzter else SCHLUESSE[0]
+    return schluss, sum(1 for e in reels if e.get("schluss") == "serie") + 1
+
+
+def serie_outro(teil):
+    """Schluss der Serie ohne Modell: Teil n, Aufruf zum Folgen für Teil n+1."""
+    return {"bild": f"Part {teil}. *Follow* for part {teil + 1}", "sprech": f"Part {teil}. Follow for part {teil + 1}."}
+
+
 def _inhaltsfehler(e):
     """True nur bei einem Fehler, der am Text/Thema liegt (DrehbuchFehler.inhalt), nie bei API-Ausfall."""
     return getattr(e, "inhalt", False) is True
@@ -421,6 +439,7 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
         log.warning("Remix nicht möglich (%s): normaler Post", type(e).__name__)
     rx = lambda t: {"remix": remix_text} if remix_text and t["id"] == remix_thema else {}
     mindest = texte._gate_werte(config)[1]
+    schluss, teil = waehle_schluss(alle) if art == "reel" else (None, None)
     designs = reel.lade_designs(config)
     design = waehle_design(config, art, n, insights)
     if erz.get("design") in designs:
@@ -478,7 +497,8 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
     def schreibe(t):
         def ruf(h):
             d = texte.erzeuge_drehbuch(stil, t, config, env, client=client, nische=inh["nische"], root=root,
-                                       hook_art=hook_art, fmt=fmt, formel=formel, laenge=laenge, beat=beat, hooktext=h, **rx(t))
+                                       hook_art=hook_art, fmt=fmt, formel=formel, laenge=laenge, beat=beat, hooktext=h, **rx(t),
+                                       schluss=schluss)
             ht_je[id(d)] = h
             return d
         try:
@@ -491,6 +511,11 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
 
     dreh, thema = _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt, verworfen, sperre)
     hooktext = ht_je.get(id(dreh), hooktext)   # hooktext des gewählten Drehbuchs (geloggt und gerendert)
+    if schluss == "serie":   # Serie schreibt der Code, nicht das Modell
+        dreh["outro"] = serie_outro(teil)
+    elif schluss and not reel.outro_aus(dreh):   # outro fehlt/ungültig: alter Schluss (reel.segmente_aus), nicht als Anlass geloggt
+        log.warning("Schlussanlass %s: outro fehlt oder ungültig, alter Schluss", schluss)
+        schluss = None
     logge_drehbuch(dreh, art)
     beats_ok = None
     if fmt == "R4" or beat == "mockup":
@@ -519,7 +544,7 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
                 thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
                 dauer=round(info["dauer"], 1), laenge=None if fmt == "R4" else laenge, tempo=tempo, tempo_wert=info.get("tempo_wert"), design=design, untertitel=untertitel, beat=beat, hooktext=hooktext, beats_ok=beats_ok, qualitaet=dreh.get("qualitaet"), format=fmt, hook_formel=dreh.get("hook_formel"),
                 woerter=info.get("woerter"), woerter_gekuerzt=info.get("woerter_gekuerzt"), dauer_erste_synthese=info.get("dauer_erste_synthese"),
-                qualitaet_vor_kuerzung=True if dreh.get("qualitaet_vor_kuerzung") else None,
+                qualitaet_vor_kuerzung=True if dreh.get("qualitaet_vor_kuerzung") else None, schluss=schluss,
                 remix=remix_id if thema["id"] == remix_thema else None)
 
 

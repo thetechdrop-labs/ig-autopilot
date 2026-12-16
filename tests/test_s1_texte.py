@@ -136,3 +136,236 @@ def test_karussell_pruefgrenzen_40_woerter_und_80_zeichen_unveraendert():
     assert not any("punkte" in x for x in texte.pruefe_karussell(d, ["rabatt"]))
     d["folien"][2]["punkte"] = ["a" * 81, "b"]
     assert any("punkte" in x for x in texte.pruefe_karussell(d, ["rabatt"]))
+
+
+# ---------- Inhalt (4): Hook-Regel ----------
+def test_hook_regel_im_prompt_mit_und_ohne_formel_und_im_user_teil():
+    for kw in ({"formel": "stop_mistake", "playbook": "PB"}, {"hook_art": "zahl"}, {}):
+        system, user = texte._prompt("B", THEMA2, "n", 5, **kw)
+        assert "refute a mistake or a habit of the viewer" in user and "never with a date" in user
+        assert "refute a mistake" not in system
+
+
+def test_hook_regel_im_echten_playbook():
+    pb = (texte.ROOT / "content" / "playbook.md").read_text(encoding="utf-8")
+    assert "refuting a viewer's mistake or habit" in pb and "never a date, product name or technical term" in pb
+    assert "a date or year first is rejected" in pb and len(pb) <= 12000
+
+
+# Quelle: log/posts.jsonl, Reel vom 2026-12-12 (Hook beginnt mit Datum) und 2026-12-11 (Versionsnummer, darf nicht greifen)
+@pytest.mark.parametrize("hook", [
+    "Oct 21: waitlist. Dec 10: an agent that starts first.", "In 2026, your prompts changed.", "2026 is the year of agents",
+    "*2026* prompts", "16.12. brings a new limit", "16.12.2026: new limit", "2026-12-16: new limit", "December 16 changed it",
+    "16 December: Claude got faster", "In December, Claude got faster", "12/16/2026 changed it", "\"2025\" was wrong",
+    "Oct 21: waitlist opens", "October 21, 2026 changes everything", "2026: the year agents win", "In 2026 you need this",
+    "Sep. 3 launch", "On Oct 21st it drops", "Dec 16 changed it", "2030: rows", "By 2030 rows slow Excel"])
+def test_hook_mit_datum_oder_jahr_ist_pruefehler(hook):
+    assert texte.hook_datum_fehler(hook)
+    d = entwurf(hook=hook)
+    assert any("Datum" in x for x in texte.pruefe_drehbuch(d, "B", [], 5, THEMA2))
+
+
+@pytest.mark.parametrize("hook", [
+    "2.1.341 hides your SSH keys from scripts, but not Claude.", "33.2% fewer tokens. Code stays exact.",
+    "Last year: 12 steps. Now: one prompt.", "May the best prompt win", "1/3 of your prompts fail", "3 prompts I reuse every Monday",
+    "Claude Code hides your keys", "Your prompts fail because they are too polite", "2000 tokens fit in one prompt", "",
+    "May 5 mistakes you make", "Sep 10 tips for Excel", "2030 rows slow Excel", "Mar 5 prompts for you", "June 3 tools you miss",
+    "May I show you a trick"])
+def test_hook_ohne_datum_kein_pruefehler(hook):
+    assert texte.hook_datum_fehler(hook) == []
+
+
+def test_produktname_zuerst_ist_kein_pruefehler_nur_prompt():
+    assert texte.hook_datum_fehler("Claude Code 2.1 hides your keys") == []
+
+
+# ---------- Inhalt (5): Schlussanlass outro ----------
+def mit_outro(o, **kw):
+    return entwurf(outro=o, **kw)
+
+
+GUT_S = {"bild": "Send it to *them*", "sprech": "Send this to the coworker who still copies files."}
+GUT_F = {"bild": "What is *your* take?", "sprech": "Which of these have you tried already?"}
+
+
+def test_outro_im_prompt_und_schema_je_schluss(tmp_path):
+    for s in ("schicken", "frage"):
+        c = FakeClaude([mit_outro(GUT_S if s == "schicken" else GUT_F)])
+        erzeuge(c, tmp_path, schluss=s)
+        system, user = prompts(c)
+        assert "the field outro" in user and "reason to save or send" not in user and "9 words" in user
+        assert ("coworker" in user) == (s == "schicken") and ("question mark" in user) == (s == "frage")
+        assert "outro" not in system
+        schema = c.aufrufe[0]["tools"][0]["input_schema"]
+        assert schema["properties"]["outro"]["required"] == ["bild", "sprech"] and "outro" not in schema["required"]
+
+
+@pytest.mark.parametrize("s", ["serie", None, "unsinn"])
+def test_serie_none_unbekannt_kein_outro_im_prompt_und_schema(tmp_path, s):
+    c = FakeClaude([mit_outro(GUT_S)])
+    d = erzeuge(c, tmp_path, schluss=s)
+    _, user = prompts(c)
+    assert "the field outro" not in user and "outro" not in c.aufrufe[0]["tools"][0]["input_schema"]["properties"]
+    assert "outro" not in d   # Modell darf keins liefern: Code setzt es (serie) oder alter Schluss (None)
+    assert ("reason to save or send" in user) == (s != "serie")
+    if s == "serie":
+        assert "numbered series" in user
+
+
+def test_gueltiges_outro_wird_uebernommen_und_normalisiert(tmp_path):
+    for s, o in (("schicken", GUT_S), ("frage", GUT_F)):
+        d = erzeuge(FakeClaude([mit_outro(dict(o, extra="x", sprech="  " + o["sprech"] + " "))]), tmp_path, schluss=s)
+        assert d["outro"] == o
+
+
+@pytest.mark.parametrize("s,o", [
+    ("schicken", {"bild": "Send it", "sprech": "Send this to the coworker who still does it by hand today"}),   # 12 Wörter
+    ("schicken", {"bild": "Send it", "sprech": "Send this to the coworker who still copies files by hand"}),   # 11
+    ("schicken", {"bild": "Send it", "sprech": "Save this for later"}),   # kein Empfänger
+    ("frage", {"bild": "Your take", "sprech": "Tell me what you think."}),   # keine Frage
+    ("schicken", {"bild": "Comment *SEND*", "sprech": "Send this to a friend."}),
+    ("schicken", {"bild": "Send it", "sprech": "Send this to a friend, then DM me."}),
+    ("frage", {"bild": "Comment below", "sprech": "What do you think about this?"}),
+    ("schicken", {"bild": "Send *it* to *them*", "sprech": "Send this to a friend."}),   # zwei Markierungen
+    ("schicken", {"bild": "Send it", "sprech": "Send this link: https://x.example"}),
+    ("schicken", {"bild": "Send it", "sprech": "Send this rabatt tip to a friend."}),   # Sperrwort
+    ("schicken", {"bild": "", "sprech": "Send this to a friend."}),
+    ("schicken", {"bild": "Send it"}), ("schicken", "Send this to a friend"), ("frage", ["x"]), ("frage", None)])
+def test_ungueltiges_outro_alter_schluss_ohne_neuen_aufruf(tmp_path, s, o):
+    c = FakeClaude([mit_outro(o)])
+    d = erzeuge(c, tmp_path, schluss=s)
+    assert "outro" not in d and len(c.aufrufe) == 1   # kein Reparatur-Aufruf
+
+
+def test_outro_genau_9_woerter_ok_10_nicht():
+    f = lambda sp: texte.pruefe_outro({"bild": "Send it", "sprech": sp}, "schicken")
+    assert f("Send this to the coworker who still does it") == []   # 9
+    assert f("Send this to the coworker who still does it now")   # 10
+
+
+def test_fehlendes_outro_alter_schluss(tmp_path):
+    c = FakeClaude([entwurf()])
+    d = erzeuge(c, tmp_path, schluss="schicken")
+    assert "outro" not in d and len(c.aufrufe) == 1
+
+
+def test_outro_zaehlt_nicht_zu_den_gesprochenen_woertern():
+    d = entwurf()
+    n = texte.sprech_woerter(d)
+    d["outro"] = GUT_S
+    assert texte.sprech_woerter(d) == n
+
+
+# ---------- Inhalt (6): Hook-Formel aus dem Gate ----------
+def gate_mit(gate, tmp_path, formel=None):
+    n = noten(9) | ({"hook_formel": gate} if gate is not None else {})
+    c = FakeClaude([entwurf()], bewertungen=[n])
+    return erzeuge(c, tmp_path, formel=formel), c
+
+
+def test_gate_formel_bekannter_name_gewinnt(tmp_path):
+    d, c = gate_mit("before_after", tmp_path, formel="stop_mistake")
+    assert d["hook_formel"] == "before_after" and "gate_hook_formel" not in d
+    assert "hook_formel" in c.gate_aufrufe[0]["tools"][0]["input_schema"]["properties"]
+    assert "before_after" in c.gate_aufrufe[0]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize("roh", ["F7 stop_mistake", " Stop_Mistake ", "f7: stop_mistake"])
+def test_gate_formel_toleriert_nummer_und_gross_klein(tmp_path, roh):
+    d, _ = gate_mit(roh, tmp_path, formel="kontrast")
+    assert d["hook_formel"] == "stop_mistake"
+
+
+@pytest.mark.parametrize("roh", ["none", "freestyle", "", "not number_contrast", "F99", 7, None, ["kontrast"]])
+def test_gate_formel_unbekannt_oder_fehlt_nimmt_vorgegebene(tmp_path, roh):
+    d, _ = gate_mit(roh, tmp_path, formel="kontrast")
+    assert d["hook_formel"] is None   # ohne Playbook: None wie bisher (Gate-Name unbekannt)
+    d2, _ = gate_mit(roh, tmp_path)
+    assert d2["hook_formel"] is None
+
+
+def test_gate_formel_mit_playbook_vorgegebene_als_rueckfall(tmp_path):
+    (tmp_path / "content").mkdir()
+    (tmp_path / "content" / "playbook.md").write_text("# PB\n## 3. Hook formulas\nF13 kontrast", encoding="utf-8")
+    cfg = dict(CFG, playbook="content/playbook.md")
+    c = FakeClaude([entwurf()], bewertungen=[noten(9) | {"hook_formel": "unbekannt"}])
+    d = texte.erzeuge_drehbuch("B", THEMA2, cfg, {}, client=c, root=tmp_path, formel="kontrast")
+    assert d["hook_formel"] == "kontrast"
+    c = FakeClaude([entwurf()], bewertungen=[noten(9) | {"hook_formel": "price_anchor"}])
+    d = texte.erzeuge_drehbuch("B", THEMA2, cfg, {}, client=c, root=tmp_path, formel="kontrast")
+    assert d["hook_formel"] == "price_anchor"
+
+
+def test_gate_formel_gehoert_zum_gewaehlten_entwurf(tmp_path):
+    c = FakeClaude([entwurf(), entwurf()], bewertungen=[noten(5) | {"hook_formel": "price_anchor"},
+                                                        noten(9) | {"hook_formel": "result_first"}])
+    d = erzeuge(c, tmp_path)
+    assert d["hook_formel"] == "result_first"
+    assert "price_anchor" not in c.aufrufe[1]["messages"][0]["content"].split("Your previous script:")[1].split("A strict")[0]
+
+
+def test_gate_noten_und_rueckgabe_von_bewerte_unveraendert(tmp_path):
+    c = FakeClaude([], bewertungen=[noten(8) | {"hook_formel": "kontrast"}])
+    d = entwurf()
+    assert texte.bewerte(c, CFG, THEMA2, d, "reel", tmp_path) == (8.0, "schwach")
+    assert d["gate_hook_formel"] == "kontrast"
+
+
+def test_karussell_uebernimmt_gate_formel(tmp_path):
+    from .test_karussell import bsp
+    c = FakeClaude([bsp()], bewertungen=[noten(9) | {"hook_formel": "number_contrast"}])
+    d = texte.drehbuch_karussell({"id": "t", "thema": "T", "fakten": "x"}, CFG, {}, client=c, root=tmp_path, formel="kontrast")
+    assert d["hook_formel"] == "number_contrast" and "gate_hook_formel" not in d
+
+
+# ---------- Inhalt (7): Kommentar-Sperre ----------
+@pytest.mark.parametrize("wo", ["hook", "caption", "bildtext", "sprechertext", "code", "liste", "outro_bild", "outro_sprech"])
+@pytest.mark.parametrize("text", ["Comment SEND for the prompt", "DM me the word", "dm me"])
+def test_kommentar_aufruf_ueberall_gesperrt(wo, text):
+    d = entwurf()
+    if wo in ("hook", "caption"):
+        d[wo] = text + " " + d[wo]
+    elif wo == "bildtext":
+        d["szenen"][1]["bildtext"] = text
+    elif wo == "sprechertext":
+        d["szenen"][1]["sprechertext"] += " " + text
+    elif wo == "code":
+        d["szenen"][1]["code"] = text
+    elif wo == "liste":
+        d["szenen"][1]["liste"] = [text[:28], "second item"]
+    else:
+        d["outro"] = {"bild": "x", "sprech": "y"}
+        d["outro"][wo.split("_")[1]] = text
+    assert any("Kommentar-Aufruf" in x for x in texte.pruefe_drehbuch(d, "A" if wo in ("code", "liste") else "B", [], 5, THEMA2))
+
+
+@pytest.mark.parametrize("frage", ["What would you change?", "Which prompt do you use most?", "Have you ever lost a draft to a crash?",
+                                   "Does your team use it?"])
+def test_echte_frage_ohne_schluesselwort_erlaubt(frage):
+    d = entwurf()
+    d["szenen"][-1]["sprechertext"] += " " + frage
+    d["outro"] = {"bild": "Your take?", "sprech": frage}
+    assert texte.kommentar_fehler([frage]) == []
+    assert not any("Kommentar" in x for x in texte.pruefe_drehbuch(d, "B", [], 5, THEMA2))
+
+
+# Quelle: log/posts.jsonl, Reels vom 2026-12-11 und 2026-12-12 (Caption ohne Kommentar-Aufruf; Wörter wie commented/command ok)
+def test_echte_captions_ohne_aufruf_und_wortgrenzen():
+    echt = ["Claude Code 2.1.341 hides saved SSH and cloud logins from sandboxed commands, but not from Claude's Read tool. "
+            "Check your deploy and backup scripts, then allow exactly one path. Source: Claude Code release notes.",
+            "Claude Duet left the waitlist on December 10: check your plan and country, then see if an agent that starts "
+            "from your connected apps is worth trying."]
+    assert texte.kommentar_fehler(echt + ["code comments and commented lines, command, admin, dmz"]) == []
+
+
+def test_kommentar_im_erzeuge_drehbuch_loest_reparatur_aus(tmp_path):
+    schlecht = entwurf(caption="Comment GUIDE for port 11434 and 4.7 GB")
+    c = FakeClaude([schlecht, entwurf()])
+    d = erzeuge(c, tmp_path)
+    assert len(c.aufrufe) == 2 and "Kommentar-Aufruf" in c.aufrufe[1]["messages"][0]["content"] and "Comment" not in d["caption"]
+
+
+def test_karussell_sperre_unveraendert_nur_letzte_folie():
+    d = texte.beispiel_karussell()
+    d["folien"][2]["text"] = "Comment GUIDE below"
+    assert not any("Kommentar" in x for x in texte.pruefe_karussell(d, ["rabatt"]))   # nur die letzte Folie ist gesperrt

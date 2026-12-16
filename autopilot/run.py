@@ -79,7 +79,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                     "struktur": getattr(post, "format", None) or "unbekannt",   # Format-Id (R1/R2/C1/C2) für strategie.py
                     "remix": getattr(post, "remix", None),
                     "hook_formel": getattr(post, "hook_formel", None),
-                    "verworfen": list(getattr(post, "verworfen", None) or [])})
+                    "verworfen": list(getattr(post, "verworfen", None) or []),
+                    "schluss": getattr(post, "schluss", None)})
     fremd, api_nutzung, sicht_fehler = [], None, []
     if not args.dry_run:  # Tagesgrenze: auch frisches origin-Log und API-Quote
         try:
