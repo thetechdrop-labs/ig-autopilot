@@ -1,0 +1,108 @@
+{
+ "id": "t6_1410",
+ "plan": {
+  "tag": 6,
+  "slot": "14:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "contradiction",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-outlook-summarize-a-file",
+  "saeule": "tools",
+  "thema": "Outlook Copilot can summarize the attachment, not just the email thread",
+  "fakten": "- Open the conversation and select `Summary by Copilot` (or `Summarize`) at the top of the thread\n- The summary may carry numbered citations that link to the matching emails\n- New Outlook and Outlook on the web: for PDF, PowerPoint or Word attachments select `Summarize a file`\n- On Mac use the Summarize button in the Summary by Copilot box; legacy Outlook is not supported\n- On Mac and mobile, summaries default to the language of the email\n- Changing the summary language does not persist after a restart",
+  "nutzen": "Open a long thread with a PDF attached, click Summarize a file, and read the key points before replying.",
+  "ueberraschung": "The summary links back to the exact email in the thread, so you can check it.",
+  "teilgrund": "Send to the colleague who gets 40-page PDFs by email every Monday.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Practical office trick from the vendor; needs a Copilot license and the page gives no size limits.",
+  "quelle": "https://support.microsoft.com/en-us/outlook/summarize-an-email-thread-with-copilot-in-outlook",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-outlook-summarize-a-file",
+  "hook_kandidaten": [
+   "Everyone summarizes the thread. Nobody summarizes the attachment.",
+   "You read the whole PDF before replying? You don't have to.",
+   "Your email summary ignores the one file that matters.",
+   "Stop scrolling 40-page PDFs just to answer one email.",
+   "The summary button isn't broken, you just missed the second one."
+  ],
+  "hook": "Everyone summarizes the thread. Nobody summarizes the attachment.",
+  "titel_hook": "Summarize the *attachment*, not just the thread",
+  "szenen": [
+   {
+    "bildtext": "Endless replies. One *giant PDF*.",
+    "sprechertext": "The thread has endless replies and a giant PDF attached."
+   },
+   {
+    "bildtext": "Reply due. *Nothing* read.",
+    "sprechertext": "You need to reply, but you haven't read any of it."
+   },
+   {
+    "bildtext": "Open thread > *Summary by Copilot*",
+    "sprechertext": "Open the conversation and select Summary by Copilot at the top."
+   },
+   {
+    "bildtext": "Numbered *citations* link to emails",
+    "sprechertext": "The summary carries numbered citations that link to the matching emails."
+   },
+   {
+    "bildtext": "New Outlook or web: *Summarize a file*",
+    "sprechertext": "In new Outlook or Outlook on the web, select Summarize a file."
+   },
+   {
+    "bildtext": "PDF, PowerPoint or *Word*",
+    "sprechertext": "It handles PDF, PowerPoint or Word attachments, not just email text."
+   },
+   {
+    "bildtext": "Click a citation > *exact email*",
+    "sprechertext": "Click a citation to jump to the exact email."
+   },
+   {
+    "bildtext": "Mac: the *Summarize* button",
+    "sprechertext": "On Mac, use the Summarize button; legacy Outlook isn't supported."
+   },
+   {
+    "bildtext": "Key points first. *Then* reply.",
+    "sprechertext": "Read the key points first, then write your reply."
+   }
+  ],
+  "outro": {
+   "bild": "Which *attachment* would you summarize first?",
+   "sprech": "Which attachment would you summarize first?"
+  },
+  "caption": "Open the thread, select Summarize a file, and read the key points of the PDF before you reply. Send this to the colleague who gets 40-page PDFs every Monday.",
+  "hashtags": [
+   "#outlook",
+   "#copilot",
+   "#aiworkflows",
+   "#productivity",
+   "#microsoft365"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "kontrast"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t3-anythingllm-desktop",
+  "t4-outlook-summarize-a-file"
+ ],
+ "kosten_usd": 0.3317,
+ "erzeugt": "2026-12-17T20:31:14Z",
+ "gesperrt": false
+}

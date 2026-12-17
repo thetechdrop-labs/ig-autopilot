@@ -1,0 +1,203 @@
+{
+ "id": "t6_1910",
+ "plan": {
+  "tag": 6,
+  "slot": "19:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "before_after",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-gemini-history-auto-delete-options",
+  "saeule": "tools",
+  "thema": "Gemini deletes your chats after 18 months by default: you can change it",
+  "fakten": "- Default: Gemini history older than `18 months` is deleted\n- Open Gemini, click the Gemini History icon, then `Choose an auto-delete option`\n- Options: `3`, `18` or `36 months`, or `Don't auto-delete history`\n- Click Next and follow the on-screen steps\n- With History off, conversations are still saved for around two months for service, feedback and safety\n- Work or school accounts: a Google Workspace admin may limit retention changes",
+  "nutzen": "Open Gemini History and set the auto-delete period you actually want.",
+  "ueberraschung": "A default clock is already running on your chats, and you never set it.",
+  "teilgrund": "Send to the friend who uses Gemini for private questions.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Quick privacy setting from the official page; the page also shows the shorter retention that applies when History is off.",
+  "quelle": "https://support.google.com/gemini/answer/13278892",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-gemini-history-auto-delete-options",
+  "hook_kandidaten": [
+   "Before: Gemini chats gone at 18 months. After: you choose.",
+   "Your private chats expire after 18 months. You never agreed.",
+   "A clock is deleting your Gemini chats. You never set it.",
+   "Your Gemini chats vanish at 18 months. Unless you choose.",
+   "Private questions in Gemini? They expire after 18 months."
+  ],
+  "hook": "Before: Gemini chats gone at 18 months. After: you choose.",
+  "titel_hook": "Gemini deletes chats after *18 months*",
+  "szenen": [
+   {
+    "bildtext": "Older than *18 months* gets deleted",
+    "sprechertext": "Gemini deletes history older than 18 months by default.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "deletes",
+     "label": "months",
+     "von": 0,
+     "bis": 18
+    }
+   },
+   {
+    "bildtext": "You never *set* this clock",
+    "sprechertext": "You never set that clock. It started running on its own.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "clock",
+     "knoten": [
+      "Default",
+      "18 months",
+      "Deleted"
+     ]
+    }
+   },
+   {
+    "bildtext": "You assume *stay*. Default says 18 months.",
+    "sprechertext": "You assume chats stay. Anything older than 18 months goes.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Anything",
+     "vorher": "Chats stay until I delete them",
+     "nachher": "Older than 18 months: deleted",
+     "streichen": [
+      "stay"
+     ]
+    }
+   },
+   {
+    "bildtext": "Open Gemini, click the *History* icon",
+    "sprechertext": "Open Gemini, then click the Gemini History icon.",
+    "code": "Gemini History icon",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "click",
+     "knoten": [
+      "Gemini",
+      "History icon"
+     ]
+    }
+   },
+   {
+    "bildtext": "Find the *auto-delete* setting",
+    "sprechertext": "Then click Choose an auto-delete option.",
+    "code": "Choose an auto-delete option"
+   },
+   {
+    "bildtext": "Four *choices*, one is yours",
+    "sprechertext": "Pick 3, 18 or 36 months, or Don't auto-delete history.",
+    "liste": [
+     "3 months",
+     "18 months",
+     "36 months",
+     "Don't auto-delete history"
+    ],
+    "zustand": {
+     "typ": "balken",
+     "trigger": "36",
+     "items": [
+      {
+       "label": "3 months",
+       "wert": 3
+      },
+      {
+       "label": "18 months",
+       "wert": 18
+      },
+      {
+       "label": "36 months",
+       "wert": 36
+      }
+     ]
+    }
+   },
+   {
+    "bildtext": "Click Next, follow the *on-screen* steps",
+    "sprechertext": "Click Next and follow the on-screen steps. Done.",
+    "code": "Next > on-screen steps",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "Next",
+     "knoten": [
+      "Pick",
+      "Next",
+      "Done"
+     ]
+    }
+   },
+   {
+    "bildtext": "History off? Still saved *two months*",
+    "sprechertext": "With History off, chats are still saved around two months.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "two",
+     "label": "months saved",
+     "von": 0,
+     "bis": 2
+    }
+   },
+   {
+    "bildtext": "Work account? An *admin* may limit it",
+    "sprechertext": "Work or school account? A Workspace admin may limit changes.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "admin",
+     "vorher": "Change retention yourself",
+     "nachher": "Admin may limit it",
+     "streichen": [
+      "yourself"
+     ]
+    }
+   },
+   {
+    "bildtext": "Default out, *your* period in",
+    "sprechertext": "Before: a default you never chose. After: the period you picked.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "After",
+     "vorher": "Default: 18 months",
+     "nachher": "Your pick: 3, 18 or 36 months",
+     "streichen": [
+      "Default:"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to your *private-question* Gemini friend",
+   "sprech": "Which Gemini chats would you hate to lose?"
+  },
+  "caption": "Gemini deletes history older than 18 months by default, but the History icon lets you choose 3, 18 or 36 months, or no auto-delete. Send this to the friend who uses Gemini for private questions.",
+  "hashtags": [
+   "#Gemini",
+   "#AIWorkflows",
+   "#Privacy",
+   "#GoogleAI",
+   "#AITips"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "before_after"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1933,
+ "erzeugt": "2026-12-17T20:35:16Z",
+ "gesperrt": false
+}

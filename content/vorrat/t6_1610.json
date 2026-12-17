@@ -1,0 +1,119 @@
+{
+ "id": "t6_1610",
+ "plan": {
+  "tag": 6,
+  "slot": "16:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "result_first",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 12
+ },
+ "thema": {
+  "id": "t4-copilot-powerpoint-from-word-tips",
+  "saeule": "tools",
+  "thema": "Turn a Word document into a deck with Copilot: four tips from Microsoft",
+  "fakten": "- Start a new presentation in PowerPoint and open Copilot Chat with the `Copilot` icon at the bottom right\n- Describe the deck; Copilot may ask about audience, length, template and imagery\n- Tip 1: organize the Word file with `Word Styles`, so Copilot knows how to split slides\n- Tip 2: include the images you want in the Word file\n- Tip 3: start from your organization's template\n- Tip 4: keep the file under `24 MB`\n- Without the Copilot icon your plan or organization may not include it",
+  "nutzen": "Apply Heading styles to your Word report before you ask Copilot for slides.",
+  "ueberraschung": "Heading styles decide how Copilot cuts the document into slides.",
+  "teilgrund": "Send to the colleague who rebuilds a report as slides by hand.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Practical tips from the vendor for a very common task; needs a Copilot license.",
+  "quelle": "https://support.microsoft.com/office/create-a-new-presentation-with-copilot-in-powerpoint-3222ee03-f5a4-4d27-8642-9c387ab4854d",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-copilot-powerpoint-from-word-tips",
+  "hook_kandidaten": [
+   "This report became a deck without retyping a single slide.",
+   "Your Word report already contains the whole deck.",
+   "Slides built by hand from a report? Stop doing that.",
+   "One formatting habit decides how your slides get cut.",
+   "Bold text is why your AI slides look random."
+  ],
+  "hook": "This report became a deck without retyping a single slide.",
+  "titel_hook": "Word report to *deck*, no retyping",
+  "szenen": [
+   {
+    "bildtext": "Report to slides, *by hand*",
+    "sprechertext": "Copying report sections into slides by hand is slow work.",
+    "code": "report.docx > copy > paste > repeat"
+   },
+   {
+    "bildtext": "The lever: *Word Styles*",
+    "sprechertext": "Heading styles decide how Copilot cuts the document into slides.",
+    "code": "Word Styles: Heading 1, Heading 2"
+   },
+   {
+    "bildtext": "Bold text vs real *headings*",
+    "sprechertext": "Plain bold text is guesswork. Real headings give it clear cut points.",
+    "liste": [
+     "Before: bold text only",
+     "After: Word Styles headings"
+    ]
+   },
+   {
+    "bildtext": "Tip 2: *images* in the file",
+    "sprechertext": "Put the images you want into the Word file too.",
+    "code": "Insert > Pictures (in the Word file)"
+   },
+   {
+    "bildtext": "Tips 3 and 4: template, *24 MB*",
+    "sprechertext": "Start from your organization's template, and keep the file under 24 MB.",
+    "liste": [
+     "1 Word Styles",
+     "2 Images in the file",
+     "3 Your org template",
+     "4 Under 24 MB"
+    ]
+   },
+   {
+    "bildtext": "Open *Copilot* in PowerPoint",
+    "sprechertext": "Open a new presentation in PowerPoint, then click Copilot, bottom right.",
+    "code": "PowerPoint > New presentation > Copilot"
+   },
+   {
+    "bildtext": "Describe the *deck*",
+    "sprechertext": "Describe the deck; Copilot may ask about audience, length, template and imagery.",
+    "code": "Create a presentation from my Word document"
+   },
+   {
+    "bildtext": "Headings first, *then* the prompt",
+    "sprechertext": "Fix the headings first, then the slides follow your structure.",
+    "code": "Heading styles applied? Then ask."
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *colleague*",
+   "sprech": "Send this to the colleague rebuilding reports by hand."
+  },
+  "caption": "Apply Word Styles headings to your Word report before asking Copilot for slides. No Copilot icon? Your plan or organization may not include it.",
+  "hashtags": [
+   "#copilot",
+   "#powerpoint",
+   "#microsoftword",
+   "#aiworkflows",
+   "#productivity"
+  ],
+  "qualitaet": 6.0,
+  "hook_formel": "result_first"
+ },
+ "qualitaet": 6.0,
+ "verworfen": [
+  "t4-copilot-powerpoint-from-word-tips"
+ ],
+ "kosten_usd": 0.1643,
+ "erzeugt": "2026-12-17T20:32:34Z",
+ "gesperrt": false
+}

@@ -1,0 +1,205 @@
+{
+ "id": "t6_2010",
+ "plan": {
+  "tag": 6,
+  "slot": "20:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "relatable_pain",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-gemini-power-prompt",
+  "saeule": "prompt",
+  "thema": "Let Gemini rewrite your prompt: the 'power prompt' line",
+  "fakten": "- Google's Workspace prompt guide lists six quick tips; the last one is to ask Gemini to improve your prompt\n- Start with: `Make this a power prompt: [original prompt text here]`\n- Then paste the improved prompt back in to get the output\n- Tip 1: write in natural, full sentences, as you would to a person\n- Tip 3: keep requests brief and specific, and avoid jargon\n- You can tag your own files by typing `@` followed by the file name\n- Google says the final output is your responsibility: review it for clarity, relevance and accuracy",
+  "nutzen": "Paste your weakest prompt after the power-prompt line, then run the improved version and compare.",
+  "ueberraschung": "Google's own guide tells you to let the assistant write the better prompt for you.",
+  "teilgrund": "Send to the friend who says 'I am bad at prompts'.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "One copyable line, official source, immediate result for beginners; similar in spirit to asking AI what is missing.",
+  "quelle": "https://workspace.google.com/intl/en_us/resources/ai/writing-effective-prompts/",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-gemini-power-prompt",
+  "hook_kandidaten": [
+   "Bad at prompts? Google says: let the AI write them.",
+   "Your prompts feel weak. Google's fix is one line.",
+   "Stop polishing prompts. Google says Gemini should do it.",
+   "Google's own guide says: don't write the prompt yourself.",
+   "Every prompt feels weak. Google has a one-line fix."
+  ],
+  "hook": "Bad at prompts? Google says: let the AI write them.",
+  "titel_hook": "Let Gemini write *your prompt*",
+  "szenen": [
+   {
+    "bildtext": "Your weakest prompt feels *vague*",
+    "sprechertext": "Your weakest prompt is probably just a vague sentence.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Write a team update"
+     ],
+     "status": "WEAK",
+     "titel": "New prompt",
+     "trigger": "vague"
+    }
+   },
+   {
+    "bildtext": "Rewrite, guess, *repeat*",
+    "sprechertext": "So you rewrite it, guess, and rewrite it again.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> rewrite prompt",
+      "> guess",
+      "> rewrite again"
+     ],
+     "status": "LOOP",
+     "titel": "Chat",
+     "trigger": "again"
+    }
+   },
+   {
+    "bildtext": "Google's guide: *six* quick tips",
+    "sprechertext": "Google's Workspace prompt guide has six quick tips.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Tip 1: full sentences",
+      "Tip 3: brief, specific",
+      "Tip 6: improve prompt"
+     ],
+     "status": "6 TIPS",
+     "titel": "Prompt guide",
+     "badges": [
+      "ok",
+      "ok",
+      "high"
+     ],
+     "trigger": "six"
+    }
+   },
+   {
+    "bildtext": "The last tip: let *Gemini* improve it",
+    "sprechertext": "The last tip: ask Gemini to improve your prompt.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Who writes the prompt?",
+      "Gemini does"
+     ],
+     "status": "TIP 6",
+     "titel": "Assistant",
+     "trigger": "improve"
+    }
+   },
+   {
+    "bildtext": "Make this a *power* prompt",
+    "sprechertext": "Type: Make this a power prompt, then your original text.",
+    "code": "Make this a power prompt: [original prompt text here]",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Make this a power prompt:"
+     ],
+     "status": "THE LINE",
+     "titel": "Power line",
+     "trigger": "power"
+    }
+   },
+   {
+    "bildtext": "Paste the *better* prompt back in",
+    "sprechertext": "Gemini writes the better prompt. Paste it back in.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> original prompt sent",
+      "> rewritten prompt",
+      "> paste it back in"
+     ],
+     "status": "REWRITTEN",
+     "titel": "Gemini",
+     "trigger": "paste"
+    }
+   },
+   {
+    "bildtext": "Run both versions, *compare*",
+    "sprechertext": "Now run your weakest prompt both ways and compare.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Original prompt",
+      "Power prompt"
+     ],
+     "status": "COMPARE",
+     "titel": "Compare",
+     "trigger": "compare"
+    }
+   },
+   {
+    "bildtext": "Type *@* plus the file name",
+    "sprechertext": "Tag your own files by typing @ and the file name.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Summarize @meeting-notes"
+     ],
+     "status": "TAGGED",
+     "titel": "Tag a file"
+    }
+   },
+   {
+    "bildtext": "The output is *your* responsibility",
+    "sprechertext": "Google says the output is your responsibility, so review it.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Clarity",
+      "Relevance",
+      "Accuracy"
+     ],
+     "status": "REVIEW",
+     "titel": "Final check",
+     "badges": [
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "review"
+    }
+   }
+  ],
+  "caption": "Google's own prompt guide says to let Gemini write the better prompt: make this a power prompt, paste it back in, compare. Send it to the friend who says they're bad at prompts.",
+  "hashtags": [
+   "#gemini",
+   "#promptengineering",
+   "#aiworkflow",
+   "#googleworkspace",
+   "#aitips"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t2-gemini-power-prompt",
+  "t2-openai-revise-not-redraft"
+ ],
+ "kosten_usd": 0.3599,
+ "erzeugt": "2026-12-17T20:37:52Z",
+ "gesperrt": false
+}

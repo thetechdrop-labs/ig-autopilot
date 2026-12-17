@@ -1,0 +1,173 @@
+{
+ "id": "t6_1710",
+ "plan": {
+  "tag": 6,
+  "slot": "17:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "price_anchor",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-code-remind-me-at-3pm",
+  "saeule": "claude",
+  "thema": "Set a reminder inside Claude Code by just saying it",
+  "fakten": "- Anthropic's scheduling docs: for one-shot reminders, describe what you want in natural language\n- Example: `remind me at 3pm to push the release branch`\n- Example: `in 45 minutes, check whether the integration tests passed`\n- Claude schedules a single task that deletes itself after running\n- It pins the fire time to a specific minute and confirms when it will fire\n- Ask `what scheduled tasks do I have?` to list them; a session can hold up to `50` tasks",
+  "nutzen": "Say 'in 45 minutes, check ...' during a long job and let the session ping you back.",
+  "ueberraschung": "No cron knowledge needed: a plain sentence creates the schedule.",
+  "teilgrund": "Send to the friend who waits on long builds and forgets to check back.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Easy sentence-level trick from official docs; the reminder only fires while the session is open.",
+  "quelle": "https://code.claude.com/docs/en/scheduled-tasks",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-claude-code-remind-me-at-3pm",
+  "hook_kandidaten": [
+   "Your build finished. You forgot to check. Again.",
+   "You still check long builds by hand. Stop.",
+   "No cron skills needed to schedule this reminder.",
+   "Your tests passed 45 minutes ago. Nobody told you.",
+   "One plain sentence replaces your build-checking habit."
+  ],
+  "hook": "Your build finished. You forgot to check. Again.",
+  "titel_hook": "Claude Code *reminders* from one sentence",
+  "szenen": [
+   {
+    "bildtext": "Long job running. Nobody *checks back*.",
+    "sprechertext": "Long jobs run, and checking back is easy to forget.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "forget",
+     "vorher": "Build done. Nobody checked.",
+     "nachher": "Build done. Reminder fired.",
+     "streichen": [
+      "Nobody",
+      "checked"
+     ]
+    }
+   },
+   {
+    "bildtext": "You think *cron*. It's one plain sentence.",
+    "sprechertext": "You think a reminder needs cron knowledge. It needs one plain sentence.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "sentence",
+     "vorher": "cron knowledge",
+     "nachher": "a plain sentence",
+     "streichen": [
+      "cron",
+      "knowledge"
+     ]
+    }
+   },
+   {
+    "bildtext": "*remind me at 3pm* to push the release branch",
+    "sprechertext": "Type: remind me at 3pm to push the release branch."
+   },
+   {
+    "bildtext": "Claude pins one *exact minute*",
+    "sprechertext": "Claude pins the fire time to a specific minute and confirms.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "confirms",
+     "knoten": [
+      "Your sentence",
+      "Specific minute",
+      "Confirmation"
+     ]
+    }
+   },
+   {
+    "bildtext": "A *one-shot* task that deletes itself",
+    "sprechertext": "It schedules a one-shot task that deletes itself after running.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "deletes",
+     "label": "task left after it runs",
+     "von": 1,
+     "bis": 0
+    }
+   },
+   {
+    "bildtext": "*in 45 minutes, check* if the integration tests passed",
+    "sprechertext": "Mid-build, say: in 45 minutes, check whether the integration tests passed.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "45",
+     "label": "minutes",
+     "von": 45,
+     "bis": 0
+    }
+   },
+   {
+    "bildtext": "*what scheduled tasks do I have?*",
+    "sprechertext": "Ask what scheduled tasks do I have? to see every reminder.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "see",
+     "knoten": [
+      "You ask",
+      "Claude lists tasks"
+     ]
+    }
+   },
+   {
+    "bildtext": "One session holds up to *50* tasks",
+    "sprechertext": "One session can hold up to 50 tasks.",
+    "zustand": {
+     "typ": "raster",
+     "trigger": "50",
+     "anzahl": 50,
+     "markiert": 50,
+     "verworfen_anteil": 0
+    }
+   },
+   {
+    "bildtext": "No *cron* needed. Just describe it.",
+    "sprechertext": "No cron needed: you describe it, and the schedule exists.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "describe",
+     "vorher": "check by hand",
+     "nachher": "say it once",
+     "streichen": [
+      "check",
+      "hand"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "For the friend who *forgets* builds",
+   "sprech": "Send this to the friend who forgets long builds."
+  },
+  "caption": "Claude Code sets a one-shot reminder from a plain sentence like \"remind me at 3pm to push the release branch\", with no cron knowledge needed. Save it for your next long build.",
+  "hashtags": [
+   "#ClaudeCode",
+   "#AIWorkflows",
+   "#Claude",
+   "#DevTools",
+   "#Productivity"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.2019,
+ "erzeugt": "2026-12-17T20:34:00Z",
+ "gesperrt": false
+}

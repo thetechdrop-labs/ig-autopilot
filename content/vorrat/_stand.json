@@ -1,5 +1,5 @@
 {
- "kosten_usd": 17.449,
+ "kosten_usd": 18.7001,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -27,7 +27,12 @@
   "t1-claude-research-when-to-use",
   "t2-openai-two-options-priorities",
   "t3-chatgpt-project-instructions-override",
-  "t5-claude-images-before-text"
+  "t5-claude-images-before-text",
+  "t3-anythingllm-desktop",
+  "t4-outlook-summarize-a-file",
+  "t4-copilot-powerpoint-from-word-tips",
+  "t2-gemini-power-prompt",
+  "t2-openai-revise-not-redraft"
  ],
  "fehlversuche": {}
 }
