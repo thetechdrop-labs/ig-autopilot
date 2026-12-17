@@ -1,0 +1,170 @@
+{
+ "id": "t5_1410",
+ "plan": {
+  "tag": 5,
+  "slot": "14:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "news_for_you",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-microsoft-ai-agents-for-beginners",
+  "saeule": "tools",
+  "thema": "Microsoft's AI Agents for Beginners: 18 self-contained lessons on GitHub",
+  "fakten": "- The repo `microsoft/ai-agents-for-beginners` is described as `18` lessons to get started building AI agents; MIT license.\n- Each lesson has a README, a video where available, Python and/or .NET code samples and extra links.\n- Lessons are self-contained, so you can start anywhere.\n- Topics include design patterns, tool use, agentic RAG, multi-agent systems, protocols (MCP, A2A, NLWeb), memory, security and local agents.\n- A Study Guide offers a suggested learning path.\n- Cloud examples need an Azure subscription; a personal Microsoft account can be used; the local-agents lesson points to Foundry Local.\n- The page does not state a free tier.",
+  "nutzen": "Open the Study Guide, pick the tool-use lesson, and run its notebook to see an agent call a tool.",
+  "ueberraschung": "The course covers MCP and security, not only a hello-world agent.",
+  "teilgrund": "Send to the developer friend who keeps hearing the word agents and wants a guided path.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official course with a clear structure; cloud setup needs an Azure subscription, which lowers the beginner appeal.",
+  "quelle": "https://github.com/microsoft/ai-agents-for-beginners",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t3-microsoft-ai-agents-for-beginners",
+  "hook_kandidaten": [
+   "Agents confuse you? 18 self-contained lessons fix that.",
+   "New for you: 18 agent lessons that include security.",
+   "Hello-world agents are easy. This course goes much further.",
+   "Everyone says agents. Here are 18 lessons to build one.",
+   "Your agent tutorial probably skipped MCP and security."
+  ],
+  "hook": "Agents confuse you? 18 self-contained lessons fix that.",
+  "titel_hook": "*18 lessons* to finally understand AI agents",
+  "szenen": [
+   {
+    "bildtext": "*18* lessons on GitHub",
+    "sprechertext": "The repo is microsoft/ai-agents-for-beginners, and it has 18 lessons.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "#1",
+      "ai-agents-for-beginners",
+      "18 lessons"
+     ],
+     "status": "NEW",
+     "titel": "Agent Console",
+     "trigger": "18"
+    }
+   },
+   {
+    "bildtext": "Past hello world: *tool use*, agentic RAG",
+    "sprechertext": "It goes past hello world: tool use, agentic RAG, multi-agent systems."
+   },
+   {
+    "bildtext": "Also covered: *MCP* and *security*",
+    "sprechertext": "Surprise: it also covers MCP, memory, and security.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Hello world only",
+      "MCP + memory + security"
+     ],
+     "status": "MORE",
+     "titel": "Scope",
+     "trigger": "security"
+    }
+   },
+   {
+    "bildtext": "Lessons are *self-contained*",
+    "sprechertext": "Every lesson is self-contained, so you can start anywhere."
+   },
+   {
+    "bildtext": "README, video, *Python and/or .NET* code",
+    "sprechertext": "Each has a README, a video where available, and Python and/or .NET code."
+   },
+   {
+    "bildtext": "Open the *Study Guide* first",
+    "sprechertext": "Open the Study Guide first for a suggested learning path.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Study Guide",
+      "Suggested learning path"
+     ],
+     "status": "PATH",
+     "titel": "Study Guide",
+     "trigger": "path"
+    }
+   },
+   {
+    "bildtext": "Pick *tool use*, run the notebook",
+    "sprechertext": "Then pick the tool-use lesson and run its notebook.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Open tool-use lesson",
+      "Run notebook"
+     ],
+     "status": "RUNNING",
+     "titel": "Notebook",
+     "trigger": "run"
+    }
+   },
+   {
+    "bildtext": "Watch an agent *call a tool*",
+    "sprechertext": "You will watch an agent call a tool, step by step.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "run notebook",
+      "agent -> tool call",
+      "result returned"
+     ],
+     "status": "TOOL CALLED",
+     "titel": "Output",
+     "trigger": "call"
+    }
+   },
+   {
+    "bildtext": "Cloud needs *Azure*; local uses Foundry Local",
+    "sprechertext": "Cloud examples need Azure; the local-agents lesson points to Foundry Local.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Azure needed?",
+      "Cloud yes, local: Foundry Local"
+     ],
+     "status": "CHECK",
+     "titel": "Setup",
+     "trigger": "foundry"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to your *dev* friend",
+   "sprech": "Which dev friend keeps asking about agents?"
+  },
+  "caption": "The microsoft/ai-agents-for-beginners repo has 18 self-contained lessons, from tool use to MCP and security. Source: the GitHub repository page.",
+  "hashtags": [
+   "#aiagents",
+   "#github",
+   "#mcp",
+   "#learnai",
+   "#aiworkflows"
+  ],
+  "qualitaet": 6.0,
+  "hook_formel": "numbered_promise"
+ },
+ "qualitaet": 6.0,
+ "verworfen": [
+  "t3-microsoft-generative-ai-for-beginners",
+  "t3-microsoft-ai-agents-for-beginners"
+ ],
+ "kosten_usd": 0.3777,
+ "erzeugt": "2026-12-17T18:12:00Z",
+ "gesperrt": false
+}

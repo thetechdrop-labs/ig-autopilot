@@ -1,0 +1,196 @@
+{
+ "id": "t5_1310",
+ "plan": {
+  "tag": 5,
+  "slot": "13:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-claude-code-powerup-ask-itself",
+  "saeule": "claude",
+  "thema": "Stuck in Claude Code? Ask Claude Code, or run /powerup",
+  "fakten": "- Claude can answer questions about its own features and limits, using the current Claude Code docs\n- Try `can Claude Code create pull requests?`\n- Or `what skills are available?`\n- Or `how does Claude Code handle permissions?`\n- Answers aren't limited to the version you run\n- For hands-on demos run `/powerup`, which gives interactive lessons with animated demos\n- Pick up yesterday's work with `claude --continue` (most recent session in the folder) or `claude --resume` to choose from a list",
+  "nutzen": "Start Claude Code, run /powerup, and ask it one question about a feature you don't understand yet.",
+  "ueberraschung": "The tool is its own tutor: it answers from the live docs, not from a frozen memory.",
+  "teilgrund": "Send to the friend who just installed Claude Code and doesn't know where to begin.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Helpful for beginners with exact commands, but less surprising for experienced users.",
+  "quelle": "https://code.claude.com/docs/en/common-workflows",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-claude-code-powerup-ask-itself",
+  "hook_kandidaten": [
+   "Nobody tells beginners the tutor is already installed.",
+   "Stop googling tutorials. Your terminal already knows the answer.",
+   "The best Claude Code teacher is hiding in your terminal.",
+   "You're learning Claude Code the slow way.",
+   "One command turns your terminal into a private teacher."
+  ],
+  "hook": "Nobody tells beginners the tutor is already installed.",
+  "titel_hook": "The *tutor* is already installed",
+  "szenen": [
+   {
+    "bildtext": "Blank prompt. Now what?",
+    "sprechertext": "You installed it, stared at the blank prompt, and froze.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ claude",
+      "> _",
+      "...nothing happens"
+     ],
+     "status": "STUCK",
+     "titel": "Terminal",
+     "trigger": "froze"
+    }
+   },
+   {
+    "bildtext": "Old tutorials, *wrong* version",
+    "sprechertext": "Old tutorials may not match your version.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Old tutorial",
+      "Your version",
+      "?",
+      "?"
+     ],
+     "status": "MISMATCH",
+     "titel": "Tutorials",
+     "trigger": "match"
+    }
+   },
+   {
+    "bildtext": "Ask Claude Code *about itself*",
+    "sprechertext": "Just ask Claude Code about itself, in plain English.",
+    "code": "ask it a question",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "> ask about a feature",
+      "> in plain English"
+     ],
+     "status": "ASK",
+     "titel": "Agent Console",
+     "trigger": "itself"
+    }
+   },
+   {
+    "bildtext": "Question 1: pull requests",
+    "sprechertext": "Try asking: can Claude Code create pull requests?",
+    "code": "can Claude Code create pull requests?"
+   },
+   {
+    "bildtext": "Question 2: *skills*",
+    "sprechertext": "Or ask what skills are available.",
+    "code": "what skills are available?",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "> what skills are available?"
+     ],
+     "status": "ASKED",
+     "titel": "Agent Console",
+     "trigger": "skills"
+    }
+   },
+   {
+    "bildtext": "Question 3: *permissions*",
+    "sprechertext": "Or ask how Claude Code handles permissions.",
+    "code": "how does Claude Code handle permissions?"
+   },
+   {
+    "bildtext": "Answers from *live docs*",
+    "sprechertext": "It answers from the current docs, not frozen memory.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Frozen memory",
+      "Current docs",
+      "old",
+      "live"
+     ],
+     "status": "LIVE DOCS",
+     "titel": "Answer source",
+     "trigger": "current"
+    }
+   },
+   {
+    "bildtext": "Run */powerup* for hands-on demos",
+    "sprechertext": "Want hands-on demos? Run /powerup for interactive lessons with animated demos.",
+    "code": "/powerup",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Interactive lessons",
+      "Animated demos",
+      "Hands-on practice"
+     ],
+     "status": "LESSONS",
+     "titel": "Powerup",
+     "badges": [
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "lessons"
+    }
+   },
+   {
+    "bildtext": "Next day: *claude --continue*",
+    "sprechertext": "Tomorrow, claude --continue picks up your most recent session in that folder.",
+    "code": "claude --continue",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ claude --continue",
+      "Resuming latest session..."
+     ],
+     "status": "RESUMED",
+     "titel": "Terminal",
+     "trigger": "picks"
+    }
+   },
+   {
+    "bildtext": "Start. Run /powerup. *Ask one thing.*",
+    "sprechertext": "Start it, run /powerup, ask about one confusing feature.",
+    "code": "/powerup"
+   }
+  ],
+  "outro": {
+   "bild": "Send to the *new* Claude Code user",
+   "sprech": "Send this to the friend new to Claude Code."
+  },
+  "caption": "Claude Code can explain its own features from the current docs, and /powerup adds hands-on lessons. Save this for your first session.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflows",
+   "#aitools",
+   "#ai",
+   "#devtips"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.1941,
+ "erzeugt": "2026-12-17T18:09:22Z",
+ "gesperrt": false
+}

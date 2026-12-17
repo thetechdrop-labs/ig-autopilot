@@ -1,0 +1,225 @@
+{
+ "id": "t5_1910",
+ "plan": {
+  "tag": 5,
+  "slot": "19:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "direct_provocation",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-outlook-prioritize-my-inbox-setup",
+  "saeule": "tools",
+  "thema": "Set up Copilot's Prioritize in Outlook: one rule and what it skips",
+  "fakten": "- Windows: select the arrow next to the Copilot button, then `Prioritize`\n- Give it at least one high priority instruction, such as `It's from my manager.`\n- Customize later in `Settings > Copilot > Prioritize` with phrases like it's from, mentions, contains\n- High mail gets an up arrow; low is off by default and gets a down arrow\n- Skipped: other folders than Inbox, meeting invites, Out-of-Office mail and messages received before you turned it on\n- Changes to criteria apply only to future mail",
+  "nutzen": "Write one rule with your manager's name or your top topic, then watch the arrows appear on new mail.",
+  "ueberraschung": "It never touches your old mail: only messages arriving after you switch it on get a priority.",
+  "teilgrund": "Send to the colleague with 300 unread emails and one boss.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Clear setup steps and honest skip list; the rollout is gradual and may not show for every account.",
+  "quelle": "https://support.microsoft.com/en-US/Outlook/copilot-outlook/prioritize-my-inbox",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-outlook-prioritize-my-inbox-setup",
+  "hook_kandidaten": [
+   "Your inbox buries your boss's emails. One sentence fixes it.",
+   "Stop reading every email from top to bottom.",
+   "You're scrolling past your manager's emails right now.",
+   "Your inbox has no priorities. You never gave it any.",
+   "One rule, and your boss's mail stops hiding."
+  ],
+  "hook": "Your inbox buries your boss's emails. One sentence fixes it.",
+  "titel_hook": "One *rule* for your boss's emails",
+  "szenen": [
+   {
+    "bildtext": "Your manager's email is *buried*",
+    "sprechertext": "Your manager's email hides among hundreds of unread ones.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Weekly newsletter",
+      "Lunch plans",
+      "Re: Budget question",
+      "Tool survey"
+     ],
+     "status": "UNSORTED",
+     "titel": "Inbox",
+     "badges": [
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "hides"
+    }
+   },
+   {
+    "bildtext": "Outlook Copilot: *Prioritize*",
+    "sprechertext": "Copilot can flag it with a feature called Prioritize.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Prioritize",
+      "Flags what matters first"
+     ],
+     "status": "NEW",
+     "titel": "Copilot",
+     "trigger": "flag"
+    }
+   },
+   {
+    "bildtext": "Windows: arrow next to Copilot, then *Prioritize*",
+    "sprechertext": "Select the arrow next to the Copilot button, then Prioritize.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "Copilot button > arrow",
+      "Prioritize"
+     ],
+     "status": "STEP 1",
+     "titel": "Outlook Windows",
+     "trigger": "prioritize"
+    }
+   },
+   {
+    "bildtext": "Add one *high* priority instruction",
+    "sprechertext": "Add one high priority instruction, like this.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "It's from my manager."
+     ],
+     "status": "HIGH",
+     "titel": "Prioritize",
+     "trigger": "high"
+    }
+   },
+   {
+    "bildtext": "High mail gets an *up arrow*",
+    "sprechertext": "Mail from your boss now gets an up arrow.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Re: Budget question",
+      "Weekly newsletter",
+      "Lunch plans"
+     ],
+     "status": "FOUND 1",
+     "titel": "Inbox",
+     "badges": [
+      "high",
+      "ok",
+      "ok"
+     ],
+     "trigger": "up"
+    }
+   },
+   {
+    "bildtext": "Low priority: *off* by default",
+    "sprechertext": "Low priority is off by default, with a down arrow.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Low priority",
+      "Off"
+     ],
+     "status": "OFF",
+     "titel": "Priority levels",
+     "trigger": "default"
+    }
+   },
+   {
+    "bildtext": "Old mail gets *nothing*",
+    "sprechertext": "Only mail arriving after you switch it on gets a priority.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Old mail: no arrows",
+      "New mail: arrows"
+     ],
+     "status": "ONLY NEW",
+     "titel": "Before and after",
+     "trigger": "after"
+    }
+   },
+   {
+    "bildtext": "Skips *Out-of-Office* and invites",
+    "sprechertext": "It skips other folders, meeting invites and Out-of-Office mail.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Other folders",
+      "Meeting invites",
+      "Out-of-Office mail"
+     ],
+     "status": "SKIPPED",
+     "titel": "Skipped",
+     "badges": [
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "skips"
+    }
+   },
+   {
+    "bildtext": "Settings > Copilot > *Prioritize*",
+    "sprechertext": "Tune it later in Settings, Copilot, Prioritize.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "Settings > Copilot > Prioritize",
+      "it's from / mentions / contains"
+     ],
+     "status": "EDIT",
+     "titel": "Settings",
+     "trigger": "tune"
+    }
+   },
+   {
+    "bildtext": "Changes hit *future* mail only",
+    "sprechertext": "Changes apply to future mail only, so write your rule today.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "New mail from your manager",
+      "Marked high with an up arrow",
+      "now"
+     ],
+     "status": "DONE",
+     "titel": "Outlook",
+     "trigger": "today"
+    }
+   }
+  ],
+  "caption": "Copilot's Prioritize in Outlook needs one rule, like \"It's from my manager.\", and only marks mail that arrives afterwards. Send this to the colleague with 300 unread emails and one boss.",
+  "hashtags": [
+   "#outlook",
+   "#copilot",
+   "#productivity",
+   "#aiworkflow",
+   "#emailtips"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.1954,
+ "erzeugt": "2026-12-17T18:17:38Z",
+ "gesperrt": false
+}

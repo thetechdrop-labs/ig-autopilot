@@ -1,0 +1,125 @@
+{
+ "id": "t5_1710",
+ "plan": {
+  "tag": 5,
+  "slot": "17:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-chatgpt-upload-limits-list",
+  "saeule": "tools",
+  "thema": "ChatGPT upload limits in one list: size, rate and storage",
+  "fakten": "- Documents and presentations: up to `512 MB` per file\n- Text and document files are capped at `2 million tokens` per file\n- Images: `20 MB` each; audio up to `512 MB`\n- Rate: `80 files every 3 hours`; Free users get 3 uploads per day\n- Storage: `25 GB` per user, 100 GB per organization\n- Failed uploads can count toward the rate limit\n- Deleting a chat does not delete a file saved in Library",
+  "nutzen": "Check the file size and your 3-hour count before you upload a whole folder of contracts.",
+  "ueberraschung": "A failed upload can still use up part of your rate limit.",
+  "teilgrund": "Send to the colleague who got an upload error in the middle of a deadline.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official numbers in one list; useful but limits can change at peak hours.",
+  "quelle": "https://help.openai.com/en/articles/8555545-file-uploads-faq",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-chatgpt-upload-limits-list",
+  "hook_kandidaten": [
+   "Upload failed? It can still eat into your limit.",
+   "Zero files uploaded, yet your 80-file limit shrinks.",
+   "Your upload error may still count against you.",
+   "Stop assuming a failed upload costs nothing.",
+   "Free users get 3 uploads a day. Know yours."
+  ],
+  "hook": "Upload failed? It can still eat into your limit.",
+  "titel_hook": "ChatGPT *upload limits* in one list",
+  "szenen": [
+   {
+    "bildtext": "Failed upload, *still counted*",
+    "sprechertext": "A failed upload can still count toward your rate limit.",
+    "code": "upload failed > rate limit still used"
+   },
+   {
+    "bildtext": "The rate: *80 files*",
+    "sprechertext": "That limit is 80 files every 3 hours.",
+    "code": "80 files every 3 hours"
+   },
+   {
+    "bildtext": "Free plan: only *3* a day",
+    "sprechertext": "Free users get only 3 uploads per day.",
+    "code": "free plan = 3 uploads per day"
+   },
+   {
+    "bildtext": "Size caps per *file*",
+    "sprechertext": "Documents and audio reach 512 MB per file; images stop at 20 MB.",
+    "liste": [
+     "Docs, slides: 512 MB",
+     "Audio: 512 MB",
+     "Images: 20 MB"
+    ]
+   },
+   {
+    "bildtext": "Text files count in *tokens*",
+    "sprechertext": "Text files also cap at 2 million tokens each.",
+    "code": "text file max = 2 million tokens"
+   },
+   {
+    "bildtext": "Storage: *25 GB* each",
+    "sprechertext": "Storage is 25 GB per user, 100 GB per organization.",
+    "liste": [
+     "Per user: 25 GB",
+     "Per organization: 100 GB"
+    ]
+   },
+   {
+    "bildtext": "Delete chat, *file stays*",
+    "sprechertext": "Deleting a chat does not delete a file saved in Library.",
+    "code": "delete chat != delete Library file"
+   },
+   {
+    "bildtext": "Your *pre-upload* check",
+    "sprechertext": "Before uploading contracts, check each file's size and your 3-hour count.",
+    "liste": [
+     "1. File under its cap",
+     "2. Count in last 3 hours",
+     "3. Then upload"
+    ]
+   },
+   {
+    "bildtext": "Folder over 80 files = *two windows*",
+    "sprechertext": "A folder larger than 80 files needs more than one 3-hour window.",
+    "code": "81+ files > wait for next window"
+   }
+  ],
+  "outro": {
+   "bild": "Check the *limits* before you upload",
+   "sprech": "Send this to the colleague who got upload errors."
+  },
+  "caption": "ChatGPT upload limits in one list: 512 MB per file, 80 files every 3 hours, 25 GB storage per user. A failed upload can still count toward your rate limit, so check before you upload.",
+  "hashtags": [
+   "#chatgpt",
+   "#aiworkflows",
+   "#aitools",
+   "#productivity",
+   "#aitips"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.1629,
+ "erzeugt": "2026-12-17T18:16:11Z",
+ "gesperrt": false
+}

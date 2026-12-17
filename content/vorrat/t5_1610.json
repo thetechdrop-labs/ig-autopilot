@@ -1,0 +1,194 @@
+{
+ "id": "t5_1610",
+ "plan": {
+  "tag": 5,
+  "slot": "16:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-voice-mode-start",
+  "saeule": "claude",
+  "thema": "Talk to Claude: two voice modes and one setting worth checking",
+  "fakten": "- Anthropic's help page: voice mode is on all plans, on iOS, Android, desktop and the web\n- Web or desktop: start a new chat, click the sound-wave icon in the lower right\n- `Hands-free` is the default: Claude listens continuously and replies when you pause\n- `Push-to-talk`: hold a button while speaking, good for noisy places\n- Set the spoken language under `Settings > Capabilities > Voice > Spoken language`; changing the display language does not change it\n- Voice conversations count toward your normal usage limits",
+  "nutzen": "In a noisy place switch to push-to-talk; if Claude answers in the wrong language, set the spoken language.",
+  "ueberraschung": "The app language and the voice language are two separate settings.",
+  "teilgrund": "Send to the friend who types long prompts on the phone.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official steps with one useful gotcha; non-English voice support is described as beta.",
+  "quelle": "https://support.claude.com/en/articles/11101966-using-voice-mode",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-claude-voice-mode-start",
+  "hook_kandidaten": [
+   "You changed the language. Claude still answers wrong.",
+   "Claude answers in the wrong language? It's not the app setting.",
+   "Two language settings exist. Claude only listens to one.",
+   "Stop typing long prompts. Check this one setting first.",
+   "Your Claude voice speaks the wrong language. Here's why."
+  ],
+  "hook": "You changed the language. Claude still answers wrong.",
+  "titel_hook": "Claude voice: the *two-settings* trap",
+  "szenen": [
+   {
+    "bildtext": "App language ≠ *voice language*",
+    "sprechertext": "The app language and the voice language are two separate settings.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "App language",
+      "Voice language"
+     ],
+     "status": "TWO SETTINGS",
+     "titel": "Two settings",
+     "trigger": "separate"
+    }
+   },
+   {
+    "bildtext": "Settings > Capabilities > Voice > *Spoken language*",
+    "sprechertext": "Open Settings, then Capabilities, then Voice, then Spoken language.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "Settings > Capabilities > Voice",
+      "Spoken language"
+     ],
+     "status": "FOUND IT",
+     "titel": "Settings",
+     "trigger": "spoken"
+    }
+   },
+   {
+    "bildtext": "Voice has *two modes*",
+    "sprechertext": "Voice also has two modes. Here is when to switch.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Which mode?",
+      "Hands-free or push-to-talk"
+     ],
+     "status": "2 MODES",
+     "titel": "Voice mode",
+     "trigger": "switch"
+    }
+   },
+   {
+    "bildtext": "*Hands-free* is the default",
+    "sprechertext": "Hands-free is the default: Claude listens continuously and replies when you pause.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Mode",
+      "Hands-free"
+     ],
+     "status": "DEFAULT",
+     "titel": "Voice mode",
+     "trigger": "pause"
+    }
+   },
+   {
+    "bildtext": "Noisy place? *Push-to-talk*",
+    "sprechertext": "Noisy place? Switch to push-to-talk and hold a button while speaking.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Hands-free",
+      "Push-to-talk"
+     ],
+     "status": "NOISY",
+     "titel": "Voice mode",
+     "trigger": "hold"
+    }
+   },
+   {
+    "bildtext": "Web or desktop: start a *new chat*",
+    "sprechertext": "On web or desktop, start a new chat first.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Start a new chat",
+      "Web or desktop"
+     ],
+     "status": "NEW CHAT",
+     "titel": "Agent Console",
+     "trigger": "chat"
+    }
+   },
+   {
+    "bildtext": "Click the *sound-wave* icon, lower right",
+    "sprechertext": "Then click the sound-wave icon in the lower right.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Click the sound-wave icon"
+     ],
+     "status": "VOICE ON",
+     "titel": "New chat",
+     "trigger": "click"
+    }
+   },
+   {
+    "bildtext": "Voice counts toward your *usage limits*",
+    "sprechertext": "Voice conversations count toward your normal usage limits.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Voice chats",
+      "Normal limits"
+     ],
+     "status": "COUNTS",
+     "titel": "Usage",
+     "trigger": "count"
+    }
+   },
+   {
+    "bildtext": "Speak the long prompt. Source: Anthropic help page",
+    "sprechertext": "Next time, speak the long prompt instead of thumbing it out.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Long prompt, spoken",
+      "Claude replies when you pause",
+      "now"
+     ],
+     "status": "SPOKEN",
+     "titel": "Voice chat",
+     "trigger": "speak"
+    }
+   }
+  ],
+  "caption": "Claude voice has hands-free and push-to-talk, and the spoken language is a separate setting from the app language. Send this to the friend who types long prompts on the phone.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#voicemode",
+   "#aitips",
+   "#productivity"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t5-claude-voice-mode-start",
+  "t3-hugging-face-agents-course"
+ ],
+ "kosten_usd": 0.412,
+ "erzeugt": "2026-12-17T18:15:00Z",
+ "gesperrt": false
+}
