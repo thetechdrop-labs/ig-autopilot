@@ -1,0 +1,101 @@
+{
+ "id": "t3_0010",
+ "plan": {
+  "tag": 3,
+  "slot": "00:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-chatgpt-voice-video-share-screen",
+  "saeule": "tools",
+  "thema": "Show ChatGPT your screen or camera while you talk: how to start it",
+  "fakten": "- OpenAI's voice FAQ: video and screen sharing work only in the iOS and Android apps, for eligible subscribers\n- Tap `Voice` to start, then tap `+`, then `More`\n- Choose `Live video` or `Share screen` and follow your device's prompts\n- To stop video, tap the camera button\n- Locking your phone stops screen sharing, but the voice conversation can continue\n- Video and screen sharing can have separate limits; voice limits show in `Settings > Usage`",
+  "nutzen": "Open a confusing app on your phone, start Share screen and ask ChatGPT to walk you through it.",
+  "ueberraschung": "You can talk to ChatGPT about what is on your screen instead of typing a description.",
+  "teilgrund": "Send to the relative who needs phone help and can't explain what they see.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Concrete steps for a feature few use; limited to mobile and eligible plans.",
+  "quelle": "https://help.openai.com/en/articles/8400625-voice-mode-faq",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-chatgpt-voice-video-share-screen",
+  "hook_kandidaten": [
+   "Stop describing your screen. There's a button for that.",
+   "Typing out what your phone shows is the slow way.",
+   "Your phone can show the problem. You just talk.",
+   "One tap replaces every confusing screenshot you send.",
+   "Why explain a confusing app when it can look?"
+  ],
+  "hook": "Stop describing your screen. There's a button for that.",
+  "titel_hook": "Stop *describing* your screen",
+  "szenen": [
+   {
+    "bildtext": "Typing out a confusing app is *slow*",
+    "sprechertext": "Typing out what a confusing app shows is slow and clumsy."
+   },
+   {
+    "bildtext": "ChatGPT can watch your *screen* or camera",
+    "sprechertext": "ChatGPT can watch your screen or camera while you talk."
+   },
+   {
+    "bildtext": "iOS and Android apps only, eligible *subscribers*",
+    "sprechertext": "It works only in the iOS and Android apps, for eligible subscribers."
+   },
+   {
+    "bildtext": "Step 1: Tap *Voice*",
+    "sprechertext": "Open the app and tap Voice to start."
+   },
+   {
+    "bildtext": "Step 2: Tap *+*, then *More*",
+    "sprechertext": "Then tap the plus, and choose More."
+   },
+   {
+    "bildtext": "Step 3: *Live video* or *Share screen*",
+    "sprechertext": "Pick Live video or Share screen, then follow your device's prompts."
+   },
+   {
+    "bildtext": "Ask: \"Where are the *settings* in this app?\"",
+    "sprechertext": "Open a confusing app and ask where the settings are."
+   },
+   {
+    "bildtext": "Phone locked = sharing stops. Limits: *Settings > Usage*",
+    "sprechertext": "Locking your phone stops screen sharing, but the voice conversation can continue."
+   },
+   {
+    "bildtext": "Send it to the *relative* who needs phone help",
+    "sprechertext": "Send this to the relative who can't explain what they see."
+   }
+  ],
+  "caption": "Tap Voice, then +, then More, and choose Live video or Share screen to talk through what your phone shows. Save it for the relative who needs phone help and can't explain what they see.",
+  "hashtags": [
+   "#chatgpt",
+   "#aitips",
+   "#aiworkflows",
+   "#techtips",
+   "#openai"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.1438,
+ "erzeugt": "2026-12-17T17:15:09Z",
+ "gesperrt": false
+}

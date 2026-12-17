@@ -1,10 +1,13 @@
 {
- "kosten_usd": 5.8585,
+ "kosten_usd": 6.9208,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
   "t2-gemini-nine-words-vs-21",
-  "t1-claude-code-works-in-notes-folders"
+  "t1-claude-code-works-in-notes-folders",
+  "t1-claude-for-excel-safe-habits",
+  "t1-connectors-per-chat-and-on-demand",
+  "t2-openai-meeting-before-after"
  ],
  "fehlversuche": {}
 }

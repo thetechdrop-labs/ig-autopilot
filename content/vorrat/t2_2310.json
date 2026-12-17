@@ -1,0 +1,199 @@
+{
+ "id": "t2_2310",
+ "plan": {
+  "tag": 2,
+  "slot": "23:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-claude-for-excel-safe-habits",
+  "saeule": "claude",
+  "thema": "Before you let Claude edit your Excel file: four habits from the docs",
+  "fakten": "- Claude for Excel is an add-in for Pro, Max, Team and Enterprise plans; find it as `Claude for Microsoft 365` in Microsoft AppSource\n- The docs warn: use it only with trusted spreadsheets, because files from outside can hide instructions\n- Habit 1: start with a trusted copy of the workbook before asking Claude to edit widely\n- Habit 2: be specific about what you want changed\n- Habit 3: always review changes before finalizing; Claude warns before overwriting existing data and asks to confirm risky operations\n- Not recommended: final client deliverables without human review or audit-critical calculations without verification\n- Unsupported: `Data tables` and `Macros and VBA`",
+  "nutzen": "Save a copy of the workbook, then work in the copy and check every change before it replaces the original.",
+  "ueberraschung": "A spreadsheet from a vendor can carry hidden instructions meant for the AI, not for you.",
+  "teilgrund": "Send to the finance colleague who opens vendor spreadsheets with an AI add-in.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Clear checklist from the vendor for a very common office tool, with a security twist few expect.",
+  "quelle": "https://claude.com/docs/office-agents/excel",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t1-claude-for-excel-safe-habits",
+  "hook_kandidaten": [
+   "Vendor files can hide orders for your AI. Four habits.",
+   "One vendor spreadsheet, hidden orders for your AI. Four fixes.",
+   "Your AI add-in trusts every file. Four habits fix that.",
+   "Four habits stop a vendor file from steering your AI.",
+   "Opening vendor files with AI? Four habits first."
+  ],
+  "hook": "Vendor files can hide orders for your AI. Four habits.",
+  "titel_hook": "*4 habits* before Claude edits Excel",
+  "szenen": [
+   {
+    "bildtext": "Claude for Excel is an *add-in*",
+    "sprechertext": "Claude for Excel is an add-in for Pro, Max, Team, Enterprise.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "1",
+      "Claude for Microsoft 365",
+      "Pro, Max, Team, Enterprise"
+     ],
+     "status": "ADD-IN",
+     "titel": "AppSource",
+     "trigger": "addin"
+    }
+   },
+   {
+    "bildtext": "Outside files can hide *instructions*",
+    "sprechertext": "Outside files can hide instructions meant for the AI, not you.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Hidden instructions inside?",
+      "Meant for the AI, not you"
+     ],
+     "status": "HIDDEN",
+     "titel": "Vendor file",
+     "trigger": "hide"
+    }
+   },
+   {
+    "bildtext": "Docs: only *trusted* spreadsheets",
+    "sprechertext": "The docs say: use it only with trusted spreadsheets.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Is this file trusted?",
+      "Not sure? Do not use the add-in"
+     ],
+     "status": "TRUSTED?",
+     "titel": "Before you open",
+     "trigger": "trusted"
+    }
+   },
+   {
+    "bildtext": "Habit 1: work in a *copy*",
+    "sprechertext": "Habit one: start with a trusted copy of the workbook."
+   },
+   {
+    "bildtext": "Habit 2: be *specific*",
+    "sprechertext": "Habit two: be specific about what you want changed.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Example: in column D only,",
+      "turn dates into text"
+     ],
+     "status": "SPECIFIC",
+     "titel": "Example prompt",
+     "trigger": "specific"
+    }
+   },
+   {
+    "bildtext": "Habit 3: *review* every change",
+    "sprechertext": "Habit three: review changes. Claude warns before overwriting existing data.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Overwrite existing data?",
+      "Review, then confirm"
+     ],
+     "status": "CONFIRM",
+     "titel": "Confirm",
+     "trigger": "warns"
+    }
+   },
+   {
+    "bildtext": "Not for *audit-critical* calculations",
+    "sprechertext": "Not recommended: final client deliverables unreviewed, or audit-critical calculations unverified.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Final client deliverables",
+      "Audit-critical calculations"
+     ],
+     "status": "VERIFY",
+     "titel": "Not recommended",
+     "badges": [
+      "med",
+      "med"
+     ],
+     "trigger": "auditcritical"
+    }
+   },
+   {
+    "bildtext": "Unsupported: *Data tables*, Macros and VBA",
+    "sprechertext": "Data tables and Macros and VBA are not supported.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Data tables",
+      "Macros and VBA"
+     ],
+     "status": "NO SUPPORT",
+     "titel": "Unsupported",
+     "badges": [
+      "med",
+      "med"
+     ],
+     "trigger": "supported"
+    }
+   },
+   {
+    "bildtext": "Copy first. *Check* before replacing.",
+    "sprechertext": "Save a copy, work in it, check every change first.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "1 copy workbook",
+      "2 edit the copy",
+      "3 review changes",
+      "4 replace original"
+     ],
+     "status": "SAFE",
+     "titel": "Workflow",
+     "trigger": "check"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to your *finance* colleague",
+   "sprech": "Which colleague opens vendor files with an AI add-in?"
+  },
+  "caption": "Four habits from the Claude for Excel docs: work in a trusted copy, be specific, review every change, and treat outside files with care.",
+  "hashtags": [
+   "#excel",
+   "#claude",
+   "#aiworkflows",
+   "#spreadsheets",
+   "#productivity"
+  ],
+  "qualitaet": 6.2,
+  "hook_formel": "numbered_promise"
+ },
+ "qualitaet": 6.2,
+ "verworfen": [
+  "t1-claude-for-excel-safe-habits",
+  "t1-connectors-per-chat-and-on-demand"
+ ],
+ "kosten_usd": 0.3733,
+ "erzeugt": "2026-12-17T17:14:11Z",
+ "gesperrt": false
+}

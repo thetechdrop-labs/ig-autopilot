@@ -1,0 +1,205 @@
+{
+ "id": "t3_0810",
+ "plan": {
+  "tag": 3,
+  "slot": "08:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "direct_provocation",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-claude-training-switch-location",
+  "saeule": "claude",
+  "thema": "Claude has a training switch: here is where to find it and what it does not undo",
+  "fakten": "- Desktop or browser: open your name menu, then `Settings/Privacy`\n- Toggle `Help Improve our AI models` off or on\n- Mobile: your name menu, then `Settings`, then `Privacy`, same toggle\n- Off: new chats and coding sessions are not used for future training\n- Data already in a started training run or in trained models stays there\n- Covers `Free/Pro/Max` plans and Claude Code on those plans\n- Chats flagged by safety classifiers may still be used for safety research",
+  "nutzen": "Open the privacy page once, read the toggle, and decide on purpose instead of by default.",
+  "ueberraschung": "Turning it off protects new chats only: data already used in a training run stays in those models.",
+  "teilgrund": "Send to the colleague who pastes client text into Claude and never checked its privacy settings.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Privacy check with exact menu path from the vendor and a clear limit most people miss.",
+  "quelle": "https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-claude-training-switch-location",
+  "hook_kandidaten": [
+   "You paste client text into Claude without checking this.",
+   "Your Claude chats might feed training. You never looked.",
+   "Stop pasting client text into Claude before this check.",
+   "You never opened this Claude page. Your colleague didn't either.",
+   "Your Claude privacy toggle is hiding a catch."
+  ],
+  "hook": "You paste client text into Claude without checking this.",
+  "titel_hook": "Claude's *training switch* has a catch",
+  "szenen": [
+   {
+    "bildtext": "One *toggle* decides what new chats feed",
+    "sprechertext": "One toggle decides if new chats feed future training.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Here is the client email...",
+      "Summarize it for me"
+     ],
+     "status": "PASTED",
+     "titel": "New chat",
+     "trigger": "toggle"
+    }
+   },
+   {
+    "bildtext": "Desktop or browser: *Settings/Privacy*",
+    "sprechertext": "Open your name menu, then Settings/Privacy on desktop or browser.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Settings/Privacy",
+      "Open your name menu first"
+     ],
+     "status": "FOUND",
+     "titel": "Name menu",
+     "trigger": "settingsprivacy"
+    }
+   },
+   {
+    "bildtext": "Find *Help Improve our AI models*",
+    "sprechertext": "Find Help Improve our AI models and toggle it off or on.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Help Improve our AI models",
+      "Toggle: off or on"
+     ],
+     "status": "FOUND 1",
+     "titel": "Privacy",
+     "badges": [
+      "high",
+      "ok"
+     ],
+     "trigger": "toggle"
+    }
+   },
+   {
+    "bildtext": "Mobile: name menu > *Settings* > Privacy",
+    "sprechertext": "On mobile: name menu, Settings, Privacy, same toggle.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Name menu > Settings",
+      "Privacy",
+      "Same toggle"
+     ],
+     "status": "SAME",
+     "titel": "Mobile steps",
+     "trigger": "mobile"
+    }
+   },
+   {
+    "bildtext": "Off = new chats *skip* training",
+    "sprechertext": "Off means new chats and coding sessions skip future training.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Toggle on",
+      "Toggle off"
+     ],
+     "status": "OFF",
+     "titel": "Toggle state",
+     "trigger": "skip"
+    }
+   },
+   {
+    "bildtext": "Old data *stays* in trained models",
+    "sprechertext": "But data already in a started training run stays in those models.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Already used",
+      "Stays in models"
+     ],
+     "status": "NOT UNDONE",
+     "titel": "Past data",
+     "trigger": "stays"
+    }
+   },
+   {
+    "bildtext": "Covers *Free/Pro/Max* plus Claude Code",
+    "sprechertext": "It covers Free/Pro/Max plans and Claude Code on those plans.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "1",
+      "Free/Pro/Max",
+      "Claude Code included"
+     ],
+     "status": "COVERED",
+     "titel": "Plans covered",
+     "trigger": "covers"
+    }
+   },
+   {
+    "bildtext": "Flagged chats: *safety research*",
+    "sprechertext": "Flagged chats may still be used for safety research.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Flagged by safety classifiers",
+      "May still be used"
+     ],
+     "status": "EXCEPTION",
+     "titel": "Exceptions",
+     "badges": [
+      "high",
+      "med"
+     ],
+     "trigger": "flagged"
+    }
+   },
+   {
+    "bildtext": "Decide *on purpose*, not by default",
+    "sprechertext": "Colleagues pasting client text should decide on purpose, not by default.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "On or off?",
+      "Decide on purpose"
+     ],
+     "status": "YOUR CALL",
+     "titel": "Your decision",
+     "trigger": "decide"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send this to *that* colleague",
+   "sprech": "Which colleague never checked this toggle?"
+  },
+  "caption": "Where Claude's training toggle lives (Settings/Privacy) and what turning it off does not undo. Send it to the colleague who pastes client text into Claude and never checked.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#aiprivacy",
+   "#chatbot",
+   "#aitips"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1558,
+ "erzeugt": "2026-12-17T17:19:04Z",
+ "gesperrt": false
+}

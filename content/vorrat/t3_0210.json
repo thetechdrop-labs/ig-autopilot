@@ -1,0 +1,107 @@
+{
+ "id": "t3_0210",
+ "plan": {
+  "tag": 3,
+  "slot": "02:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 5
+ },
+ "thema": {
+  "id": "t2-openai-meeting-before-after",
+  "saeule": "prompt",
+  "thema": "Meetings in two prompts: the agenda before, the follow-up after",
+  "fakten": "- OpenAI Academy's prompt pack for any role covers email and meetings\n- Before: `Create a structured agenda for a meeting about [topic]. The meeting will last [time] and include [attendees].`\n- After: `Write a professional follow-up email after a meeting about [topic].`\n- The general email template: `Write a professional email to [recipient]. The email is about [topic] and should be polite, clear, and concise.`\n- Time and attendees in the agenda prompt shape how many items fit\n- The pack's page date is November 2025, updated September 2026",
+  "nutzen": "Fill in topic, minutes and attendees for tomorrow's meeting and run the agenda prompt first.",
+  "ueberraschung": "Giving the meeting length is part of the prompt, so the agenda is sized to your time.",
+  "teilgrund": "Send to the team lead whose meetings run over.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Practical office use with two literal prompts; basic templates, so low surprise.",
+  "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-for-any-role?facet1=spreadsheets",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t2-openai-meeting-before-after",
+  "hook_kandidaten": [
+   "Stop writing meeting agendas that ignore the clock.",
+   "Your meetings run over before they even start.",
+   "Stop writing the follow-up email by hand.",
+   "This agenda prompt knows how long you have.",
+   "Two prompts, one meeting, zero overtime."
+  ],
+  "hook": "Stop writing meeting agendas that ignore the clock.",
+  "titel_hook": "Meetings in *two* prompts",
+  "szenen": [
+   {
+    "bildtext": "Agenda ignores the clock = meeting *runs over*",
+    "sprechertext": "An agenda that ignores the clock is how meetings run over."
+   },
+   {
+    "bildtext": "Then the *follow-up* email is still on you",
+    "sprechertext": "Then someone still has to write the follow-up email."
+   },
+   {
+    "bildtext": "Prompt 1: *Create a structured agenda* for a meeting about [topic].",
+    "sprechertext": "Prompt one: Create a structured agenda for a meeting about your topic."
+   },
+   {
+    "bildtext": "The meeting will last *[time]* and include *[attendees]*.",
+    "sprechertext": "Then add: the meeting will last your minutes and include attendees."
+   },
+   {
+    "bildtext": "Length is *inside* the prompt",
+    "sprechertext": "Length is inside the prompt, so the agenda fits your time."
+   },
+   {
+    "bildtext": "Time + attendees decide *how many items* fit",
+    "sprechertext": "Time and attendees decide how many items fit."
+   },
+   {
+    "bildtext": "Prompt 2: *Write a professional follow-up* email after a meeting about [topic].",
+    "sprechertext": "Prompt two: Write a professional follow-up email after a meeting about your topic."
+   },
+   {
+    "bildtext": "OpenAI Academy prompt pack, *2025*: email and meetings",
+    "sprechertext": "Both prompts come from OpenAI Academy's pack."
+   },
+   {
+    "bildtext": "Topic. Minutes. Attendees. Run the *agenda* first.",
+    "sprechertext": "Tomorrow, fill in topic, minutes, attendees, and run the agenda first."
+   }
+  ],
+  "outro": {
+   "bild": "Agenda *before*, follow-up after",
+   "sprech": "Send this to the lead whose meetings run over."
+  },
+  "caption": "Two prompts from the OpenAI Academy prompt pack (2025, updated 2026): size the agenda to your minutes, then write the follow-up email.",
+  "hashtags": [
+   "#aiworkflows",
+   "#chatgpt",
+   "#productivity",
+   "#prompts",
+   "#meetings"
+  ],
+  "qualitaet": 5.8,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 5.8,
+ "verworfen": [
+  "t2-openai-meeting-before-after"
+ ],
+ "kosten_usd": 0.1663,
+ "erzeugt": "2026-12-17T17:16:19Z",
+ "gesperrt": false
+}

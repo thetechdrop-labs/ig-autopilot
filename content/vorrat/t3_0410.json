@@ -1,0 +1,192 @@
+{
+ "id": "t3_0410",
+ "plan": {
+  "tag": 3,
+  "slot": "04:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "before_after",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-chatgpt-temporary-chat-30-days",
+  "saeule": "tools",
+  "thema": "ChatGPT Temporary Chat is not a delete button: OpenAI may keep a copy for 30 days",
+  "fakten": "- OpenAI's help page: open a new chat and select `Temporary` or `Temporary chat`.\n- The chat stays out of your history and is not used to improve models while it stays temporary.\n- A personalized temporary chat can draw on existing memories and custom instructions, but it creates or updates no memories.\n- OpenAI may keep a copy for up to `30 days` for safety purposes.\n- If you do not save it, you cannot reopen it from history after you leave.\n- Saving converts it into a regular chat that follows your memory and model-improvement settings.\n- With GPTs, data sent through actions to third parties may be kept longer than 30 days.",
+  "nutzen": "Use Temporary Chat for one-off questions, but do not treat it as a safe place for secrets.",
+  "ueberraschung": "No history and no training does not mean no copy: up to 30 days of safety retention still applies.",
+  "teilgrund": "Send to the colleague who thinks incognito-style chat means nothing is stored.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "A common privacy belief corrected by an official page, with an easy rule to follow.",
+  "quelle": "https://help.openai.com/en/articles/8914046",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t3-chatgpt-temporary-chat-30-days",
+  "hook_kandidaten": [
+   "Your history: empty. OpenAI's copy: up to 30 days.",
+   "Temporary chat hides history, not the copy.",
+   "No history, no training, and still a copy?",
+   "Your Temporary chat may outlive your tab by 30 days.",
+   "Private-looking chat, 30 days of retention. Check this first."
+  ],
+  "hook": "Your history: empty. OpenAI's copy: up to 30 days.",
+  "titel_hook": "*Temporary chat* is not a delete button",
+  "szenen": [
+   {
+    "bildtext": "*Temporary chat*: no history, no training",
+    "sprechertext": "Temporary chat stays out of your history and model training.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "history",
+     "knoten": [
+      "New chat",
+      "Temporary",
+      "No history",
+      "No training"
+     ]
+    }
+   },
+   {
+    "bildtext": "You think: nothing stored. *Wrong.*",
+    "sprechertext": "You think that means nothing is stored. It is not.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "not",
+     "vorher": "Temporary = nothing stored",
+     "nachher": "Temporary = copy kept",
+     "streichen": [
+      "nothing",
+      "stored"
+     ]
+    }
+   },
+   {
+    "bildtext": "Safety copy: up to *30 days*",
+    "sprechertext": "OpenAI may keep a copy up to 30 days for safety.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "30",
+     "label": "days a copy may stay",
+     "von": 0,
+     "bis": 30
+    }
+   },
+   {
+    "bildtext": "Smallest case: one *client email*",
+    "sprechertext": "Say you paste a client email to rewrite it.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "paste",
+     "vorher": "Pasted: full client email",
+     "nachher": "Copy may stay 30 days",
+     "streichen": [
+      "full",
+      "client"
+     ]
+    }
+   },
+   {
+    "bildtext": "*Save* it and the rules change",
+    "sprechertext": "Saving it makes a regular chat with your model-improvement settings.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Saving",
+     "vorher": "Temporary",
+     "nachher": "Regular chat",
+     "streichen": [
+      "Temporary"
+     ]
+    }
+   },
+   {
+    "bildtext": "Rule one: *placeholders*",
+    "sprechertext": "Rule one: use placeholders like CLIENT and AMOUNT, not real names.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "placeholders",
+     "vorher": "Reply to Anna Smith about her salary",
+     "nachher": "Reply to [CLIENT] about [AMOUNT]",
+     "streichen": [
+      "Anna",
+      "Smith",
+      "salary"
+     ]
+    }
+   },
+   {
+    "bildtext": "Rule two: no *passwords*, ever",
+    "sprechertext": "Rule two: no passwords, no keys, no secrets, whatever the mode.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "passwords",
+     "vorher": "Password typed into chat",
+     "nachher": "Password stays with you",
+     "streichen": [
+      "typed",
+      "into",
+      "chat"
+     ]
+    }
+   },
+   {
+    "bildtext": "GPTs: third parties keep data *longer*",
+    "sprechertext": "With GPTs, action data sent to third parties may stay longer.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "longer",
+     "knoten": [
+      "GPT",
+      "Action",
+      "Third party",
+      "Kept longer"
+     ]
+    }
+   },
+   {
+    "bildtext": "Scratchpad, not a *vault*",
+    "sprechertext": "Use Temporary chat for one-off questions, not as a vault.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "vault",
+     "vorher": "Vault for secrets",
+     "nachher": "Scratchpad for one-offs",
+     "streichen": [
+      "Vault"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Not a *delete* button",
+   "sprech": "Send this to the coworker who trusts incognito-style chats."
+  },
+  "caption": "ChatGPT Temporary chat keeps your history clean and out of training, but OpenAI may keep a copy for up to 30 days. Use placeholders, skip secrets.",
+  "hashtags": [
+   "#chatgpt",
+   "#openai",
+   "#aiprivacy",
+   "#aitips",
+   "#aiworkflows"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "number_contrast"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.2232,
+ "erzeugt": "2026-12-17T17:17:57Z",
+ "gesperrt": false
+}
