@@ -1,0 +1,168 @@
+{
+ "id": "t1_1610",
+ "plan": {
+  "tag": 1,
+  "slot": "16:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "contradiction",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-projects-claude-cant-see-name",
+  "saeule": "claude",
+  "thema": "Claude can't see your project's name: put the context in the instructions",
+  "fakten": "- Claude can't see a project's name or description, so a title like Q3 Client Pitch tells it nothing\n- Put what it needs into `Set project instructions`, then click `Save instructions`\n- Files added with `+` in the knowledge base are used in every chat of that project\n- Chats don't share context unless the information sits in the project knowledge base\n- On paid plans Claude switches on RAG mode automatically when knowledge nears the context window limit\n- Each project has its own memory; switch off `Use account memory` on the project page to separate it fully\n- Free accounts can create up to five projects",
+  "nutzen": "Open one of your projects, copy the facts hidden in its title into the project instructions, and save.",
+  "ueberraschung": "The careful project name you chose is invisible to Claude.",
+  "teilgrund": "Send to the friend who names projects like 'Client Report' and expects Claude to know what that means.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "A widespread wrong assumption with a one-minute fix, straight from the Help Center.",
+  "quelle": "https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t1-projects-claude-cant-see-name",
+  "hook_kandidaten": [
+   "You named your project carefully. Claude can't see it.",
+   "Your careful project name is invisible to Claude.",
+   "Q3 Client Pitch means nothing to Claude.",
+   "Your project title is doing zero work.",
+   "You named the project. Claude never saw the name."
+  ],
+  "hook": "You named your project carefully. Claude can't see it.",
+  "titel_hook": "Claude can't see your *project name*",
+  "szenen": [
+   {
+    "bildtext": "*Q3 Client Pitch* = nothing",
+    "sprechertext": "Q3 Client Pitch tells Claude nothing about your client.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "nothing",
+     "vorher": "Project: Q3 Client Pitch",
+     "nachher": "Claude sees: nothing",
+     "streichen": [
+      "Q3",
+      "Client",
+      "Pitch"
+     ]
+    }
+   },
+   {
+    "bildtext": "Name and *description* stay hidden",
+    "sprechertext": "Claude can't see a project's name or its description.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "description",
+     "knoten": [
+      "Name",
+      "Description",
+      "Claude"
+     ]
+    }
+   },
+   {
+    "bildtext": "Title is a *label*, not context",
+    "sprechertext": "You think the title is context. It's only a label.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "label",
+     "vorher": "Title = context",
+     "nachher": "Title = label",
+     "streichen": [
+      "context"
+     ]
+    }
+   },
+   {
+    "bildtext": "Click *Set project instructions*",
+    "sprechertext": "So open your project and click Set project instructions."
+   },
+   {
+    "bildtext": "Facts from the title go in, then *Save instructions*",
+    "sprechertext": "Write client, goal and deadline there, then click Save instructions.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Save",
+     "vorher": "Instructions: empty",
+     "nachher": "Client, goal, deadline. Saved.",
+     "streichen": [
+      "empty"
+     ]
+    }
+   },
+   {
+    "bildtext": "Files via *+* work in every chat",
+    "sprechertext": "Files you add with plus sit in the knowledge base.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "plus",
+     "knoten": [
+      "+ File",
+      "Knowledge base",
+      "Every chat"
+     ]
+    }
+   },
+   {
+    "bildtext": "Chats don't share context",
+    "sprechertext": "Chats don't share context unless it's in the knowledge base."
+   },
+   {
+    "bildtext": "Switch off *Use account memory*",
+    "sprechertext": "Switch off Use account memory to fully separate a project.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "off",
+     "vorher": "Use account memory: on",
+     "nachher": "Use account memory: off",
+     "streichen": [
+      "on"
+     ]
+    }
+   },
+   {
+    "bildtext": "Free accounts: up to *5* projects",
+    "sprechertext": "Free accounts get up to five projects, so fix each.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "five",
+     "label": "Projects to fix",
+     "von": 0,
+     "bis": 5
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Your project title is *invisible*",
+   "sprech": "Send this to whoever names projects 'Client Report'."
+  },
+  "caption": "Claude can't see a project's name, so put the facts into Set project instructions and click Save instructions. Do it for each project today.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#promptengineering",
+   "#productivity",
+   "#aitools"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1749,
+ "erzeugt": "2026-12-17T14:14:12Z",
+ "gesperrt": false
+}

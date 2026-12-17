@@ -1,0 +1,99 @@
+{
+ "id": "t1_2010",
+ "plan": {
+  "tag": 1,
+  "slot": "20:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-benchmarks-reward-guessing",
+  "saeule": "tools",
+  "thema": "Why chatbots guess instead of saying 'I don't know': the scoring rewards it",
+  "fakten": "- OpenAI's post explains that most benchmarks score accuracy alone, so a guess is never penalized more than 'I don't know'\n- Birthday example: a guess has a `1-in-365` chance of being right, while abstaining guarantees zero\n- SimpleQA comparison: o4-mini had slightly higher accuracy (`24%` vs `22%`) but a `75%` error rate\n- gpt-5-thinking-mini had a `26%` error rate and abstained `52%` of the time\n- OpenAI wants confident errors penalized more than uncertainty, with partial credit for uncertainty",
+  "nutzen": "Ask the model to answer only if it is sure and to say 'not sure' otherwise.",
+  "ueberraschung": "The model with the higher accuracy score was also the one that was wrong 75% of the time.",
+  "teilgrund": "Send to anyone who wonders why AI never admits it does not know.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 9,
+  "score_grund": "Primary source with concrete numbers explaining a daily annoyance; numbers come from one benchmark.",
+  "quelle": "https://openai.com/index/why-language-models-hallucinate/",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-benchmarks-reward-guessing",
+  "hook_kandidaten": [
+   "The higher-scoring AI was wrong 75% of the time.",
+   "Your chatbot guesses because the scoreboard rewards it.",
+   "Why AI bluffs instead of saying 'I don't know'.",
+   "The best-scoring model was also the biggest guesser.",
+   "One missing penalty makes every chatbot bluff."
+  ],
+  "hook": "The higher-scoring AI was wrong 75% of the time.",
+  "titel_hook": "The *higher-scoring* AI was wrong 75%",
+  "szenen": [
+   {
+    "bildtext": "o4-mini: *24%* accuracy vs 22%. Error rate: 75%",
+    "sprechertext": "That was o4-mini: 24% accuracy against 22%, yet 75% errors."
+   },
+   {
+    "bildtext": "Accuracy only: a wrong guess costs *nothing extra*",
+    "sprechertext": "Most benchmarks score accuracy alone, so a wrong guess costs nothing extra."
+   },
+   {
+    "bildtext": "Guess: *1-in-365*. \"I don't know\": zero.",
+    "sprechertext": "Guess a birthday: 1-in-365 chance. 'I don't know' guarantees zero."
+   },
+   {
+    "bildtext": "Prompt: Answer only if you are *sure*. Otherwise reply: \"not sure\"",
+    "sprechertext": "Fix it in your prompt: answer only if sure, otherwise reply 'not sure'."
+   },
+   {
+    "bildtext": "Before: confident *wrong* answer. After: \"not sure\"",
+    "sprechertext": "Before: a confident wrong answer. After: an honest 'not sure'."
+   },
+   {
+    "bildtext": "gpt-5-thinking-mini: abstained *52%*, errors 26%",
+    "sprechertext": "gpt-5-thinking-mini abstained 52% of the time, with a 26% error rate."
+   },
+   {
+    "bildtext": "Confident errors cost *more*. Doubt earns partial credit.",
+    "sprechertext": "OpenAI wants confident errors penalized more, with partial credit for uncertainty."
+   },
+   {
+    "bildtext": "Send to who asks why AI *never admits* it",
+    "sprechertext": "Send this to anyone who wonders why AI never admits it doesn't know."
+   }
+  ],
+  "caption": "o4-mini scored 24% vs 22% on accuracy, yet had a 75% error rate. Add one line to your prompt so 'not sure' becomes an allowed answer.",
+  "hashtags": [
+   "#ai",
+   "#chatgpt",
+   "#promptengineering",
+   "#aitips",
+   "#llm"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [
+  "t5-hallucination-accuracy-never-100"
+ ],
+ "kosten_usd": 0.3262,
+ "erzeugt": "2026-12-17T14:20:47Z",
+ "gesperrt": false
+}

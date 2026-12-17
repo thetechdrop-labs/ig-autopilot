@@ -1,5 +1,8 @@
 {
- "kosten_usd": 1.3524,
- "verworfen": [],
+ "kosten_usd": 2.6666,
+ "verworfen": [
+  "t3-gemini-notebook-sources",
+  "t5-hallucination-accuracy-never-100"
+ ],
  "fehlversuche": {}
 }

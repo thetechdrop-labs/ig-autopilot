@@ -1,0 +1,218 @@
+{
+ "id": "t1_1710",
+ "plan": {
+  "tag": 1,
+  "slot": "17:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-meet-take-notes-for-me-steps",
+  "saeule": "tools",
+  "thema": "Google Meet notes in four steps, and where they end up",
+  "fakten": "- Join a meeting on a computer and click `Take notes for me` at the top right\n- Optional: click Settings for recipients, notes length, screenshots and language\n- Click `Start taking notes`\n- Or set it before the meeting in Calendar: `Video call options > Meeting records > Take notes with Gemini`\n- Notes are saved in the organizer's Drive in a Google Meet folder and attached to the Calendar event\n- The notes doc has a `Quick notes` tab and a `Full notes` tab\n- Spoken languages: 25; recommended meeting length 15 minutes to 8 hours",
+  "nutzen": "Switch on Take notes with Gemini in the calendar invite, so you never forget to start it.",
+  "ueberraschung": "The default tab is a short summary; the longer overview sits in a second tab.",
+  "teilgrund": "Send to the colleague who always asks who writes the minutes.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Official steps for a tool many offices use; needs an eligible Workspace edition or Google AI plan.",
+  "quelle": "https://support.google.com/meet/answer/14754931",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-meet-take-notes-for-me-steps",
+  "hook_kandidaten": [
+   "Your meeting notes have two tabs. You read one.",
+   "Two tabs of notes, and everyone opens only one.",
+   "One summary tab opens first. The real notes are second.",
+   "Stop writing minutes. The notes doc has two tabs.",
+   "Two tabs, one default: you're missing half your notes."
+  ],
+  "hook": "Your meeting notes have two tabs. You read one.",
+  "titel_hook": "Meet notes: the *second tab* you skip",
+  "szenen": [
+   {
+    "bildtext": "Default tab: *Quick notes*, only a summary",
+    "sprechertext": "Open a notes doc and you only see a short summary.",
+    "code": "Quick notes",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Quick notes",
+      "Full notes",
+      "short",
+      "long"
+     ],
+     "status": "SHORT",
+     "titel": "Notes Doc",
+     "trigger": "summary"
+    }
+   },
+   {
+    "bildtext": "The longer overview: *Full notes*",
+    "sprechertext": "The longer overview hides in a second tab, Full notes.",
+    "code": "Full notes",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Quick notes",
+      "Full notes",
+      "short",
+      "long"
+     ],
+     "status": "FOUND IT",
+     "titel": "Notes Doc",
+     "trigger": "second"
+    }
+   },
+   {
+    "bildtext": "Nobody pressed *start*",
+    "sprechertext": "But someone has to remember to start the notes first.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Who starts the notes?",
+      "Meeting is already running"
+     ],
+     "status": "MISSED",
+     "titel": "Team Call",
+     "trigger": "remember"
+    }
+   },
+   {
+    "bildtext": "Step 1: *Take notes for me*",
+    "sprechertext": "On a computer, click Take notes for me, top right.",
+    "code": "Take notes for me",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> join meeting (computer)",
+      "> click: Take notes for me"
+     ],
+     "status": "STEP 1",
+     "titel": "Meet Call",
+     "trigger": "click"
+    }
+   },
+   {
+    "bildtext": "Step 2, optional: *Settings*",
+    "sprechertext": "Optional Settings cover recipients, notes length, screenshots and language.",
+    "liste": [
+     "Recipients",
+     "Notes length",
+     "Screenshots",
+     "Language"
+    ],
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Recipients",
+      "Notes length",
+      "Screenshots",
+      "Language"
+     ],
+     "status": "OPTIONAL",
+     "titel": "Settings",
+     "badges": [
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "settings"
+    }
+   },
+   {
+    "bildtext": "Step 3: *Start taking notes*",
+    "sprechertext": "Then click Start taking notes and you're done.",
+    "code": "Start taking notes",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> click: Start taking notes",
+      "> notes running"
+     ],
+     "status": "NOTES ON",
+     "titel": "Meet Call",
+     "trigger": "start"
+    }
+   },
+   {
+    "bildtext": "Better: preset it in *Calendar*",
+    "sprechertext": "Better: set it in Calendar, before anyone even joins.",
+    "code": "Video call options > Meeting records > Take notes with Gemini",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Video call options >",
+      "Meeting records >",
+      "Take notes with Gemini"
+     ],
+     "status": "PRESET",
+     "titel": "Calendar Event",
+     "trigger": "calendar"
+    }
+   },
+   {
+    "bildtext": "Saved in organizer's *Drive* and the event",
+    "sprechertext": "Notes save in the organizer's Drive, in a Google Meet folder.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Notes ready",
+      "Drive: Google Meet folder",
+      "Attached to Calendar event"
+     ],
+     "status": "SAVED",
+     "titel": "Notes Ready",
+     "trigger": "drive"
+    }
+   },
+   {
+    "bildtext": "Send it to your *minutes* person",
+    "sprechertext": "Send this to the colleague who always asks who writes the minutes.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Take notes with Gemini",
+      "Switched on in the invite"
+     ],
+     "status": "DONE",
+     "titel": "Calendar Invite",
+     "trigger": "send"
+    }
+   }
+  ],
+  "caption": "Google Meet can take the notes for you: switch on Take notes with Gemini in the calendar invite, and check the Full notes tab. It works with 25 spoken languages.",
+  "hashtags": [
+   "#googlemeet",
+   "#gemini",
+   "#aiworkflows",
+   "#productivity",
+   "#meetingnotes"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [
+  "t3-gemini-notebook-sources"
+ ],
+ "kosten_usd": 0.3838,
+ "erzeugt": "2026-12-17T14:16:57Z",
+ "gesperrt": false
+}

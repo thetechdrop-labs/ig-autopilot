@@ -1,0 +1,167 @@
+{
+ "id": "t1_1410",
+ "plan": {
+  "tag": 1,
+  "slot": "14:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "kontrast",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-meet-notes-reach-outside-guests",
+  "saeule": "tools",
+  "thema": "Meet notes can go to every invited guest, even outside your company",
+  "fakten": "- Setting `Send notes to` has three options\n- `All invited guests, including those outside my organization`\n- `Invited guests in my organization`\n- `Hosts and co-hosts only`\n- Invited guests means everyone on the calendar invite, not only those who attended\n- All participants see a notice and a pencil icon; internal participants can stop the notes unless host controls limit this to hosts and co-hosts\n- Recipients get an email with access to the notes doc after the meeting",
+  "nutzen": "Before you click Start taking notes, open Settings and set Send notes to Hosts and co-hosts only.",
+  "ueberraschung": "Invited guests means everyone on the calendar invite, not only the people who showed up.",
+  "teilgrund": "Send to the manager who runs sensitive meetings with external guests on the invite.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 9,
+  "score_grund": "A real data-sharing risk with an exact setting name from the official page.",
+  "quelle": "https://support.google.com/meet/answer/14754931",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-meet-notes-reach-outside-guests",
+  "hook_kandidaten": [
+   "Everyone checks who joined. Nobody checks who was invited.",
+   "Your notes skip no one on the invite, even outsiders.",
+   "Attendees get the notes. So does everyone who skipped.",
+   "Three note options exist. Most hosts never open them.",
+   "You guard the meeting. The notes go to the invite."
+  ],
+  "hook": "Everyone checks who joined. Nobody checks who was invited.",
+  "titel_hook": "Meet notes reach *non-attendees*",
+  "szenen": [
+   {
+    "bildtext": "Notes follow the *invite*, not the call",
+    "sprechertext": "Meet notes can reach people who never even joined the call.",
+    "code": "who gets the notes?",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "never",
+     "vorher": "Attendees get notes",
+     "nachher": "Everyone on the invite gets notes",
+     "streichen": [
+      "Attendees"
+     ]
+    }
+   },
+   {
+    "bildtext": "One *external* guest on the invite",
+    "sprechertext": "One external guest on the calendar invite is enough.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "external",
+     "knoten": [
+      "Calendar invite",
+      "Meeting",
+      "Notes doc",
+      "Outside guest"
+     ]
+    }
+   },
+   {
+    "bildtext": "Invited guests = *everyone* on the invite",
+    "sprechertext": "Invited guests means everyone on the calendar invite, not only attendees.",
+    "code": "invited guests != attendees"
+   },
+   {
+    "bildtext": "After the call: an *email* with access",
+    "sprechertext": "Afterward, recipients get an email with access to the notes doc.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "email",
+     "knoten": [
+      "Meeting ends",
+      "Email",
+      "Notes doc"
+     ]
+    }
+   },
+   {
+    "bildtext": "Open *Settings* first",
+    "sprechertext": "So before Start taking notes, open Settings.",
+    "code": "Settings > Send notes to",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "Settings",
+     "knoten": [
+      "Settings",
+      "Send notes to",
+      "Start taking notes"
+     ]
+    }
+   },
+   {
+    "bildtext": "*Three* options, one is tight",
+    "sprechertext": "Send notes to has three options.",
+    "liste": [
+     "All invited guests",
+     "Guests in my organization",
+     "Hosts and co-hosts only"
+    ],
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "three",
+     "label": "options",
+     "von": 0,
+     "bis": 3
+    }
+   },
+   {
+    "bildtext": "Pick *Hosts and co-hosts only*",
+    "sprechertext": "Choose Hosts and co-hosts only, and outside guests drop off.",
+    "code": "Send notes to: Hosts and co-hosts only"
+   },
+   {
+    "bildtext": "Pencil icon, and who can *stop* notes",
+    "sprechertext": "Everyone sees a pencil icon; internal participants can stop notes unless host controls limit it.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "pencil",
+     "knoten": [
+      "Notes start",
+      "Pencil icon",
+      "Stop notes"
+     ]
+    }
+   },
+   {
+    "bildtext": "Set it for every *sensitive* meeting",
+    "sprechertext": "Set it before every sensitive meeting with external guests on the invite."
+   }
+  ],
+  "outro": {
+   "bild": "Send to that *manager* today",
+   "sprech": "Which manager runs sensitive calls with outside guests?"
+  },
+  "caption": "Meet notes can go to everyone on the calendar invite, even outside your company. Open Settings and set Send notes to Hosts and co-hosts only before you start.",
+  "hashtags": [
+   "#googlemeet",
+   "#aiworkflows",
+   "#productivity",
+   "#workplaceprivacy",
+   "#aitips"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.2207,
+ "erzeugt": "2026-12-17T14:13:06Z",
+ "gesperrt": false
+}

@@ -1,0 +1,203 @@
+{
+ "id": "t1_1910",
+ "plan": {
+  "tag": 1,
+  "slot": "19:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-code-install-first-time",
+  "saeule": "claude",
+  "thema": "Install Claude Code on a Mac in four steps, even if you never used a terminal",
+  "fakten": "- Anthropic's terminal guide covers macOS, Linux and Windows\n- Step 1 on Mac: press `Cmd + Space`, type `Terminal`, press Enter\n- Step 2: paste the installer line and press Enter; it shows no progress while downloading, so wait for 'Claude Code successfully installed!'\n- Step 3: type `claude` and press Enter, then log in with your Claude account in the browser\n- Step 4: type `/help`; use arrow keys, since you can't click in the terminal\n- Windows: use PowerShell (`Win + X`), not CMD; leave with `Ctrl + D` twice",
+  "nutzen": "Follow the four steps once and type your first request in plain English.",
+  "ueberraschung": "The installer shows no progress while it downloads, so leave the window open and wait.",
+  "teilgrund": "Send to the friend who is curious about Claude Code but afraid of the terminal.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Clear beginner steps with the one trap (silent install) that makes newcomers quit; terminal first-timers only.",
+  "quelle": "https://code.claude.com/docs/en/terminal-guide",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-claude-code-install-first-time",
+  "hook_kandidaten": [
+   "Your terminal isn't frozen, it just shows nothing.",
+   "The installer looks broken. Don't touch anything.",
+   "Afraid of the terminal? Four steps, no coding.",
+   "Nobody warns you the installer shows zero progress.",
+   "You can't click in the terminal. Here's what to do."
+  ],
+  "hook": "Your terminal isn't frozen, it just shows nothing.",
+  "titel_hook": "Install *Claude Code* without fear",
+  "szenen": [
+   {
+    "bildtext": "*Four steps*, zero terminal experience",
+    "sprechertext": "Four steps install Claude Code on a Mac.",
+    "liste": [
+     "1 Cmd + Space",
+     "2 Paste installer",
+     "3 claude",
+     "4 /help"
+    ],
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Cmd + Space",
+      "Paste installer",
+      "claude",
+      "/help"
+     ],
+     "status": "4 STEPS",
+     "titel": "Four steps",
+     "badges": [
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "four"
+    }
+   },
+   {
+    "bildtext": "Step 1: *Cmd + Space*, type Terminal",
+    "sprechertext": "Step one: press Cmd + Space, type Terminal, press Enter.",
+    "code": "Cmd + Space → Terminal",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Cmd + Space",
+      "Terminal"
+     ],
+     "status": "STEP 1",
+     "titel": "Search",
+     "trigger": "terminal"
+    }
+   },
+   {
+    "bildtext": "Step 2: paste the *installer line*",
+    "sprechertext": "Step two: paste the installer line from Anthropic's guide, press Enter.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ paste installer line",
+      "Enter"
+     ],
+     "status": "STEP 2",
+     "titel": "Terminal",
+     "trigger": "paste"
+    }
+   },
+   {
+    "bildtext": "No progress bar. It looks *stuck*.",
+    "sprechertext": "Now nothing moves, because the installer shows no progress while downloading.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Progress",
+      "nothing shown"
+     ],
+     "status": "NO PROGRESS",
+     "titel": "Download",
+     "trigger": "nothing"
+    }
+   },
+   {
+    "bildtext": "Wait for *successfully installed!*",
+    "sprechertext": "Leave the window open until it says Claude Code successfully installed."
+   },
+   {
+    "bildtext": "Step 3: type *claude*, then log in",
+    "sprechertext": "Step three: type claude, press Enter, then log in through your browser.",
+    "code": "claude",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Log in with your Claude account?",
+      "Opens in your browser"
+     ],
+     "status": "STEP 3",
+     "titel": "Login",
+     "trigger": "browser"
+    }
+   },
+   {
+    "bildtext": "Step 4: type */help*, arrow keys only",
+    "sprechertext": "Step four: type /help, and use arrow keys, since clicking doesn't work.",
+    "code": "/help",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> /help",
+      "arrow keys: up / down"
+     ],
+     "status": "STEP 4",
+     "titel": "Terminal",
+     "trigger": "arrow"
+    }
+   },
+   {
+    "bildtext": "Windows: *Win + X*, PowerShell. Exit: Ctrl + D twice",
+    "sprechertext": "Windows? Use PowerShell via Win + X, leave with Ctrl + D twice.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "CMD",
+      "PowerShell",
+      "wrong",
+      "right"
+     ],
+     "status": "USE THIS",
+     "titel": "Windows",
+     "trigger": "powershell"
+    }
+   },
+   {
+    "bildtext": "Your first request, in *plain English*",
+    "sprechertext": "Then type your first request in plain English.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Ask in plain English"
+     ],
+     "status": "READY",
+     "titel": "Agent Console",
+     "trigger": "english"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to your *terminal-shy* friend",
+   "sprech": "Send this to the friend who fears the terminal."
+  },
+  "caption": "Install Claude Code on a Mac: open Terminal with Cmd + Space, paste the installer, wait, run claude, then type /help. Source: Anthropic's terminal guide.",
+  "hashtags": [
+   "#claudecode",
+   "#claude",
+   "#aiworkflows",
+   "#terminal",
+   "#macos"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.2085,
+ "erzeugt": "2026-12-17T14:18:20Z",
+ "gesperrt": false
+}
