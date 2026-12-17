@@ -1488,6 +1488,197 @@
       "score_grund": "Trending repo with a clear career use, but similar to an existing CV-scoring topic.",
       "quelle": "https://github.com/kouweizhu/agents-radar/issues/1188",
       "version": 2
+    },
+    {
+      "id": "claude-auto-model-router",
+      "saeule": "claude",
+      "thema": "Claude's new Auto router picks Haiku, Sonnet or Opus from your first message",
+      "fakten": "- Anthropic put a model router called Auto into beta for Claude Enterprise on Monday, Dec 14, 2026.\n- It reads the first message of each new chat and picks Haiku 5.5, Sonnet 5.5 or Opus 5.5, plus an effort level.\n- Anthropic's examples: Haiku for short jobs like fixing grammar, Sonnet for everyday work like drafting documents, Opus for complex work like data analysis and planning.\n- The router itself is free. In testing it was roughly cost neutral, but firms that defaulted to smaller models paid slightly more.\n- An admin has to switch it on. It works in the unified Claude app that merged chat and Cowork, and users can still pick another model themselves.",
+      "nutzen": "Viewer understands that the opening message of a chat steers which model answers, and can start new chats with the task type stated clearly. Enterprise users know to ask their admin about Auto.",
+      "ueberraschung": "The router judges only the first message of a chat, so a vague opener can decide the model for the whole conversation.",
+      "teilgrund": "Send to the colleague or IT admin who keeps asking which Claude model to use for which task.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-28",
+      "viral_score": 7,
+      "score_grund": "Fresh release with a concrete cost detail and a clear takeaway about the first message, but limited to Enterprise.",
+      "quelle": "https://thenextweb.com/news/anthropic-auto-model-router-claude-enterprise",
+      "version": 2
+    },
+    {
+      "id": "ey-checking-ai-takes-longer",
+      "saeule": "karriere",
+      "thema": "58% of workers expect checking AI agents to take longer than doing the work",
+      "fakten": "- EY published its 2026 Work Reimagined survey on Dec 9, 2026: 21,500 employees, over 70 countries, 19 sectors.\n- 58% of surveyed employees believe checking the work of AI agents will take more effort than simply doing the work themselves.\n- 63% say their organization still needs to redesign how work gets done to realize AI's full value.\n- Among AI-cautious employees only 45% say AI improves their job effectiveness; 32% say it frees time for high-value work.\n- EY's reading: employees adopt AI faster than organizations redesign work around it, so value is lost.",
+      "nutzen": "Before handing a task to AI, viewer writes down how long review will take (the checking step) and picks tasks where checking is quick, such as drafts and summaries with sources.",
+      "ueberraschung": "The biggest worry is not that AI is bad at the task, but that verifying its output costs more than doing the task yourself.",
+      "teilgrund": "Send to the coworker who pastes AI output into reports without reading it twice.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-23",
+      "viral_score": 7,
+      "score_grund": "Fresh large survey with one sharp number that matches daily experience and gives a practical habit.",
+      "quelle": "https://www.ey.com/en_gl/newsroom/2026/12/ey-study-finds-ai-is-everywhere-but-value-is-lost-where-work-hasnt-been-redesigned",
+      "version": 2
+    },
+    {
+      "id": "anthropic-economic-index-undercurrents",
+      "saeule": "karriere",
+      "thema": "Anthropic's Dec 15 Economic Index: 73% to 84% say AI boosts their work, but it is self-reported",
+      "fakten": "- Anthropic published its Economic Index report 'Undercurrents' on Dec 15, 2026.\n- Among workers interviewed in both April and October, the share in more AI-exposed jobs who say AI raises their productivity 'a lot' or 'enormously' rose from 73% to 84%.\n- In every survey month so far, more than two-thirds of respondents gave that answer.\n- Chart data: labor productivity growth since 2012 reaches about 51% in AI-exposed US industries and about 9% in others.\n- Anthropic says it would become more confident AI has a sizable effect if fast growth continues in exposed industries but not in others; the productivity link is an extrapolation, not proof.",
+      "nutzen": "Viewer can quote the numbers correctly in a work discussion: perceived gains are high, the causal link to productivity is still being tested. Also a prompt to track own time saved per task for a week.",
+      "ueberraschung": "The headline 84% comes from what workers say, and Anthropic itself treats the industry-level productivity link as something it still needs more data to confirm.",
+      "teilgrund": "Send to the friend who argues AI is either hype or magic: both camps get a number to check.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-29",
+      "viral_score": 6,
+      "score_grund": "Timely, numeric and credible, but a report topic with a nuanced takeaway is less thumb-stopping.",
+      "quelle": "https://www.anthropic.com/research/economic-index-december-2026-report",
+      "version": 2
+    },
+    {
+      "id": "claude-desktop-ssh-sessions-ga",
+      "saeule": "claude",
+      "thema": "Claude Desktop's Code tab can now run Claude Code on a remote machine you manage",
+      "fakten": "- Claude's Dec 15, 2026 release notes: SSH sessions in the Code tab of Claude Desktop are now generally available.\n- That lets you run Claude Code on a remote machine you manage, such as a server, instead of only on your own computer.\n- Same release: Design and Slides, for making designs and slide decks with Claude, became generally available in Claude Desktop on third-party platforms.\n- Same release: voice conversations in Claude Code, profiles for Max plans, and a beta for MCP events.\n- The release was first tracked by a release-notes aggregator on Dec 16.",
+      "nutzen": "Viewer who works on a remote dev box or home server knows they can point the Desktop Code tab at it over SSH, instead of copying files back and forth.",
+      "ueberraschung": "The desktop app can be just the window: the actual Claude Code session runs on the other machine.",
+      "teilgrund": "Send to the developer friend who keeps SSHing into a server just to run their coding agent.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-29",
+      "viral_score": 6,
+      "score_grund": "Real new availability with a clear use case, but narrow audience and thin detail.",
+      "quelle": "https://releasebot.io/updates/anthropic",
+      "version": 2
+    },
+    {
+      "id": "hyperframes-html-to-mp4",
+      "saeule": "tools",
+      "thema": "HyperFrames: ask Claude Code for a video, it writes HTML and renders an MP4",
+      "fakten": "- HyperFrames by HeyGen is a free, open-source framework (Apache 2.0) that turns HTML, CSS, JavaScript, media and animations into deterministic MP4 videos.\n- No per-render fees and no commercial-use thresholds.\n- Install in Claude Code with two commands: claude plugin marketplace add heygen-com/hyperframes, then claude plugin install hyperframes@hyperframes. Or run: npx skills add heygen-com/hyperframes\n- Then call /hyperframes:hyperframes. The README's sample request: create a 10-second product intro with a fade-in title, a background video and subtle background music.\n- The skills teach the agent a loop: plan the video, write valid HTML, wire seekable animations, add media, lint, preview, render.\n- It also works with Codex, Cursor and Gemini CLI. A free Studio desktop app exists too.",
+      "nutzen": "Viewer can install two commands, describe a 10-second clip in plain words, and get an editable video built from real text and exact colors.",
+      "ueberraschung": "It is not a video-generation model: Claude writes ordinary HTML, and because rendering is deterministic, the same input gives the same video twice, so you can tweak instead of re-rolling.",
+      "teilgrund": "Send to the creator or marketer who pays per clip for simple title cards and explainer intros.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "Concrete install commands, a clear aha versus generative video, and strong visual proof potential.",
+      "quelle": "https://github.com/heygen-com/hyperframes",
+      "version": 2
+    },
+    {
+      "id": "fable-51-quiet-agent-fix",
+      "saeule": "claude",
+      "thema": "Long Claude runs gone quiet? Fable 5.1 writes fewer updates unless you ask",
+      "fakten": "- Anthropic's Fable 5.1 guide says its default is to write fewer user-facing updates during long tool-calling turns than Fable 5 does.\n- The effect is stronger at higher effort and in longer tool chains.\n- Step one in the guide: check that your client receives progress updates at all.\n- Step two: ask for them explicitly. The guide maps the symptom 'little or no text between tool calls' to its section on asking for progress updates.\n- The same guide maps other symptoms to fixes: one tool call per turn in agent loops means batch independent calls; prose that runs long and dense means adjust writing density.",
+      "nutzen": "Viewer adds one sentence to a long-agent prompt asking for a short update at each milestone, and checks their client shows updates.",
+      "ueberraschung": "A silent agent is not necessarily stuck: the newer model simply narrates less by default, and the longer and harder the task, the quieter it gets.",
+      "teilgrund": "Send to the friend who stares at a frozen-looking Claude Code terminal wondering if it crashed.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Relatable pain, a simple fix, and straight from Anthropic's docs.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-1",
+      "version": 2
+    },
+    {
+      "id": "fable-51-low-effort-search",
+      "saeule": "prompt",
+      "thema": "Low effort quietly searches less: tell Claude to look it up",
+      "fakten": "- Anthropic's Fable 5.1 guide has a section titled 'Search triggering at low effort'.\n- At low effort, Fable 5.1 calls search and retrieval tools less often.\n- At xhigh and especially max effort, it can think for longer before it starts writing its reply.\n- That is why the guide also has a section on leaving room for long outputs at xhigh and max.\n- The guide's entry point for cost or latency worries: if latency and cost are higher than the task warrants, review all effort levels instead of defaulting to one.",
+      "nutzen": "Viewer running Claude at low effort for speed adds one explicit line such as 'search for current sources before answering' when facts matter, and gives long deliverables enough output room at high effort.",
+      "ueberraschung": "Cheaper effort does not only mean shallower thinking: it also changes how often the model reaches for its search tool, so answers can rest on stale memory.",
+      "teilgrund": "Send to the teammate who switched Claude to low effort to save time and now gets outdated answers.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Non-obvious behavior from official docs with a one-line fix, but narrow to effort-aware users.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-1",
+      "version": 2
+    },
+    {
+      "id": "claude-code-notification-hook",
+      "saeule": "claude",
+      "thema": "Stop babysitting the terminal: one hook pings you when Claude needs input",
+      "fakten": "- Anthropic's hooks guide has a ready recipe: get a desktop notification whenever Claude finishes working and needs your input.\n- It uses the Notification event, which fires when Claude is waiting for input or permission.\n- Where: add a hooks block to a settings file, for example ~/.claude/settings.json for all projects.\n- Each OS tab uses its platform's native notification command.\n- Check it by typing /hooks at the Claude Code prompt and confirming the hook shows up.\n- Second recipe on the same page: a PreToolUse hook runs a script before any Edit or Write call to block edits to protected files; the script needs chmod +x.\n- The matcher for a teammate's setup question, agent_needs_input, requires Claude Code v2.1.248 or later.",
+      "nutzen": "Viewer copies the Notification hook into their settings, runs /hooks to verify, and can leave the terminal while Claude works.",
+      "ueberraschung": "The same hook mechanism can also block edits to protected files before they happen, not just tell you when Claude is done.",
+      "teilgrund": "Send to the friend who alt-tabs back to the terminal every 30 seconds to see if Claude is waiting.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Practical and official, with a quick verify step, but hooks are already a covered theme.",
+      "quelle": "https://code.claude.com/docs/en/hooks-guide",
+      "version": 2
+    },
+    {
+      "id": "botsitting-ai-time-split",
+      "saeule": "humor",
+      "thema": "You have a name now: botsitting. 37% of AI time goes to it, 36% to producing work",
+      "fakten": "- Glean's Work AI Index defines botsitting as giving AI the context it is missing, checking its output, debugging mistakes, rerunning prompts and cleaning up confident-but-wrong answers.\n- Workers spend slightly more of their AI time botsitting (37%) than using AI to produce work (36%).\n- Glean's second term, botshitting: shipping AI-generated work that has not been adequately reviewed, is not fully understood, or could not be defended if someone asked.\n- 69% of AI users admit to at least one botshitting behavior.\n- It rises with use: 82% of heavy AI users report at least one such behavior, versus 50% of light users.",
+      "nutzen": "Viewer recognizes the 'rerun the prompt five times' loop, and tests a fix: put the missing context in the first prompt and ask the AI to list what it still needs before it starts.",
+      "ueberraschung": "Time spent supervising AI is slightly larger than time spent getting AI to produce work, and heavy users admit to unreviewed output far more often than light users.",
+      "teilgrund": "Send to the coworker who has re-run the same prompt six times 'just to get it right'.",
+      "format_eignung": [
+        "R4",
+        "R1"
+      ],
+      "viral_score": 8,
+      "score_grund": "A funny, relatable new word backed by a clean 37 versus 36 number that works as a counter animation.",
+      "quelle": "https://www.glean.com/blog/work-ai-index-hidden-work",
+      "version": 2
+    },
+    {
+      "id": "opus5-file-length-not-chat-length",
+      "saeule": "prompt",
+      "thema": "Your 'be brief' line shortens the chat, not the files Claude writes",
+      "fakten": "- Anthropic's Opus 5 prompting page treats two things separately: conversational verbosity and the length of written deliverables.\n- Files that Opus 5 writes to disk (reports, Markdown documents, summaries) are often longer than on prior models.\n- If your product includes Claude-written documents, the page says to add explicit length calibration for them.\n- For chat replies, its sample instruction asks for focused, brief answers, short disclaimers and most of the reply on the main answer.\n- For long system prompts, it suggests pairing that instruction with a short reminder near the end of the prompt.",
+      "nutzen": "Viewer adds a separate limit for documents, such as a page or word target, next to their chat brevity line, and repeats a short reminder at the end of long prompts.",
+      "ueberraschung": "Telling Claude to be concise in chat does not carry over to the reports and Markdown files it saves.",
+      "teilgrund": "Send to the friend whose Claude Code keeps writing five-page summaries nobody reads.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Clear non-obvious gap between chat and file length, fixable with one extra sentence.",
+      "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5",
+      "version": 2
+    },
+    {
+      "id": "hermes-agent-trending-memory-skills",
+      "saeule": "tools",
+      "thema": "Hermes Agent: the most-starred agent repo grows with memory and learned skills",
+      "fakten": "- Per a daily GitHub trending digest dated Dec 16, 2026, NousResearch's hermes-agent had about 273,291 stars, +672 that day.\n- The digest calls it the top project by total stars in its entire dataset, with the tagline 'the agent that grows with you'.\n- A Dec 10 digest describes it as a modular, Python agent framework with tool calling, memory, multi-model routing and an extensible skill system.\n- The same Dec 16 digest notes that coding-agent infrastructure, not new frontier models, dominated the trending chart that day.\n- Caveat: the digests are auto-generated summaries, so read the repo's README before installing anything.",
+      "nutzen": "Viewer knows what the trending agent repo claims to do (memory plus skills that accumulate) and checks its README to see whether it fits their workflow before installing.",
+      "ueberraschung": "The top trend is not a new model but agent harnesses that keep memory and skills between sessions.",
+      "teilgrund": "Send to the friend who rebuilds their agent setup and prompts from zero every few weeks.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "viral_score": 6,
+      "score_grund": "Big star count and a clear trend, but facts rest on auto-generated digests and the tool intro is thin.",
+      "quelle": "https://github.com/HuggerHustle/ai-radar/issues/491",
+      "version": 2
     }
   ]
 }
