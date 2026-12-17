@@ -1,0 +1,111 @@
+{
+ "id": "t6_1110",
+ "plan": {
+  "tag": 6,
+  "slot": "11:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": true,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-gemini-guided-learning-steps",
+  "saeule": "tools",
+  "thema": "Gemini Guided Learning: ask questions instead of reading answers",
+  "fakten": "- Google's help page lists the steps on a computer: open Gemini, click the `Add Files` icon, click `More tools`, select `Guided Learning`\n- Enter your question or topic, optionally attach files or an image, then click Submit\n- Responses may include images and YouTube videos; you can also request a diagram\n- You can paste a YouTube link and ask Gemini to make study materials from it\n- Videos appear only when `Gemini Apps Activity` is turned on\n- You must be signed in; the mobile app gets the feature gradually",
+  "nutzen": "Pick a topic you need for work, switch on Guided Learning and answer its questions before asking for a summary.",
+  "ueberraschung": "You can turn a YouTube video into study material by pasting its link into the chat.",
+  "teilgrund": "Send to the student or career changer who learns new topics by watching videos.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Clear official steps for a learning mode; availability varies by app and account.",
+  "quelle": "https://support.google.com/gemini/answer/16448384",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-gemini-guided-learning-steps",
+  "hook_kandidaten": [
+   "Before: watching videos. After: pasting one link.",
+   "One pasted link turns a video into study material.",
+   "You watch tutorials and remember nothing. Gemini can fix that.",
+   "Old way: summaries. New way: Gemini asks you questions.",
+   "Your YouTube tutorials can become study material in one paste."
+  ],
+  "hook": "Before: watching videos. After: pasting one link.",
+  "titel_hook": "One *link*, study material",
+  "szenen": [
+   {
+    "bildtext": "Paste a *YouTube link* into Gemini",
+    "sprechertext": "Paste a YouTube link into Gemini and ask for study materials.",
+    "code": "[YouTube link] Make study materials from this video"
+   },
+   {
+    "bildtext": "Watching feels like learning, but *nothing checks you*",
+    "sprechertext": "Watching a video feels like learning, but nothing checks you."
+   },
+   {
+    "bildtext": "Step 1: open Gemini, click *Add Files*",
+    "sprechertext": "On a computer, open Gemini and click the Add Files icon.",
+    "code": "Gemini > Add Files"
+   },
+   {
+    "bildtext": "Step 2: *More tools*, then Guided Learning",
+    "sprechertext": "Then click More tools and select Guided Learning.",
+    "code": "More tools > Guided Learning"
+   },
+   {
+    "bildtext": "Step 3: enter your *topic*, click Submit",
+    "sprechertext": "Enter your topic, attach files if you like, click Submit.",
+    "code": "Topic: pivot tables for my job"
+   },
+   {
+    "bildtext": "Replies can include *images* and videos",
+    "sprechertext": "Replies can include images, YouTube videos, or a diagram.",
+    "code": "Show me a diagram of this"
+   },
+   {
+    "bildtext": "Check these *first*. Source: Google Gemini help page",
+    "sprechertext": "Videos need Gemini Apps Activity on, and you must be signed in.",
+    "liste": [
+     "Signed in to Gemini",
+     "Gemini Apps Activity: on",
+     "Mobile: gradual rollout"
+    ]
+   },
+   {
+    "bildtext": "Answer *first*, summary second",
+    "sprechertext": "Pick a work topic, answer its questions, then ask for a summary."
+   },
+   {
+    "bildtext": "Send to the *video learner*",
+    "sprechertext": "Send this to the student who learns by watching videos."
+   }
+  ],
+  "caption": "Gemini Guided Learning: Add Files > More tools > Guided Learning, then paste a YouTube link to get study materials. Source: Google Gemini help page.",
+  "hashtags": [
+   "#gemini",
+   "#guidedlearning",
+   "#aitools",
+   "#studytips",
+   "#aiworkflows"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "before_after"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1577,
+ "erzeugt": "2026-12-17T20:26:36Z",
+ "gesperrt": false
+}

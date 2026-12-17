@@ -1,0 +1,207 @@
+{
+ "id": "t6_1010",
+ "plan": {
+  "tag": 6,
+  "slot": "10:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "direct_provocation",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 11
+ },
+ "thema": {
+  "id": "t4-claude-calendar-first-questions",
+  "saeule": "claude",
+  "thema": "Connect Google Calendar to Claude and ask three questions about your week",
+  "fakten": "- Select `+` at the lower left of the message box, find Google Calendar under Connectors, turn it on\n- Ask `What meetings do I have tomorrow?`\n- Ask `Do I have any conflicts next week?`\n- Ask `Add a 30-minute budget review to my calendar on Friday at 2 PM`\n- Available on every plan: Free, Pro, Max, Ultra, Team, Enterprise\n- Claude can add, change or delete events; guests may get an email, so tell Claude not to notify them\n- Your existing calendar permissions apply",
+  "nutzen": "Connect the calendar once, then ask for conflicts before your Monday starts.",
+  "ueberraschung": "The connector is not read-only: Claude can add, change and delete events.",
+  "teilgrund": "Send to the person who double-books themselves every week.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Relatable office pain with three copyable prompts from the official docs.",
+  "quelle": "https://claude.com/docs/connectors/google/calendar",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-claude-calendar-first-questions",
+  "hook_kandidaten": [
+   "You think calendar access is read-only. It can delete events.",
+   "Your calendar check is manual. Claude can do it instead.",
+   "Stop scrolling your week. Ask three questions instead.",
+   "Claude can delete your calendar events. Check this first.",
+   "Double-booked again? You never asked your calendar."
+  ],
+  "hook": "You think calendar access is read-only. It can delete events.",
+  "titel_hook": "Claude can *delete* calendar events",
+  "szenen": [
+   {
+    "bildtext": "Monday *scroll* roulette",
+    "sprechertext": "Every Monday you scroll your week, hoping nothing overlaps.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Scrolling by hand",
+      "Just ask",
+      "Mon",
+      "Mon"
+     ],
+     "status": "CLASH",
+     "titel": "My week",
+     "trigger": "overlaps"
+    }
+   },
+   {
+    "bildtext": "Plus > Connectors > Google Calendar > *On*",
+    "sprechertext": "Tap plus, open Connectors, switch Google Calendar on.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Tap + (lower left)",
+      "Open Connectors",
+      "Google Calendar: On"
+     ],
+     "status": "ON",
+     "titel": "Connectors",
+     "badges": [
+      "ok",
+      "ok",
+      "high"
+     ],
+     "trigger": "on"
+    }
+   },
+   {
+    "bildtext": "*What meetings do I have tomorrow?*",
+    "sprechertext": "Now ask: What meetings do I have tomorrow?"
+   },
+   {
+    "bildtext": "*Do I have any conflicts next week?*",
+    "sprechertext": "Then ask: Do I have any conflicts next week?"
+   },
+   {
+    "bildtext": "*Add a 30-minute budget review* Friday, 2 PM",
+    "sprechertext": "Say: Add a 30-minute budget review to my calendar on Friday at 2 PM.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Add a 30-minute budget review",
+      "Friday at 2 PM"
+     ],
+     "status": "NEW EVENT",
+     "titel": "Agent Console",
+     "trigger": "friday"
+    }
+   },
+   {
+    "bildtext": "Not read-only: add, change, *delete*",
+    "sprechertext": "It can change and delete events too, not just read them.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Read-only?",
+      "Add, change, delete"
+     ],
+     "status": "NOT READ-ONLY",
+     "titel": "Calendar",
+     "trigger": "delete"
+    }
+   },
+   {
+    "bildtext": "Guests may get an email. Say: *don't notify*",
+    "sprechertext": "Guests may get an email, so tell Claude not to notify them.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Notify guests?",
+      "Tell Claude: don't notify"
+     ],
+     "status": "NO EMAIL",
+     "titel": "Guests",
+     "trigger": "notify"
+    }
+   },
+   {
+    "bildtext": "Your *existing permissions* apply",
+    "sprechertext": "Your existing calendar permissions still apply.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Your permissions",
+      "Same as in calendar"
+     ],
+     "status": "SAME",
+     "titel": "Access",
+     "badges": [
+      "ok",
+      "ok"
+     ],
+     "trigger": "permissions"
+    }
+   },
+   {
+    "bildtext": "Free, Pro, Max, Ultra, Team, *Enterprise*",
+    "sprechertext": "It works on every plan, Free included.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Free",
+      "Pro, Max, Ultra",
+      "Team, Enterprise"
+     ],
+     "status": "ALL PLANS",
+     "titel": "Plans",
+     "badges": [
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "free"
+    }
+   },
+   {
+    "bildtext": "Check conflicts *before* Monday",
+    "sprechertext": "Connect once, and check for conflicts before Monday starts.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Double-booked",
+      "Checked first"
+     ],
+     "status": "FIXED",
+     "titel": "My week",
+     "trigger": "before"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to your *double-booker*",
+   "sprech": "Send this to the person who double-books every week."
+  },
+  "caption": "Connect Google Calendar to Claude once, then ask \"Do I have any conflicts next week?\" before Monday starts. The connector is not read-only, so tell Claude not to notify guests when it edits events.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#productivity",
+   "#googlecalendar",
+   "#aitools"
+  ],
+  "qualitaet": 7.3,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.3,
+ "verworfen": [],
+ "kosten_usd": 0.1912,
+ "erzeugt": "2026-12-17T20:25:30Z",
+ "gesperrt": false
+}

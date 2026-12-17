@@ -1,0 +1,118 @@
+{
+ "id": "t6_1310",
+ "plan": {
+  "tag": 6,
+  "slot": "13:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-code-pipe-error-log",
+  "saeule": "claude",
+  "thema": "Pipe an error log straight into Claude Code with one command",
+  "fakten": "- Anthropic's best-practices page: if you already have the thing Claude needs, hand it over instead of describing it\n- Command output can be piped in from your shell: `cat error.log | claude -p \"what's going on here\"`\n- `claude -p \"query\"` runs one query, then exits\n- A file can be included by typing `@` and its path\n- An image such as a screenshot can be pasted into the prompt",
+  "nutzen": "Next time a program prints an error, pipe the log into claude -p instead of copying it by hand.",
+  "ueberraschung": "You can use Claude Code like a normal command-line tool: text goes in, an answer comes out, no chat window.",
+  "teilgrund": "Send to the friend who copies error messages into a chatbot by hand.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "A neat one-liner from official docs; useful mainly for people who already see logs.",
+  "quelle": "https://code.claude.com/docs/en/best-practices",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-claude-code-pipe-error-log",
+  "hook_kandidaten": [
+   "Stop copying errors by hand. One command does it.",
+   "Copy, paste, explain, repeat. Or just one line.",
+   "Your error log never needed a chat window.",
+   "One command replaces copying every error message by hand.",
+   "You paste errors into chatbots. Claude Code takes them piped."
+  ],
+  "hook": "Stop copying errors by hand. One command does it.",
+  "titel_hook": "Pipe errors into *Claude Code*",
+  "szenen": [
+   {
+    "bildtext": "Your program just *crashed*",
+    "sprechertext": "Your program crashes and prints a wall of red text.",
+    "code": "$ ./run.sh  ->  Error: failed"
+   },
+   {
+    "bildtext": "The *best-practices* page: hand it over",
+    "sprechertext": "The best-practices page says: hand Claude the thing, don't describe it."
+   },
+   {
+    "bildtext": "One *query*, then it exits",
+    "sprechertext": "claude -p runs one query, then exits.",
+    "code": "claude -p \"query\""
+   },
+   {
+    "bildtext": "Pipe the *log* in",
+    "sprechertext": "Pipe the log in from your shell with cat.",
+    "code": "cat error.log | claude -p \"what's going on here\""
+   },
+   {
+    "bildtext": "No chat window. Text in, *answer* out.",
+    "sprechertext": "Claude Code acts like a normal command-line tool: text in, answer out."
+   },
+   {
+    "bildtext": "Before / *after*",
+    "sprechertext": "Before: select, copy, paste, explain. After: one line, one answer.",
+    "liste": [
+     "Before: copy by hand",
+     "Before: paste and explain",
+     "After: one piped line",
+     "After: answer in terminal"
+    ]
+   },
+   {
+    "bildtext": "Need a file? Type *@* and its path",
+    "sprechertext": "Want a file included instead? Type @ and its path.",
+    "code": "@error.log what's going on here"
+   },
+   {
+    "bildtext": "Got a screenshot? *Paste* it in",
+    "sprechertext": "A screenshot works too. Paste the image right into the prompt."
+   },
+   {
+    "bildtext": "Next error: *pipe* it",
+    "sprechertext": "Next time something prints an error, pipe the log instead of copying.",
+    "code": "cat error.log | claude -p \"what's going on here\""
+   }
+  ],
+  "outro": {
+   "bild": "Text in. *Answer* out.",
+   "sprech": "Send this to whoever copies error messages by hand."
+  },
+  "caption": "Pipe an error log into Claude Code: cat error.log | claude -p \"what's going on here\". One query, one answer, no chat window.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflows",
+   "#terminal",
+   "#debugging",
+   "#developertips"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [
+  "t5-claude-images-before-text"
+ ],
+ "kosten_usd": 0.2974,
+ "erzeugt": "2026-12-17T20:28:47Z",
+ "gesperrt": false
+}

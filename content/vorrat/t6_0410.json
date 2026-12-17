@@ -1,0 +1,188 @@
+{
+ "id": "t6_0410",
+ "plan": {
+  "tag": 6,
+  "slot": "04:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-excel-copilot-calculation-automatic",
+  "saeule": "tools",
+  "thema": "Copilot in Excel does nothing? Check Calculation Options and the file format",
+  "fakten": "- Copilot editing works only when `Calculation Options` is set to `Automatic`\n- Strict Open XML Spreadsheet files are not supported: save as `Excel Workbook (.xlsx)`\n- Error `Unsupported file state`: the file is checked out in SharePoint; check it in, close and reopen it\n- If your organization requires check-out, Windows and Mac Copilot will not work with that site's files; Excel for the web still works\n- Copilot was trained mainly on English sources, so other languages may perform worse\n- It applies changes directly to the workbook without a separate approval step",
+  "nutzen": "When Copilot does not edit, set calculation to Automatic and save the file as a normal .xlsx.",
+  "ueberraschung": "One calculation setting decides whether Copilot may edit your workbook at all.",
+  "teilgrund": "Send to the colleague who says Copilot in Excel is broken.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official troubleshooting facts with a quick fix; needs a Copilot license.",
+  "quelle": "https://support.microsoft.com/office/7a13758f-d61e-4a56-8440-f2c9a07802ec",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-excel-copilot-calculation-automatic",
+  "hook_kandidaten": [
+   "Stop calling Copilot broken. Check Calculation Options first.",
+   "Stop rewriting prompts. Your Excel file may block Copilot.",
+   "Copilot ignores your edit prompt? Check the file format.",
+   "Stop retrying. Two checks decide if Copilot can edit.",
+   "Your Copilot is not broken. Your workbook settings are."
+  ],
+  "hook": "Stop calling Copilot broken. Check Calculation Options first.",
+  "titel_hook": "Copilot won't edit? Check *two* things",
+  "szenen": [
+   {
+    "bildtext": "Copilot edits *nothing*",
+    "sprechertext": "Copilot leaves your workbook unchanged. Run two checks before anything else.",
+    "code": "Add a totals row",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "checks",
+     "vorher": "Workbook: unchanged",
+     "nachher": "Checks to run: 2",
+     "streichen": [
+      "unchanged"
+     ]
+    }
+   },
+   {
+    "bildtext": "Check 1: *Automatic*",
+    "sprechertext": "Check one: Calculation Options must be set to Automatic.",
+    "code": "Calculation Options = Automatic"
+   },
+   {
+    "bildtext": "One *setting* gates every edit",
+    "sprechertext": "You blame the prompt, but one setting decides whether edits happen.",
+    "code": "Calculation Options: Automatic",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "setting",
+     "vorher": "Blame: your prompt",
+     "nachher": "Blame: Calculation Options",
+     "streichen": [
+      "prompt"
+     ]
+    }
+   },
+   {
+    "bildtext": "Check 2: the *file format*",
+    "sprechertext": "Check two: Strict Open XML Spreadsheet files are not supported.",
+    "liste": [
+     "Strict Open XML Spreadsheet",
+     "Not supported by Copilot"
+    ],
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "Strict",
+     "knoten": [
+      "Your file",
+      "Strict Open XML",
+      "No Copilot edits"
+     ]
+    }
+   },
+   {
+    "bildtext": "Save as *.xlsx*",
+    "sprechertext": "Save as Excel Workbook (.xlsx) and run the same prompt again.",
+    "code": "Save As > Excel Workbook (.xlsx)",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Save",
+     "vorher": "Strict Open XML Spreadsheet",
+     "nachher": "Excel Workbook (.xlsx)",
+     "streichen": [
+      "Strict"
+     ]
+    }
+   },
+   {
+    "bildtext": "Error: *Unsupported file state*",
+    "sprechertext": "Unsupported file state means the file is checked out in SharePoint.",
+    "code": "Unsupported file state"
+   },
+   {
+    "bildtext": "Check in, close, *reopen*",
+    "sprechertext": "Check it in, close it, reopen it, then ask Copilot again.",
+    "liste": [
+     "Check in",
+     "Close",
+     "Reopen",
+     "Ask Copilot again"
+    ],
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "reopen",
+     "knoten": [
+      "Check in",
+      "Close",
+      "Reopen",
+      "Retry"
+     ]
+    }
+   },
+   {
+    "bildtext": "Required *check-out*? Use the web",
+    "sprechertext": "Required check-out blocks Windows and Mac Copilot; Excel for the web works.",
+    "code": "Excel for the web",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "web",
+     "vorher": "Windows and Mac: blocked",
+     "nachher": "Excel for the web: works",
+     "streichen": [
+      "blocked"
+     ]
+    }
+   },
+   {
+    "bildtext": "No approval step: save a *copy*",
+    "sprechertext": "Copilot edits directly with no approval step, so save a copy.",
+    "code": "Save a copy first",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "copy",
+     "vorher": "Edits: no approval step",
+     "nachher": "Edits: copy saved first",
+     "streichen": [
+      "no"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to *that* colleague",
+   "sprech": "Know a colleague who calls Copilot broken?"
+  },
+  "caption": "Copilot in Excel not editing? Set Calculation Options to Automatic and save as Excel Workbook (.xlsx). Save this checklist for the next time it stalls.",
+  "hashtags": [
+   "#excel",
+   "#copilot",
+   "#microsoft365",
+   "#aiworkflows",
+   "#productivity"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [
+  "t3-chatgpt-project-instructions-override"
+ ],
+ "kosten_usd": 0.4354,
+ "erzeugt": "2026-12-17T20:22:40Z",
+ "gesperrt": false
+}

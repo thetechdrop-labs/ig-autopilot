@@ -1,0 +1,168 @@
+{
+ "id": "t6_0810",
+ "plan": {
+  "tag": 6,
+  "slot": "08:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-claude-plain-text-no-latex",
+  "saeule": "prompt",
+  "thema": "Claude shows math as strange symbols? One instruction fixes it",
+  "fakten": "- Anthropic's prompting guide says Claude's latest models default to LaTeX for math and technical explanations\n- If you prefer plain text, add: `Format your response in plain text only.`\n- Also tell it not to use LaTeX, MathJax or markup such as dollar signs\n- Ask for standard characters: `/` for division, `*` for multiplication, `^` for exponents\n- The guide's full snippet is a three-sentence instruction block\n- Tell Claude what to do (plain text) rather than only what not to do",
+  "nutzen": "Paste the plain-text line into your Claude custom instructions or at the start of a finance or Excel chat.",
+  "ueberraschung": "The odd symbols are not a bug: LaTeX is the default, and one line turns it off.",
+  "teilgrund": "Send to the friend who copies Claude's math answers into email or Excel.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Relatable annoyance with an official copyable fix; affects Claude users with math content only.",
+  "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-claude-plain-text-no-latex",
+  "hook_kandidaten": [
+   "Math full of dollar signs? One line removes them.",
+   "Claude's math looks broken. One line fixes it.",
+   "Stop fixing Claude's math symbols by hand.",
+   "Strange symbols in every answer. One line, gone.",
+   "Your Claude math is fine. Your settings aren't."
+  ],
+  "hook": "Math full of dollar signs? One line removes them.",
+  "titel_hook": "Claude's *math* symbols, fixed in one line",
+  "szenen": [
+   {
+    "bildtext": "Claude's *math* arrives as code",
+    "sprechertext": "Claude's math answers come back with backslashes and dollar signs.",
+    "code": "$\\frac{a}{b} \\times c$"
+   },
+   {
+    "bildtext": "Email and *Excel* choke on it",
+    "sprechertext": "Paste that into email or Excel and it turns into garbage.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "garbage",
+     "knoten": [
+      "Claude",
+      "Copy",
+      "Email",
+      "Excel"
+     ]
+    }
+   },
+   {
+    "bildtext": "Not a bug: *LaTeX* is the default",
+    "sprechertext": "It is not a bug. LaTeX is simply the default.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "simply",
+     "vorher": "Claude is broken",
+     "nachher": "LaTeX is the default",
+     "streichen": [
+      "broken"
+     ]
+    }
+   },
+   {
+    "bildtext": "You think long fix. It's *one* line",
+    "sprechertext": "Anthropic's full snippet is a three-sentence block, but one sentence works.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "one",
+     "label": "sentences needed",
+     "von": 3,
+     "bis": 1
+    }
+   },
+   {
+    "bildtext": "The *one* line to type",
+    "sprechertext": "Type this: format your response in plain text only.",
+    "code": "Format your response in plain text only.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "plain",
+     "vorher": "LaTeX output",
+     "nachher": "plain text",
+     "streichen": [
+      "LaTeX"
+     ]
+    }
+   },
+   {
+    "bildtext": "Name what to *avoid*",
+    "sprechertext": "Then name what to avoid: LaTeX, MathJax, and markup like dollar signs.",
+    "code": "Do not use LaTeX, MathJax or markup such as dollar signs.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "avoid",
+     "vorher": "LaTeX MathJax $ markup",
+     "nachher": "clean text",
+     "streichen": [
+      "LaTeX",
+      "MathJax"
+     ]
+    }
+   },
+   {
+    "bildtext": "Ask for *standard* characters",
+    "sprechertext": "Ask for standard characters: slash divides, star multiplies, caret means exponents.",
+    "liste": [
+     "/ for division",
+     "* for multiplication",
+     "^ for exponents"
+    ],
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "caret",
+     "knoten": [
+      "/",
+      "*",
+      "^"
+     ]
+    }
+   },
+   {
+    "bildtext": "Before: symbols. After: *plain text*",
+    "sprechertext": "Now the answer is plain text you can paste into Excel.",
+    "code": "x^2 / 4 * 3"
+   },
+   {
+    "bildtext": "Save it in *custom instructions*",
+    "sprechertext": "Paste it into custom instructions or a finance chat."
+   }
+  ],
+  "outro": {
+   "bild": "Send it to your *Excel* friend",
+   "sprech": "Send to the friend pasting Claude math into Excel."
+  },
+  "caption": "Claude defaults to LaTeX for math, so the odd symbols are no bug. Add \"Format your response in plain text only.\" and ask for / * ^ instead.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#promptengineering",
+   "#excel",
+   "#aitips"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.2112,
+ "erzeugt": "2026-12-17T20:24:18Z",
+ "gesperrt": false
+}
