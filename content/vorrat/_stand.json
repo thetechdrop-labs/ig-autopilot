@@ -1,5 +1,5 @@
 {
- "kosten_usd": 7.8667,
+ "kosten_usd": 9.2353,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -7,7 +7,12 @@
   "t1-claude-code-works-in-notes-folders",
   "t1-claude-for-excel-safe-habits",
   "t1-connectors-per-chat-and-on-demand",
-  "t2-openai-meeting-before-after"
+  "t2-openai-meeting-before-after",
+  "t5-claude-voice-audio-not-kept",
+  "t5-checkpoints-are-not-git",
+  "t2-openai-send-ready-email",
+  "t1-claude-in-chrome-setup",
+  "t1-artifacts-templates-edit-export"
  ],
  "fehlversuche": {}
 }

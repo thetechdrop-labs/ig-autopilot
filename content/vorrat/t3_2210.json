@@ -1,0 +1,124 @@
+{
+ "id": "t3_2210",
+ "plan": {
+  "tag": 3,
+  "slot": "22:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 6
+ },
+ "thema": {
+  "id": "t2-openai-send-ready-email",
+  "saeule": "prompt",
+  "thema": "Ask for a send-ready email: subject, opening, next step",
+  "fakten": "- OpenAI Academy's writing page (April 2026) gives this email prompt: `Write a follow-up email to [audience] after a call about [topic].`\n- For send-ready emails, request a subject line, a concise opening and a clear next step\n- State limits up front, e.g. `Keep it under [X] words`\n- Set the tone explicitly, such as warm, clear and jargon-free\n- Check any specific numbers, policies or claims before sending\n- Match the format to the channel: email, memo, FAQ, slide copy or script",
+  "nutzen": "Add the three email parts and a word limit to your next follow-up prompt, then check the numbers.",
+  "ueberraschung": "OpenAI lists what a good email contains, so you can ask for exactly those parts.",
+  "teilgrund": "Send to the person who spends 20 minutes on every follow-up email.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Daily office task with a copyable recipe; widely covered ground.",
+  "quelle": "https://openai.com/academy/writing",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-openai-send-ready-email",
+  "hook_kandidaten": [
+   "Twenty minutes per follow-up email. Or one prompt, three parts.",
+   "Follow-up emails shouldn't take 20 minutes. Ask for three parts.",
+   "Twenty minutes of rewriting, or three parts in your prompt.",
+   "Your follow-up takes 20 minutes. Your prompt takes one line.",
+   "One vague line, endless rewrites. Three named parts, one draft."
+  ],
+  "hook": "Twenty minutes per follow-up email. Or one prompt, three parts.",
+  "titel_hook": "*20 minutes* per follow-up email?",
+  "szenen": [
+   {
+    "bildtext": "Vague prompt, *generic* draft",
+    "sprechertext": "A vague prompt gets a draft you rewrite.",
+    "code": "Write me an email."
+   },
+   {
+    "bildtext": "Base prompt, OpenAI Academy, April *2026*",
+    "sprechertext": "OpenAI Academy's April 2026 writing page gives a base prompt.",
+    "code": "Write a follow-up email to [audience] after a call about [topic]."
+   },
+   {
+    "bildtext": "A good email has *three* parts",
+    "sprechertext": "OpenAI lists what a good email contains. Ask for those.",
+    "liste": [
+     "Subject line",
+     "Concise opening",
+     "Clear next step"
+    ]
+   },
+   {
+    "bildtext": "Add *one line* for the parts",
+    "sprechertext": "Add one line that requests all three.",
+    "code": "Include a subject line, a concise opening and a clear next step."
+   },
+   {
+    "bildtext": "State the *limit* up front",
+    "sprechertext": "State the limit up front so the draft stays short.",
+    "code": "Keep it under [X] words."
+   },
+   {
+    "bildtext": "Set the *tone* explicitly",
+    "sprechertext": "Then set the tone explicitly: warm, clear and jargon-free.",
+    "code": "Tone: warm, clear and jargon-free."
+   },
+   {
+    "bildtext": "Filled in, *one* prompt",
+    "sprechertext": "Filled in, it looks like this.",
+    "code": "Write a follow-up email to a client after a call about the project timeline. Include a subject line, a concise opening and a clear next step. Keep it under 120 words. Tone: warm, clear and jargon-free."
+   },
+   {
+    "bildtext": "Result: a *send-ready* email",
+    "sprechertext": "You get a send-ready email: subject, opening, next step.",
+    "code": "Subject > Opening > Next step"
+   },
+   {
+    "bildtext": "Then *check* before sending",
+    "sprechertext": "Before sending, check every number, policy and claim yourself.",
+    "liste": [
+     "Numbers",
+     "Policies",
+     "Claims"
+    ]
+   },
+   {
+    "bildtext": "Paste the *three parts* + limit",
+    "sprechertext": "Next follow-up, paste those lines and skip the blank page."
+   }
+  ],
+  "caption": "Ask for a subject line, a concise opening and a clear next step, add a word limit and a jargon-free tone, then check the numbers before sending.",
+  "hashtags": [
+   "#aiworkflows",
+   "#chatgpt",
+   "#promptengineering",
+   "#emailtips",
+   "#productivity"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "kontrast"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t2-openai-send-ready-email"
+ ],
+ "kosten_usd": 0.1668,
+ "erzeugt": "2026-12-17T17:32:55Z",
+ "gesperrt": false
+}

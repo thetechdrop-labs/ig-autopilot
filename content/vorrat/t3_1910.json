@@ -1,0 +1,117 @@
+{
+ "id": "t3_1910",
+ "plan": {
+  "tag": 3,
+  "slot": "19:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-copilot-reference-symbols",
+  "saeule": "prompt",
+  "thema": "Three symbols that point Copilot at the right file, meeting or person",
+  "fakten": "- Microsoft Learn: references make prompts more specific, so you spend less time explaining\n- `/` references a file or folder, example: `Summarize the key points from /Q4MarketingStrategy.pptx`\n- `#` references a topic or meeting, example: `What were the action items from #WeeklyOpsSync?`\n- `@` mentions a person to include their perspective in shared work\n- References to meetings and chats need a Microsoft 365 Copilot license\n- Chat also has dictation, so you can speak the prompt\n- After a reply, select the sources to see how it was cited",
+  "nutzen": "Next time you ask about a document or meeting, type the symbol and pick the item instead of describing it.",
+  "ueberraschung": "Copilot can look up a named meeting with a hash sign, no pasting of notes needed (with a license).",
+  "teilgrund": "Send to the colleague who pastes whole documents into Copilot Chat.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Three-item list that is easy to save and use at work; limited to Microsoft users and partly license-bound.",
+  "quelle": "https://learn.microsoft.com/en-us/training/modules/write-effective-prompts-do-more-prompting/2-write-effective-prompt",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-copilot-reference-symbols",
+  "hook_kandidaten": [
+   "Stop explaining meetings to Copilot. Three symbols do it.",
+   "Stop describing your files to Copilot. Type a slash.",
+   "Your Copilot prompts are long because you skip three symbols.",
+   "Stop pasting notes. Copilot can find a meeting by name.",
+   "Stop retyping context. Three characters point Copilot at it."
+  ],
+  "hook": "Stop explaining meetings to Copilot. Three symbols do it.",
+  "titel_hook": "Stop *explaining* things to Copilot",
+  "szenen": [
+   {
+    "bildtext": "Describing every file = *long* prompts",
+    "sprechertext": "Describing every file makes your prompts long.",
+    "code": "/   #   @"
+   },
+   {
+    "bildtext": "References make prompts *specific*",
+    "sprechertext": "Microsoft Learn: references make prompts more specific, so you explain less."
+   },
+   {
+    "bildtext": "`/` points at a *file* or folder",
+    "sprechertext": "A slash points Copilot at a file or folder.",
+    "code": "Summarize the key points from /Q4MarketingStrategy.pptx"
+   },
+   {
+    "bildtext": "`#` points at a *meeting* or topic",
+    "sprechertext": "A hash sign points at a topic or a named meeting.",
+    "code": "What were the action items from #WeeklyOpsSync?"
+   },
+   {
+    "bildtext": "No pasted *notes*",
+    "sprechertext": "Copilot looks up the meeting itself. No notes pasted."
+   },
+   {
+    "bildtext": "`@` brings in a *person*",
+    "sprechertext": "An at sign mentions a person for shared work."
+   },
+   {
+    "bildtext": "Three symbols, three *targets*",
+    "sprechertext": "So: slash for files, hash for meetings, at sign for people.",
+    "liste": [
+     "/ file or folder",
+     "# topic or meeting",
+     "@ a person"
+    ]
+   },
+   {
+    "bildtext": "Meetings and chats need a Microsoft *365* Copilot license",
+    "sprechertext": "Meeting and chat references need a Microsoft 365 Copilot license."
+   },
+   {
+    "bildtext": "Select the *sources* after a reply",
+    "sprechertext": "Afterwards, select the sources to see how it was cited."
+   },
+   {
+    "bildtext": "Type the symbol. *Pick* the item.",
+    "sprechertext": "Type the symbol, then pick the item."
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *copy-paster*",
+   "sprech": "Send this to the coworker who pastes meeting notes."
+  },
+  "caption": "Type / for a file, # for a meeting or topic, @ for a person, and Copilot knows what you mean. Meeting and chat references need a Microsoft 365 Copilot license.",
+  "hashtags": [
+   "#copilot",
+   "#microsoft365",
+   "#aiworkflows",
+   "#productivity",
+   "#promptingtips"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.2068,
+ "erzeugt": "2026-12-17T17:29:55Z",
+ "gesperrt": false
+}

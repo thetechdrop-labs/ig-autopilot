@@ -1,0 +1,183 @@
+{
+ "id": "t3_2310",
+ "plan": {
+  "tag": 3,
+  "slot": "23:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-artifacts-templates-edit-export",
+  "saeule": "claude",
+  "thema": "Artifacts workflow: start from a template, edit one passage, export to Word",
+  "fakten": "- Start from a template in the `Artifacts` tab: Docs, Slides and Design on all plans, Data on Pro and above\n- Needs `Create and edit files` under `Settings > Capabilities`\n- In a doc, highlight text and select `Edit with Claude` to change only that passage\n- If an artifact shows an error, click `Try fixing with Claude`; success isn't guaranteed\n- In the in-artifact beta each change saves a version and you can click `Undo`\n- Export docs to Word, PDF, Markdown, HTML, plain text or Google Docs\n- Export slides to PowerPoint, PDF or Google Slides",
+  "nutzen": "Make a doc from the Docs template, fix one paragraph with Edit with Claude, and export it as .docx.",
+  "ueberraschung": "You can change a single paragraph without regenerating the whole document.",
+  "teilgrund": "Send to the colleague who asks Claude to rewrite a whole document for one wrong sentence.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Saves time and uses exact button names, but is a familiar productivity topic.",
+  "quelle": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t1-artifacts-templates-edit-export",
+  "hook_kandidaten": [
+   "One wrong sentence. One paragraph edit. Zero regenerations.",
+   "One wrong sentence shouldn't mean a whole new document.",
+   "Stop regenerating the whole doc for one bad paragraph.",
+   "You fix one sentence. Claude rewrites everything. Why?",
+   "Zero full rewrites: how to fix one paragraph."
+  ],
+  "hook": "One wrong sentence. One paragraph edit. Zero regenerations.",
+  "titel_hook": "Fix *one paragraph*, skip the rewrite",
+  "szenen": [
+   {
+    "bildtext": "Fix one line, get a *full rewrite*",
+    "sprechertext": "Ask Claude to fix one line, and everything changes.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Whole doc",
+      "One passage",
+      "Rewritten",
+      "Edited"
+     ],
+     "status": "SLOW",
+     "titel": "Document",
+     "trigger": "everything"
+    }
+   },
+   {
+    "bildtext": "Open *Artifacts*, pick the Docs template",
+    "sprechertext": "Start in the Artifacts tab and pick the Docs template.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Pick a template",
+      "Docs, Slides, Design, Data"
+     ],
+     "status": "START",
+     "titel": "Artifacts",
+     "trigger": "docs"
+    }
+   },
+   {
+    "bildtext": "Turn on *Create and edit files*",
+    "sprechertext": "Turn on Create and edit files under Settings > Capabilities.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Create and edit files",
+      "Settings > Capabilities"
+     ],
+     "status": "ENABLED",
+     "titel": "Settings",
+     "trigger": "turn"
+    }
+   },
+   {
+    "bildtext": "Highlight text, choose *Edit with Claude*",
+    "sprechertext": "Highlight the bad passage and select Edit with Claude.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Edit with Claude",
+      "Make this sound friendlier"
+     ],
+     "status": "SELECTED",
+     "titel": "Doc editor",
+     "trigger": "select"
+    }
+   },
+   {
+    "bildtext": "Only *that passage* changes",
+    "sprechertext": "Claude changes only that passage, not the whole document.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Before",
+      "After",
+      "Pay now or else.",
+      "Friendly reminder to pay."
+     ],
+     "status": "FIXED",
+     "titel": "Your doc",
+     "trigger": "only"
+    }
+   },
+   {
+    "bildtext": "In-artifact beta: each change saves a version. *Undo*",
+    "sprechertext": "In the in-artifact beta, each change saves a version with Undo."
+   },
+   {
+    "bildtext": "Error? *Try fixing with Claude*",
+    "sprechertext": "Errors? Click Try fixing with Claude. Success isn't guaranteed.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "Error in artifact",
+      "Try fixing with Claude"
+     ],
+     "status": "ERROR",
+     "titel": "Artifact",
+     "trigger": "click"
+    }
+   },
+   {
+    "bildtext": "Export: *Word*, PDF, Markdown, HTML, Google Docs",
+    "sprechertext": "Export to Word, PDF, Markdown, HTML, plain text or Google Docs."
+   },
+   {
+    "bildtext": "Template, one edit, *.docx*. Source: Claude Help Center",
+    "sprechertext": "One template, one edit, one .docx ready to send.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "Docs template",
+      "Edit with Claude",
+      "Export > Word (.docx)"
+     ],
+     "status": "DONE",
+     "titel": "Export",
+     "trigger": "docx"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Which *rewrite* could this have saved?",
+   "sprech": "Which rewrite would this have saved you from?"
+  },
+  "caption": "Make a doc from the Docs template, fix one paragraph with Edit with Claude, then export it as .docx. Send this to the colleague who asks Claude to rewrite a whole document for one wrong sentence.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#artifacts",
+   "#productivity",
+   "#aitools"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "number_contrast"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t1-claude-in-chrome-setup",
+  "t1-artifacts-templates-edit-export"
+ ],
+ "kosten_usd": 0.374,
+ "erzeugt": "2026-12-17T17:35:27Z",
+ "gesperrt": false
+}

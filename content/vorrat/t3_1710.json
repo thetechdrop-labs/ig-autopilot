@@ -1,0 +1,190 @@
+{
+ "id": "t3_1710",
+ "plan": {
+  "tag": 3,
+  "slot": "17:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "relatable_pain",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-checkpoints-are-not-git",
+  "saeule": "claude",
+  "thema": "Claude Code's undo has gaps: rewind doesn't track every change",
+  "fakten": "- Anthropic's checkpointing docs name limits of `/rewind`\n- A file that only Bash commands changed isn't tracked and stays as it is\n- Edits by most subagents usually aren't captured in your checkpoints\n- Restoring code can discard changes you or another session made to a file after the checkpoint\n- Symlinked and hard-linked files are skipped, with a warning\n- The docs say checkpoints are not a replacement for version control such as Git",
+  "nutzen": "Before a big Claude Code session, commit or copy your files so Git can undo what rewind cannot.",
+  "ueberraschung": "Files changed through terminal commands may be outside the undo history.",
+  "teilgrund": "Send to the friend who thinks the undo button covers everything the AI does.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Official limits that overturn the 'I can always undo' belief with a clear safeguard; mainly for Claude Code users.",
+  "quelle": "https://code.claude.com/docs/en/checkpointing",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-checkpoints-are-not-git",
+  "hook_kandidaten": [
+   "You rewound Claude, but one file stayed broken.",
+   "Claude broke a file and undo skipped it.",
+   "Rewind fixed everything except the file that mattered.",
+   "Your AI undo button quietly skips some changes.",
+   "The file Claude broke was never in the undo history."
+  ],
+  "hook": "You rewound Claude, but one file stayed broken.",
+  "titel_hook": "Claude's undo has *gaps*",
+  "szenen": [
+   {
+    "bildtext": "*/rewind* feels like a full undo",
+    "sprechertext": "Claude Code's /rewind feels like a complete undo button.",
+    "code": "/rewind",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "complete",
+     "vorher": "undo = everything",
+     "nachher": "undo = some things",
+     "streichen": [
+      "everything"
+     ]
+    }
+   },
+   {
+    "bildtext": "The checkpointing docs name *limits*",
+    "sprechertext": "Anthropic's checkpointing docs name limits worth knowing.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "limits",
+     "knoten": [
+      "Claude edit",
+      "Checkpoint",
+      "/rewind"
+     ]
+    }
+   },
+   {
+    "bildtext": "Bash-only changes: *not tracked*",
+    "sprechertext": "A file only Bash commands changed isn't tracked.",
+    "code": "echo \"x\" >> app.py",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "tracked",
+     "vorher": "Bash changed app.py",
+     "nachher": "not tracked, stays as it is",
+     "streichen": [
+      "Bash"
+     ]
+    }
+   },
+   {
+    "bildtext": "Most *subagent* edits slip past",
+    "sprechertext": "Edits by most subagents usually aren't captured in your checkpoints.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "captured",
+     "knoten": [
+      "Subagent",
+      "Edit",
+      "Checkpoint"
+     ]
+    }
+   },
+   {
+    "bildtext": "Restore can *discard* newer edits",
+    "sprechertext": "Restoring code can discard changes you made after the checkpoint."
+   },
+   {
+    "bildtext": "Links are *skipped*, with a warning",
+    "sprechertext": "Symlinked and hard-linked files are skipped, with a warning.",
+    "liste": [
+     "Symlinked files",
+     "hard-linked files",
+     "Skipped + warning"
+    ]
+   },
+   {
+    "bildtext": "Checkpoints are *not* Git",
+    "sprechertext": "The docs say checkpoints are not a replacement for Git.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "not",
+     "vorher": "checkpoints = backup",
+     "nachher": "Git = backup",
+     "streichen": [
+      "checkpoints"
+     ]
+    }
+   },
+   {
+    "bildtext": "Before a big session: *commit*",
+    "sprechertext": "So before a big session, commit or copy your files.",
+    "code": "git add . && git commit -m \"before claude\"",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "commit",
+     "knoten": [
+      "Commit",
+      "Claude session",
+      "Review"
+     ]
+    }
+   },
+   {
+    "bildtext": "Git shows what */rewind* missed",
+    "sprechertext": "Afterward, git diff shows what Bash changed behind rewind's back.",
+    "code": "git diff",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "shows",
+     "vorher": "/rewind: Bash edit missed",
+     "nachher": "Git: diff shows it",
+     "streichen": [
+      "missed"
+     ]
+    }
+   },
+   {
+    "bildtext": "Git *restores* the committed file",
+    "sprechertext": "Then git restore brings back your committed version.",
+    "code": "git restore app.py",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "restore",
+     "vorher": "broken app.py",
+     "nachher": "committed version back",
+     "streichen": [
+      "broken"
+     ]
+    }
+   }
+  ],
+  "caption": "Claude Code's /rewind skips Bash-only changes, most subagent edits and hard-linked files, so commit before big sessions. Send this to the friend who thinks the undo button covers everything the AI does.",
+  "hashtags": [
+   "#ClaudeCode",
+   "#Git",
+   "#AIWorkflows",
+   "#AIcoding",
+   "#DevTips"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t5-claude-voice-audio-not-kept",
+  "t5-checkpoints-are-not-git"
+ ],
+ "kosten_usd": 0.3917,
+ "erzeugt": "2026-12-17T17:28:27Z",
+ "gesperrt": false
+}

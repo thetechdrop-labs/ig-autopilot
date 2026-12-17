@@ -1,0 +1,175 @@
+{
+ "id": "t3_2010",
+ "plan": {
+  "tag": 3,
+  "slot": "20:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "kontrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-chatgpt-pdf-project-images-missing",
+  "saeule": "tools",
+  "thema": "A PDF saved in a ChatGPT project may lose its charts: attach it to the chat instead",
+  "fakten": "- ChatGPT can analyze text and images in PDFs, including charts and diagrams\n- Attach the PDF directly with the + button, then `Add photos & files`\n- PDFs saved as GPT knowledge or project files are handled differently; embedded images may not be included\n- For a specific chart attach the PDF directly or upload the image as `PNG`, `JPEG` or non-animated GIF\n- Project file limits: `5` on Free, 25 on Go and Plus, 40 on Edu, Pro, Business and Enterprise\n- Custom GPTs: up to 20 files as knowledge",
+  "nutzen": "When a question is about a chart, drag the PDF into the chat itself, not into the project files.",
+  "ueberraschung": "The same PDF can give different answers depending on where you saved it.",
+  "teilgrund": "Send to the colleague whose project assistant keeps ignoring the graphs in the report.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Official, explains a common wrong answer, and has an easy fix.",
+  "quelle": "https://help.openai.com/en/articles/8555545-file-uploads-faq",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-chatgpt-pdf-project-images-missing",
+  "hook_kandidaten": [
+   "Everyone saves PDFs in projects. I attach them instead.",
+   "Your project assistant may not see the charts in your PDF.",
+   "Same PDF, two places, two different answers.",
+   "Everyone uploads 25 PDFs. I attach one.",
+   "Stop saving report PDFs where the charts go missing."
+  ],
+  "hook": "Everyone saves PDFs in projects. I attach them instead.",
+  "titel_hook": "Your PDF *charts* vanish in projects",
+  "szenen": [
+   {
+    "bildtext": "Chart question in a project? The *chart* gets ignored.",
+    "sprechertext": "Ask about a chart, and the project assistant misses it.",
+    "code": "What does the revenue chart show?",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "misses",
+     "vorher": "Chart question in project",
+     "nachher": "Chart ignored",
+     "streichen": [
+      "Chart"
+     ]
+    }
+   },
+   {
+    "bildtext": "Project files are handled *differently*",
+    "sprechertext": "Project files are handled differently, so embedded images may be missing.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "missing",
+     "knoten": [
+      "PDF",
+      "Project file",
+      "Images?"
+     ]
+    }
+   },
+   {
+    "bildtext": "Same PDF. Different *answer*.",
+    "sprechertext": "The same PDF gives different answers depending on where you saved it."
+   },
+   {
+    "bildtext": "Attach it in the *chat* itself",
+    "sprechertext": "Click plus, then choose Add photos & files.",
+    "code": "+ > Add photos & files",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "choose",
+     "knoten": [
+      "+",
+      "Add photos & files",
+      "Chat"
+     ]
+    }
+   },
+   {
+    "bildtext": "One specific chart? Upload the *image*",
+    "sprechertext": "For one chart, upload the image as PNG or JPEG.",
+    "liste": [
+     "PNG",
+     "JPEG",
+     "Non-animated GIF"
+    ]
+   },
+   {
+    "bildtext": "Same question, now the chart is *read*",
+    "sprechertext": "Now the same question reads the chart instead of guessing.",
+    "code": "What does the revenue chart show?"
+   },
+   {
+    "bildtext": "Project file limits: 5, 25, *40*",
+    "sprechertext": "Projects hold 5 files on Free, 25 on Plus, 40 on Pro.",
+    "liste": [
+     "Free: 5 files",
+     "Plus: 25 files",
+     "Pro: 40 files"
+    ],
+    "zustand": {
+     "typ": "balken",
+     "trigger": "Pro",
+     "items": [
+      {
+       "label": "Free",
+       "wert": 5
+      },
+      {
+       "label": "Plus",
+       "wert": 25
+      },
+      {
+       "label": "Pro",
+       "wert": 40
+      }
+     ]
+    }
+   },
+   {
+    "bildtext": "Custom GPTs: up to *20* knowledge files",
+    "sprechertext": "Custom GPTs take up to 20 knowledge files, same catch.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "20",
+     "label": "GPT knowledge files",
+     "von": 0,
+     "bis": 20
+    }
+   },
+   {
+    "bildtext": "Chart question? *Chat*, not project",
+    "sprechertext": "Chart question? Attach the PDF to the chat, not the project.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "chat",
+     "knoten": [
+      "PDF",
+      "Chat",
+      "Chart read"
+     ]
+    }
+   }
+  ],
+  "caption": "When a question is about a chart, attach the PDF to the chat, not the project files. Send this to the colleague whose project assistant keeps ignoring the graphs in the report.",
+  "hashtags": [
+   "#chatgpt",
+   "#aiworkflows",
+   "#promptengineering",
+   "#pdf",
+   "#aitips"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "kontrast"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.2294,
+ "erzeugt": "2026-12-17T17:31:37Z",
+ "gesperrt": false
+}
