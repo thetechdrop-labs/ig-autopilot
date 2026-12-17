@@ -1,0 +1,105 @@
+{
+ "id": "t1_2210",
+ "plan": {
+  "tag": 1,
+  "slot": "22:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-incognito-is-not-memory-off",
+  "saeule": "claude",
+  "thema": "Incognito and memory-off are not the same thing in Claude",
+  "fakten": "- Incognito: click the ghost icon in a new chat outside projects; it isn't saved to chat history, memory or search results\n- Memory off for one chat: start a chat, click `+`, click `Memory` to turn it off, then send your first message\n- That chat stays in your history and remains searchable\n- The memory switch can't be changed after the first message\n- Account-wide: `Settings > Your Claude`, toggle `Generate memory from chats`; `Pause memory` keeps old memory but stops using it\n- Team and Enterprise incognito chats are still included in data exports and follow retention policies\n- Sensitive topics like health or politics aren't saved unless you turn on `Include sensitive topics in memory`",
+  "nutzen": "Pick the right mode before you type: incognito for a chat that leaves no trace, memory off for a chat you want to find later.",
+  "ueberraschung": "On Team and Enterprise plans an incognito chat is not invisible to the organization.",
+  "teilgrund": "Send to the colleague who thinks incognito mode keeps work chats private from the company.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Privacy irrtum with a clear distinction between two similar buttons, official source.",
+  "quelle": "https://support.claude.com/en/articles/11817273-use-claude-s-chat-search-and-memory-to-build-on-previous-context",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t1-incognito-is-not-memory-off",
+  "hook_kandidaten": [
+   "Two Claude switches. One leaves no trace. One doesn't.",
+   "Your 'private' work chat might not be private at all.",
+   "Incognito hides your chat from history, not from your company.",
+   "Two modes look identical. Only one actually leaves no trace.",
+   "Stop treating incognito and memory off as twins."
+  ],
+  "hook": "Two Claude switches. One leaves no trace. One doesn't.",
+  "titel_hook": "Incognito is *not* memory off",
+  "szenen": [
+   {
+    "bildtext": "Looks the same. *Isn't.*",
+    "sprechertext": "Most people treat these two modes as identical."
+   },
+   {
+    "bildtext": "Incognito is not invisible to your *company*",
+    "sprechertext": "On Team and Enterprise, incognito chats still land in data exports."
+   },
+   {
+    "bildtext": "Exports + *retention policies* still apply",
+    "sprechertext": "Retention policies apply too."
+   },
+   {
+    "bildtext": "*Ghost* icon · new chat · outside projects",
+    "sprechertext": "For a chat that leaves no trace, click the ghost icon."
+   },
+   {
+    "bildtext": "No history. No memory. No *search*.",
+    "sprechertext": "It isn't saved to history, memory or search results."
+   },
+   {
+    "bildtext": "+ > *Memory* > off",
+    "sprechertext": "To find a chat later, click plus, then Memory, and turn it off."
+   },
+   {
+    "bildtext": "Switch *locks* after message one",
+    "sprechertext": "Do it before your first message, because the switch locks afterward."
+   },
+   {
+    "bildtext": "Still in *history*. Still searchable.",
+    "sprechertext": "That chat stays in your history and remains searchable."
+   },
+   {
+    "bildtext": "*Account-wide*: Settings > Your Claude > Generate memory from chats",
+    "sprechertext": "Account-wide, use Settings, Your Claude, and toggle Generate memory from chats."
+   },
+   {
+    "bildtext": "No trace: *incognito*. Findable later: memory off.",
+    "sprechertext": "Incognito: no trace. Memory off: findable later."
+   }
+  ],
+  "caption": "Incognito leaves no trace in Claude history, but on Team and Enterprise it still shows up in exports. Send this to the colleague who thinks incognito keeps work chats private from the company.",
+  "hashtags": [
+   "#claude",
+   "#claudeai",
+   "#aiworkflows",
+   "#aitips",
+   "#privacy"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1481,
+ "erzeugt": "2026-12-17T14:21:58Z",
+ "gesperrt": false
+}

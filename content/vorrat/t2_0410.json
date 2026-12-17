@@ -1,0 +1,121 @@
+{
+ "id": "t2_0410",
+ "plan": {
+  "tag": 2,
+  "slot": "04:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "news_for_you",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-gmail-ai-overview-and-reminder",
+  "saeule": "tools",
+  "thema": "Gmail thread summary and one-click reminder: the steps and the setting it needs",
+  "fakten": "- Open an email thread in Gmail on a computer\n- Click `Summarize this email` at the top of the thread\n- Wrong summary: click `Bad suggestion` below the card; click Minimize to hide it\n- With a deadline task in the summary click `Remind me`; change it with `Edit reminder`\n- Reminders appear in Google Tasks and Google Calendar\n- A reminder card stays visible for `4 days` or until dismissed\n- Needs `Smart features in Gmail, Chat, and Meet` and Smart features in Google Workspace turned on",
+  "nutzen": "Summarize the longest thread in your inbox and click Remind me on the deadline it finds.",
+  "ueberraschung": "The summary can turn a deadline into a reminder in Tasks and Calendar with one click.",
+  "teilgrund": "Send to the friend who misses deadlines buried in long reply chains.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Official steps for an everyday inbox problem; turning smart features off disables other tools.",
+  "quelle": "https://support.google.com/mail/answer/16561387",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-gmail-ai-overview-and-reminder",
+  "hook_kandidaten": [
+   "One click turns a buried deadline into a reminder.",
+   "Stop scrolling long threads to find the due date.",
+   "Your longest email thread hides a deadline. Find it.",
+   "You scroll for deadlines. A summary can set them.",
+   "Long reply chains hide dates. One click catches them."
+  ],
+  "hook": "One click turns a buried deadline into a reminder.",
+  "titel_hook": "One click: *deadline* to reminder",
+  "szenen": [
+   {
+    "bildtext": "The *deadline* hides in the thread",
+    "sprechertext": "Deadlines hide deep inside long reply chains.",
+    "code": "inbox > longest thread"
+   },
+   {
+    "bildtext": "Open it on a *computer*",
+    "sprechertext": "Open your longest thread in Gmail on a computer.",
+    "code": "gmail.open(thread)"
+   },
+   {
+    "bildtext": "Click *Summarize this email*",
+    "sprechertext": "Click Summarize this email at the top of the thread.",
+    "code": "Summarize this email"
+   },
+   {
+    "bildtext": "Deadline found? Click *Remind me*",
+    "sprechertext": "See a deadline task in the summary? Click Remind me.",
+    "code": "Remind me"
+   },
+   {
+    "bildtext": "One click, *two* places",
+    "sprechertext": "One click puts it in Google Tasks and Google Calendar.",
+    "liste": [
+     "1 Summarize this email",
+     "2 Remind me",
+     "3 Tasks + Calendar"
+    ]
+   },
+   {
+    "bildtext": "Wrong date? *Edit reminder*",
+    "sprechertext": "Wrong date? Click Edit reminder and fix it.",
+    "code": "Edit reminder"
+   },
+   {
+    "bildtext": "Card stays *4 days*",
+    "sprechertext": "The card stays visible for 4 days, or until dismissed.",
+    "code": "card.visible = 4 days"
+   },
+   {
+    "bildtext": "Nothing shows? Turn on *Smart features*",
+    "sprechertext": "Nothing shows up? Turn on Smart features in Gmail, Chat, and Meet.",
+    "liste": [
+     "Smart features in Gmail",
+     "Smart features Workspace"
+    ]
+   },
+   {
+    "bildtext": "My take: *check* the date",
+    "sprechertext": "My take: great for long chains, but check the date yourself.",
+    "code": "trust(summary) == false"
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *deadline* misser",
+   "sprech": "Send this to the friend who misses buried deadlines."
+  },
+  "caption": "Summarize your longest Gmail thread, then click Remind me on the deadline it finds. Source: Google Gmail Help.",
+  "hashtags": [
+   "#gmail",
+   "#googleworkspace",
+   "#productivity",
+   "#aiworkflows",
+   "#emailtips"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1604,
+ "erzeugt": "2026-12-17T14:29:07Z",
+ "gesperrt": false
+}

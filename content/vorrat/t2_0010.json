@@ -1,0 +1,202 @@
+{
+ "id": "t2_0010",
+ "plan": {
+  "tag": 2,
+  "slot": "00:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-code-rewind-menu",
+  "saeule": "claude",
+  "thema": "Claude Code messed up your files? Press Esc twice to rewind",
+  "fakten": "- Anthropic's checkpointing docs: every prompt that starts a turn creates a checkpoint of Claude's file edits\n- Open the rewind menu with `/rewind` (alias `/undo`), or press `Esc` twice on an empty prompt\n- Options: Restore code and conversation, Restore conversation, Restore code, Summarize from here, Summarize up to here\n- Snapshots are kept for the `100` most recent checkpoints in a session\n- By default session snapshots are deleted about `30` days after the last save\n- After a restore, the original prompt returns to the input field to edit and re-send",
+  "nutzen": "When a change goes wrong, press Esc twice, pick the prompt before it, and choose Restore code.",
+  "ueberraschung": "You can undo only the code and keep the conversation, or the other way round.",
+  "teilgrund": "Send to the friend who is afraid to let an AI edit their files.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Safety net with exact keys and menu entries from official docs; caveats are covered in a separate topic.",
+  "quelle": "https://code.claude.com/docs/en/checkpointing",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-claude-code-rewind-menu",
+  "hook_kandidaten": [
+   "One bad edit. Two taps of Esc undo it.",
+   "Wrecked files? Esc twice undoes Claude's edit.",
+   "Ten files changed. Two keys to undo them.",
+   "Afraid of AI edits? Two keys bring everything back.",
+   "One wrong prompt, 100 checkpoints to undo it."
+  ],
+  "hook": "One bad edit. Two taps of Esc undo it.",
+  "titel_hook": "Undo Claude's edit with *Esc Esc*",
+  "szenen": [
+   {
+    "bildtext": "The edit came back *wrong*",
+    "sprechertext": "Claude Code just rewrote your files, and it's wrong.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> edit my files",
+      "Result: wrong"
+     ],
+     "status": "WRONG EDIT",
+     "titel": "Terminal",
+     "trigger": "wrong"
+    }
+   },
+   {
+    "bildtext": "Every prompt saves a *checkpoint*",
+    "sprechertext": "Every prompt that starts a turn saves a checkpoint."
+   },
+   {
+    "bildtext": "Empty prompt, then *Esc* twice",
+    "sprechertext": "Press Esc twice on an empty prompt to open rewind.",
+    "code": "Esc Esc",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> (empty prompt)",
+      "Esc Esc"
+     ],
+     "status": "MENU OPEN",
+     "titel": "Terminal",
+     "trigger": "twice"
+    }
+   },
+   {
+    "bildtext": "Or type */rewind*",
+    "sprechertext": "Prefer typing? Use /rewind, or its alias /undo.",
+    "code": "/rewind",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> /rewind",
+      "> /undo"
+     ],
+     "status": "ALIAS",
+     "titel": "Terminal",
+     "trigger": "alias"
+    }
+   },
+   {
+    "bildtext": "Pick the prompt *before* the mistake",
+    "sprechertext": "Pick the prompt before the mistake, then choose Restore code.",
+    "liste": [
+     "Restore code & conversation",
+     "Restore conversation",
+     "Restore code",
+     "Summarize from here"
+    ],
+    "code": "Restore code",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Restore code & conversation",
+      "Restore conversation",
+      "Restore code",
+      "Summarize from here"
+     ],
+     "status": "RESTORE CODE",
+     "titel": "Rewind menu",
+     "badges": [
+      "ok",
+      "ok",
+      "high",
+      "ok"
+     ],
+     "trigger": "restore"
+    }
+   },
+   {
+    "bildtext": "Files back to *before* that prompt",
+    "sprechertext": "Your files return to how they were before that prompt.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Before: wrong edit",
+      "After: restored"
+     ],
+     "status": "FIXED",
+     "titel": "Your files",
+     "trigger": "return"
+    }
+   },
+   {
+    "bildtext": "Undo *code* only, or chat only",
+    "sprechertext": "Surprise: restore only the code, or only the conversation.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Code: rewound",
+      "Chat: kept"
+     ],
+     "status": "CODE ONLY",
+     "titel": "Restore code",
+     "trigger": "only"
+    }
+   },
+   {
+    "bildtext": "Your prompt returns to *re-send*",
+    "sprechertext": "Your original prompt returns, ready to edit and re-send.",
+    "code": "(your original prompt, editable)",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "(your original prompt)"
+     ],
+     "status": "EDIT",
+     "titel": "Input",
+     "trigger": "resend"
+    }
+   },
+   {
+    "bildtext": "Last *100* checkpoints, about *30* days",
+    "sprechertext": "Limits: the last 100 checkpoints, kept about 30 days.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Checkpoints kept",
+      "100"
+     ],
+     "status": "LIMIT",
+     "titel": "Snapshots",
+     "trigger": "100"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *nervous* one",
+   "sprech": "Send this to the friend afraid of AI edits."
+  },
+  "caption": "Claude Code changed too much? Press Esc twice or type /rewind, pick the prompt before it and choose Restore code. Source: Anthropic checkpointing docs.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflows",
+   "#aitools",
+   "#anthropic",
+   "#codingtips"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "before_after"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.2544,
+ "erzeugt": "2026-12-17T14:24:52Z",
+ "gesperrt": false
+}

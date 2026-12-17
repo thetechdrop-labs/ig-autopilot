@@ -1,0 +1,202 @@
+{
+ "id": "t2_0210",
+ "plan": {
+  "tag": 2,
+  "slot": "02:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "price_anchor",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-openai-show-exact-source",
+  "saeule": "prompt",
+  "thema": "The follow-up that makes ChatGPT show where a number came from",
+  "fakten": "- In OpenAI's ChatGPT 101 demo the user asks about a result, then asks: `Where did the on-time delivery result come from? Show me the exact source.`\n- The earlier prompt used files in a Project: `Create a Q2 performance lookback presentation for Cavenridge leadership using the files in this Project.`\n- For a quick check of a file: `Tell me the three most important things I should know from this file.`\n- The guide advises checking at least one important claim, calculation, source or assumption\n- Confirm that your data is allowed in your organization's approved workspace",
+  "nutzen": "After any report or summary, ask for the exact source of the one number you will quote.",
+  "ueberraschung": "The trust check is a normal follow-up question, not a special setting.",
+  "teilgrund": "Send to the colleague who copies AI numbers into slides.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Directly fixes the fear of made-up numbers with a literal prompt; it works best when files are attached.",
+  "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-101-webinar-resource-guide-interactive",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t2-openai-show-exact-source",
+  "hook_kandidaten": [
+   "Your AI deck has a number nobody traced.",
+   "An auditor traces numbers. One ChatGPT question does too.",
+   "Your slide quotes a number ChatGPT never sourced.",
+   "Stop pasting AI numbers you can't trace.",
+   "Tracing an AI number costs one normal question."
+  ],
+  "hook": "Your AI deck has a number nobody traced.",
+  "titel_hook": "Make ChatGPT *show* its source",
+  "szenen": [
+   {
+    "bildtext": "Sounds sure. *No source.*",
+    "sprechertext": "The summary sounds sure, so numbers go straight into slides.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Q2 summary",
+      "On-time delivery result"
+     ],
+     "status": "NO SOURCE",
+     "titel": "Report",
+     "badges": [
+      "ok",
+      "high"
+     ],
+     "trigger": "straight"
+    }
+   },
+   {
+    "bildtext": "Quick check: *three* things",
+    "sprechertext": "Quick check on a file: Tell me the three most important things.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Tell me the three most important",
+      "things I should know from",
+      "this file."
+     ],
+     "status": "FILE CHECK",
+     "titel": "New chat",
+     "trigger": "three"
+    }
+   },
+   {
+    "bildtext": "Pick *one* number to quote",
+    "sprechertext": "Pick the one number you will quote, then ask about it.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Result A",
+      "On-time delivery result",
+      "Result C"
+     ],
+     "status": "PICK ONE",
+     "titel": "Numbers",
+     "badges": [
+      "ok",
+      "high",
+      "ok"
+     ],
+     "trigger": "one"
+    }
+   },
+   {
+    "bildtext": "ChatGPT *101* demo follow-up",
+    "sprechertext": "Type: Where did the on-time delivery result come from?",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Where did the on-time delivery",
+      "result come from?"
+     ],
+     "status": "FOLLOW-UP",
+     "titel": "Same chat",
+     "trigger": "where"
+    }
+   },
+   {
+    "bildtext": "Add: show me the *exact source*",
+    "sprechertext": "Then add: Show me the exact source."
+   },
+   {
+    "bildtext": "No setting. *Just a question.*",
+    "sprechertext": "No special setting. It is a normal follow-up question.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Special setting needed?",
+      "No. A normal follow-up."
+     ],
+     "status": "NO SETTING",
+     "titel": "Settings",
+     "trigger": "normal"
+    }
+   },
+   {
+    "bildtext": "Bare number vs *exact source*",
+    "sprechertext": "Before: a bare number. After: the exact source behind it.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Before: bare number",
+      "After: exact source"
+     ],
+     "status": "TRACED",
+     "titel": "Answer",
+     "trigger": "after"
+    }
+   },
+   {
+    "bildtext": "Check *one* important claim",
+    "sprechertext": "Check one important claim, calculation, source or assumption.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Claim",
+      "Calculation",
+      "Source",
+      "Assumption"
+     ],
+     "status": "CHECK ONE",
+     "titel": "Checklist",
+     "badges": [
+      "ok",
+      "ok",
+      "high",
+      "ok"
+     ],
+     "trigger": "one"
+    }
+   },
+   {
+    "bildtext": "Quote only what has a *source*",
+    "sprechertext": "Ask for the source of the one number you quote.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Slide ready",
+      "Quoted number has a source"
+     ],
+     "status": "READY",
+     "titel": "Slide",
+     "trigger": "source"
+    }
+   }
+  ],
+  "caption": "After any AI report, ask where the one number you will quote came from. It is a normal follow-up question, and your data must be allowed in your organization's approved workspace first.",
+  "hashtags": [
+   "#chatgpt",
+   "#aiworkflow",
+   "#promptengineering",
+   "#aitips",
+   "#productivity"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [
+  "t2-gemini-nine-words-vs-21"
+ ],
+ "kosten_usd": 0.421,
+ "erzeugt": "2026-12-17T14:28:03Z",
+ "gesperrt": false
+}

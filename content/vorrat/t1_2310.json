@@ -1,0 +1,105 @@
+{
+ "id": "t1_2310",
+ "plan": {
+  "tag": 1,
+  "slot": "23:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "relatable_pain",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-meet-notes-for-zoom-teams-calls",
+  "saeule": "tools",
+  "thema": "Use Google Meet notes for Zoom and Teams calls too: five steps",
+  "fakten": "- On a computer, click `Take notes` in Google Meet\n- Select `Video calls outside Meet`\n- Click `Select window` and share a tab, window or screen with audio sharing on\n- When the call ends click `Stop`, enter a title and click `Save`\n- Only Google Chrome on macOS, Windows or ChromeOS; Safari, Firefox and Linux are not supported\n- Microphone permission must be on and the computer must not go to sleep\n- Summaries can be incomplete if audio sharing was off",
+  "nutzen": "Before the next Teams call, open Meet notes, share the call window with audio, and press Stop at the end.",
+  "ueberraschung": "You do not need the call to be in Meet; a shared Chrome tab with audio is enough.",
+  "teilgrund": "Send to the colleague stuck in back-to-back Teams meetings without notes.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Concrete workaround with exact limits; Chrome-only and plan requirements narrow the audience.",
+  "quelle": "https://support.google.com/meet/answer/14754931",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-meet-notes-for-zoom-teams-calls",
+  "hook_kandidaten": [
+   "Teams call, zero notes? A Chrome tab fixes that.",
+   "Your Teams calls never needed to be in Meet.",
+   "Back-to-back calls, no notes? Skip the typing.",
+   "Stop typing notes during Teams calls.",
+   "Five steps, and your Teams call writes its own notes."
+  ],
+  "hook": "Teams call, zero notes? A Chrome tab fixes that.",
+  "titel_hook": "*Notes* for Teams and Zoom calls",
+  "szenen": [
+   {
+    "bildtext": "Meet writes notes for *any* call",
+    "sprechertext": "Meet can write notes for calls that happen outside Meet."
+   },
+   {
+    "bildtext": "Back-to-back calls, *nothing* written",
+    "sprechertext": "Back-to-back meetings leave no time to write anything down."
+   },
+   {
+    "bildtext": "1. Click *Take notes*",
+    "sprechertext": "On a computer, open Meet and click Take notes."
+   },
+   {
+    "bildtext": "2. *Video calls outside Meet*",
+    "sprechertext": "Step two: select Video calls outside Meet."
+   },
+   {
+    "bildtext": "3. Click *Select window*",
+    "sprechertext": "Step three: click Select window, share the call, audio on."
+   },
+   {
+    "bildtext": "A shared *Chrome tab* is enough",
+    "sprechertext": "The call needn't be in Meet; a shared Chrome tab works."
+   },
+   {
+    "bildtext": "4. Click *Stop*. 5. Title, *Save*",
+    "sprechertext": "When the call ends, click Stop, enter a title, click Save."
+   },
+   {
+    "bildtext": "*Chrome only*, mic on, no sleep",
+    "sprechertext": "Chrome only: macOS, Windows or ChromeOS, mic permission on, computer awake."
+   },
+   {
+    "bildtext": "Audio off = *incomplete* summary",
+    "sprechertext": "Without audio sharing, summaries can come out incomplete."
+   },
+   {
+    "bildtext": "Open. Share with audio. *Stop*.",
+    "sprechertext": "Before your next Teams call: open notes, share with audio."
+   }
+  ],
+  "caption": "Google Meet's Take notes can also cover Zoom and Teams calls in five steps, as long as you share the call with audio. Send this to the colleague stuck in back-to-back Teams meetings.",
+  "hashtags": [
+   "#googlemeet",
+   "#aiworkflows",
+   "#productivity",
+   "#microsoftteams",
+   "#meetingnotes"
+  ],
+  "qualitaet": 7.3,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 7.3,
+ "verworfen": [],
+ "kosten_usd": 0.1669,
+ "erzeugt": "2026-12-17T14:23:08Z",
+ "gesperrt": false
+}
