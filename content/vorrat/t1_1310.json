@@ -1,0 +1,108 @@
+{
+ "id": "t1_1310",
+ "plan": {
+  "tag": 1,
+  "slot": "13:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "direct_provocation",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 2
+ },
+ "thema": {
+  "id": "t5-claude-quotes-first-long-documents",
+  "saeule": "prompt",
+  "thema": "Long document? Make Claude pull exact quotes first, then analyze",
+  "fakten": "- Anthropic's guide: for tasks with long documents (over `20k` tokens), ask Claude to extract word-for-word quotes first\n- This grounds the answer in the actual text and reduces hallucinations\n- Step 1 in the guide's example: `Extract exact quotes from the policy that are most relevant`\n- Add a fallback: `If you can't find relevant quotes, state \"No relevant quotes found.\"`\n- Step 2: use the quotes for the analysis, referencing them by number\n- Tell it to base the analysis only on the extracted quotes",
+  "nutzen": "Paste your contract or report, run step 1, check the quotes, then ask for step 2.",
+  "ueberraschung": "Splitting the job in two steps lets you check the evidence before the conclusion is written.",
+  "teilgrund": "Send to the person who asks AI to summarize 40-page documents in one go.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Two-step method with exact wording from an official guide; works best with documents you supply.",
+  "quelle": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-claude-quotes-first-long-documents",
+  "hook_kandidaten": [
+   "Your long-document summary has no evidence. Here's the fix.",
+   "Stop asking for the conclusion before the proof.",
+   "Your AI never showed you where its answer came from.",
+   "One extra step makes long-document answers checkable.",
+   "You trust a summary you never checked against the text."
+  ],
+  "hook": "Your long-document summary has no evidence. Here's the fix.",
+  "titel_hook": "Long document? *Quotes* first",
+  "szenen": [
+   {
+    "bildtext": "One paste. One answer. *Zero* evidence.",
+    "sprechertext": "One paste, one answer, nothing to check."
+   },
+   {
+    "bildtext": "Over *20k* tokens? Split the job in two",
+    "sprechertext": "Over 20k tokens, Anthropic's guide says: split the job in two."
+   },
+   {
+    "bildtext": "Step 1: *word-for-word* quotes only",
+    "sprechertext": "Step one: have Claude extract word-for-word quotes before any analysis."
+   },
+   {
+    "bildtext": "*Extract exact quotes from* the policy that are most relevant",
+    "sprechertext": "Key line: extract exact quotes from the policy that are most relevant.",
+    "code": "Extract exact quotes from the policy that are most relevant"
+   },
+   {
+    "bildtext": "Add a fallback: *If you can't find* quotes",
+    "sprechertext": "Fallback: if you can't find relevant quotes, state that.",
+    "code": "If you can't find relevant quotes, state \"No relevant quotes found.\""
+   },
+   {
+    "bildtext": "Output: [1] \"exact line\" [2] \"exact line\" — *check* each",
+    "sprechertext": "Now every point traces back to the actual text."
+   },
+   {
+    "bildtext": "Step 2: analyze *only* from the quotes",
+    "sprechertext": "Step two: base the analysis only on those quotes, cited by number.",
+    "code": "Base your analysis only on the extracted quotes. Reference them by number."
+   },
+   {
+    "bildtext": "Check the *evidence* before the conclusion",
+    "sprechertext": "Two steps let you check the evidence before the conclusion is written."
+   },
+   {
+    "bildtext": "Contract. Report. *Step 1* first.",
+    "sprechertext": "Paste your contract or report, run step one, check the quotes."
+   }
+  ],
+  "outro": {
+   "bild": "Quotes first. *Then* analysis.",
+   "sprech": "Send this to the coworker who skips the evidence."
+  },
+  "caption": "Working with a long document over 20k tokens? Ask for word-for-word quotes first, check them, then request an analysis based only on those quotes.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#prompts",
+   "#anthropic",
+   "#aitips"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.18,
+ "erzeugt": "2026-12-17T08:29:40Z",
+ "gesperrt": false
+}

@@ -1,0 +1,184 @@
+{
+ "id": "t1_1110",
+ "plan": {
+  "tag": 1,
+  "slot": "11:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-chatgpt-thumbs-up-overrides-opt-out",
+  "saeule": "tools",
+  "thema": "You switched off ChatGPT training, but one thumbs up can send the whole chat anyway",
+  "fakten": "- Switch: `Improve the model for everyone` under `Settings > Data controls`\n- On personal Free, Plus and Pro workspaces it is on by default\n- OpenAI says: with feedback like thumbs up or down, the whole conversation may be used for training, even if you opted out\n- Turning it off does not delete or hide saved chats\n- Temporary chats are not used for training but may be kept up to `30 days` for safety\n- Business, Enterprise, Edu and Healthcare content is not used for training by default",
+  "nutzen": "Skip the thumbs buttons on chats with private content, and delete such chats yourself.",
+  "ueberraschung": "Giving feedback on one answer can include the whole conversation, even with training off.",
+  "teilgrund": "Send to the colleague who rates every ChatGPT answer.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 9,
+  "score_grund": "A surprising exception from the official page that contradicts what the toggle suggests.",
+  "quelle": "https://help.openai.com/en/articles/7730893-data-controls-faq",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-chatgpt-thumbs-up-overrides-opt-out",
+  "hook_kandidaten": [
+   "One thumbs up can overrule your privacy switch.",
+   "Training is off, yet one click can share everything.",
+   "Your opt-out has one loophole, and it's a button.",
+   "You opted out. One thumbs up can ignore it.",
+   "Switching training off does not cover one tiny button."
+  ],
+  "hook": "One thumbs up can overrule your privacy switch.",
+  "titel_hook": "One *thumbs up* beats your opt-out",
+  "szenen": [
+   {
+    "bildtext": "Training off = chats *private*?",
+    "sprechertext": "You turned off training, so chats feel private.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "private",
+     "vorher": "Training off = chats private",
+     "nachher": "Not so fast",
+     "streichen": [
+      "private"
+     ]
+    }
+   },
+   {
+    "bildtext": "Settings > Data controls > *Improve the model for everyone*",
+    "sprechertext": "The switch is called Improve the model for everyone."
+   },
+   {
+    "bildtext": "Free, Plus, Pro: on by *default*",
+    "sprechertext": "Personal Free, Plus and Pro workspaces have it on by default.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "default",
+     "knoten": [
+      "Free",
+      "Plus",
+      "Pro",
+      "On by default"
+     ]
+    }
+   },
+   {
+    "bildtext": "Then you rate *one* answer",
+    "sprechertext": "But rate one answer with a thumbs up.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "one",
+     "label": "answers rated",
+     "von": 0,
+     "bis": 1
+    }
+   },
+   {
+    "bildtext": "The *whole* conversation may be used",
+    "sprechertext": "OpenAI says the whole conversation may be used for training.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "whole",
+     "vorher": "1 answer rated",
+     "nachher": "Whole chat may be used",
+     "streichen": [
+      "answer"
+     ]
+    }
+   },
+   {
+    "bildtext": "Opt-out does not *delete* saved chats",
+    "sprechertext": "Turning it off does not delete or hide saved chats.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "delete",
+     "vorher": "Opt-out = chats hidden",
+     "nachher": "Chats stay saved",
+     "streichen": [
+      "hidden"
+     ]
+    }
+   },
+   {
+    "bildtext": "Private chat? *Skip* the thumbs, then delete it",
+    "sprechertext": "So skip thumbs on private chats and delete them yourself.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "skip",
+     "knoten": [
+      "Private chat",
+      "No thumbs",
+      "Delete it"
+     ]
+    }
+   },
+   {
+    "bildtext": "Business, Enterprise, Edu, Healthcare: not *trained* on",
+    "sprechertext": "Business, Enterprise, Edu and Healthcare are not trained on by default.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "trained",
+     "knoten": [
+      "Business",
+      "Enterprise",
+      "Edu",
+      "Healthcare"
+     ]
+    }
+   },
+   {
+    "bildtext": "Temporary chats: kept up to *30 days*",
+    "sprechertext": "Temporary chats skip training but may stay 30 days.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "30",
+     "label": "days kept for safety",
+     "von": 0,
+     "bis": 30
+    }
+   },
+   {
+    "bildtext": "Send to the one who *rates* everything",
+    "sprechertext": "Send this to the colleague who rates every answer.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "rates",
+     "vorher": "Rates every answer",
+     "nachher": "Skips thumbs on private chats",
+     "streichen": [
+      "every"
+     ]
+    }
+   }
+  ],
+  "caption": "Training off in Settings > Data controls is not the whole story: feedback on one answer can include the whole chat. Skip the thumbs on private chats and delete them yourself.",
+  "hashtags": [
+   "#chatgpt",
+   "#aiprivacy",
+   "#aiworkflows",
+   "#openai",
+   "#aitips"
+  ],
+  "qualitaet": 7.3,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.3,
+ "verworfen": [],
+ "kosten_usd": 0.215,
+ "erzeugt": "2026-12-17T08:28:25Z",
+ "gesperrt": false
+}
