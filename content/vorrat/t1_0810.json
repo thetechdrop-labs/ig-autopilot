@@ -1,0 +1,115 @@
+{
+ "id": "t1_0810",
+ "plan": {
+  "tag": 1,
+  "slot": "08:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-cowork-first-task-and-modes",
+  "saeule": "claude",
+  "thema": "Cowork: Claude's Code engine for non-coding work, in four steps",
+  "fakten": "- Cowork applies the agentic architecture of Claude Code to non-coding work, no terminal needed\n- It is available on paid plans only (Pro, Max, Ultra, Team, Enterprise)\n- Steps: open the app, select `Cowork` in the message box, describe the task, review Claude's plan, let it run\n- On desktop, connect a folder; Claude asks permission before permanently deleting files in it\n- Permission modes are `Manual`, `Auto` and `Skip`; the docs say the Auto check can miss risks\n- Create a recurring task with `/schedule`\n- Example tasks: organize a Downloads folder, build an expense report from receipts",
+  "nutzen": "Give Cowork one small folder job, like sorting Downloads by type and date, and read the plan before it starts.",
+  "ueberraschung": "Cowork tasks run in the cloud, but jobs on local files need the Claude desktop app to stay open.",
+  "teilgrund": "Send to the office colleague with a chaotic Downloads folder.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Concrete everyday tasks for non-developers and an easy first step.",
+  "quelle": "https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-cowork-first-task-and-modes",
+  "hook_kandidaten": [
+   "Your Downloads folder sorts itself, if one app stays open.",
+   "Your cloud AI task fails when you close this.",
+   "Sorting Downloads by hand is a habit you can drop.",
+   "Claude can clean your folder, but only if this stays open.",
+   "Never let AI touch your files before reading this."
+  ],
+  "hook": "Your Downloads folder sorts itself, if one app stays open.",
+  "titel_hook": "Claude sorts *Downloads*, with one catch",
+  "szenen": [
+   {
+    "bildtext": "Sorting *Downloads* by hand is busywork",
+    "sprechertext": "Sorting that folder by hand is busywork."
+   },
+   {
+    "bildtext": "*Cowork*: Claude Code's engine, non-coding work",
+    "sprechertext": "Cowork runs Claude Code's engine on non-coding work, with no terminal.",
+    "code": "Cowork = Claude Code engine, no terminal"
+   },
+   {
+    "bildtext": "The catch: local files need the *app open*",
+    "sprechertext": "Tasks run in the cloud, but local files need the app open."
+   },
+   {
+    "bildtext": "Select *Cowork*, describe the task",
+    "sprechertext": "Select Cowork in the message box, then describe the task.",
+    "code": "Sort my Downloads by type and date"
+   },
+   {
+    "bildtext": "On desktop, connect a *folder*",
+    "sprechertext": "Connect a folder; Claude asks before permanently deleting files."
+   },
+   {
+    "bildtext": "Read the *plan*, then let it run",
+    "sprechertext": "Now read Claude's plan before you let it run.",
+    "liste": [
+     "1 Open app, pick Cowork",
+     "2 Describe the task",
+     "3 Review the plan",
+     "4 Let it run"
+    ]
+   },
+   {
+    "bildtext": "Three *permission modes*",
+    "sprechertext": "Modes are Manual, Auto and Skip; docs say Auto can miss risks.",
+    "liste": [
+     "Manual",
+     "Auto",
+     "Skip"
+    ]
+   },
+   {
+    "bildtext": "Make it *recurring*",
+    "sprechertext": "Type /schedule to make the cleanup a recurring task.",
+    "code": "/schedule"
+   },
+   {
+    "bildtext": "Send it to the *Downloads* chaos colleague",
+    "sprechertext": "Send this to the colleague with a chaotic Downloads folder."
+   }
+  ],
+  "caption": "Cowork brings Claude Code's engine to non-coding work, like sorting a Downloads folder, on paid plans only. Start with one small folder job and read the plan before it runs.",
+  "hashtags": [
+   "#claude",
+   "#cowork",
+   "#aiworkflows",
+   "#productivity",
+   "#aitools"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1707,
+ "erzeugt": "2026-12-17T08:25:17Z",
+ "gesperrt": false
+}

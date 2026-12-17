@@ -1,0 +1,222 @@
+{
+ "id": "t1_1010",
+ "plan": {
+  "tag": 1,
+  "slot": "10:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "news_for_you",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-openai-ticket-chain",
+  "saeule": "prompt",
+  "thema": "You don't need a perfect prompt: OpenAI's own demo starts casual and refines in five steps",
+  "fakten": "- OpenAI's ChatGPT 101 guide says: start with what you know, you do not need a perfect prompt\n- Demo step 1: `My support team has been feeling really overloaded lately. Can you help me figure out what might be going on?`\n- Step 2: `Here are our tickets from last month. What stands out to you?`\n- Step 3: `Can you show me the top issues in a simple chart?`\n- Step 4: `If you also look at resolution time and customer tier, what do you think we should prioritize?`\n- Step 5: `Give me three things we could try next month.`\n- Between steps: review, add context, attach a file or push back",
+  "nutzen": "Copy the chain and swap in your own topic: problem, data, chart, priority, next steps.",
+  "ueberraschung": "The official demo starts with a casual, unspecific question and builds up through follow-ups.",
+  "teilgrund": "Send to the friend who rewrites a prompt ten times before sending it.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "A five-step chain that is easy to follow and save, with a clear permission-to-start-messy message.",
+  "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-101-webinar-resource-guide-interactive",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t2-openai-ticket-chain",
+  "hook_kandidaten": [
+   "Stop polishing prompts. The official demo starts sloppy.",
+   "Your prompt doesn't need polishing. The official demo proves it.",
+   "Why the official demo opens with a vague question.",
+   "Perfect prompts are optional. Here's the five-step proof.",
+   "New for you: the official demo starts casual."
+  ],
+  "hook": "Your prompt doesn't need polishing. The official demo proves it.",
+  "titel_hook": "Your prompt can start *sloppy*",
+  "szenen": [
+   {
+    "bildtext": "Rewrite. Rewrite. *Rewrite.*",
+    "sprechertext": "You rewrite prompts before sending anything.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Make it more specific...",
+      "Add more context..."
+     ],
+     "status": "STUCK",
+     "titel": "New chat",
+     "trigger": "rewrite"
+    }
+   },
+   {
+    "bildtext": "ChatGPT *101*: no perfect prompt needed",
+    "sprechertext": "The ChatGPT 101 guide says: no perfect prompt needed.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Start with what you know",
+      "No perfect prompt needed"
+     ],
+     "status": "OFFICIAL",
+     "titel": "Official guide",
+     "trigger": "perfect"
+    }
+   },
+   {
+    "bildtext": "1: *My support team has* been overloaded",
+    "sprechertext": "One: my support team has been feeling really overloaded lately.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "My support team has been",
+      "feeling really overloaded",
+      "lately. Can you help me?"
+     ],
+     "status": "CASUAL",
+     "titel": "Step one",
+     "trigger": "overloaded"
+    }
+   },
+   {
+    "bildtext": "2: *Here are our tickets*",
+    "sprechertext": "Two: here are our tickets. What stands out to you?",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Here are our tickets",
+      "What stands out to you?",
+      "Last month"
+     ],
+     "status": "FILE ADDED",
+     "titel": "Step two",
+     "trigger": "tickets"
+    }
+   },
+   {
+    "bildtext": "3: *Can you show me* a simple chart",
+    "sprechertext": "Three: can you show me the top issues in a simple chart?",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Wall of text",
+      "Simple chart"
+     ],
+     "status": "CHART",
+     "titel": "Step three",
+     "trigger": "chart"
+    }
+   },
+   {
+    "bildtext": "4: *If you also look* at resolution time and customer tier",
+    "sprechertext": "Four: if you also look at resolution time and customer tier,",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "If you also look at resolution",
+      "time and customer tier, what do",
+      "you think we should prioritize?"
+     ],
+     "status": "MORE CONTEXT",
+     "titel": "Step four",
+     "trigger": "tier"
+    }
+   },
+   {
+    "bildtext": "...what should we *prioritize*?",
+    "sprechertext": "what do you think we should prioritize?",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Resolution time",
+      "Customer tier",
+      "Top issues"
+     ],
+     "status": "RANKED",
+     "titel": "Priorities",
+     "badges": [
+      "high",
+      "med",
+      "ok"
+     ],
+     "trigger": "prioritize"
+    }
+   },
+   {
+    "bildtext": "5: *Give me three things* to try",
+    "sprechertext": "Five: give me three things we could try next month.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> give me three things",
+      "we could try next month"
+     ],
+     "status": "3 IDEAS",
+     "titel": "Step five",
+     "trigger": "three"
+    }
+   },
+   {
+    "bildtext": "Between steps: review, attach, *push back*",
+    "sprechertext": "Between steps, review, attach a file or push back.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Review. Add context.",
+      "Attach a file. Push back."
+     ],
+     "status": "REFINE",
+     "titel": "Between steps",
+     "trigger": "push"
+    }
+   },
+   {
+    "bildtext": "Problem > data > chart > priority > *next steps*",
+    "sprechertext": "Send this to the friend who rewrites prompts.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Problem",
+      "Data",
+      "Chart",
+      "Priority"
+     ],
+     "status": "SAVE IT",
+     "titel": "Your chain",
+     "badges": [
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "send"
+    }
+   }
+  ],
+  "caption": "ChatGPT 101's demo starts with a casual question and builds in five steps: problem, data, chart, priority, next steps. Swap in your own topic and save the chain.",
+  "hashtags": [
+   "#chatgpt",
+   "#promptengineering",
+   "#aiworkflows",
+   "#aitips",
+   "#productivity"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.2216,
+ "erzeugt": "2026-12-17T08:26:50Z",
+ "gesperrt": false
+}

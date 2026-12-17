@@ -1,0 +1,113 @@
+{
+ "id": "t1_0410",
+ "plan": {
+  "tag": 1,
+  "slot": "04:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "price_anchor",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 1
+ },
+ "thema": {
+  "id": "t5-claude-allow-i-dont-know",
+  "saeule": "prompt",
+  "thema": "Give Claude permission to say 'I don't know' and it invents less",
+  "fakten": "- Anthropic's guide on reducing hallucinations lists this as the first basic strategy\n- Explicitly allow Claude to admit uncertainty; the page says this can drastically reduce false information\n- Wording from the guide's example: `If you're unsure about any aspect or if the report lacks necessary information, say \"I don't have enough information to confidently assess this.\"`\n- Put the sentence after your task, next to the document you pasted\n- The page adds: validate critical information, especially for high-stakes decisions, because these techniques do not eliminate hallucinations",
+  "nutzen": "Add the permission sentence to your next summary or analysis prompt and see where Claude admits a gap.",
+  "ueberraschung": "The chatbot fills gaps with confident guesses unless you tell it that a gap is an acceptable answer.",
+  "teilgrund": "Send to the colleague who got a made-up fact in a report and blamed the AI.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 9,
+  "score_grund": "One copyable sentence that fixes the most feared chatbot problem, straight from the vendor's doc.",
+  "quelle": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-claude-allow-i-dont-know",
+  "hook_kandidaten": [
+   "Your report has invented facts. One free sentence fixes it.",
+   "Claude guesses because you never let it say 'I don't know'.",
+   "Agencies fact-check by hand. This one sentence does part of it.",
+   "Stop letting Claude fill gaps with confident guesses.",
+   "That made-up fact in your report? Claude was never allowed to skip."
+  ],
+  "hook": "Your report has invented facts. One free sentence fixes it.",
+  "titel_hook": "One sentence stops *made-up facts*",
+  "szenen": [
+   {
+    "bildtext": "Gaps become *confident guesses*",
+    "sprechertext": "Claude fills every missing detail with a confident guess, unless told otherwise."
+   },
+   {
+    "bildtext": "Anthropic's guide: *strategy one*",
+    "sprechertext": "Anthropic's hallucination guide lists this as its first basic strategy."
+   },
+   {
+    "bildtext": "Where it goes: *3 steps*",
+    "sprechertext": "Paste the document, write your task, then add one sentence.",
+    "liste": [
+     "1. Paste your document",
+     "2. Write your task",
+     "3. Add one sentence"
+    ]
+   },
+   {
+    "bildtext": "The line, *word for word*",
+    "sprechertext": "The sentence goes after your task, exactly as the guide words it.",
+    "code": "If you're unsure about any aspect or if the report lacks necessary information, say \"I don't have enough information to confidently assess this.\""
+   },
+   {
+    "bildtext": "Admitting uncertainty *drastically* cuts false facts",
+    "sprechertext": "The guide says admitting uncertainty can drastically reduce false information."
+   },
+   {
+    "bildtext": "Before: *gap filled* with a guess",
+    "sprechertext": "Without it, the missing number gets quietly filled in.",
+    "code": "Missing figure -> guess stated as fact"
+   },
+   {
+    "bildtext": "After: the *gap is flagged*",
+    "sprechertext": "With it, Claude can flag the gap instead of guessing.",
+    "code": "I don't have enough information to confidently assess this."
+   },
+   {
+    "bildtext": "*High-stakes* decisions: still validate",
+    "sprechertext": "For high-stakes decisions, still validate, because hallucinations are not eliminated."
+   },
+   {
+    "bildtext": "Test it on your next *summary*",
+    "sprechertext": "Add it to your next summary and watch for admitted gaps."
+   }
+  ],
+  "outro": {
+   "bild": "Let the gap be *allowed*",
+   "sprech": "Send this to the colleague who blamed AI."
+  },
+  "caption": "Claude fills gaps with confident guesses unless you allow a gap as an answer: add \"If you're unsure about...\" after your task. Still validate high-stakes facts.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#promptengineering",
+   "#aitips",
+   "#hallucinations"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1705,
+ "erzeugt": "2026-12-17T08:24:06Z",
+ "gesperrt": false
+}

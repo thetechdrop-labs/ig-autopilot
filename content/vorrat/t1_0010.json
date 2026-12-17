@@ -1,0 +1,213 @@
+{
+ "id": "t1_0010",
+ "plan": {
+  "tag": 1,
+  "slot": "00:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-claude-pdf-100-pages-text-only",
+  "saeule": "claude",
+  "thema": "Claude only looks at the charts in the first 100 pages of your PDF",
+  "fakten": "- Pages `1-100`: Claude analyzes text and visual elements such as images, charts and graphics\n- Pages `101-1000`: text only\n- Over 1000 pages: upload fails with an Uploaded file is too large error\n- Chat limits: `500MB` per file and 20 files per chat\n- To ask about specific pages use the page numbers from your PDF viewer, not the printed ones\n- Split large files into smaller sections\n- Project files: `30MB` per file",
+  "nutzen": "If the chart you need sits beyond page 100, cut that section into its own PDF and upload it.",
+  "ueberraschung": "Past page 100 your charts are invisible to Claude, even though the PDF uploads fine.",
+  "teilgrund": "Send to the analyst who feeds annual reports to Claude and trusts the chart answers.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 9,
+  "score_grund": "A hidden limit that changes answer quality, with exact numbers from the Help Center.",
+  "quelle": "https://support.claude.com/en/articles/8241126-uploading-files-to-claude",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-claude-pdf-100-pages-text-only",
+  "hook_kandidaten": [
+   "Page 100: chart read. Page 101: chart invisible.",
+   "Your chart past page 100 never gets read.",
+   "Stop trusting chart answers from deep inside long PDFs.",
+   "The PDF uploads fine. The chart still gets ignored.",
+   "Pages 1-100: charts seen. Beyond that: text only."
+  ],
+  "hook": "Page 100: chart read. Page 101: chart invisible.",
+  "titel_hook": "Claude can't see charts past *page 100*",
+  "szenen": [
+   {
+    "bildtext": "Annual report in, one *chart* question out",
+    "sprechertext": "You ask Claude to explain a chart from your annual report.",
+    "code": "Explain the chart in this report",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "report.pdf attached",
+      "Explain the chart",
+      "in this report"
+     ],
+     "titel": "New chat",
+     "trigger": "chart"
+    }
+   },
+   {
+    "bildtext": "Upload works. The chart can still be *invisible*.",
+    "sprechertext": "The PDF uploads fine, yet the chart stays invisible past page 100.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Upload complete",
+      "Chart on page 101+?"
+     ],
+     "status": "UPLOADED",
+     "titel": "Upload result",
+     "trigger": "invisible"
+    }
+   },
+   {
+    "bildtext": "Pages *1-100*: text plus visuals",
+    "sprechertext": "Pages 1-100 get text plus images, charts and graphics.",
+    "code": "pages 1-100 = text + visuals",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ pages 1-100",
+      "text: yes",
+      "charts: yes",
+      "graphics: yes"
+     ],
+     "status": "FULL",
+     "titel": "PDF check",
+     "trigger": "charts"
+    }
+   },
+   {
+    "bildtext": "Pages *101-1000*: text only",
+    "sprechertext": "Pages 101-1000 are text only, so those charts vanish.",
+    "code": "pages 101-1000 = text only",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ pages 101-1000",
+      "text: yes",
+      "charts: no",
+      "graphics: no"
+     ],
+     "status": "TEXT ONLY",
+     "titel": "PDF check",
+     "trigger": "vanish"
+    }
+   },
+   {
+    "bildtext": "Over *1000* pages: upload fails",
+    "sprechertext": "Over 1000 pages, the upload fails with a too large error.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ upload report.pdf",
+      "Over 1000 pages",
+      "Uploaded file is too large"
+     ],
+     "status": "ERROR",
+     "titel": "Upload",
+     "trigger": "fails"
+    }
+   },
+   {
+    "bildtext": "Trick: cut the chart section into its *own PDF*",
+    "sprechertext": "Trick: cut the chart section into its own PDF.",
+    "liste": [
+     "1. Find the chart pages",
+     "2. Cut them into own PDF",
+     "3. Upload that file"
+    ],
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "report.pdf",
+      "chart-section.pdf",
+      "Chart beyond page 100",
+      "Chart at the start"
+     ],
+     "status": "SPLIT",
+     "titel": "Split PDF",
+     "trigger": "cut"
+    }
+   },
+   {
+    "bildtext": "Use *viewer* page numbers, not printed ones",
+    "sprechertext": "Then ask about pages using your PDF viewer's numbers, not printed ones.",
+    "code": "Explain the chart on this viewer page",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "chart-section.pdf attached",
+      "Explain the chart on",
+      "this viewer page"
+     ],
+     "titel": "New chat"
+    }
+   },
+   {
+    "bildtext": "Chart now sits inside pages *1-100*",
+    "sprechertext": "In the new file, your chart sits inside pages 1-100.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ open chart-section.pdf",
+      "chart: page 1-100",
+      "charts: yes"
+     ],
+     "status": "IN RANGE",
+     "titel": "PDF check",
+     "trigger": "inside"
+    }
+   },
+   {
+    "bildtext": "Before: text only. After: chart *analyzed*",
+    "sprechertext": "Now Claude analyzes the chart instead of skipping it.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Chart beyond page 100",
+      "Chart in new PDF",
+      "Text only",
+      "Analyzed"
+     ],
+     "status": "FIXED",
+     "titel": "Before / after",
+     "trigger": "analyzes"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send this to your *analyst*",
+   "sprech": "Have you ever trusted a chart past page 100?"
+  },
+  "caption": "Claude analyzes charts and graphics only on pages 1-100 of a PDF; pages 101-1000 are text only. Cut the chart section into its own PDF before you upload.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#pdf",
+   "#aitips",
+   "#productivity"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "number_contrast"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.2114,
+ "erzeugt": "2026-12-17T08:21:39Z",
+ "gesperrt": false
+}

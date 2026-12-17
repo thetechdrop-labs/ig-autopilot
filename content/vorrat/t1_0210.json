@@ -1,0 +1,105 @@
+{
+ "id": "t1_0210",
+ "plan": {
+  "tag": 1,
+  "slot": "02:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": true,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-copilot-excel-formula-prompts",
+  "saeule": "prompt",
+  "thema": "Excel without formulas: five plain-English prompts from Microsoft",
+  "fakten": "- Microsoft's Copilot in Excel page lists sample prompts you can adapt\n- Percentages: `Calculate the percentage increase from cell A1 to cell B1.`\n- Text: `Extract the first name from a full name in cell C1.`\n- Lookup: `Create a column that looks up the quantity in stock for each item from the inventory sheet.`\n- Learn from it: `Explain the formula in the selected cell.`\n- Also listed: `Add a column that calculates the profit margin for each product.`\n- The samples are starting points; replace names and cells with your own",
+  "nutzen": "Pick one formula you always google, say it in plain English, then ask Copilot to explain the result.",
+  "ueberraschung": "You can ask Copilot to explain a formula you inherited, not just write a new one.",
+  "teilgrund": "Send to the colleague who dreads VLOOKUP-type tasks.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Excel is the top pain point for office users and the prompts are literal and copyable; needs Copilot access.",
+  "quelle": "https://support.microsoft.com/en-us/excel/copilot/data-insights-with-copilot-in-excel",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t2-copilot-excel-formula-prompts",
+  "hook_kandidaten": [
+   "Stop googling formulas. Describe them in plain English instead.",
+   "Your spreadsheet formulas fail because you skip plain English.",
+   "Stop memorizing formulas you only use twice a year.",
+   "Stop reading formula tutorials. Say what you want instead.",
+   "You inherited a formula nobody can explain. Ask this."
+  ],
+  "hook": "Stop googling formulas. Describe them in plain English instead.",
+  "titel_hook": "Excel without *formulas*",
+  "szenen": [
+   {
+    "bildtext": "Microsoft lists *sample prompts* for Copilot in Excel",
+    "sprechertext": "Microsoft's Copilot page lists sample prompts; swap in your own cells."
+   },
+   {
+    "bildtext": "Same formula. Googled *again*.",
+    "sprechertext": "Same formula, googled again every single week."
+   },
+   {
+    "bildtext": "*Percentages*: Calculate the percentage increase from cell A1 to cell B1.",
+    "sprechertext": "Try: calculate the percentage increase from cell A1 to cell B1."
+   },
+   {
+    "bildtext": "*Text*: Extract the first name from a full name in cell C1.",
+    "sprechertext": "Extract the first name from a full name in cell C1."
+   },
+   {
+    "bildtext": "*Lookup*: Create a column that looks up the quantity in stock",
+    "sprechertext": "Create a column that looks up quantity in stock."
+   },
+   {
+    "bildtext": "*Margin*: Add a column that calculates the profit margin",
+    "sprechertext": "Add a column that calculates the profit margin for each product."
+   },
+   {
+    "bildtext": "Not just new formulas. *Inherited* ones too.",
+    "sprechertext": "You can also ask Copilot to explain a formula you inherited."
+   },
+   {
+    "bildtext": "*Explain* the formula in the selected cell.",
+    "sprechertext": "Type: explain the formula in the selected cell."
+   },
+   {
+    "bildtext": "Pick *one* formula you always google",
+    "sprechertext": "Pick one formula you always google, say it plainly, ask Copilot to explain."
+   }
+  ],
+  "outro": {
+   "bild": "Send it to your *VLOOKUP* person",
+   "sprech": "Send this to the colleague who dreads VLOOKUP tasks."
+  },
+  "caption": "Microsoft's Copilot in Excel page lists sample prompts like \"Extract the first name\" and \"Explain the formula in the selected cell\". Start with the one formula you always google.",
+  "hashtags": [
+   "#excel",
+   "#copilot",
+   "#microsoft",
+   "#productivity",
+   "#aitools"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1832,
+ "erzeugt": "2026-12-17T08:22:56Z",
+ "gesperrt": false
+}
