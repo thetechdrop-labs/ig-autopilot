@@ -1,0 +1,200 @@
+{
+ "id": "t4_0410",
+ "plan": {
+  "tag": 4,
+  "slot": "04:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "direct_provocation",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-md-short-200-lines",
+  "saeule": "claude",
+  "thema": "A longer CLAUDE.md makes Claude Code worse, not better",
+  "fakten": "- Anthropic's best-practices page: `CLAUDE.md` is loaded into every session, so every line takes a little attention on every task\n- Keep only what Claude can't work out from the code: test commands, misleading spots, team decisions, anything corrected twice\n- Generate a starting version with `/init`, then mostly remove lines; the memory guide recommends staying under `200`\n- `/doctor` suggests cuts; `/doctor prompt-audit` flags outdated or contradicting lines\n- Personal preferences go in `CLAUDE.local.md`, kept out of the repo with `.gitignore`\n- Adding IMPORTANT probably won't fix a line that is ignored",
+  "nutzen": "Open your CLAUDE.md, delete everything Claude could find by reading the code, and aim for under 200 lines.",
+  "ueberraschung": "Adding more instructions, or shouting them, can make Claude miss the ones that matter.",
+  "teilgrund": "Send to the person whose instruction file has grown to several pages.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Counter-intuitive official advice with exact commands; for Claude Code users.",
+  "quelle": "https://code.claude.com/docs/en/best-practices",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-claude-md-short-200-lines",
+  "hook_kandidaten": [
+   "Your rules file is too long. Cut it under 200.",
+   "Your CLAUDE.md has too many rules. Aim for 200.",
+   "Shouting IMPORTANT in your rules file backfires.",
+   "Stop feeding Claude pages of rules. Keep under 200.",
+   "More rules, worse Claude. Your file should stay under 200."
+  ],
+  "hook": "Your rules file is too long. Cut it under 200.",
+  "titel_hook": "Longer *CLAUDE.md*, worse Claude",
+  "szenen": [
+   {
+    "bildtext": "Every line costs *attention*",
+    "sprechertext": "Every line in CLAUDE.md takes attention on every task.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "every",
+     "knoten": [
+      "CLAUDE.md",
+      "Session",
+      "Task",
+      "Task"
+     ]
+    }
+   },
+   {
+    "bildtext": "More or louder rules can *hide* the key ones",
+    "sprechertext": "More instructions, or louder ones, can make Claude miss the important ones.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "miss",
+     "vorher": "More rules = better results",
+     "nachher": "More rules = key rules missed",
+     "streichen": [
+      "better"
+     ]
+    }
+   },
+   {
+    "bildtext": "*IMPORTANT* probably won't fix it",
+    "sprechertext": "Adding IMPORTANT probably won't fix a line that gets ignored.",
+    "code": "IMPORTANT: always run tests",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "IMPORTANT",
+     "vorher": "IMPORTANT: always run tests",
+     "nachher": "Shouting is no fix",
+     "streichen": [
+      "IMPORTANT:"
+     ]
+    }
+   },
+   {
+    "bildtext": "Start with */init*, then cut",
+    "sprechertext": "Run /init for a starting version, then mostly remove lines.",
+    "code": "/init",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "remove",
+     "knoten": [
+      "/init",
+      "Draft",
+      "Remove lines",
+      "Keep"
+     ]
+    }
+   },
+   {
+    "bildtext": "Keep only what *code can't tell*",
+    "sprechertext": "Keep only what Claude can't work out from the code.",
+    "liste": [
+     "Test commands",
+     "Misleading spots",
+     "Team decisions",
+     "Corrected twice"
+    ],
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "code",
+     "vorher": "What the code already shows",
+     "nachher": "What the code can't tell",
+     "streichen": [
+      "already",
+      "shows"
+     ]
+    }
+   },
+   {
+    "bildtext": "Stay under *200* lines",
+    "sprechertext": "The memory guide recommends staying under 200 lines.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "200",
+     "label": "line limit",
+     "von": 0,
+     "bis": 200
+    }
+   },
+   {
+    "bildtext": "Let */doctor* suggest the cuts",
+    "sprechertext": "/doctor suggests cuts, and /doctor prompt-audit flags outdated or contradicting lines.",
+    "code": "/doctor prompt-audit",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "flags",
+     "knoten": [
+      "/doctor",
+      "Cuts suggested",
+      "prompt-audit",
+      "Flags old lines"
+     ]
+    }
+   },
+   {
+    "bildtext": "Private stuff goes in *CLAUDE.local.md*",
+    "sprechertext": "Personal preferences go in CLAUDE.local.md, kept out with gitignore.",
+    "code": "echo CLAUDE.local.md >> .gitignore",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "kept",
+     "knoten": [
+      "CLAUDE.md",
+      "Team repo",
+      "CLAUDE.local.md",
+      "Only you"
+     ]
+    }
+   },
+   {
+    "bildtext": "Short file, *sharp* Claude",
+    "sprechertext": "Delete what the code shows, so the lines that matter stand out.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "stand",
+     "vorher": "Several pages of rules",
+     "nachher": "Under 200 lines",
+     "streichen": [
+      "Several",
+      "pages"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send this to the *long-file* teammate",
+   "sprech": "Whose CLAUDE.md has grown to several pages?"
+  },
+  "caption": "A longer CLAUDE.md can make Claude Code miss the lines that matter, so keep it under 200 lines. Save this for your next cleanup.",
+  "hashtags": [
+   "#claudecode",
+   "#claude",
+   "#aiworkflows",
+   "#aitools",
+   "#promptengineering"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1956,
+ "erzeugt": "2026-12-17T17:39:40Z",
+ "gesperrt": false
+}

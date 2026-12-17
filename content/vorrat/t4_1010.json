@@ -1,0 +1,105 @@
+{
+ "id": "t4_1010",
+ "plan": {
+  "tag": 4,
+  "slot": "10:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "stakes_question",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 7
+ },
+ "thema": {
+  "id": "t2-openai-boss-pushback",
+  "saeule": "prompt",
+  "thema": "Ask ChatGPT what your boss might push back on",
+  "fakten": "- OpenAI's ChatGPT 101 guide has a personalization demo: `What do you think my boss might push back on?`\n- The demo comes after a data analysis and a question like `Give me three things we could try next month.`\n- The guide says to push back yourself when an answer feels generic\n- It suggests checking at least one important claim, calculation, source or assumption before use\n- Personalization is for default style and tone; add task context in each chat\n- Memory is only for preferences you choose to share, and you can review or delete it",
+  "nutzen": "Before a proposal or report goes up, add the push-back question as the last prompt.",
+  "ueberraschung": "OpenAI's own demo uses AI as a rehearsal partner for objections, not only as a writer.",
+  "teilgrund": "Send to the person presenting to management this week.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Very relatable one-liner from an official guide; the result depends on how much context the chat already holds.",
+  "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-101-webinar-resource-guide-interactive",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t2-openai-boss-pushback",
+  "hook_kandidaten": [
+   "What happens when your boss asks the question you skipped?",
+   "Your report is done. Did you test it on anyone?",
+   "What if your boss's objections reached you first?",
+   "Which question will your boss ask that you skipped?",
+   "Your boss will find the weak spot. Will you?"
+  ],
+  "hook": "What happens when your boss asks the question you skipped?",
+  "titel_hook": "Ask AI what your *boss* will say",
+  "szenen": [
+   {
+    "bildtext": "Report done. Boss *question* not on your list.",
+    "sprechertext": "You finish the report, but never test it against your boss."
+   },
+   {
+    "bildtext": "ChatGPT *101* guide: personalization demo",
+    "sprechertext": "OpenAI's ChatGPT 101 guide has a demo for exactly this."
+   },
+   {
+    "bildtext": "Step 1: data analysis. Step 2: *Give me three things* we could try next month.",
+    "sprechertext": "Analysis first, then: give me three things we could try next month."
+   },
+   {
+    "bildtext": "*What do you think* my boss might push back on?",
+    "sprechertext": "Then ask: what do you think my boss might push back on?"
+   },
+   {
+    "bildtext": "*Example* reply (illustrative): Where does that estimate come from?",
+    "sprechertext": "Example reply: where does that estimate come from?"
+   },
+   {
+    "bildtext": "AI as a *rehearsal partner*, not only a writer",
+    "sprechertext": "OpenAI's demo uses AI as a rehearsal partner, not just a writer."
+   },
+   {
+    "bildtext": "Answer feels generic? *Push back* yourself.",
+    "sprechertext": "If the answer feels generic, push back yourself."
+   },
+   {
+    "bildtext": "Check one *claim*, calculation, source or assumption",
+    "sprechertext": "Then check one claim, calculation, source or assumption before using it."
+   },
+   {
+    "bildtext": "Make it the *last prompt* before any proposal",
+    "sprechertext": "Make it the last prompt before any proposal."
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *presenter*",
+   "sprech": "Send this to whoever presents to management this week."
+  },
+  "caption": "Before a proposal goes up, end with the push-back prompt from OpenAI's ChatGPT 101 guide: What do you think my boss might push back on? Then check one claim yourself.",
+  "hashtags": [
+   "#chatgpt",
+   "#aiworkflows",
+   "#prompts",
+   "#productivity",
+   "#careertips"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "stakes_question"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.1682,
+ "erzeugt": "2026-12-17T17:43:39Z",
+ "gesperrt": false
+}

@@ -1,5 +1,5 @@
 {
- "kosten_usd": 9.2353,
+ "kosten_usd": 10.3905,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -12,7 +12,9 @@
   "t5-checkpoints-are-not-git",
   "t2-openai-send-ready-email",
   "t1-claude-in-chrome-setup",
-  "t1-artifacts-templates-edit-export"
+  "t1-artifacts-templates-edit-export",
+  "t3-gemini-deep-research-steps",
+  "t3-copilot-notebooks-300-files"
  ],
  "fehlversuche": {}
 }

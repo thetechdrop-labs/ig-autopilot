@@ -1,0 +1,183 @@
+{
+ "id": "t4_0810",
+ "plan": {
+  "tag": 4,
+  "slot": "08:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "news_for_you",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-gemini-deep-research-steps",
+  "saeule": "tools",
+  "thema": "Gemini Deep Research: check the plan before it spends 10 minutes on the wrong question",
+  "fakten": "- Steps from Google's help page: open Gemini, choose Add Files, then `Deep Research`.\n- Optional: upload files or an image; under Sources, Google Search is included by default and you can deselect it.\n- Gmail and Drive as sources require connecting Google Workspace.\n- Gemini first creates a research plan; click `Edit plan` to change it, then `Start research`.\n- Reports usually take about 5 to 10 minutes and you can leave the chat meanwhile.\n- In Canvas, `Create` can make an Audio Overview or a custom visualization from the report; Share & export offers Export to Docs.\n- You must be 18 or older; daily limits apply, higher for Pro and Ultra.",
+  "nutzen": "Edit the research plan before you start: remove side topics and add the angle you need.",
+  "ueberraschung": "Before the report starts, Gemini shows a plan you can change with `Edit plan`.",
+  "teilgrund": "Send to the friend who got a generic report and blamed the AI.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official step list with a useful hidden control; Deep Research is already well known.",
+  "quelle": "https://support.google.com/gemini/answer/15719111",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t3-gemini-deep-research-steps",
+  "hook_kandidaten": [
+   "Your AI report is generic because you skipped this screen.",
+   "Gemini will research the wrong question for 10 minutes.",
+   "Stop blaming the AI for a generic research report.",
+   "One screen decides if your 10-minute report is useful.",
+   "You wait 10 minutes, then the report misses the point."
+  ],
+  "hook": "Your AI report is generic because you skipped this screen.",
+  "titel_hook": "Check the *plan* before 10 minutes",
+  "szenen": [
+   {
+    "bildtext": "*Deep Research*: about 5 to 10 minutes",
+    "sprechertext": "Deep Research takes about 5 to 10 minutes per report.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Run time",
+      "5-10 min"
+     ],
+     "status": "RUNNING",
+     "titel": "Research Run",
+     "trigger": "10"
+    }
+   },
+   {
+    "bildtext": "Slightly off question = *wasted* wait",
+    "sprechertext": "Aim it at a slightly wrong question and you still wait.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Wrong question?",
+      "You still wait"
+     ],
+     "status": "OFF TARGET",
+     "titel": "Research Chat",
+     "trigger": "wrong"
+    }
+   },
+   {
+    "bildtext": "Add Files, then *Deep Research*",
+    "sprechertext": "Open Gemini, choose Add Files, then pick Deep Research.",
+    "code": "Add Files > Deep Research"
+   },
+   {
+    "bildtext": "Before it runs: a *plan* you can change",
+    "sprechertext": "Before it runs, Gemini shows a plan you can change.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "1",
+      "Research plan",
+      "Editable"
+     ],
+     "status": "PLAN READY",
+     "titel": "Research Plan",
+     "trigger": "plan"
+    }
+   },
+   {
+    "bildtext": "Click *Edit plan*",
+    "sprechertext": "Click Edit plan. Nothing has started yet.",
+    "code": "Edit plan",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Edit plan",
+      "Research not started"
+     ],
+     "status": "EDITING",
+     "titel": "Plan Editor",
+     "trigger": "edit"
+    }
+   },
+   {
+    "bildtext": "Example plan: cut the *side topic*",
+    "sprechertext": "Cut any side topic you don't need from the plan."
+   },
+   {
+    "bildtext": "Example: add *your angle*",
+    "sprechertext": "Then add the angle you need, in your own words.",
+    "code": "+ Angle: pricing for freelancers",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "+ Angle: pricing for freelancers",
+      "(example)"
+     ],
+     "status": "ADDED",
+     "titel": "Plan Editor",
+     "trigger": "angle"
+    }
+   },
+   {
+    "bildtext": "*Start research*, then leave the chat",
+    "sprechertext": "Press Start research, then leave the chat while it runs.",
+    "code": "Start research",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ Start research",
+      "Running in background"
+     ],
+     "status": "RUNNING",
+     "titel": "Gemini Steps",
+     "trigger": "start"
+    }
+   },
+   {
+    "bildtext": "Same question, *your* angle in the plan",
+    "sprechertext": "Same question, now with your angle written into the plan.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Default plan",
+      "Your edited plan"
+     ],
+     "status": "EDITED",
+     "titel": "Plan Compare",
+     "trigger": "angle"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Edit the *plan* first",
+   "sprech": "Send this to the friend who blamed Gemini's report."
+  },
+  "caption": "Deep Research shows a plan before the 5 to 10 minute run starts. Use Edit plan to cut side topics and add your angle.",
+  "hashtags": [
+   "#gemini",
+   "#deepresearch",
+   "#aiworkflows",
+   "#aitips",
+   "#productivity"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t3-gemini-deep-research-steps",
+  "t3-copilot-notebooks-300-files"
+ ],
+ "kosten_usd": 0.3908,
+ "erzeugt": "2026-12-17T17:42:27Z",
+ "gesperrt": false
+}

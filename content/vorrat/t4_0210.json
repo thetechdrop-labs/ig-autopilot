@@ -1,0 +1,178 @@
+{
+ "id": "t4_0210",
+ "plan": {
+  "tag": 4,
+  "slot": "02:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "price_anchor",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-gemini-history-off-still-saved-two-months",
+  "saeule": "tools",
+  "thema": "Gemini History off does not mean nothing is saved: around two months stay",
+  "fakten": "- Turn it off: open Gemini, click the Gemini History icon, click `On`, choose `Turn off` or `Turn off and delete history`\n- Even with History off, conversations are saved for around two months for service, feedback and safety\n- That history does not show up in Gemini History\n- With History off, only Device assistance, Gemini Notebook, Messages, Phone and WhatsApp remain available\n- Default auto-delete: history older than `18 months`\n- Deleting a shared chat does not delete its public link",
+  "nutzen": "Pick Turn off and delete for sensitive topics, and never put secrets into any chat.",
+  "ueberraschung": "Turning history off hides your chats from you, but a copy stays for around two months.",
+  "teilgrund": "Send to the friend who thinks switching off history makes Gemini forget.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Common privacy assumption corrected by the official page with a clear time frame.",
+  "quelle": "https://support.google.com/gemini/answer/13278892",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-gemini-history-off-still-saved-two-months",
+  "hook_kandidaten": [
+   "History off hides chats from you, not Gemini.",
+   "You turned history off. Gemini still kept a copy.",
+   "Your private Gemini chats are not as gone as you think.",
+   "Zero chats saved? Gemini keeps about two months anyway.",
+   "Stop trusting the History toggle with private stuff."
+  ],
+  "hook": "History off hides chats from you, not Gemini.",
+  "titel_hook": "History *off* is not gone",
+  "szenen": [
+   {
+    "bildtext": "History off means *gone*?",
+    "sprechertext": "Switch it off and most people assume everything vanishes.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "vanishes",
+     "vorher": "Chats saved: yes",
+     "nachher": "Chats saved: no?",
+     "streichen": [
+      "yes"
+     ]
+    }
+   },
+   {
+    "bildtext": "Click the icon, then *On*",
+    "sprechertext": "Open Gemini, click the History icon, then click On.",
+    "code": "Gemini > History icon > On",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "On",
+     "knoten": [
+      "Gemini",
+      "History icon",
+      "On",
+      "Turn off"
+     ]
+    }
+   },
+   {
+    "bildtext": "Two choices, pick *one*",
+    "sprechertext": "Choose Turn off, or Turn off and delete history.",
+    "liste": [
+     "Turn off",
+     "Turn off and delete history"
+    ]
+   },
+   {
+    "bildtext": "You think zero. It is *two months*.",
+    "sprechertext": "You think zero copies remain. Around two months still stay.",
+    "code": "History: Off > copy kept ~2 months",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "two",
+     "label": "months kept",
+     "von": 0,
+     "bis": 2
+    }
+   },
+   {
+    "bildtext": "Kept for *safety* and service",
+    "sprechertext": "Service, feedback and safety are the reasons they keep it.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "safety",
+     "knoten": [
+      "Your chat",
+      "Service",
+      "Feedback",
+      "Safety"
+     ]
+    }
+   },
+   {
+    "bildtext": "Hidden from *you*, not from them",
+    "sprechertext": "That copy never appears in your Gemini History list.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "never",
+     "vorher": "Your list: chat",
+     "nachher": "Your list: empty",
+     "streichen": [
+      "chat"
+     ]
+    }
+   },
+   {
+    "bildtext": "Default *auto-delete*: 18 months",
+    "sprechertext": "Separately, the default auto-delete removes history older than 18 months.",
+    "code": "auto-delete: older than 18 months",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "18",
+     "label": "months: auto-delete",
+     "von": 0,
+     "bis": 18
+    }
+   },
+   {
+    "bildtext": "Shared link *stays* live",
+    "sprechertext": "Deleting a shared chat does not delete its public link.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "public",
+     "vorher": "Shared chat: deleted",
+     "nachher": "Public link: live",
+     "streichen": [
+      "deleted"
+     ]
+    }
+   },
+   {
+    "bildtext": "Sensitive topic? Pick *delete*",
+    "sprechertext": "For sensitive topics, pick Turn off and delete history.",
+    "code": "Turn off and delete history"
+   },
+   {
+    "bildtext": "No *secrets* in any chat",
+    "sprechertext": "And never put secrets into any chat."
+   }
+  ],
+  "outro": {
+   "bild": "Send it to *that* friend",
+   "sprech": "Know someone who thinks History off makes Gemini forget?"
+  },
+  "caption": "Gemini History off hides chats from you, but a copy stays for around two months. For sensitive topics use Turn off and delete history.",
+  "hashtags": [
+   "#gemini",
+   "#aiprivacy",
+   "#aitips",
+   "#googlegemini",
+   "#aiworkflow"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1955,
+ "erzeugt": "2026-12-17T17:38:14Z",
+ "gesperrt": false
+}
