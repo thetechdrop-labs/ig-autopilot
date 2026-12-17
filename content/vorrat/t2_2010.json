@@ -1,0 +1,191 @@
+{
+ "id": "t2_2010",
+ "plan": {
+  "tag": 2,
+  "slot": "20:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "relatable_pain",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 4
+ },
+ "thema": {
+  "id": "t2-openai-compare-options-risk",
+  "saeule": "prompt",
+  "thema": "Two OpenAI prompts for a tough decision: compare options, then assess risks",
+  "fakten": "- OpenAI Academy's prompt pack for any role has a decisions section\n- Step 1, compare: `Compare the following two or more possible solutions: [list options]. The decision needs to be made in [timeframe].`\n- Step 2, risks: `Assess the potential risks of the following plan: [describe plan]. The plan is set to start on [date].`\n- Both prompts include a time anchor (a deadline or start date)\n- Fill in the bracketed parts with your own details\n- The pack also has `Summarize the following document into 5 key points and 3 recommended actions.`",
+  "nutzen": "List your options in step 1, take the winner into step 2, and read the risks before you decide.",
+  "ueberraschung": "Both prompts carry a date, so the answer is shaped by your deadline, not by an abstract pros-and-cons list.",
+  "teilgrund": "Send to the friend stuck choosing between two job offers, tools or vendors.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Two copyable prompts for a universal problem; templates are simple and partly known.",
+  "quelle": "https://academy.openai.com/public/clubs/work-users-ynjqu/resources/chatgpt-for-any-role?facet1=spreadsheets",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-openai-compare-options-risk",
+  "hook_kandidaten": [
+   "Two job offers, a Friday deadline, and still no answer.",
+   "Your pros and cons list has no deadline. Your prompt should.",
+   "Still stuck between two offers on the last day?",
+   "Two prompts turn a stuck decision into a winner.",
+   "The deadline is tomorrow and your list picks nothing."
+  ],
+  "hook": "Two job offers, a Friday deadline, and still no answer.",
+  "titel_hook": "Stuck on a *decision*? Use 2 prompts",
+  "szenen": [
+   {
+    "bildtext": "A list never asks *when* you must decide",
+    "sprechertext": "A pros and cons list never asks when you must decide.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Pro: higher pay",
+      "Con: longer commute",
+      "Pro: better team",
+      "Con: unclear role"
+     ],
+     "status": "STUCK",
+     "titel": "Pros and cons",
+     "badges": [
+      "med",
+      "med",
+      "med",
+      "med"
+     ],
+     "trigger": "when"
+    }
+   },
+   {
+    "bildtext": "OpenAI Academy: a *decisions* section",
+    "sprechertext": "OpenAI Academy's prompt pack has a decisions section with two prompts.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Decisions section",
+      "Step 1: compare. Step 2: risks."
+     ],
+     "status": "2 PROMPTS",
+     "titel": "Prompt pack",
+     "trigger": "two"
+    }
+   },
+   {
+    "bildtext": "Step 1: *Compare the following two* options",
+    "sprechertext": "Step one: Compare the following two or more possible solutions.",
+    "code": "Compare the following two or more possible solutions: [list options]. The decision needs to be made in [timeframe].",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Compare the following two or",
+      "more possible solutions:",
+      "[list options]. The decision",
+      "needs to be made in [timeframe]."
+     ],
+     "status": "COMPARE",
+     "titel": "Step 1",
+     "trigger": "compare"
+    }
+   },
+   {
+    "bildtext": "Fill the *brackets* with your own details",
+    "sprechertext": "Fill the brackets: your options, and your deadline.",
+    "code": "Compare the following two or more possible solutions: Offer A, Offer B. The decision needs to be made in time for Friday.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "[list options]",
+      "[timeframe]",
+      "Offer A, Offer B",
+      "by Friday"
+     ],
+     "status": "FILLED",
+     "titel": "Fill in",
+     "trigger": "deadline"
+    }
+   },
+   {
+    "bildtext": "Both prompts carry a *date*",
+    "sprechertext": "Both prompts carry a date, so your deadline shapes the answer.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Abstract list",
+      "Shaped by your deadline"
+     ],
+     "status": "2 DATES",
+     "titel": "Time anchor",
+     "trigger": "deadline"
+    }
+   },
+   {
+    "bildtext": "Step 2: *Assess the potential risks*",
+    "sprechertext": "Step two: take the winner, then assess the potential risks.",
+    "code": "Assess the potential risks of the following plan: [describe plan]. The plan is set to start on [date]."
+   },
+   {
+    "bildtext": "Your *start date* goes last",
+    "sprechertext": "End with your start date, so risks match your timeline.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> plan: winner of step 1",
+      "> start: your start date"
+     ],
+     "status": "PLAN SET",
+     "titel": "Step 2 input",
+     "trigger": "start"
+    }
+   },
+   {
+    "bildtext": "Long offer letter? *Summarize* it first",
+    "sprechertext": "Long offer letter? Summarize the following document into 5 key points.",
+    "code": "Summarize the following document into 5 key points and 3 recommended actions."
+   },
+   {
+    "bildtext": "Before: endless list. After: *winner + risks*",
+    "sprechertext": "Read the risks before you decide, not after you sign.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Pros and cons, no end",
+      "Winner + risks, by Friday"
+     ],
+     "status": "READY",
+     "titel": "Result",
+     "trigger": "risks"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Decide with a *deadline*",
+   "sprech": "Send this to the friend choosing between two offers."
+  },
+  "caption": "Two prompts from OpenAI Academy's decisions section: first compare the following two options, then assess the potential risks of the winner. Both carry a date, so your deadline shapes the answer.",
+  "hashtags": [
+   "#openai",
+   "#aiprompts",
+   "#chatgpt",
+   "#decisionmaking",
+   "#aiworkflows"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1698,
+ "erzeugt": "2026-12-17T14:42:24Z",
+ "gesperrt": false
+}

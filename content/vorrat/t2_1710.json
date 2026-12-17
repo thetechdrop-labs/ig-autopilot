@@ -1,0 +1,192 @@
+{
+ "id": "t2_1710",
+ "plan": {
+  "tag": 2,
+  "slot": "17:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "price_anchor",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-claude-creates-real-office-files",
+  "saeule": "claude",
+  "thema": "Ask Claude for a real Excel, Word, PowerPoint or PDF file, not just text",
+  "fakten": "- Claude can create `.xlsx`, `.pptx` and `.docx` files, PDFs, PNG charts and `.csv` files\n- Turn it on: `Settings > Capabilities`, toggle `Code execution and file creation`\n- Prompt: `Convert this Word document to a presentation.`\n- Prompt: `Extract all the data from this PDF into an Excel spreadsheet and create a summary chart.`\n- Limit: 30MB per file for uploads and downloads\n- Download from the conversation or save to Google Drive\n- File creation uses more of your plan's usage limit than normal chats\n- The docs say results may need review and refinement",
+  "nutzen": "Upload a PDF table and ask for an Excel file with a chart, then download it from the chat.",
+  "ueberraschung": "Each file counts more against your usage limit than a normal chat answer.",
+  "teilgrund": "Send to the colleague who retypes PDF tables into Excel.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Immediate office use with official prompts and a clear limit warning.",
+  "quelle": "https://support.claude.com/en/articles/12111783-create-and-edit-files-with-claude",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-claude-creates-real-office-files",
+  "hook_kandidaten": [
+   "Retyping PDF tables costs hours. Claude needs one prompt.",
+   "You still retype PDF tables? Claude hands you the Excel.",
+   "Your PDF table is one prompt away from Excel.",
+   "Stop pasting PDF tables into cells by hand.",
+   "Claude does not just chat. It builds the file."
+  ],
+  "hook": "Retyping PDF tables costs hours. Claude needs one prompt.",
+  "titel_hook": "PDF table to *Excel* in one prompt",
+  "szenen": [
+   {
+    "bildtext": "Copy, paste, *fix* every cell",
+    "sprechertext": "Most people copy the table, paste it, and fix every cell.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Before: pasted mess",
+      "After: clean sheet",
+      "Hours",
+      "Minutes"
+     ],
+     "status": "SLOW",
+     "titel": "PDF to sheet",
+     "trigger": "fix"
+    }
+   },
+   {
+    "bildtext": "Claude builds real *files*, not just text",
+    "sprechertext": "Claude can build real files, not just text in a chat.",
+    "liste": [
+     "xlsx",
+     "pptx",
+     "docx",
+     "csv"
+    ]
+   },
+   {
+    "bildtext": "Step 1: switch it *on*",
+    "sprechertext": "First, switch it on in your settings.",
+    "code": "Settings > Capabilities",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Code execution and file creation",
+      "Toggle on"
+     ],
+     "status": "OFF",
+     "titel": "Settings",
+     "trigger": "switch"
+    }
+   },
+   {
+    "bildtext": "Step 2: upload the *PDF*",
+    "sprechertext": "Upload the PDF with the table inside.",
+    "code": "upload table.pdf",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ upload table.pdf",
+      "file received"
+     ],
+     "status": "READY",
+     "titel": "Chat upload",
+     "trigger": "upload"
+    }
+   },
+   {
+    "bildtext": "Step 3: paste this *prompt*",
+    "sprechertext": "Then paste this prompt and let it run.",
+    "code": "Extract all the data from this PDF into an Excel spreadsheet and create a summary chart."
+   },
+   {
+    "bildtext": "An *xlsx* file with a chart",
+    "sprechertext": "You get an xlsx file with a chart, ready to download.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "PDF table",
+      "xlsx + chart",
+      "Retyped",
+      "Downloaded"
+     ],
+     "status": "FIXED",
+     "titel": "Result",
+     "trigger": "xlsx"
+    }
+   },
+   {
+    "bildtext": "Same trick: Word to *slides*",
+    "sprechertext": "Same trick turns a Word report into a pptx deck.",
+    "code": "Convert this Word document to a presentation."
+   },
+   {
+    "bildtext": "The catch: files cost more *usage*",
+    "sprechertext": "Each file costs more of your usage limit than normal chat.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Usage limit",
+      "More than chat"
+     ],
+     "status": "HIGHER",
+     "titel": "Usage",
+     "trigger": "more"
+    }
+   },
+   {
+    "bildtext": "Max *30* MB per file. Review results.",
+    "sprechertext": "Files max out at 30MB, and results may need review.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Max 30 MB per file",
+      "Review the numbers",
+      "Refine if needed"
+     ],
+     "status": "CHECK",
+     "titel": "Before you send",
+     "badges": [
+      "med",
+      "high",
+      "ok"
+     ],
+     "trigger": "review"
+    },
+    "liste": [
+     "Max 30 MB per file",
+     "Review the numbers",
+     "Refine if needed"
+    ]
+   }
+  ],
+  "outro": {
+   "bild": "Stop retyping. Let *Claude* build it",
+   "sprech": "Send this to the coworker who retypes PDF tables."
+  },
+  "caption": "Upload a PDF table, ask for an xlsx file with a summary chart, and download it from the chat. Turn on Code execution and file creation first.",
+  "hashtags": [
+   "#claude",
+   "#excel",
+   "#aiworkflows",
+   "#productivity",
+   "#chatgpt"
+  ],
+  "qualitaet": 7.2,
+  "hook_formel": "price_anchor"
+ },
+ "qualitaet": 7.2,
+ "verworfen": [
+  "t1-claude-code-works-in-notes-folders"
+ ],
+ "kosten_usd": 0.3754,
+ "erzeugt": "2026-12-17T14:39:22Z",
+ "gesperrt": false
+}

@@ -1,0 +1,180 @@
+{
+ "id": "t2_1610",
+ "plan": {
+  "tag": 2,
+  "slot": "16:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-sheets-ai-function",
+  "saeule": "tools",
+  "thema": "Google Sheets has a built-in =AI() formula: classify 100 rows without copy-pasting",
+  "fakten": "- Syntax on Google's help page: `AI(\"prompt\", [optional range])`; `=Gemini()` works the same.\n- Example from the page: `=AI(\"Categorize the customer inquiry as a compliment, exchange request, or return request.\",C2)`\n- Listed tasks: generate text, summarize, categorize, sentiment, and real-time info from Google Search.\n- It cannot see the whole sheet or other Drive files: pass the data through the range argument.\n- Only the first `350` selected cells with AI functions are generated per selection.\n- Results do not refresh by themselves when referenced cells change; you refresh manually.\n- Needs an eligible Google Workspace or Google AI plan.",
+  "nutzen": "Put feedback or emails in one column, write one =AI() category formula next to it, and fill down.",
+  "ueberraschung": "Edited cells do not update the AI result on their own, so a changed input can sit next to an old answer.",
+  "teilgrund": "Send to the colleague who sorts customer comments by hand in a spreadsheet.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "A one-line formula with a clear everyday use and an honest limit, but it needs an eligible plan.",
+  "quelle": "https://support.google.com/docs/answer/15877199",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t3-sheets-ai-function",
+  "hook_kandidaten": [
+   "One formula sorts 100 rows. Then it quietly goes stale.",
+   "100 rows tagged by hand, or one formula with a trap.",
+   "Your AI labels can sit next to changed comments.",
+   "One formula replaces 100 manual tags. Edit one, it lies.",
+   "Tag 100 rows without copy-pasting. Except one cell lies."
+  ],
+  "hook": "One formula sorts 100 rows. Then it quietly goes stale.",
+  "titel_hook": "*100 rows* sorted, then *stale*",
+  "szenen": [
+   {
+    "bildtext": "Comments in one column, tagged *by hand*",
+    "sprechertext": "Customer comments sit in one column, and you tag each by hand.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Love it, thank you",
+      "Wrong size, need another",
+      "Want my money back"
+     ],
+     "status": "SLOW",
+     "titel": "Feedback",
+     "trigger": "hand"
+    }
+   },
+   {
+    "bildtext": "Copy, paste, *repeat*",
+    "sprechertext": "Copy, paste, repeat for every single row.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Paste row again?",
+      "Row after row"
+     ],
+     "status": "TEDIOUS",
+     "titel": "Chatbot tab",
+     "trigger": "repeat"
+    }
+   },
+   {
+    "bildtext": "Type *=AI* next to the first comment",
+    "sprechertext": "Type =AI next to the first comment, then your prompt in quotes.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "=AI(\"Categorize the customer",
+      "inquiry as a compliment,",
+      "exchange request, or",
+      "return request.\",C2)"
+     ],
+     "status": "TYPING",
+     "titel": "Sheet formula",
+     "trigger": "quotes"
+    }
+   },
+   {
+    "bildtext": "*=Gemini()* works the same",
+    "sprechertext": "=Gemini() works the same, and reads only the range you pass.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "AI(\"prompt\", [optional range])",
+      "=Gemini() works the same"
+     ],
+     "status": "2 WAYS",
+     "titel": "Syntax",
+     "trigger": "range"
+    }
+   },
+   {
+    "bildtext": "*Fill down*: one category per row",
+    "sprechertext": "Fill down, and every row gets a category."
+   },
+   {
+    "bildtext": "Edit a comment: the *old label* stays",
+    "sprechertext": "Now edit one comment. The old category stays right beside it."
+   },
+   {
+    "bildtext": "No auto-update. *Refresh* manually.",
+    "sprechertext": "Results do not refresh by themselves, so you must refresh manually.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "Cell edited: yes",
+      "AI result: not updated",
+      "Refresh: manual"
+     ],
+     "status": "REFRESH",
+     "titel": "Refresh",
+     "trigger": "manually"
+    }
+   },
+   {
+    "bildtext": "Limit: first *350* selected cells",
+    "sprechertext": "Also, only the first 350 selected cells get generated per selection.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Cells generated",
+      "350"
+     ],
+     "status": "LIMIT",
+     "titel": "Selection",
+     "trigger": "350"
+    }
+   },
+   {
+    "bildtext": "Eligible *Workspace* or Google AI plan",
+    "sprechertext": "With an eligible plan, one formula sorts your feedback column.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Labels ready",
+      "Feedback column sorted",
+      "now"
+     ],
+     "status": "FIXED",
+     "titel": "Sheets",
+     "trigger": "sorts"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *comment* sorter",
+   "sprech": "Send this to the colleague tagging comments by hand."
+  },
+  "caption": "Type =AI next to your feedback column and fill down. Only the first 350 selected cells generate per selection, and edited inputs keep old answers until you refresh.",
+  "hashtags": [
+   "#googlesheets",
+   "#spreadsheets",
+   "#aiworkflows",
+   "#productivity",
+   "#gemini"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.2057,
+ "erzeugt": "2026-12-17T14:36:43Z",
+ "gesperrt": false
+}

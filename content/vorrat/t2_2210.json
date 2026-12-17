@@ -1,0 +1,210 @@
+{
+ "id": "t2_2210",
+ "plan": {
+  "tag": 2,
+  "slot": "22:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "result_first",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-chatgpt-study-mode",
+  "saeule": "tools",
+  "thema": "Type @study in ChatGPT and it quizzes you instead of just answering",
+  "fakten": "- On the web, type `@study` at the start of a message, or pick Study from the + menu.\n- It asks guiding questions, explains step by step and checks whether you understood.\n- It can quiz you, create practice questions and work with uploaded notes, slides or photos of problems.\n- Example request from the help page: a one-question-at-a-time quiz on an exam topic, with explanations for missed answers.\n- It is not available in Work, custom GPTs or projects.\n- It works with the models in Chat and adds no extra usage.\n- Turn it off by removing Study from the message box.",
+  "nutzen": "Upload your notes, type @study, and ask for a one-question-at-a-time quiz instead of a summary.",
+  "ueberraschung": "It is a built-in mode on every plan, yet it does not work inside projects.",
+  "teilgrund": "Send to the student or exam-prep friend who only asks ChatGPT for finished answers.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Official, free on all plans, one keyword to try and a clear learning payoff.",
+  "quelle": "https://help.openai.com/en/articles/11780217-study-mode-in-chatgpt",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t3-chatgpt-study-mode",
+  "hook_kandidaten": [
+   "Your notes can quiz you. Type @study first.",
+   "Stop collecting finished answers. Make ChatGPT test you instead.",
+   "One-question-at-a-time quizzes from your own notes, built in.",
+   "You read the answer, nodded, and forgot it.",
+   "This built-in mode asks the questions, not you."
+  ],
+  "hook": "Your notes can quiz you. Type @study first.",
+  "titel_hook": "Your notes can *quiz* you with @study",
+  "szenen": [
+   {
+    "bildtext": "Finished answers: read, nod, *forget*",
+    "sprechertext": "Asking for finished answers means you read, nod and forget.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Just give me the answer?",
+      "Read. Nod. Forget."
+     ],
+     "status": "PASSIVE",
+     "titel": "Chat",
+     "trigger": "forget"
+    }
+   },
+   {
+    "bildtext": "Start your message with *@study*",
+    "sprechertext": "On the web, start your message with @study.",
+    "code": "@study",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> @study",
+      "Study mode on"
+     ],
+     "status": "STUDY ON",
+     "titel": "Message box",
+     "trigger": "study"
+    }
+   },
+   {
+    "bildtext": "Or pick *Study* from the + menu",
+    "sprechertext": "Or pick Study from the plus menu.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Add to message",
+      "Study"
+     ],
+     "status": "PICKED",
+     "titel": "Plus menu",
+     "trigger": "study"
+    }
+   },
+   {
+    "bildtext": "Upload *notes*, slides or a photo",
+    "sprechertext": "Upload your notes, slides, or a photo of a problem."
+   },
+   {
+    "bildtext": "Ask for a *one-question-at-a-time* quiz",
+    "sprechertext": "Then ask for a one-question-at-a-time quiz on your exam topic.",
+    "code": "@study quiz me on my notes, one-question-at-a-time, explain missed answers",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "@study quiz me on my notes",
+      "one-question-at-a-time",
+      "explain missed answers"
+     ],
+     "status": "QUIZ",
+     "titel": "New message",
+     "trigger": "quiz"
+    }
+   },
+   {
+    "bildtext": "Missed answer? *Step by step* explanation",
+    "sprechertext": "It explains every missed answer, step by step.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Q1: Why does this happen?",
+      "Missed. Here is why."
+     ],
+     "status": "EXPLAINS",
+     "titel": "Study",
+     "trigger": "step"
+    }
+   },
+   {
+    "bildtext": "Before: *skim*. After: *answer*",
+    "sprechertext": "Before: a summary you skim. After: questions you actually answer.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Summary",
+      "Quiz",
+      "Skim",
+      "Answer"
+     ],
+     "status": "SWITCHED",
+     "titel": "Revision",
+     "trigger": "after"
+    }
+   },
+   {
+    "bildtext": "Works with Chat models, *no extra usage*",
+    "sprechertext": "It works with Chat models and adds no extra usage.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Extra usage",
+      "None"
+     ],
+     "status": "NO EXTRA",
+     "titel": "Usage",
+     "trigger": "no"
+    }
+   },
+   {
+    "bildtext": "Not in Work, custom GPTs or *projects*",
+    "sprechertext": "The catch: not in Work, custom GPTs or projects.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Work",
+      "Custom GPTs",
+      "Projects"
+     ],
+     "status": "NOT HERE",
+     "titel": "Not available",
+     "badges": [
+      "high",
+      "high",
+      "high"
+     ],
+     "trigger": "catch"
+    }
+   },
+   {
+    "bildtext": "Remove *Study* to turn it off",
+    "sprechertext": "Remove Study from the message box to turn it off.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> Study x",
+      "Study removed"
+     ],
+     "status": "OFF",
+     "titel": "Message box",
+     "trigger": "remove"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send this to your exam-prep *friend*",
+   "sprech": "Which exam-prep friend only asks for finished answers?"
+  },
+  "caption": "Type @study in ChatGPT, upload your notes and ask for a one-question-at-a-time quiz instead of a summary. Save it for your next exam week.",
+  "hashtags": [
+   "#chatgpt",
+   "#studytips",
+   "#examprep",
+   "#aiworkflows",
+   "#studentlife"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1682,
+ "erzeugt": "2026-12-17T14:43:39Z",
+ "gesperrt": false
+}

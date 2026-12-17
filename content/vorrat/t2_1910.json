@@ -1,0 +1,166 @@
+{
+ "id": "t2_1910",
+ "plan": {
+  "tag": 2,
+  "slot": "19:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "stakes_question",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-excel-copilot-function-retired",
+  "saeule": "tools",
+  "thema": "The =COPILOT() formula in Excel is gone: what to do with your old sheets",
+  "fakten": "- Microsoft's help page says: starting September 14, 2026, the `COPILOT` function is no longer available in Excel.\n- It was only a preview in the Frontier and Microsoft 365 Insider programs.\n- Already calculated results stay as cached values; when a cell recalculates, it returns `#NAME?`.\n- Replacement: Copilot in Excel, opened with the Copilot icon in the lower-right corner.\n- Old formula examples from the page: `=COPILOT(\"Summarize this feedback\", A2:A20)` and `=COPILOT(\"Classify sentiment\", B2:B100)`.\n- Equivalent request in the pane: classify the sentiment entries in B2:B100 and add the result in a new column.",
+  "nutzen": "Search your workbooks for =COPILOT( and replace each formula with a one-time request in the Copilot pane, then keep the values.",
+  "ueberraschung": "A tutorial formula you copied last year now ends in #NAME? the moment the sheet recalculates.",
+  "teilgrund": "Send to the colleague whose monthly report was built on a COPILOT formula from a tutorial.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "A viral formula that no longer works is a strong before/after, with a clear fix; affects only people who used the preview.",
+  "quelle": "https://support.microsoft.com/en-us/Excel/functions/copilot-function",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t3-excel-copilot-function-retired",
+  "hook_kandidaten": [
+   "Your copied tutorial formula recalculates. Will the cell show #NAME?",
+   "That tutorial formula you copied now breaks on recalculation.",
+   "Is your monthly report built on a formula Excel retires?",
+   "Your Excel report recalculates tomorrow. What if it shows #NAME?",
+   "Which cell in your workbook ends in #NAME? next?"
+  ],
+  "hook": "Your copied tutorial formula recalculates. Will the cell show #NAME?",
+  "titel_hook": "Your Excel *COPILOT* formula is dying",
+  "szenen": [
+   {
+    "bildtext": "A tutorial formula ends in *#NAME?*",
+    "sprechertext": "Last year's tutorial formula looks fine until the sheet recalculates.",
+    "code": "=COPILOT(\"Summarize this feedback\", A2:A20)"
+   },
+   {
+    "bildtext": "*September 14, 2026*: function removed",
+    "sprechertext": "From September 14, 2026, COPILOT is no longer available in Excel.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "longer",
+     "vorher": "COPILOT: available",
+     "nachher": "COPILOT: removed",
+     "streichen": [
+      "available"
+     ]
+    }
+   },
+   {
+    "bildtext": "It was only a *preview*",
+    "sprechertext": "It was only a preview for Microsoft 365 Insider testers.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "Insider",
+     "knoten": [
+      "Frontier",
+      "Insider",
+      "Preview only"
+     ]
+    }
+   },
+   {
+    "bildtext": "You think results vanish. They stay *cached*.",
+    "sprechertext": "You think results vanish. Calculated results actually stay as cached values.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "cached",
+     "vorher": "Old results: deleted?",
+     "nachher": "Old results: cached values",
+     "streichen": [
+      "deleted?"
+     ]
+    }
+   },
+   {
+    "bildtext": "Only a recalculation returns *#NAME?*",
+    "sprechertext": "Only when a cell recalculates does it return #NAME?",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "recalculates",
+     "knoten": [
+      "Cached value",
+      "Cell recalculates",
+      "#NAME?"
+     ]
+    }
+   },
+   {
+    "bildtext": "Copilot icon, *lower-right*",
+    "sprechertext": "Click the Copilot icon in the lower-right corner to open the pane.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "icon",
+     "knoten": [
+      "Excel sheet",
+      "Copilot icon",
+      "Copilot pane"
+     ]
+    }
+   },
+   {
+    "bildtext": "One formula, one *request*",
+    "sprechertext": "Replace the classify sentiment formula for B2:B100 with one request.",
+    "code": "Classify the sentiment entries in B2:B100 and add the result in a new column."
+   },
+   {
+    "bildtext": "Scale up: every *=COPILOT(* cell",
+    "sprechertext": "Search each workbook for =COPILOT(, then repeat that request for every formula.",
+    "liste": [
+     "Search for =COPILOT(",
+     "One request per formula",
+     "Keep the values"
+    ],
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "repeat",
+     "knoten": [
+      "Search =COPILOT(",
+      "One request each",
+      "Values kept"
+     ]
+    }
+   },
+   {
+    "bildtext": "Reports that *survive* recalculation",
+    "sprechertext": "Keep the values, and recalculation has no COPILOT formula left."
+   }
+  ],
+  "outro": {
+   "bild": "Send it before *September 14*",
+   "sprech": "Send this to the coworker whose report uses COPILOT."
+  },
+  "caption": "The =COPILOT() formula leaves Excel on September 14, 2026, and recalculated cells then return an error. Replace each one with a single request in the Copilot pane.",
+  "hashtags": [
+   "#excel",
+   "#copilot",
+   "#microsoft365",
+   "#spreadsheets",
+   "#aiworkflows"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "stakes_question"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.2815,
+ "erzeugt": "2026-12-17T14:41:13Z",
+ "gesperrt": false
+}
