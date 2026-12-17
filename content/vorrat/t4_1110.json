@@ -1,0 +1,176 @@
+{
+ "id": "t4_1110",
+ "plan": {
+  "tag": 4,
+  "slot": "11:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-upload-custom-skill-zip",
+  "saeule": "claude",
+  "thema": "Upload your own Claude skill: ZIP, three clicks, and what makes uploads fail",
+  "fakten": "- Package the skill folder as a ZIP file\n- Click `Plugins` in the sidebar, then `Add`, then `Upload plugin`; the skill appears under Your plugins\n- Uploads fail without the required skill file\n- The skill folder name must match the skill name\n- Custom skills don't transfer when you move a personal account to a Team or Enterprise organization, so download them first\n- Skills can install third-party packages, so use only trusted sources and review bundled code\n- In Claude Code (v2.1.273 or later), `/skills` also lists the synced skills",
+  "nutzen": "Zip one folder with your repeated task described in the skill file and upload it, instead of re-pasting instructions.",
+  "ueberraschung": "A skill you upload on the web can also appear in Claude Code, with one-way sync about every 10 minutes.",
+  "teilgrund": "Send to the teammate who pastes the same long instructions into Claude every day.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Concrete steps for the most talked-about feature; fail reasons make it save-worthy.",
+  "quelle": "https://support.claude.com/en/articles/12512180-using-skills-in-claude",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t1-upload-custom-skill-zip",
+  "hook_kandidaten": [
+   "This ZIP file replaces the instructions you paste daily.",
+   "Zip one folder and stop re-pasting instructions every day.",
+   "Why does your skill upload keep failing?",
+   "Your daily copy-paste prompt belongs in a folder.",
+   "A web upload that quietly shows up in your terminal."
+  ],
+  "hook": "This ZIP file replaces the instructions you paste daily.",
+  "titel_hook": "Upload a *Claude skill* in three clicks",
+  "szenen": [
+   {
+    "bildtext": "Same long *instructions*. Every day.",
+    "sprechertext": "Same long instructions, pasted into Claude every single day."
+   },
+   {
+    "bildtext": "One folder, one *skill file*",
+    "sprechertext": "Put that task in a skill file inside one folder.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Paste daily",
+      "Skill folder"
+     ],
+     "titel": "Before / After",
+     "trigger": "folder"
+    }
+   },
+   {
+    "bildtext": "Step 1: *ZIP* the folder",
+    "sprechertext": "Package the skill folder as a ZIP file.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "my-skill/",
+      "my-skill.zip"
+     ],
+     "status": "ZIPPED",
+     "titel": "Files",
+     "trigger": "zip"
+    }
+   },
+   {
+    "bildtext": "*Plugins* > *Add* > Upload plugin",
+    "sprechertext": "Click Plugins in the sidebar, then Add, then Upload plugin.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Plugins > Add > Upload plugin",
+      "Three clicks"
+     ],
+     "titel": "Sidebar",
+     "trigger": "upload"
+    }
+   },
+   {
+    "bildtext": "Listed under *Your plugins*",
+    "sprechertext": "Your skill appears under Your plugins.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "my-skill"
+     ],
+     "status": "FOUND 1",
+     "titel": "Your plugins",
+     "badges": [
+      "ok"
+     ],
+     "trigger": "appears"
+    }
+   },
+   {
+    "bildtext": "Web upload, now in *Claude Code*",
+    "sprechertext": "Bonus: it syncs one-way to Claude Code about every ten minutes."
+   },
+   {
+    "bildtext": "Claude Code v2.1.273: */skills*",
+    "sprechertext": "In Claude Code v2.1.273 or later, type /skills to list it.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> /skills",
+      "my-skill (synced)"
+     ],
+     "status": "LISTED",
+     "titel": "Agent Console",
+     "trigger": "skills"
+    }
+   },
+   {
+    "bildtext": "Upload failing? Check the *skill file*",
+    "sprechertext": "Upload failing? Check the required skill file exists and folder name matches skill name.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Skill file missing?",
+      "Folder name = skill name"
+     ],
+     "status": "FAILED",
+     "titel": "Upload plugin",
+     "trigger": "failing"
+    }
+   },
+   {
+    "bildtext": "Moving to Team? *Download* first",
+    "sprechertext": "Switching to Team? Download custom skills first, they don't transfer.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "Team",
+      "Custom skills",
+      "Not transferred"
+     ],
+     "status": "BACK UP",
+     "titel": "Account move",
+     "trigger": "download"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send this to your *copy-paste* teammate",
+   "sprech": "Who on your team pastes the same prompt daily?"
+  },
+  "caption": "Zip one folder with your repeated task in the skill file, then click Plugins > Add > Upload plugin instead of re-pasting instructions. Source: Claude Help Center.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#claudecode",
+   "#promptengineering",
+   "#aitools"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.2156,
+ "erzeugt": "2026-12-17T17:45:43Z",
+ "gesperrt": false
+}

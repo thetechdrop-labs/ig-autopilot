@@ -1,0 +1,105 @@
+{
+ "id": "t4_1310",
+ "plan": {
+  "tag": 4,
+  "slot": "13:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "result_first",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-meet-in-person-notes-phone",
+  "saeule": "tools",
+  "thema": "Put your phone on the table: Google Meet can take notes for in-person meetings",
+  "fakten": "- Open the Google Meet app on Android, tap `Take notes`, then `Start taking notes`\n- Set the device nearby and Gemini documents the meeting\n- `Pause` halts both transcription and note-taking; tap Continue to resume\n- After the meeting Gemini emails the notes and saves them privately in Drive\n- Notes go to whoever turned the feature on\n- Only one language at a time; mixed-language meetings are not supported\n- Meetings shorter than the recommended `15 minutes` may give incomplete summaries",
+  "nutzen": "Start notes on your phone at the next in-person meeting and read the emailed summary afterwards.",
+  "ueberraschung": "The notes land in your own Drive and inbox, not with the whole invite list.",
+  "teilgrund": "Send to the colleague who writes minutes by hand in every meeting.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Simple trick with clear steps; needs an eligible Workspace edition or Google AI plan and Android is the described path.",
+  "quelle": "https://support.google.com/meet/answer/17020724",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-meet-in-person-notes-phone",
+  "hook_kandidaten": [
+   "My phone wrote this meeting's notes. I typed nothing.",
+   "Full meeting notes in my inbox. I typed nothing.",
+   "Your in-person meeting notes can write themselves.",
+   "Stop handwriting minutes. Your phone can do it.",
+   "One tap, and the meeting writes itself up."
+  ],
+  "hook": "My phone wrote this meeting's notes. I typed nothing.",
+  "titel_hook": "Your phone *takes* the meeting notes",
+  "szenen": [
+   {
+    "bildtext": "Minutes by *hand*, every meeting",
+    "sprechertext": "Minutes by hand, every single in-person meeting."
+   },
+   {
+    "bildtext": "Phone on the *table*. No call.",
+    "sprechertext": "Google Meet on Android can take notes with everyone in one room."
+   },
+   {
+    "bildtext": "Meet app > *Take notes*",
+    "sprechertext": "Open the Google Meet app and tap Take notes."
+   },
+   {
+    "bildtext": "Tap *Start taking notes*",
+    "sprechertext": "Then tap Start taking notes and set the phone nearby."
+   },
+   {
+    "bildtext": "Notes go to *you* only",
+    "sprechertext": "Here's the surprise: notes go only to you, not the invite list."
+   },
+   {
+    "bildtext": "*Email* + private Drive copy",
+    "sprechertext": "Afterwards Gemini emails the notes and saves them privately in your Drive."
+   },
+   {
+    "bildtext": "*Pause* stops note-taking too",
+    "sprechertext": "Pause halts both transcription and note-taking; tap Continue to resume."
+   },
+   {
+    "bildtext": "One language. Min *15 minutes*.",
+    "sprechertext": "Mixed-language meetings aren't supported, and under 15 minutes may be incomplete."
+   },
+   {
+    "bildtext": "Next meeting: *start notes*",
+    "sprechertext": "Next meeting, start the notes and read the emailed summary afterwards."
+   }
+  ],
+  "outro": {
+   "bild": "Who still writes minutes by *hand*?",
+   "sprech": "Which colleague still writes minutes by hand?"
+  },
+  "caption": "Google Meet on Android can take notes for in-person meetings: tap Take notes, set the phone nearby, and Gemini emails the summary only to you. Send this to the colleague who writes minutes by hand in every meeting.",
+  "hashtags": [
+   "#googlemeet",
+   "#gemini",
+   "#aiworkflows",
+   "#productivity",
+   "#meetingnotes"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "result_first"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1428,
+ "erzeugt": "2026-12-17T17:46:47Z",
+ "gesperrt": false
+}

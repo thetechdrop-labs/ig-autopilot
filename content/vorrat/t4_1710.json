@@ -1,0 +1,120 @@
+{
+ "id": "t4_1710",
+ "plan": {
+  "tag": 4,
+  "slot": "17:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "before_after",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-code-rename-screenshots",
+  "saeule": "claude",
+  "thema": "Rename your messy screenshots by what is in them: a first Claude Code task",
+  "fakten": "- Anthropic's terminal guide for new users shows Claude working with files you already have\n- Prompt from the guide: `look at the screenshots on my Desktop and rename them based on what's in each image`\n- If Claude asks permission before changing files, press `Enter` to choose Yes\n- Open the terminal on a Mac with `Cmd + Space`, type Terminal, press Enter\n- Start Claude with `claude`; press `Esc` to interrupt it",
+  "nutzen": "Copy the prompt into Claude Code in a copy of your screenshot folder and check the new names.",
+  "ueberraschung": "The official beginner guide's first file example is renaming images by looking at them.",
+  "teilgrund": "Send to the person whose Desktop is full of 'Screenshot 2025-...' files.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Relatable mess, official copyable prompt; works on a copy of the folder first as a safety habit (my advice).",
+  "quelle": "https://code.claude.com/docs/en/terminal-guide",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-claude-code-rename-screenshots",
+  "hook_kandidaten": [
+   "Before: Screenshot, Screenshot, Screenshot. After: Claude reads each one.",
+   "Your screenshot names say nothing. Claude can read the images.",
+   "Stop opening every screenshot just to find one.",
+   "Anthropic's first file example is fixing your Desktop mess.",
+   "Before: Screenshot 2025-something. After: a name you can search."
+  ],
+  "hook": "Before: Screenshot, Screenshot, Screenshot. After: Claude reads each one.",
+  "titel_hook": "Rename messy *screenshots* with Claude",
+  "szenen": [
+   {
+    "bildtext": "The guide's *first* file example",
+    "sprechertext": "The official beginner guide's first file example is renaming screenshots."
+   },
+   {
+    "bildtext": "Names that say *nothing*",
+    "sprechertext": "Your Desktop is full of Screenshot 2025 files nobody can search.",
+    "code": "ls ~/Desktop"
+   },
+   {
+    "bildtext": "Open Terminal: *Cmd + Space*",
+    "sprechertext": "On a Mac, press Cmd + Space, type Terminal, press Enter.",
+    "code": "Cmd + Space > Terminal > Enter"
+   },
+   {
+    "bildtext": "Start *Claude* Code",
+    "sprechertext": "Type claude and hit Enter. Esc interrupts it anytime.",
+    "code": "claude"
+   },
+   {
+    "bildtext": "The prompt from the *guide*",
+    "sprechertext": "Now paste the exact prompt from the guide.",
+    "code": "look at the screenshots on my Desktop and rename them based on what's in each image"
+   },
+   {
+    "bildtext": "Permission prompt: press *Enter*",
+    "sprechertext": "If Claude asks permission to change files, press Enter for Yes.",
+    "code": "Enter = Yes"
+   },
+   {
+    "bildtext": "Example names, based on *content*",
+    "sprechertext": "Expect names like these, based on what each image shows.",
+    "liste": [
+     "Screenshot 2025-...",
+     "login-error-page.png",
+     "pricing-table-chart.png"
+    ]
+   },
+   {
+    "bildtext": "Use a *copy* of the folder",
+    "sprechertext": "Run it on a copy first, then check every new name.",
+    "liste": [
+     "1. Copy the folder",
+     "2. Run the prompt",
+     "3. Check the new names"
+    ]
+   },
+   {
+    "bildtext": "Search by *what's in* the image",
+    "sprechertext": "Now you can search your screenshots by what they show."
+   }
+  ],
+  "outro": {
+   "bild": "Clean *names*, no manual renaming",
+   "sprech": "Send this to whoever's Desktop is full of Screenshots."
+  },
+  "caption": "Anthropic's beginner terminal guide opens with this file task: ask Claude to look at the screenshots on your Desktop and rename them by content. Try it on a copy of the folder first.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflow",
+   "#productivity",
+   "#macos",
+   "#aitips"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "before_after"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1668,
+ "erzeugt": "2026-12-17T17:51:47Z",
+ "gesperrt": false
+}

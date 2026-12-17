@@ -1,0 +1,229 @@
+{
+ "id": "t4_1610",
+ "plan": {
+  "tag": 4,
+  "slot": "16:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "relatable_pain",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 8
+ },
+ "thema": {
+  "id": "t3-chatgpt-custom-instructions-memory",
+  "saeule": "tools",
+  "thema": "Stop re-explaining yourself to ChatGPT: custom instructions and one memory sentence",
+  "fakten": "- OpenAI's academy page: custom instructions tell ChatGPT about you and how to answer, and apply to new chats until you change them.\n- Open the `Personalization` menu in ChatGPT settings to add them.\n- Suggested content: your role, preferred tone, output formats like bullets or tables, and guardrails such as `Ask clarifying questions if requirements are unclear`.\n- Tip from the page: use them for stable preferences; put task-specific requests in the chat.\n- Memory: say `Remember that...` to save something and `Forget that.` to remove it.\n- You can ask ChatGPT what it remembers about you.\n- Save recurring context like your role, not one-off details.",
+  "nutzen": "Write four lines in Personalization: role, tone, format, and the clarifying-question rule.",
+  "ueberraschung": "You can manage memory by just talking to it: remember that, forget that, and what do you remember.",
+  "teilgrund": "Send to the friend who pastes the same intro into every new chat.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Immediately usable with exact phrases, but known to regular ChatGPT users.",
+  "quelle": "https://openai.com/academy/personalization",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t3-chatgpt-custom-instructions-memory",
+  "hook_kandidaten": [
+   "You paste the same intro into every single chat.",
+   "Every new chat, you explain your job from scratch.",
+   "Why does ChatGPT forget who you are every time?",
+   "Your intro paragraph is the real time waster.",
+   "Retyping your role into every chat? Stop that."
+  ],
+  "hook": "You paste the same intro into every single chat.",
+  "titel_hook": "Stop *re-explaining* yourself to ChatGPT",
+  "szenen": [
+   {
+    "bildtext": "New chat. Same *intro*. Again.",
+    "sprechertext": "Every new chat starts with you explaining your job again.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "I am a marketing lead...",
+      "Please answer in bullets..."
+     ],
+     "status": "AGAIN",
+     "titel": "New chat",
+     "trigger": "again"
+    }
+   },
+   {
+    "bildtext": "Result: *generic* answers",
+    "sprechertext": "The answers still come out generic anyway."
+   },
+   {
+    "bildtext": "Open the *Personalization* menu",
+    "sprechertext": "Open settings, then the Personalization menu.",
+    "code": "Settings > Personalization",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ open settings",
+      "> Personalization"
+     ],
+     "status": "FOUND",
+     "titel": "Settings",
+     "trigger": "personalization"
+    }
+   },
+   {
+    "bildtext": "Four lines: *role*, tone, format, rule",
+    "sprechertext": "Write four lines: role, tone, format, clarifying rule.",
+    "liste": [
+     "1 Role",
+     "2 Tone",
+     "3 Format",
+     "4 Clarifying rule"
+    ],
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Role",
+      "Tone",
+      "Format",
+      "Clarifying rule"
+     ],
+     "status": "4 LINES",
+     "titel": "Custom instructions",
+     "badges": [
+      "ok",
+      "ok",
+      "ok",
+      "high"
+     ],
+     "trigger": "rule"
+    }
+   },
+   {
+    "bildtext": "The *rule* line",
+    "sprechertext": "This rule line makes it ask before it guesses.",
+    "code": "Ask clarifying questions if requirements are unclear.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Ask clarifying questions if",
+      "requirements are unclear."
+     ],
+     "status": "SET",
+     "titel": "Guardrail",
+     "trigger": "ask"
+    }
+   },
+   {
+    "bildtext": "Stable here. *Task-specific* in chat.",
+    "sprechertext": "Stable preferences go there. Task-specific requests stay in the chat.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Personalization",
+      "Chat",
+      "Stable preferences",
+      "Task-specific"
+     ],
+     "status": "SORTED",
+     "titel": "Where it goes",
+     "trigger": "taskspecific"
+    }
+   },
+   {
+    "bildtext": "Memory: *Remember that...*",
+    "sprechertext": "For memory, just talk. Say remember that, then your role.",
+    "code": "Remember that I work as a marketing lead.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Remember that I work as",
+      "a marketing lead."
+     ],
+     "status": "SAVED",
+     "titel": "Memory",
+     "trigger": "remember"
+    }
+   },
+   {
+    "bildtext": "*Forget that.* Or ask what it knows",
+    "sprechertext": "Say forget that to delete it, or ask what it remembers.",
+    "code": "Forget that.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> Forget that.",
+      "> What do you remember?"
+     ],
+     "status": "REMOVED",
+     "titel": "Memory",
+     "trigger": "forget"
+    }
+   },
+   {
+    "bildtext": "Save the role, skip *one-off* details",
+    "sprechertext": "Save recurring context like your role, never one-off details.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Role: save",
+      "Tone: save",
+      "One-off detail: skip"
+     ],
+     "status": "FILTER",
+     "titel": "Memory rules",
+     "badges": [
+      "ok",
+      "ok",
+      "med"
+     ],
+     "trigger": "never"
+    }
+   },
+   {
+    "bildtext": "New chat. *No intro.*",
+    "sprechertext": "Now every new chat already knows you.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Before",
+      "After",
+      "Intro every time",
+      "Straight to work"
+     ],
+     "status": "FIXED",
+     "titel": "New chat",
+     "trigger": "knows"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Stop retyping. Set it *once*.",
+   "sprech": "Send this to the friend who pastes intros."
+  },
+  "caption": "Four lines in Personalization plus one memory sentence, and ChatGPT stops asking who you are. Save this for your next setup.",
+  "hashtags": [
+   "#chatgpt",
+   "#aiworkflows",
+   "#promptengineering",
+   "#aitips",
+   "#productivity"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t3-chatgpt-custom-instructions-memory"
+ ],
+ "kosten_usd": 0.2013,
+ "erzeugt": "2026-12-17T17:50:39Z",
+ "gesperrt": false
+}

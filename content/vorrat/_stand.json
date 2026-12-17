@@ -1,5 +1,5 @@
 {
- "kosten_usd": 10.3905,
+ "kosten_usd": 11.4608,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -14,7 +14,9 @@
   "t1-claude-in-chrome-setup",
   "t1-artifacts-templates-edit-export",
   "t3-gemini-deep-research-steps",
-  "t3-copilot-notebooks-300-files"
+  "t3-copilot-notebooks-300-files",
+  "t5-claude-retract-unsupported-claims",
+  "t3-chatgpt-custom-instructions-memory"
  ],
  "fehlversuche": {}
 }
