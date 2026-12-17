@@ -1,5 +1,5 @@
 {
- "kosten_usd": 15.0545,
+ "kosten_usd": 16.1561,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -23,7 +23,9 @@
   "t3-microsoft-generative-ai-for-beginners",
   "t3-microsoft-ai-agents-for-beginners",
   "t5-claude-voice-mode-start",
-  "t3-hugging-face-agents-course"
+  "t3-hugging-face-agents-course",
+  "t1-claude-research-when-to-use",
+  "t2-openai-two-options-priorities"
  ],
  "fehlversuche": {}
 }

@@ -1,0 +1,117 @@
+{
+ "id": "t6_0210",
+ "plan": {
+  "tag": 6,
+  "slot": "02:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "stakes_question",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-claude-research-when-to-use",
+  "saeule": "claude",
+  "thema": "When to use Claude's Research instead of a quick web search",
+  "fakten": "- `Research` gathers information from the web and your connected integrations and writes an in-depth report\n- Best for tasks needing five or more tool calls over 1-3 minutes\n- One- or two-step lookups are better handled by `web search`\n- The article says it typically takes 1 to 3 minutes\n- Pair it with `extended thinking` for complex projects: thinking plans the approach, Research gathers the information\n- Example uses: compare business competitors, update outdated internal documents with web information, prioritize action items from calendar and email",
+  "nutzen": "Use a quick search for a single fact and Research for a competitor comparison, then add extended thinking when the question is complex.",
+  "ueberraschung": "The right tool depends on the number of steps, not on how important the question feels.",
+  "teilgrund": "Send to the colleague who waits for Research on questions a quick search would answer.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Simple decision rule from the Help Center; the page leaves plan availability open, so the topic stays general.",
+  "quelle": "https://support.claude.com/en/articles/11095361-use-research-in-claude",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-claude-research-when-to-use",
+  "hook_kandidaten": [
+   "Why wait 3 minutes for an answer one search gives?",
+   "What does Research cost you on a one-fact question?",
+   "Is your important question really worth a 3-minute wait?",
+   "What if your biggest question needs the smallest tool?",
+   "How many minutes did you waste on one fact?"
+  ],
+  "hook": "Why wait 3 minutes for an answer one search gives?",
+  "titel_hook": "*Research* or quick search?",
+  "szenen": [
+   {
+    "bildtext": "*Research* takes 1-3 minutes",
+    "sprechertext": "Research typically takes 1 to 3 minutes. Spend them wisely.",
+    "code": "Research -> 1-3 minutes"
+   },
+   {
+    "bildtext": "Importance is the *wrong* test",
+    "sprechertext": "Most people choose by how important the question feels.",
+    "code": "feels important != needs Research"
+   },
+   {
+    "bildtext": "One- or *two-step* lookup? Quick search",
+    "sprechertext": "Count the steps instead. One or two steps means web search.",
+    "code": "two-step lookup -> web search"
+   },
+   {
+    "bildtext": "Five or more tool calls? *Research*",
+    "sprechertext": "Five or more tool calls over 1 to 3 minutes? Use Research.",
+    "code": "5+ tool calls -> Research"
+   },
+   {
+    "bildtext": "*Before:* Research for one fact",
+    "sprechertext": "Before: Research for one fact, and you wait for nothing.",
+    "code": "one fact -> Research (slow)"
+   },
+   {
+    "bildtext": "*After:* web search, done",
+    "sprechertext": "After: web search answers it and you move on.",
+    "code": "one fact -> web search (done)"
+   },
+   {
+    "bildtext": "Real *Research* jobs",
+    "sprechertext": "Comparing competitors needs many steps, so that one earns Research.",
+    "liste": [
+     "Compare competitors",
+     "Update outdated docs",
+     "Prioritize action items"
+    ]
+   },
+   {
+    "bildtext": "Complex? Add *extended thinking*",
+    "sprechertext": "Complex project? Extended thinking plans, Research gathers the information.",
+    "code": "extended thinking + Research"
+   },
+   {
+    "bildtext": "Count the *steps*, not the stakes",
+    "sprechertext": "Steps pick the tool, not stakes. Your colleague waiting on Research needs this.",
+    "code": "steps <= 2 -> web search"
+   }
+  ],
+  "caption": "Use web search for one- or two-step lookups and Research for in-depth jobs with five or more tool calls. Send it to the colleague who waits for Research on questions a quick search would answer.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#aitools",
+   "#promptengineering",
+   "#productivity"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "stakes_question"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t1-claude-research-when-to-use",
+  "t2-openai-two-options-priorities"
+ ],
+ "kosten_usd": 0.2899,
+ "erzeugt": "2026-12-17T20:19:17Z",
+ "gesperrt": false
+}

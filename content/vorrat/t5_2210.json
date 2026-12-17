@@ -1,0 +1,123 @@
+{
+ "id": "t5_2210",
+ "plan": {
+  "tag": 5,
+  "slot": "22:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "contradiction",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-teams-intelligent-recap-toggle",
+  "saeule": "tools",
+  "thema": "Teams meeting summary without a transcript: switch it on before the meeting ends",
+  "fakten": "- Before: open the meeting in Calendar, `Options > Copilot`, set `Start Intelligent Recap when Copilot is turned on`, select Apply\n- During: select `Meeting AI`, then turn the `Intelligent recap` toggle on\n- After: open the meeting chat and select `Recap`\n- The toggle must be on when the meeting ends; the summary covers only what was captured while it was on\n- Scheduled meetings only; instant meetings are not supported\n- Needs the Microsoft 365 Copilot add-on license\n- The summary is a read-only Word document in the organizer's OneDrive",
+  "nutzen": "Set the toggle in the calendar invite, so the recap starts without you remembering.",
+  "ueberraschung": "If the toggle is off at the end of the meeting, no summary is generated at all.",
+  "teilgrund": "Send to the team lead who organizes weekly meetings and wants a record without a transcript.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official steps and a gotcha with the toggle; license and admin policy limit the audience.",
+  "quelle": "https://support.microsoft.com/teams/meetings/use-intelligent-recap-microsoft-teams-meetings-without-transcription",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-teams-intelligent-recap-toggle",
+  "hook_kandidaten": [
+   "One switch off, and Teams writes no meeting summary.",
+   "The meeting ended, and Teams wrote nothing down.",
+   "Your Teams recap never existed because of one toggle.",
+   "An hour of meeting, zero summary. One toggle did it.",
+   "Teams can summarize without a transcript, unless this is off."
+  ],
+  "hook": "One switch off, and Teams writes no meeting summary.",
+  "titel_hook": "One *toggle* decides your Teams summary",
+  "szenen": [
+   {
+    "bildtext": "Toggle off = *no record*",
+    "sprechertext": "Miss it, and the whole meeting leaves no record.",
+    "code": "Intelligent recap: OFF > summary: none"
+   },
+   {
+    "bildtext": "Only *captured* minutes count",
+    "sprechertext": "It covers only minutes captured while the toggle was on.",
+    "code": "Intelligent recap: ON > captured only"
+   },
+   {
+    "bildtext": "Fix it in the *invite*, before the meeting",
+    "sprechertext": "Before the meeting, open the invite: Options, Copilot.",
+    "code": "Calendar > Options > Copilot"
+   },
+   {
+    "bildtext": "Pick the start setting, then *Apply*",
+    "sprechertext": "Select Start Intelligent Recap when Copilot is turned on, then Apply.",
+    "code": "Start Intelligent Recap when Copilot is turned on > Apply"
+   },
+   {
+    "bildtext": "Set once, *no remembering*",
+    "sprechertext": "Then the recap starts without you remembering.",
+    "code": "invite saved > recap starts by itself"
+   },
+   {
+    "bildtext": "Forgot? Use *Meeting AI* live",
+    "sprechertext": "Forgot the invite? In the meeting, select Meeting AI, toggle on.",
+    "code": "Meeting AI > Intelligent recap > ON"
+   },
+   {
+    "bildtext": "Still on at the *end*",
+    "sprechertext": "It must still be on when the meeting ends.",
+    "code": "meeting ends: toggle ON"
+   },
+   {
+    "bildtext": "Afterward: meeting chat > *Recap*",
+    "sprechertext": "Afterward, open the meeting chat and select Recap.",
+    "code": "Meeting chat > Recap"
+   },
+   {
+    "bildtext": "A *read-only* Word document",
+    "sprechertext": "You get a read-only Word document in the organizer's OneDrive.",
+    "code": "Recap.docx (read-only) > OneDrive"
+   },
+   {
+    "bildtext": "Check the *catch* first",
+    "sprechertext": "Scheduled meetings only, and it needs the Microsoft 365 Copilot add-on.",
+    "liste": [
+     "Scheduled meetings only",
+     "Instant meetings: no",
+     "Needs 365 Copilot add-on"
+    ]
+   }
+  ],
+  "outro": {
+   "bild": "Set the *toggle* before you start",
+   "sprech": "Send this to the lead who hosts weekly meetings."
+  },
+  "caption": "Set Intelligent recap in the calendar invite so your Teams meeting summary starts without you remembering. Source: Microsoft Teams Copilot documentation.",
+  "hashtags": [
+   "#microsoftteams",
+   "#copilot",
+   "#microsoft365",
+   "#productivity",
+   "#aiworkflows"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1757,
+ "erzeugt": "2026-12-17T20:14:10Z",
+ "gesperrt": false
+}

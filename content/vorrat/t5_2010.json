@@ -1,0 +1,205 @@
+{
+ "id": "t5_2010",
+ "plan": {
+  "tag": 5,
+  "slot": "20:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 10
+ },
+ "thema": {
+  "id": "t4-gemini-sheets-build-prompt",
+  "saeule": "prompt",
+  "thema": "One prompt to have Gemini build a whole Google Sheet",
+  "fakten": "- Open Google Sheets on a computer; the side panel opens with `Build`\n- Prompt from the page: `Create a sheet to track my monthly expenses with columns for date, category, amount, and notes.`\n- Edit prompt from the page: `Update my budget based on last year's revenue.`\n- Gemini may ask clarification questions and shows a plan and template outline to review\n- Works best with native Sheets files; for Excel use `File > Save as Google Sheets` first\n- Personal accounts may get Canvas and Build up to `3 times` a month\n- Do not enter confidential information in prompts",
+  "nutzen": "Paste the expense-tracker prompt, answer the questions, and review the outline before accepting.",
+  "ueberraschung": "You review a plan first; Gemini does not just dump a sheet on you.",
+  "teilgrund": "Send to the friend who still builds budget sheets column by column.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Exact prompt from the official page and a clear Excel workaround; personal-account limit is small.",
+  "quelle": "https://support.google.com/docs/answer/16959434",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-gemini-sheets-build-prompt",
+  "hook_kandidaten": [
+   "One sentence builds your whole budget sheet. Stop typing columns.",
+   "Stop building budget sheets column by column.",
+   "Your budget sheet needs one sentence, not ten columns.",
+   "You review the plan before Gemini builds your sheet.",
+   "One prompt, one reviewed plan, one finished budget sheet."
+  ],
+  "hook": "One sentence builds your whole budget sheet. Stop typing columns.",
+  "titel_hook": "One *prompt* builds your budget sheet",
+  "szenen": [
+   {
+    "bildtext": "Budget sheets, *column* by column",
+    "sprechertext": "Most people still add budget columns one by one.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "By hand",
+      "One prompt"
+     ],
+     "status": "SLOW",
+     "titel": "Budget sheet",
+     "trigger": "one"
+    }
+   },
+   {
+    "bildtext": "Sheets side panel > *Build*",
+    "sprechertext": "Open Google Sheets on a computer, then click Build in the side panel.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Build",
+      "Opens in the side panel"
+     ],
+     "status": "BUILD",
+     "titel": "Side panel",
+     "trigger": "build"
+    }
+   },
+   {
+    "bildtext": "*Create a sheet to* track my monthly expenses",
+    "sprechertext": "Type: Create a sheet to track my monthly expenses.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Create a sheet to track my",
+      "monthly expenses with columns",
+      "for date, category, amount,",
+      "and notes."
+     ],
+     "status": "TYPING",
+     "titel": "Prompt",
+     "trigger": "type"
+    }
+   },
+   {
+    "bildtext": "Gemini asks *questions* first",
+    "sprechertext": "Gemini may ask clarification questions. Answer them.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Clarification questions",
+      "Answer to refine the sheet"
+     ],
+     "status": "ASKING",
+     "titel": "Questions",
+     "trigger": "answer"
+    }
+   },
+   {
+    "bildtext": "Plan + template *outline*",
+    "sprechertext": "Then it shows a plan and template outline to review.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Plan",
+      "Template outline",
+      "Columns",
+      "Accept or edit"
+     ],
+     "status": "REVIEW",
+     "titel": "Plan",
+     "badges": [
+      "ok",
+      "ok",
+      "med",
+      "high"
+     ],
+     "trigger": "review"
+    }
+   },
+   {
+    "bildtext": "Review first. *No* surprise dump.",
+    "sprechertext": "You review a plan first; it never just dumps a sheet.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Dump",
+      "Plan first"
+     ],
+     "status": "REVIEWED",
+     "titel": "Gemini",
+     "trigger": "first"
+    }
+   },
+   {
+    "bildtext": "*Update my budget based* on last year's revenue",
+    "sprechertext": "Existing sheet? Type: Update my budget based on last year's revenue.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Update my budget based on",
+      "last year's revenue."
+     ],
+     "status": "UPDATING",
+     "titel": "Edit prompt",
+     "trigger": "update"
+    }
+   },
+   {
+    "bildtext": "Excel? *File > Save as Google Sheets* first",
+    "sprechertext": "Excel file? Use File, Save as Google Sheets first.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "File > Save as Google Sheets",
+      "Native Sheets file works best"
+     ],
+     "status": "FIXED",
+     "titel": "Excel file",
+     "trigger": "first"
+    }
+   },
+   {
+    "bildtext": "Personal accounts: up to *3 times* a month",
+    "sprechertext": "Personal accounts may get Build up to 3 times a month.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Build uses",
+      "3 times"
+     ],
+     "status": "3 LEFT",
+     "titel": "Monthly limit",
+     "trigger": "3"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to your *budget* friend",
+   "sprech": "Send this to your friend who builds columns manually."
+  },
+  "caption": "Paste one sentence into Build in Google Sheets, answer the questions, and review the outline before you accept. Keep confidential information out of your prompts.",
+  "hashtags": [
+   "#gemini",
+   "#googlesheets",
+   "#aiworkflows",
+   "#budgeting",
+   "#productivity"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.225,
+ "erzeugt": "2026-12-17T20:12:59Z",
+ "gesperrt": false
+}

@@ -1,0 +1,186 @@
+{
+ "id": "t6_0010",
+ "plan": {
+  "tag": 6,
+  "slot": "00:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "relatable_pain",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-chatgpt-record-meeting-steps",
+  "saeule": "tools",
+  "thema": "ChatGPT Record: turn a meeting into a transcript and summary, with its limits",
+  "fakten": "- Open a chat in ChatGPT Classic for macOS and select `Record meeting`\n- Select `Stop` to pause, `Resume` to continue, `Send` to finish\n- ChatGPT uploads the transcript and summarizes it in a canvas\n- Up to `2 hours` (120 minutes) per session; pauses do not count\n- Unidentified speakers appear as `Speaker 1` and so on; you can rename them\n- Works best in English; not available in Temporary Chat\n- Needs microphone and Screen & System Audio Recording access in macOS settings",
+  "nutzen": "Record the next call, rename Speaker 1, and check names and dates in the summary.",
+  "ueberraschung": "The audio is deleted after transcription, but the transcript follows your chat's retention.",
+  "teilgrund": "Send to the Mac user who takes meeting notes by hand.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Clear steps from the help page; limited to the macOS Classic app and paid plans, and recording others may need consent.",
+  "quelle": "https://help.openai.com/en/articles/11487532-chatgpt-record",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-chatgpt-record-meeting-steps",
+  "hook_kandidaten": [
+   "Typing notes mid-call never works. This button does.",
+   "Your Mac can transcribe the call, then delete the audio.",
+   "Two hours of meeting, zero typing. Here's the catch.",
+   "The audio gets deleted, but your transcript doesn't.",
+   "Still typing notes while people talk? Try this."
+  ],
+  "hook": "Typing notes mid-call never works. This button does.",
+  "titel_hook": "One *button* replaces your meeting notes",
+  "szenen": [
+   {
+    "bildtext": "Listening or *typing*. Not both.",
+    "sprechertext": "You can't listen closely and type at the same time.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Typing by hand",
+      "Transcript"
+     ],
+     "status": "BEHIND",
+     "titel": "Meeting Notes",
+     "trigger": "type"
+    }
+   },
+   {
+    "bildtext": "Select *Record meeting*",
+    "sprechertext": "Open a chat in ChatGPT Classic for macOS, select Record meeting.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Record meeting",
+      "Open a chat first"
+     ],
+     "status": "STEP 1",
+     "titel": "Chat Menu",
+     "trigger": "select"
+    }
+   },
+   {
+    "bildtext": "*Stop*, *Resume*, *Send*",
+    "sprechertext": "Stop pauses, Resume continues, and Send finishes the recording."
+   },
+   {
+    "bildtext": "Transcript and summary in a *canvas*",
+    "sprechertext": "ChatGPT uploads the transcript and summarizes it in a canvas.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> uploading transcript",
+      "> summarizing",
+      "Summary ready"
+     ],
+     "status": "DONE",
+     "titel": "Canvas",
+     "trigger": "summarizes"
+    }
+   },
+   {
+    "bildtext": "Unknown voices = *Speaker 1*",
+    "sprechertext": "Unknown voices show as Speaker 1; rename them.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Before",
+      "After",
+      "Speaker 1",
+      "Your colleague"
+     ],
+     "status": "RENAMED",
+     "titel": "Speakers",
+     "trigger": "rename"
+    }
+   },
+   {
+    "bildtext": "Up to *2 hours* per session",
+    "sprechertext": "Up to 2 hours per session, and pauses don't count.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Max length",
+      "2 hours"
+     ],
+     "status": "120 MIN",
+     "titel": "Session Limit",
+     "trigger": "hours"
+    }
+   },
+   {
+    "bildtext": "Allow *microphone* + system audio access",
+    "sprechertext": "Allow microphone and Screen and System Audio Recording access in macOS settings.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Microphone",
+      "Screen & System Audio Recording"
+     ],
+     "status": "ALLOW",
+     "titel": "macOS Settings",
+     "badges": [
+      "ok",
+      "ok"
+     ],
+     "trigger": "microphone"
+    }
+   },
+   {
+    "bildtext": "Audio *deleted*. Transcript stays.",
+    "sprechertext": "The audio is deleted after transcription, but the transcript follows your chat's retention.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Audio: deleted",
+      "Transcript: chat retention"
+     ],
+     "status": "DELETED",
+     "titel": "Your Data",
+     "badges": [
+      "ok",
+      "med"
+     ],
+     "trigger": "transcript"
+    }
+   },
+   {
+    "bildtext": "Check *names* and dates",
+    "sprechertext": "Before you trust it, check names and dates in the summary."
+   }
+  ],
+  "outro": {
+   "bild": "Know a Mac user *typing* notes?",
+   "sprech": "Know a Mac user who still types notes?"
+  },
+  "caption": "ChatGPT Classic for macOS can turn a call into a transcript and summary with Record meeting, up to 2 hours per session. Source: OpenAI Help Center.",
+  "hashtags": [
+   "#chatgpt",
+   "#aiworkflows",
+   "#productivity",
+   "#macos",
+   "#meetingnotes"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.197,
+ "erzeugt": "2026-12-17T20:17:06Z",
+ "gesperrt": false
+}

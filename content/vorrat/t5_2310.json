@@ -1,0 +1,155 @@
+{
+ "id": "t5_2310",
+ "plan": {
+  "tag": 5,
+  "slot": "23:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "kontrast",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-loop-needs-open-session-30-days",
+  "saeule": "claude",
+  "thema": "Claude Code's /loop is not a background robot: it stops when you close the terminal",
+  "fakten": "- Anthropic's scheduling docs: `/loop` tasks only fire while Claude Code is running and idle\n- Closing the terminal stops them; there is no catch-up for missed runs\n- Recurring tasks expire `30 days` after creation\n- Example: `/loop 5m check if the deployment finished and tell me what happened`\n- Units: `s`, `m`, `h`, `d`; seconds round up to the nearest minute\n- For work that must run without your machine, the docs point to cloud scheduled tasks",
+  "nutzen": "Use /loop for quick checks while you work, and use cloud tasks for anything that has to run overnight.",
+  "ueberraschung": "'Scheduled' doesn't mean it runs while your laptop is off: the session has to stay open.",
+  "teilgrund": "Send to the friend who set up a Claude Code check and wonders why nothing ran overnight.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official limit that corrects a natural assumption; narrow audience of Claude Code users.",
+  "quelle": "https://code.claude.com/docs/en/scheduled-tasks",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-loop-needs-open-session-30-days",
+  "hook_kandidaten": [
+   "Everyone thinks /loop runs overnight. It doesn't.",
+   "Your Claude Code check never ran while you slept.",
+   "Scheduled doesn't mean it runs with your laptop off.",
+   "Everyone calls /loop a robot. It quits when you close the terminal.",
+   "You scheduled it. Claude Code never ran it overnight."
+  ],
+  "hook": "Everyone thinks /loop runs overnight. It doesn't.",
+  "titel_hook": "/loop is *not* a background robot",
+  "szenen": [
+   {
+    "bildtext": "Scheduled check. Slept. *Nothing* ran.",
+    "sprechertext": "You scheduled a check, slept, and woke up to nothing."
+   },
+   {
+    "bildtext": "Only fires while Claude Code is *running and idle*",
+    "sprechertext": "Docs: /loop tasks only fire while Claude Code is running and idle.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "idle",
+     "knoten": [
+      "Claude Code open",
+      "Idle",
+      "Task fires"
+     ]
+    }
+   },
+   {
+    "bildtext": "Close the terminal: *no catch-up*",
+    "sprechertext": "Close the terminal and every task stops, with no catch-up for missed runs.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "stops",
+     "vorher": "Terminal open: task fires",
+     "nachher": "Terminal closed: no catch-up",
+     "streichen": [
+      "fires"
+     ]
+    }
+   },
+   {
+    "bildtext": "/loop 5m check if the deployment finished and tell me what happened",
+    "sprechertext": "Smallest case: /loop 5m check if the deployment finished.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "5m",
+     "label": "minutes between checks",
+     "von": 0,
+     "bis": 5
+    }
+   },
+   {
+    "bildtext": "Units: s, m, h, d. Seconds *round up*",
+    "sprechertext": "Units are s, m, h, d; seconds round up to a minute.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "round",
+     "vorher": "seconds",
+     "nachher": "round up to the nearest minute",
+     "streichen": [
+      "seconds"
+     ]
+    }
+   },
+   {
+    "bildtext": "Tasks expire after *30 days*",
+    "sprechertext": "Recurring tasks also expire 30 days after creation.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "expire",
+     "label": "days until expiry",
+     "von": 0,
+     "bis": 30
+    }
+   },
+   {
+    "bildtext": "Not a robot. A *desk helper*.",
+    "sprechertext": "So /loop is no background robot, just a desk helper.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "robot",
+     "knoten": [
+      "You at your desk",
+      "/loop check",
+      "Result"
+     ]
+    }
+   },
+   {
+    "bildtext": "Must run without your machine? *Cloud tasks*",
+    "sprechertext": "For work without your machine, the docs point to cloud scheduled tasks."
+   },
+   {
+    "bildtext": "/loop = quick checks. Cloud = *overnight*",
+    "sprechertext": "Use /loop for quick checks, cloud tasks for overnight work."
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *teammate* whose check never ran",
+   "sprech": "Send this to the friend whose check never ran."
+  },
+  "caption": "/loop only runs while Claude Code is open and idle, and recurring tasks expire after 30 days. Use it for quick checks, and cloud tasks for overnight work.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflows",
+   "#aitools",
+   "#ai",
+   "#devtools"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.214,
+ "erzeugt": "2026-12-17T20:15:35Z",
+ "gesperrt": false
+}
