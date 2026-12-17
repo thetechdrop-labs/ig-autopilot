@@ -1,0 +1,109 @@
+{
+ "id": "t2_1110",
+ "plan": {
+  "tag": 2,
+  "slot": "11:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "kontrast",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 3
+ },
+ "thema": {
+  "id": "t5-claude-code-interview-spec",
+  "saeule": "claude",
+  "thema": "Don't know what to ask Claude Code? Tell it to interview you and write a spec",
+  "fakten": "- Anthropic's best-practices page: when you haven't thought it through, ask Claude to interview you instead\n- Prompt from the docs: `Interview me until you could write the spec, then write it to SPEC.md.`\n- Claude comes back with multiple-choice questions about the parts you haven't pinned down\n- It keeps asking until the answers add up to a spec\n- Once `SPEC.md` exists, start a fresh session to build from it, so the build begins with clean context and a written definition of done",
+  "nutzen": "Describe your rough idea in one sentence, add the interview line, and answer the questions before any building starts.",
+  "ueberraschung": "You don't have to know what you want: the AI asks the questions and writes the brief for you.",
+  "teilgrund": "Send to the friend with a project idea who doesn't know how to start.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "A copyable prompt that removes the blank-page problem, directly from official docs.",
+  "quelle": "https://code.claude.com/docs/en/best-practices",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-claude-code-interview-spec",
+  "hook_kandidaten": [
+   "Don't write the brief. Write one sentence instead.",
+   "One sentence in, a full spec out.",
+   "Your first prompt shouldn't be a prompt. It should be answers.",
+   "Stop guessing what to ask Claude Code. Answer instead.",
+   "You don't need a plan. You need one sentence."
+  ],
+  "hook": "Don't write the brief. Write one sentence instead.",
+  "titel_hook": "One sentence. Claude writes the *spec*",
+  "szenen": [
+   {
+    "bildtext": "Big idea. *Blank* prompt box.",
+    "sprechertext": "You have a big idea and a blank prompt."
+   },
+   {
+    "bildtext": "The *best-practices* page: let Claude ask you",
+    "sprechertext": "The best-practices page says: let Claude interview you."
+   },
+   {
+    "bildtext": "Step 1: your rough idea in *one sentence*",
+    "sprechertext": "Type your rough idea in one sentence first."
+   },
+   {
+    "bildtext": "*Interview me until you could write the spec, then write it to SPEC.md.*",
+    "sprechertext": "Add: interview me until you could write the spec, then write it to SPEC.md."
+   },
+   {
+    "bildtext": "Claude asks *multiple-choice* questions on your gaps",
+    "sprechertext": "Claude asks multiple-choice questions about what you haven't pinned down."
+   },
+   {
+    "bildtext": "Example: Where will it run? A) *Web* B) Phone C) Terminal",
+    "sprechertext": "A question might be: where does it run, web, phone, or terminal?"
+   },
+   {
+    "bildtext": "Your answers in. A *spec* out.",
+    "sprechertext": "It asks until your answers add up to a spec."
+   },
+   {
+    "bildtext": "New session. Build from *SPEC.md*",
+    "sprechertext": "Then start a fresh session and build from SPEC.md."
+   },
+   {
+    "bildtext": "Clean context + written *definition of done*",
+    "sprechertext": "You start clean, with a written definition of done."
+   },
+   {
+    "bildtext": "Skip it for tiny fixes. Use it for *fuzzy* goals.",
+    "sprechertext": "Skip it for tiny fixes. Use it for fuzzy goals."
+   }
+  ],
+  "outro": {
+   "bild": "For the idea with no *plan*",
+   "sprech": "Send this to the friend with an unstarted project."
+  },
+  "caption": "Not sure what to ask Claude Code? Give it one sentence, add the interview line, and answer its multiple-choice questions before anything gets built.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflows",
+   "#promptengineering",
+   "#anthropic",
+   "#aitools"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1574,
+ "erzeugt": "2026-12-17T14:32:52Z",
+ "gesperrt": false
+}

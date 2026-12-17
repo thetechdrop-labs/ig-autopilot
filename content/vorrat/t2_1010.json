@@ -1,0 +1,109 @@
+{
+ "id": "t2_1010",
+ "plan": {
+  "tag": 2,
+  "slot": "10:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-chatgpt-view-sources-steps",
+  "saeule": "tools",
+  "thema": "Open ChatGPT's sources before you quote its answer",
+  "fakten": "- OpenAI's help page: select a citation to open its source\n- For all sources: open the `•••` menu of the response and select `View sources`\n- If the response has a `Sources` button, select that instead\n- Select an image to view where it came from\n- The page says to open cited sources and confirm they support the answer\n- Also check publication or update dates",
+  "nutzen": "Before you quote an AI answer, open its sources, then check the date and whether the page says the same thing.",
+  "ueberraschung": "OpenAI itself tells you to open the cited pages and confirm they back the answer.",
+  "teilgrund": "Send to the colleague who pastes AI answers into reports without opening a single link.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Quick checking routine from the vendor; the menu names differ between app versions.",
+  "quelle": "https://help.openai.com/en/articles/9237897-chatgpt-search",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-chatgpt-view-sources-steps",
+  "hook_kandidaten": [
+   "Stop pasting AI answers before opening the sources.",
+   "The AI paragraph in your report has sources. Opened any?",
+   "OpenAI tells you to double-check its own citations.",
+   "Your AI answer cites sources. Nobody clicked them.",
+   "Two clicks separate a quote from a guess."
+  ],
+  "hook": "Stop pasting AI answers before opening the sources.",
+  "titel_hook": "Open the *sources* before you quote",
+  "szenen": [
+   {
+    "bildtext": "Citations on screen. *Zero* clicks.",
+    "sprechertext": "That pasted paragraph has citations, but nobody opened them."
+   },
+   {
+    "bildtext": "OpenAI's help page: open the *cited sources*",
+    "sprechertext": "OpenAI's own help page tells you to open the cited sources."
+   },
+   {
+    "bildtext": "Confirm they *support* the answer",
+    "sprechertext": "Then confirm they actually support the answer."
+   },
+   {
+    "bildtext": "Select a *citation* > source opens",
+    "sprechertext": "Select a citation to open its source."
+   },
+   {
+    "bildtext": "*•••* menu > *View sources*",
+    "sprechertext": "Open the three-dot menu, then select View sources."
+   },
+   {
+    "bildtext": "See a *Sources* button? Select that",
+    "sprechertext": "No list? Select the Sources button instead."
+   },
+   {
+    "bildtext": "Select an *image* to see its origin",
+    "sprechertext": "For images, select the image to see where it came from."
+   },
+   {
+    "bildtext": "Check the *date* on every page",
+    "sprechertext": "Check the publication or update date on each page."
+   },
+   {
+    "bildtext": "Before: paste and hope. After: *open, date, compare*",
+    "sprechertext": "Before: paste and hope. After: open, check the date, compare."
+   },
+   {
+    "bildtext": "Quote only what the page *says*",
+    "sprechertext": "Then quote only what the page really says."
+   }
+  ],
+  "outro": {
+   "bild": "Open the *sources* first",
+   "sprech": "Send this to the colleague who never opens sources."
+  },
+  "caption": "Before you quote ChatGPT, open the ••• menu and select View sources, or use the Sources button. Then check the date and whether the page says the same thing.",
+  "hashtags": [
+   "#chatgpt",
+   "#aitips",
+   "#aiworkflow",
+   "#factchecking",
+   "#productivity"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.1394,
+ "erzeugt": "2026-12-17T14:31:36Z",
+ "gesperrt": false
+}

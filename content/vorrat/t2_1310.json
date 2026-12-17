@@ -1,0 +1,181 @@
+{
+ "id": "t2_1310",
+ "plan": {
+  "tag": 2,
+  "slot": "13:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "direct_provocation",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-study-mode-quiz-vs-answer",
+  "saeule": "prompt",
+  "thema": "Studying with ChatGPT? Stop asking for answers, switch on study mode",
+  "fakten": "- On the web, type `@study` at the start of a message; on mobile, type `@study` and select Study\n- Prompt: `Quiz me one question at a time and explain anything I miss.`\n- Stuck on a quiz: `I know the answer is B, but I do not understand why.`\n- It asks one question, waits, then gives feedback; it uses hints and guiding questions instead of answers\n- You can upload notes, slides, PDFs and images\n- Not available in Work, custom GPTs or projects; it can make mistakes and can sometimes give a direct answer\n- Delete 'Study' from the message box to turn it off",
+  "nutzen": "Upload your notes, type @study and use the quiz prompt before your next exam or training.",
+  "ueberraschung": "The assistant holds back the answer on purpose and asks you questions first.",
+  "teilgrund": "Send to the student or colleague preparing for a certification.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Clear before/after for learners, literal commands, official help center; limited by plan and workspace.",
+  "quelle": "https://help.openai.com/en/articles/11780217-study-mode-faq",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-study-mode-quiz-vs-answer",
+  "hook_kandidaten": [
+   "Stop asking ChatGPT for answers. Make it quiz you.",
+   "Your study prompts ask for the wrong thing.",
+   "ChatGPT can hold back the answer on purpose.",
+   "Quit asking ChatGPT questions. Let it ask you.",
+   "Your exam prep prompt is far too lazy."
+  ],
+  "hook": "Stop asking ChatGPT for answers. Make it quiz you.",
+  "titel_hook": "Make ChatGPT *quiz* you",
+  "szenen": [
+   {
+    "bildtext": "Normal chat: you ask, it *answers*",
+    "sprechertext": "Normally you ask, and it answers straight away.",
+    "code": "what is the answer?",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "answers",
+     "vorher": "Tell me the answer",
+     "nachher": "Here is the answer",
+     "streichen": [
+      "answer"
+     ]
+    }
+   },
+   {
+    "bildtext": "Study mode holds the answer *back*",
+    "sprechertext": "Study mode flips that: it holds the answer back on purpose.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "holds",
+     "knoten": [
+      "You ask",
+      "It holds back",
+      "It asks you"
+     ]
+    }
+   },
+   {
+    "bildtext": "Web: start with *@study*",
+    "sprechertext": "On the web, start your message with @study.",
+    "code": "@study"
+   },
+   {
+    "bildtext": "Mobile: type *@study*, select Study",
+    "sprechertext": "On mobile, type @study and select Study.",
+    "code": "@study"
+   },
+   {
+    "bildtext": "Feed it your *material*",
+    "sprechertext": "Upload your notes, slides, PDFs or images first.",
+    "liste": [
+     "Notes",
+     "Slides",
+     "PDFs",
+     "Images"
+    ],
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "Upload",
+     "knoten": [
+      "Notes",
+      "Slides",
+      "PDFs",
+      "Images"
+     ]
+    }
+   },
+   {
+    "bildtext": "Then send the *quiz* prompt",
+    "sprechertext": "Then send: Quiz me one question at a time.",
+    "code": "Quiz me one question at a time and explain anything I miss.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Quiz",
+     "vorher": "Tell me the answer",
+     "nachher": "Quiz me one question at a time",
+     "streichen": [
+      "Tell",
+      "answer"
+     ]
+    }
+   },
+   {
+    "bildtext": "One question. It *waits*.",
+    "sprechertext": "It asks one question, waits, then gives feedback and hints.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "waits",
+     "knoten": [
+      "Question",
+      "You answer",
+      "Feedback"
+     ]
+    }
+   },
+   {
+    "bildtext": "Stuck on a quiz? Say *this*",
+    "sprechertext": "Stuck? Say: I know the answer is B, but I do not understand why.",
+    "code": "I know the answer is B, but I do not understand why."
+   },
+   {
+    "bildtext": "It can slip. Delete *Study* to turn off",
+    "sprechertext": "It can make mistakes and sometimes gives a direct answer.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "sometimes",
+     "vorher": "Hints only",
+     "nachher": "Direct answer",
+     "streichen": [
+      "Hints"
+     ]
+    }
+   },
+   {
+    "bildtext": "Send to your *certification* buddy",
+    "sprechertext": "Send this to the coworker prepping for a certification.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Send",
+     "vorher": "Prepping alone",
+     "nachher": "Quiz partner found",
+     "streichen": [
+      "alone"
+     ]
+    }
+   }
+  ],
+  "caption": "Upload your notes, type @study and ask it to quiz you one question at a time. Save this for your next exam or certification.",
+  "hashtags": [
+   "#chatgpt",
+   "#studytips",
+   "#aiworkflows",
+   "#studymode",
+   "#examprep"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.207,
+ "erzeugt": "2026-12-17T14:34:22Z",
+ "gesperrt": false
+}

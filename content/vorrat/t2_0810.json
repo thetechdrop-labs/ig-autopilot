@@ -1,0 +1,169 @@
+{
+ "id": "t2_0810",
+ "plan": {
+  "tag": 2,
+  "slot": "08:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "serie",
+  "trial": true,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-ai-artifacts-use-your-own-limits",
+  "saeule": "claude",
+  "thema": "Share a Claude artifact and the viewer's plan pays, not yours",
+  "fakten": "- Artifacts can call Claude directly, so people using them can ask questions and generate content\n- No API keys are needed\n- Usage counts against each user's own plan limits\n- On Team and Enterprise an owner can disable it under `Organization settings > Capabilities` with the `AI-powered artifacts` setting\n- Artifacts start private; sharing is a separate step\n- Everyone connects their own apps, even in a shared artifact, and approves the tools on first use\n- Shared storage is visible to everyone, personal storage keeps each person's entries separate, so check which one is in use before entering sensitive data",
+  "nutzen": "Build a small tool in Claude, share it with the team and know that nobody needs a key and your own limit stays untouched.",
+  "ueberraschung": "A shared AI tool does not drain the creator's usage: every user runs it on their own limits.",
+  "teilgrund": "Send to the teammate who hesitates to share a Claude-built tool for fear of API costs.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Removes a common fear (keys, costs) and the storage warning adds a useful safety point.",
+  "quelle": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-ai-artifacts-use-your-own-limits",
+  "hook_kandidaten": [
+   "Sharing a Claude tool costs you 0 usage.",
+   "Your teammates' plan pays for your Claude tool.",
+   "You fear sharing a Claude tool? Wrong fear.",
+   "Shared Claude tools need 0 API keys. Really.",
+   "Stop worrying: sharing your Claude tool won't drain your limit."
+  ],
+  "hook": "Sharing a Claude tool costs you 0 usage.",
+  "titel_hook": "Share a Claude tool, *their* plan pays",
+  "szenen": [
+   {
+    "bildtext": "You think: their clicks burn *your* limit",
+    "sprechertext": "You think every teammate's click burns your own limit.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "burns",
+     "vorher": "Their clicks = my limit",
+     "nachher": "Their clicks = their limit",
+     "streichen": [
+      "my"
+     ]
+    }
+   },
+   {
+    "bildtext": "Artifacts *call Claude* directly",
+    "sprechertext": "Artifacts can call Claude directly, so users ask questions and generate content.",
+    "code": "artifact > Claude > user",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "directly",
+     "knoten": [
+      "Artifact",
+      "Claude",
+      "User"
+     ]
+    }
+   },
+   {
+    "bildtext": "No *API keys* needed",
+    "sprechertext": "No API keys needed. Nobody pastes a key anywhere.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "needed",
+     "label": "API keys needed",
+     "von": 1,
+     "bis": 0
+    }
+   },
+   {
+    "bildtext": "Usage hits *their own* plan limits",
+    "sprechertext": "Usage counts against each user's own plan limits.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "own",
+     "knoten": [
+      "User",
+      "Own plan limit"
+     ]
+    }
+   },
+   {
+    "bildtext": "Your limit: *untouched*",
+    "sprechertext": "Your limit stays untouched, however many people use it."
+   },
+   {
+    "bildtext": "Artifacts start *private*",
+    "sprechertext": "Artifacts start private, so sharing is a separate step you choose.",
+    "code": "1 build > 2 share",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "separate",
+     "vorher": "Private",
+     "nachher": "Shared",
+     "streichen": [
+      "Private"
+     ]
+    }
+   },
+   {
+    "bildtext": "Check *storage* before sensitive data",
+    "sprechertext": "Before sharing, check storage: shared is visible to everyone, personal stays separate.",
+    "liste": [
+     "Shared: everyone sees",
+     "Personal: entries separate"
+    ],
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "personal",
+     "vorher": "Shared storage: everyone sees",
+     "nachher": "Personal storage: separate",
+     "streichen": [
+      "everyone",
+      "sees"
+     ]
+    }
+   },
+   {
+    "bildtext": "Owners control *AI-powered artifacts*",
+    "sprechertext": "On Team and Enterprise, owners can disable the AI-powered artifacts setting.",
+    "code": "Organization settings > Capabilities",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "disable",
+     "vorher": "AI-powered artifacts: on",
+     "nachher": "AI-powered artifacts: off",
+     "streichen": [
+      "on"
+     ]
+    }
+   },
+   {
+    "bildtext": "Send to the teammate who fears *API costs*",
+    "sprechertext": "Send this to the teammate who fears API costs."
+   }
+  ],
+  "caption": "Share a Claude artifact and each user runs it on their own plan limits, with no API keys. On Team and Enterprise, owners control it under Organization settings > Capabilities.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#claudeartifacts",
+   "#aitools",
+   "#promptengineering"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "price_anchor"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.2113,
+ "erzeugt": "2026-12-17T14:30:38Z",
+ "gesperrt": false
+}

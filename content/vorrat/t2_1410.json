@@ -1,0 +1,192 @@
+{
+ "id": "t2_1410",
+ "plan": {
+  "tag": 2,
+  "slot": "14:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "contradiction",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-claude-code-starts-in-auto-mode",
+  "saeule": "claude",
+  "thema": "Claude Code doesn't always ask first: since v2.1.283 it starts in auto mode",
+  "fakten": "- In the interactive terminal and VS Code, Claude Code v2.1.283 and later starts in `auto` mode by default\n- Older versions use auto only on Pro, Max, Ultra and Team, and `default` otherwise\n- `claude -p` and the Agent SDK (v2.1.302+) start in `default`; calls needing approval are denied unless you add allow rules or pass `--permission-mode auto`\n- Auto mode runs actions with background safety checks by a classifier model\n- The docs say auto reduces prompts but does not guarantee safety\n- Press `Shift+Tab` to cycle modes; set a default with `permissions.defaultMode`\n- `bypassPermissions` is meant for isolated containers and VMs only",
+  "nutzen": "Press Shift+Tab, read the mode in the status line, and pick default when you work on sensitive files.",
+  "ueberraschung": "The assistant that supposedly always asks permission now runs most actions on its own by default.",
+  "teilgrund": "Send to the person who still believes Claude Code asks before every command.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Overturns a common belief with exact version numbers and a control the viewer can try now.",
+  "quelle": "https://code.claude.com/docs/en/permission-modes",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-claude-code-starts-in-auto-mode",
+  "hook_kandidaten": [
+   "You think Claude Code asks first. It doesn't.",
+   "Your terminal assistant stopped asking before it acts.",
+   "Claude Code no longer asks before it runs.",
+   "The safest-looking prompt in your terminal is gone.",
+   "You never turned auto mode on. It's on."
+  ],
+  "hook": "You think Claude Code asks first. It doesn't.",
+  "titel_hook": "Claude Code *doesn't* ask first",
+  "szenen": [
+   {
+    "bildtext": "Since v2.1.283: terminal and VS Code start in *auto*",
+    "sprechertext": "Since v2.1.283, the terminal and VS Code start in auto mode.",
+    "code": "claude --version",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "auto",
+     "vorher": "mode: default",
+     "nachher": "mode: auto",
+     "streichen": [
+      "default"
+     ]
+    }
+   },
+   {
+    "bildtext": "Older: auto on Pro, Max, Ultra, Team. Else *default*",
+    "sprechertext": "Older versions used auto only on Pro, Max, Ultra, Team.",
+    "liste": [
+     "Pro",
+     "Max",
+     "Ultra",
+     "Team"
+    ],
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Older",
+     "vorher": "older: default",
+     "nachher": "older: auto on paid tiers",
+     "streichen": [
+      "default"
+     ]
+    }
+   },
+   {
+    "bildtext": "A *classifier* checks. Safety: not guaranteed",
+    "sprechertext": "A classifier checks in the background, but safety isn't guaranteed.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "classifier",
+     "knoten": [
+      "Action",
+      "Classifier",
+      "Run"
+     ]
+    }
+   },
+   {
+    "bildtext": "Read the mode in the *status line*",
+    "sprechertext": "Press Shift+Tab to cycle modes, then read the status line.",
+    "code": "Shift+Tab",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "cycle",
+     "knoten": [
+      "default",
+      "auto"
+     ]
+    }
+   },
+   {
+    "bildtext": "Sensitive files? Pick *default*",
+    "sprechertext": "Sensitive files? Pick default, and set it with permissions.defaultMode.",
+    "code": "permissions.defaultMode: default",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "default",
+     "vorher": "mode: auto",
+     "nachher": "mode: default",
+     "streichen": [
+      "auto"
+     ]
+    }
+   },
+   {
+    "bildtext": "Scripts: `claude -p` starts in *default*",
+    "sprechertext": "In scripts, claude -p starts in default and denies unapproved calls.",
+    "code": "claude -p",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "denies",
+     "knoten": [
+      "claude -p",
+      "default",
+      "denied"
+     ]
+    }
+   },
+   {
+    "bildtext": "Want auto in scripts? *Opt in*",
+    "sprechertext": "Add --permission-mode auto to opt in.",
+    "code": "claude -p --permission-mode auto",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Add",
+     "vorher": "calls denied",
+     "nachher": "auto mode on",
+     "streichen": [
+      "denied"
+     ]
+    }
+   },
+   {
+    "bildtext": "*bypassPermissions*: isolated containers and VMs only",
+    "sprechertext": "bypassPermissions is for isolated containers and VMs only.",
+    "liste": [
+     "bypassPermissions",
+     "isolated containers",
+     "VMs only"
+    ],
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "isolated",
+     "vorher": "bypassPermissions: anywhere",
+     "nachher": "containers and VMs only",
+     "streichen": [
+      "anywhere"
+     ]
+    }
+   },
+   {
+    "bildtext": "My take: *auto* for routine, default for sensitive",
+    "sprechertext": "My take: auto suits routine work, default suits anything sensitive."
+   },
+   {
+    "bildtext": "Send it to the *teammate* who assumes it asks",
+    "sprechertext": "Send this to whoever thinks Claude Code always asks first."
+   }
+  ],
+  "caption": "Claude Code v2.1.283 starts in auto mode, so it may not ask before acting. Check the mode with Shift+Tab before you touch sensitive files.",
+  "hashtags": [
+   "#ClaudeCode",
+   "#AIWorkflows",
+   "#Claude",
+   "#AITools",
+   "#DevTips"
+  ],
+  "qualitaet": 7.5,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.5,
+ "verworfen": [],
+ "kosten_usd": 0.1252,
+ "erzeugt": "2026-12-17T14:35:17Z",
+ "gesperrt": false
+}
