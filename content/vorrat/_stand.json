@@ -1,5 +1,5 @@
 {
- "kosten_usd": 18.7001,
+ "kosten_usd": 19.0676,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -32,7 +32,8 @@
   "t4-outlook-summarize-a-file",
   "t4-copilot-powerpoint-from-word-tips",
   "t2-gemini-power-prompt",
-  "t2-openai-revise-not-redraft"
+  "t2-openai-revise-not-redraft",
+  "t5-chatgpt-ask-it-to-search"
  ],
  "fehlversuche": {}
 }

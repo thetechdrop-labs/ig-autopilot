@@ -1,0 +1,191 @@
+{
+ "id": "t6_2210",
+ "plan": {
+  "tag": 6,
+  "slot": "22:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-search-citation-not-proof",
+  "saeule": "tools",
+  "thema": "A source link next to the answer is not proof: OpenAI's own warning",
+  "fakten": "- OpenAI's ChatGPT search page says results and citations can be incomplete, outdated, or incorrect\n- Open the cited sources to confirm they support the answer\n- Check publication or update dates\n- For important matters, use an authoritative source\n- If a result looks wrong, ask again with a specific source, date, or location\n- A missing result for events or movies does not mean the event is sold out or canceled",
+  "nutzen": "Click the citation, find the sentence that backs the claim, and check the date before you pass it on.",
+  "ueberraschung": "The footnote exists, but the vendor says to open it and verify it says what the chatbot claims.",
+  "teilgrund": "Send to the colleague who thinks 'it has sources' means 'it is true'.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Official warning that corrects a common trust shortcut; short and easy to act on.",
+  "quelle": "https://help.openai.com/en/articles/9237897-chatgpt-search",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-search-citation-not-proof",
+  "hook_kandidaten": [
+   "That source link next to the answer proves nothing.",
+   "Your chatbot's footnote might not say what it claims.",
+   "OpenAI warns you not to trust its own footnotes.",
+   "A citation next to an AI answer is not proof.",
+   "No search result does not mean the event is canceled."
+  ],
+  "hook": "That source link next to the answer proves nothing.",
+  "titel_hook": "A source link is *not proof*",
+  "szenen": [
+   {
+    "bildtext": "Answer + footnote = *verified*?",
+    "sprechertext": "Chatbots add a footnote, and the answer suddenly feels verified.",
+    "code": "answer [1] -> source link",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Source linked. Is it true?",
+      "Feels verified"
+     ],
+     "status": "UNCHECKED",
+     "titel": "Search answer",
+     "trigger": "verified"
+    }
+   },
+   {
+    "bildtext": "OpenAI's own page: *incomplete, outdated, incorrect*",
+    "sprechertext": "OpenAI's own search page says results can be incomplete, outdated, or incorrect.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Incomplete",
+      "Outdated",
+      "Incorrect"
+     ],
+     "status": "WARNING",
+     "titel": "Search page note",
+     "badges": [
+      "med",
+      "med",
+      "high"
+     ],
+     "trigger": "incorrect"
+    }
+   },
+   {
+    "bildtext": "Open the *cited source*",
+    "sprechertext": "Open the cited source and find the sentence backing the claim.",
+    "code": "open citation > find the sentence"
+   },
+   {
+    "bildtext": "Check the *date*",
+    "sprechertext": "Then check the publication or update date.",
+    "code": "published: ?  updated: ?"
+   },
+   {
+    "bildtext": "Important? Go *authoritative*",
+    "sprechertext": "Step three: for important matters, use an authoritative source.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "3",
+      "Authoritative source",
+      "not just the chatbot"
+     ],
+     "status": "CHECK 3",
+     "titel": "Important matter",
+     "trigger": "authoritative"
+    }
+   },
+   {
+    "bildtext": "No result is not *canceled*",
+    "sprechertext": "Example: no result for an event doesn't mean sold out or canceled.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "No result found",
+      "Not canceled"
+     ],
+     "status": "NOT PROOF",
+     "titel": "Event search",
+     "trigger": "canceled"
+    }
+   },
+   {
+    "bildtext": "Looks wrong? Ask *specifically*",
+    "sprechertext": "Looks wrong? Ask again with a specific source, date, or location.",
+    "code": "Search again. Source: [site]. Date: [month]. Location: [city].",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Search again.",
+      "Source: [site]",
+      "Date: [month]",
+      "Location: [city]"
+     ],
+     "status": "RETRY",
+     "titel": "Ask again",
+     "trigger": "specific"
+    }
+   },
+   {
+    "bildtext": "The footnote exists. *Verify* it.",
+    "sprechertext": "OpenAI ships the footnote, then tells you to verify it yourself.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Does the source say that?",
+      "Open it and verify"
+     ],
+     "status": "VERIFY",
+     "titel": "Footnote",
+     "trigger": "verify"
+    }
+   },
+   {
+    "bildtext": "'It has sources' is *not* 'true'",
+    "sprechertext": "Anyone who thinks 'it has sources' means 'true' should start here.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Colleague",
+      "It has sources, so it's true",
+      "now"
+     ],
+     "status": "CHECK FIRST",
+     "titel": "Team chat",
+     "trigger": "true"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to the *colleague* who trusts footnotes",
+   "sprech": "Ever shared an AI answer without opening its source?"
+  },
+  "caption": "A source link next to an AI answer is not proof: OpenAI's own ChatGPT search page says results and citations can be incomplete, outdated, or incorrect. Click the citation, find the backing sentence, check the date.",
+  "hashtags": [
+   "#chatgpt",
+   "#aitips",
+   "#factchecking",
+   "#aiworkflows",
+   "#aisearch"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [
+  "t5-chatgpt-ask-it-to-search"
+ ],
+ "kosten_usd": 0.3675,
+ "erzeugt": "2026-12-17T20:40:29Z",
+ "gesperrt": false
+}
