@@ -1,0 +1,185 @@
+{
+ "id": "t3_1610",
+ "plan": {
+  "tag": 3,
+  "slot": "16:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "frage",
+  "trial": true,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-excel-copilot-edits-without-approval",
+  "saeule": "tools",
+  "thema": "Copilot in Excel edits your workbook directly: use Plan mode or Undo all",
+  "fakten": "- Microsoft's support page lists three modes: `Allow editing` (default), `Plan` and `Chat`.\n- In the default mode, Copilot changes your workbook directly; the page says you do not need to approve each edit.\n- Plan mode proposes a step-by-step approach for you to confirm before any change.\n- Chat mode analyzes your data and answers questions without changing the workbook.\n- After a response, select `Review edits` to see what changed; `Undo this edit` reverses one change and `Undo all` reverses the whole request.\n- Review and undo may not be available for all customers yet.\n- Select Stop at any time to halt Copilot; Windows, Mac and web support all three modes.",
+  "nutzen": "On an important file, start with Plan or Chat mode, and check Review edits after a change if you have it.",
+  "ueberraschung": "By default Copilot does not ask before each edit, so it can change a whole workbook in one request.",
+  "teilgrund": "Send to the colleague who let Copilot loose on the master spreadsheet.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "A mild scare with a concrete fix on a tool many office users have; needs a Copilot license.",
+  "quelle": "https://support.microsoft.com/office/agent-mode-in-excel-a2fd6fe4-97ac-416b-b89a-22f4d1357c7a",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t3-excel-copilot-edits-without-approval",
+  "hook_kandidaten": [
+   "One Excel request can change the whole workbook. No approval.",
+   "Your master spreadsheet has a setting that skips approval.",
+   "Excel's AI edits first and asks never, by default.",
+   "Stop trusting the default mode on your important file.",
+   "Three modes exist, and the default is the risky one."
+  ],
+  "hook": "One Excel request can change the whole workbook. No approval.",
+  "titel_hook": "Copilot *edits* without asking",
+  "szenen": [
+   {
+    "bildtext": "Default mode: *Allow editing*",
+    "sprechertext": "Allow editing is the default, and Copilot edits your workbook directly.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "directly",
+     "vorher": "Copilot proposes, you approve",
+     "nachher": "Copilot edits directly",
+     "streichen": [
+      "approve"
+     ]
+    }
+   },
+   {
+    "bildtext": "You assume: approve each edit. Reality: *none*",
+    "sprechertext": "You assume it checks each edit. It does not.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "not",
+     "vorher": "Approve each edit",
+     "nachher": "No approval needed",
+     "streichen": [
+      "Approve"
+     ]
+    }
+   },
+   {
+    "bildtext": "*3* modes, one safe pick",
+    "sprechertext": "Microsoft lists three modes: Allow editing, Plan and Chat.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "three",
+     "label": "modes",
+     "von": 1,
+     "bis": 3
+    }
+   },
+   {
+    "bildtext": "*Plan*: step-by-step, you confirm",
+    "sprechertext": "Plan mode proposes a step-by-step approach before any change.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "before",
+     "knoten": [
+      "Request",
+      "Plan",
+      "You confirm",
+      "Edit"
+     ]
+    }
+   },
+   {
+    "bildtext": "*Chat*: answers, no edits",
+    "sprechertext": "Chat mode answers questions about your data and changes nothing.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "nothing",
+     "vorher": "Chat: analyze your data",
+     "nachher": "Workbook untouched",
+     "streichen": [
+      "analyze"
+     ]
+    }
+   },
+   {
+    "bildtext": "Already edited? Select *Review edits*",
+    "sprechertext": "After a response, select Review edits to see what changed.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "Review",
+     "knoten": [
+      "Response",
+      "Review edits",
+      "See what changed"
+     ]
+    }
+   },
+   {
+    "bildtext": "*Undo this edit* or *Undo all*",
+    "sprechertext": "Undo this edit reverses one change; Undo all reverses the whole request.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "all",
+     "vorher": "Undo this edit: one change",
+     "nachher": "Undo all: whole request",
+     "streichen": [
+      "one"
+     ]
+    }
+   },
+   {
+    "bildtext": "Review and undo: *not everywhere* yet",
+    "sprechertext": "Review and undo may not be available for all customers yet.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "yet",
+     "vorher": "Review edits for everyone",
+     "nachher": "Not for all customers yet",
+     "streichen": [
+      "everyone"
+     ]
+    }
+   },
+   {
+    "bildtext": "Important file? Start with *Plan* or Chat",
+    "sprechertext": "On an important file, start with Plan or Chat.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "start",
+     "knoten": [
+      "Important file",
+      "Plan or Chat",
+      "Review edits"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to the *colleague* who let Copilot loose",
+   "sprech": "Which mode do you start with on important files?"
+  },
+  "caption": "Copilot in Excel changes your workbook directly in the default Allow editing mode. On an important file, start with Plan or Chat, then check Review edits and use Undo all if needed.",
+  "hashtags": [
+   "#excel",
+   "#copilot",
+   "#microsoft365",
+   "#aiworkflows",
+   "#spreadsheets"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.2004,
+ "erzeugt": "2026-12-17T17:25:38Z",
+ "gesperrt": false
+}

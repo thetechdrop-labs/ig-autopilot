@@ -1,0 +1,117 @@
+{
+ "id": "t3_1310",
+ "plan": {
+  "tag": 3,
+  "slot": "13:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "news_for_you",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-chatgpt-scheduled-task-steps",
+  "saeule": "tools",
+  "thema": "Make ChatGPT do a task on a schedule: four steps",
+  "fakten": "- OpenAI's help page: open `Scheduled` in the sidebar and select `New task`\n- Describe what you want ChatGPT to do and choose when it should run; or just ask in a chat\n- Notifications: `Settings > Notifications`, choose Push, Email, or both\n- Active tasks by plan: Free and Go `3`, Plus `5`, Business and Edu `10`, Pro and Enterprise `15`\n- Free plan: one-time tasks, or recurring up to once per day\n- Paid plans: up to once per hour; start time can be off by up to five minutes",
+  "nutzen": "Create one daily task, such as a morning summary, and check the notification setting.",
+  "ueberraschung": "The free plan already includes scheduled tasks, with a limit of 3 active ones.",
+  "teilgrund": "Send to the friend who asks ChatGPT the same question every morning.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 8,
+  "score_grund": "Steps plus exact limits from the vendor; the page says availability depends on account and app version.",
+  "quelle": "https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-chatgpt-scheduled-task-steps",
+  "hook_kandidaten": [
+   "Free ChatGPT already runs 3 tasks without you.",
+   "You retype one question daily. ChatGPT can run it alone.",
+   "Free plan, 3 tasks, zero typing every morning.",
+   "Your morning ChatGPT question needs no typing anymore.",
+   "Four steps and ChatGPT works before you wake."
+  ],
+  "hook": "Free ChatGPT already runs 3 tasks without you.",
+  "titel_hook": "Free ChatGPT *runs 3 tasks* for you",
+  "szenen": [
+   {
+    "bildtext": "Same question. *Every* morning.",
+    "sprechertext": "Stop retyping the same question every single morning.",
+    "code": "> typing it again..."
+   },
+   {
+    "bildtext": "Step 1: open *Scheduled*, pick New task",
+    "sprechertext": "Open Scheduled in the sidebar, then select New task.",
+    "code": "Sidebar > Scheduled > New task"
+   },
+   {
+    "bildtext": "Step 2: *describe* the job",
+    "sprechertext": "Describe the job in plain words, like a morning summary.",
+    "code": "Every morning, summarize the top news in my field."
+   },
+   {
+    "bildtext": "Step 3: choose *when* it runs",
+    "sprechertext": "Choose when it should run, or just ask in a chat.",
+    "code": "When: every day"
+   },
+   {
+    "bildtext": "Step 4: Push, Email, or *both*",
+    "sprechertext": "Then open Settings, Notifications, and pick push, email, or both.",
+    "code": "Settings > Notifications"
+   },
+   {
+    "bildtext": "Active tasks per *plan*",
+    "sprechertext": "Active tasks depend on your plan: three, five, ten, or fifteen.",
+    "liste": [
+     "Free and Go: 3",
+     "Plus: 5",
+     "Business and Edu: 10",
+     "Pro and Enterprise: 15"
+    ]
+   },
+   {
+    "bildtext": "Free: *one-time* or once per day",
+    "sprechertext": "Free plan runs one-time tasks, or recurring up to once per day."
+   },
+   {
+    "bildtext": "Paid: up to once per *hour*",
+    "sprechertext": "Paid plans run hourly; start can be off five minutes."
+   },
+   {
+    "bildtext": "Build one daily *summary* today",
+    "sprechertext": "So build one daily summary today, and check your notifications.",
+    "code": "Task: morning summary | Notify: Push"
+   }
+  ],
+  "outro": {
+   "bild": "Who retypes *this* every morning?",
+   "sprech": "Which friend retypes the same ChatGPT question every morning?"
+  },
+  "caption": "ChatGPT can run a task for you every day: open Scheduled, pick New task, set the time, then check Settings > Notifications. Free plans get 3 active tasks.",
+  "hashtags": [
+   "#chatgpt",
+   "#aiworkflows",
+   "#aitools",
+   "#productivity",
+   "#openai"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "number_contrast"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.1767,
+ "erzeugt": "2026-12-17T17:22:59Z",
+ "gesperrt": false
+}

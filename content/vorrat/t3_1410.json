@@ -1,0 +1,185 @@
+{
+ "id": "t3_1410",
+ "plan": {
+  "tag": 3,
+  "slot": "14:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "contradiction",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-claude-calendar-auto-mode-changes",
+  "saeule": "claude",
+  "thema": "In Auto mode Claude can change your calendar without asking",
+  "fakten": "- The docs say: in some settings, such as `Auto`, Claude can change your calendar without asking first\n- By default Claude reads your calendar without asking once connected\n- To approve each change, select `Manual` in Permission mode\n- Tool permissions per tool: `Needs approval`, `Always allow` or `Blocked`\n- Tools that make changes start at Needs approval\n- Scheduled tasks have their own approval mode; choose Manual for tasks that use the calendar\n- The automated check can miss risky actions",
+  "nutzen": "Before you ask Claude to move meetings, set the permission mode to Manual and read each request.",
+  "ueberraschung": "The assistant that moves your meetings may not ask first, and guests can get an email.",
+  "teilgrund": "Send to the executive assistant who lets AI handle a shared calendar.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Safety setting from the official docs with clear names; relevant for people who connect their calendar.",
+  "quelle": "https://claude.com/docs/connectors/google/calendar",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-claude-calendar-auto-mode-changes",
+  "hook_kandidaten": [
+   "Claude can move your meetings without asking you first.",
+   "Claude can reschedule your meetings. Guests may get the email.",
+   "You approved reading your calendar. Not rewriting it.",
+   "Your AI assistant may move meetings before you know.",
+   "Claude reads your calendar silently. In Auto, it edits it too."
+  ],
+  "hook": "Claude can move your meetings without asking you first.",
+  "titel_hook": "Claude can *move* your meetings unasked",
+  "szenen": [
+   {
+    "bildtext": "Connected = it *reads* without asking",
+    "sprechertext": "By default, Claude reads your calendar without asking.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "without",
+     "vorher": "Reading: asks first",
+     "nachher": "Reading: no asking",
+     "streichen": [
+      "asks",
+      "first"
+     ]
+    }
+   },
+   {
+    "bildtext": "In *Auto*, it can edit too",
+    "sprechertext": "In Auto, it can change events without asking.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "change",
+     "knoten": [
+      "Auto",
+      "Change event",
+      "No question"
+     ]
+    }
+   },
+   {
+    "bildtext": "Guests may get an *email*",
+    "sprechertext": "Guests may get an email about moves you never approved.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "email",
+     "vorher": "You: never asked",
+     "nachher": "Guests: may get an email",
+     "streichen": [
+      "never",
+      "asked"
+     ]
+    }
+   },
+   {
+    "bildtext": "Fix: Permission mode = *Manual*",
+    "sprechertext": "Fix: set Permission mode to Manual and approve each change.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Manual",
+     "vorher": "Permission mode: Auto",
+     "nachher": "Permission mode: Manual",
+     "streichen": [
+      "Auto"
+     ]
+    }
+   },
+   {
+    "bildtext": "Every tool has *3* settings",
+    "sprechertext": "Each tool is Needs approval, Always allow, or Blocked.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "Blocked",
+     "label": "tool settings",
+     "von": 0,
+     "bis": 3
+    }
+   },
+   {
+    "bildtext": "Change tools start at *Needs approval*",
+    "sprechertext": "Tools that make changes start at Needs approval. Keep them there.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Keep",
+     "vorher": "Tool: Always allow",
+     "nachher": "Tool: Needs approval",
+     "streichen": [
+      "Always",
+      "allow"
+     ]
+    }
+   },
+   {
+    "bildtext": "Scheduled tasks: choose *Manual*",
+    "sprechertext": "Scheduled tasks have their own approval mode, so choose Manual.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "choose",
+     "vorher": "Task mode: not checked",
+     "nachher": "Task mode: Manual",
+     "streichen": [
+      "not",
+      "checked"
+     ]
+    }
+   },
+   {
+    "bildtext": "The automated check can *miss* risks",
+    "sprechertext": "The automated check can miss risky actions, so read every request.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "miss",
+     "vorher": "Check: catches everything",
+     "nachher": "Check: can miss risks",
+     "streichen": [
+      "catches",
+      "everything"
+     ]
+    }
+   },
+   {
+    "bildtext": "Shared calendar? *Manual* first",
+    "sprechertext": "Send this to the assistant who lets AI run a shared calendar.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "assistant",
+     "knoten": [
+      "Claude asks",
+      "You read",
+      "You approve"
+     ]
+    }
+   }
+  ],
+  "caption": "In Auto, Claude can change your calendar without asking first, and guests may get an email. Switch Permission mode to Manual before you let it move meetings.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#aitools",
+   "#productivity",
+   "#calendar"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1885,
+ "erzeugt": "2026-12-17T17:24:14Z",
+ "gesperrt": false
+}

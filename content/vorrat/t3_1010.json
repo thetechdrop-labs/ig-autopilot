@@ -1,0 +1,209 @@
+{
+ "id": "t3_1010",
+ "plan": {
+  "tag": 3,
+  "slot": "10:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "news_for_you",
+  "hook_art": "ergebnis",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-audio-overview-brief-immersive",
+  "saeule": "tools",
+  "thema": "Audio Overview: a 2-minute brief or a two-host chat from your own documents",
+  "fakten": "- Google's help page lists three Audio Overview formats: `Deep Dive`, `Brief` and `Immersive`.\n- Deep Dive: two hosts discuss and connect topics from your sources in depth.\n- Brief: one speaker gives the key takeaways in under two minutes.\n- Immersive: a multi-speaker dialogue with music and sound effects; you can prompt for accents, tone and vibe.\n- Open a notebook with sources, select `Audio Overview` in the Studio panel, customize it, then choose Generate now or Generate later.\n- Output is available in 80+ languages; Interactive mode is English only.\n- Use View custom prompt in the three-dot menu to see the prompt that was used.",
+  "nutzen": "Upload one long report, choose Brief, and listen to the key takeaways in under two minutes.",
+  "ueberraschung": "You can pick a one-voice 2-minute brief, not only the long two-host podcast, and you can see the prompt behind it.",
+  "teilgrund": "Send to the colleague who never gets through the 40-page PDF before the meeting.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Audio from your own files is a strong hook and the Brief option is little known; Immersive has a daily cap.",
+  "quelle": "https://support.google.com/notebooklm/answer/16212820",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t3-audio-overview-brief-immersive",
+  "hook_kandidaten": [
+   "Your report doesn't need two podcast hosts.",
+   "New for your reports: one voice, no podcast.",
+   "Stop reading every page before the meeting.",
+   "You can see the prompt behind your audio summary.",
+   "The two-host podcast isn't your only option."
+  ],
+  "hook": "Your report doesn't need two podcast hosts.",
+  "titel_hook": "One voice. *Under two minutes.*",
+  "szenen": [
+   {
+    "bildtext": "Meeting soon. Report: *40 pages*.",
+    "sprechertext": "The meeting is soon and the report is 40 pages.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Report unread?",
+      "40 pages"
+     ],
+     "status": "UNREAD",
+     "titel": "Inbox",
+     "trigger": "40"
+    }
+   },
+   {
+    "bildtext": "*Audio Overview* has three formats",
+    "sprechertext": "Audio Overview has three formats: Deep Dive, Brief and Immersive.",
+    "liste": [
+     "Deep Dive",
+     "Brief",
+     "Immersive"
+    ],
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Deep Dive",
+      "Brief",
+      "Immersive"
+     ],
+     "status": "3 FORMATS",
+     "titel": "Formats",
+     "trigger": "immersive"
+    }
+   },
+   {
+    "bildtext": "*Deep Dive*: two hosts, in depth",
+    "sprechertext": "Deep Dive is two hosts discussing your sources in depth.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "1",
+      "Deep Dive",
+      "two hosts"
+     ],
+     "status": "LONG",
+     "titel": "Deep Dive",
+     "trigger": "hosts"
+    }
+   },
+   {
+    "bildtext": "Pick *Brief*: one speaker, key takeaways",
+    "sprechertext": "Pick Brief instead: one speaker, key takeaways, under two minutes.",
+    "code": "Format: Brief",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Deep Dive",
+      "Brief",
+      "two hosts",
+      "under 2 min"
+     ],
+     "status": "BRIEF",
+     "titel": "Format",
+     "trigger": "instead"
+    }
+   },
+   {
+    "bildtext": "Studio panel > *Audio Overview*",
+    "sprechertext": "Open a notebook with sources, select Audio Overview in the Studio panel.",
+    "code": "Studio > Audio Overview > Brief",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "open notebook + sources",
+      "select Audio Overview"
+     ],
+     "status": "SELECTED",
+     "titel": "Notebook",
+     "trigger": "select"
+    }
+   },
+   {
+    "bildtext": "Customize, then *Generate* now or later",
+    "sprechertext": "Customize it, then choose Generate now or Generate later.",
+    "code": "Generate now | Generate later",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Generate now?",
+      "or Generate later"
+     ],
+     "status": "READY",
+     "titel": "Customize",
+     "trigger": "later"
+    }
+   },
+   {
+    "bildtext": "The prompt is visible: *three-dot* menu",
+    "sprechertext": "Curious what it was told? Open the three-dot menu.",
+    "code": "View custom prompt",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "three-dot menu",
+      "View custom prompt"
+     ],
+     "status": "FOUND 1",
+     "titel": "Menu",
+     "trigger": "threedot"
+    }
+   },
+   {
+    "bildtext": "*Immersive*: multi-speaker, music, vibe",
+    "sprechertext": "Immersive adds multi-speaker dialogue with music; you prompt accents, tone and vibe.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Immersive",
+      "multi-speaker, music, vibe",
+      "now"
+     ],
+     "titel": "Immersive",
+     "trigger": "music"
+    }
+   },
+   {
+    "bildtext": "Upload report, choose *Brief*, listen",
+    "sprechertext": "Upload one long report, choose Brief, and listen to the takeaways.",
+    "code": "report.pdf > Brief",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "report.pdf",
+      "Brief"
+     ],
+     "status": "DONE",
+     "titel": "Notebook",
+     "trigger": "listen"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to your *PDF* skipper",
+   "sprech": "Who on your team never finishes the 40-page PDF?"
+  },
+  "caption": "Audio Overview isn't only a two-host Deep Dive: choose Brief for one speaker and key takeaways in under two minutes, and check the prompt in the three-dot menu.",
+  "hashtags": [
+   "#AIworkflows",
+   "#AudioOverview",
+   "#Productivity",
+   "#AItools",
+   "#NotebookTips"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.2037,
+ "erzeugt": "2026-12-17T17:20:28Z",
+ "gesperrt": false
+}

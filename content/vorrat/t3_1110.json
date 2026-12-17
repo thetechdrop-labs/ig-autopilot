@@ -1,0 +1,203 @@
+{
+ "id": "t3_1110",
+ "plan": {
+  "tag": 3,
+  "slot": "11:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-gmail-gemini-side-panel-prompts",
+  "saeule": "prompt",
+  "thema": "Five prompts to run your Gmail inbox from the Gemini side panel",
+  "fakten": "- Click `Ask Gemini` at the top right of Gmail, type the request, click Submit\n- Ask `When is my package arriving?` or `What time is my next flight?`\n- Ask `What's my first meeting tomorrow?` to check your calendar\n- Ask `Create a 30 minute meeting with Kevin this week.` to schedule\n- For web facts add `Use Google Search` to the prompt, otherwise it will not search the web\n- It reads and creates events only on your primary calendar\n- Needs an eligible Google Workspace or Google AI plan",
+  "nutzen": "Open Ask Gemini in Gmail and replace one manual search with a plain question.",
+  "ueberraschung": "Gemini only searches the web when you say so in the prompt.",
+  "teilgrund": "Send to the friend who digs through old emails for tracking numbers and flight times.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Copyable prompts from the official page for a tool everyone uses; needs an eligible plan.",
+  "quelle": "https://support.google.com/mail/answer/14355636",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t4-gmail-gemini-side-panel-prompts",
+  "hook_kandidaten": [
+   "Five inbox prompts. One does nothing unless you say so.",
+   "Five plain questions replace your Gmail search bar.",
+   "Your inbox answers questions, but one prompt needs a trigger.",
+   "Five prompts, one hidden trigger, zero digging.",
+   "Four prompts work instantly. The fifth needs three extra words."
+  ],
+  "hook": "Five inbox prompts. One does nothing unless you say so.",
+  "titel_hook": "5 Gmail prompts, *one* has a catch",
+  "szenen": [
+   {
+    "bildtext": "One *tracking number*. Endless scrolling.",
+    "sprechertext": "You scroll old emails hunting one tracking number.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Search: tracking",
+      "Scrolling...",
+      "Still looking"
+     ],
+     "status": "SLOW",
+     "titel": "Inbox",
+     "trigger": "scroll"
+    }
+   },
+   {
+    "bildtext": "Click *Ask Gemini*, top right",
+    "sprechertext": "Click Ask Gemini at the top right of Gmail.",
+    "code": "Ask Gemini",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Ask Gemini",
+      "Top right of Gmail"
+     ],
+     "status": "FOUND",
+     "titel": "Gmail panel",
+     "trigger": "click"
+    }
+   },
+   {
+    "bildtext": "Prompt 1: your *package*",
+    "sprechertext": "Type your request, click Submit. Prompt one: When is my package arriving?",
+    "code": "When is my package arriving?",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "When is my package arriving?"
+     ],
+     "status": "TYPING",
+     "titel": "Ask Gemini",
+     "trigger": "submit"
+    }
+   },
+   {
+    "bildtext": "Prompt 2: your *flight*",
+    "sprechertext": "Prompt two: What time is my next flight?",
+    "code": "What time is my next flight?",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "What time is my next flight?"
+     ],
+     "status": "ANSWERED",
+     "titel": "Ask Gemini",
+     "trigger": "flight"
+    }
+   },
+   {
+    "bildtext": "Prompt 3: your *calendar*",
+    "sprechertext": "Prompt three: What's my first meeting tomorrow? Primary calendar only.",
+    "code": "What's my first meeting tomorrow?",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "1",
+      "First meeting",
+      "Tomorrow"
+     ],
+     "status": "PRIMARY",
+     "titel": "Calendar",
+     "trigger": "primary"
+    }
+   },
+   {
+    "bildtext": "Prompt 4: *schedule* it",
+    "sprechertext": "Prompt four: Create a 30 minute meeting with Kevin this week.",
+    "code": "Create a 30 minute meeting with Kevin this week.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Create a 30 minute meeting",
+      "with Kevin this week."
+     ],
+     "status": "CREATED",
+     "titel": "Ask Gemini",
+     "trigger": "create"
+    }
+   },
+   {
+    "bildtext": "Prompt 5: add *Use Google Search*",
+    "sprechertext": "Prompt five needs a trigger: add Use Google Search to the end.",
+    "code": "<your question> Use Google Search",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> your question",
+      "> Use Google Search"
+     ],
+     "status": "WEB ON",
+     "titel": "Ask Gemini",
+     "trigger": "add"
+    }
+   },
+   {
+    "bildtext": "No phrase, *no web*",
+    "sprechertext": "Without those words, it will not search the web.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Without phrase",
+      "With phrase",
+      "No web",
+      "Web"
+     ],
+     "status": "NO WEB",
+     "titel": "Web check",
+     "trigger": "without"
+    }
+   },
+   {
+    "bildtext": "Replace *one* search today",
+    "sprechertext": "Needs an eligible Workspace or Google AI plan. Replace one search.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Workspace or Google AI plan?",
+      "Ask one plain question"
+     ],
+     "status": "READY",
+     "titel": "Requirement",
+     "trigger": "eligible"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *tracking-number* hunter",
+   "sprech": "Send this to the friend who hunts tracking numbers."
+  },
+  "caption": "Ask Gemini in Gmail instead of searching by hand: package, flight, calendar and scheduling in plain questions. For web facts, add Use Google Search to the prompt.",
+  "hashtags": [
+   "#gmail",
+   "#gemini",
+   "#aiworkflows",
+   "#productivity",
+   "#aitools"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1766,
+ "erzeugt": "2026-12-17T17:21:45Z",
+ "gesperrt": false
+}
