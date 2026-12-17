@@ -1,0 +1,182 @@
+{
+ "id": "t4_1910",
+ "plan": {
+  "tag": 4,
+  "slot": "19:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "news_for_you",
+  "hook_art": "ergebnis",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-gemini-gmail-bulk-actions-undo-60-seconds",
+  "saeule": "tools",
+  "thema": "Gemini can clean your Gmail in bulk, but you get 60 seconds to undo",
+  "fakten": "- Gemini can archive, delete, label, mark read or unread and star emails\n- Bulk actions need your explicit confirmation\n- After confirming you have `60 seconds` to undo; submitting a new prompt closes the undo window\n- It will not process actions on more than `10,000` email threads\n- It can only apply labels that already exist; it cannot create labels\n- It cannot mark multiple emails as spam\n- Deleted emails stay in Trash for 30 days",
+  "nutzen": "Create the label first, run the cleanup prompt on one sender, and check the result before the 60 seconds pass.",
+  "ueberraschung": "Sending one more prompt closes the undo window for the last bulk action.",
+  "teilgrund": "Send to the friend with 20,000 unread emails who wants an AI to clean up.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Hard numbers and a practical risk from the official page; needs an eligible plan.",
+  "quelle": "https://support.google.com/mail/answer/14355636",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-gemini-gmail-bulk-actions-undo-60-seconds",
+  "hook_kandidaten": [
+   "Cleaning Gmail with AI? You get 60 seconds to undo.",
+   "One more prompt ends your 60 seconds to undo.",
+   "Your AI inbox cleanup has an undo timer. Most miss it.",
+   "Clean 10,000 emails with AI, but undo expires fast.",
+   "Stop typing after an AI cleanup. Undo disappears."
+  ],
+  "hook": "Cleaning Gmail with AI? You get 60 seconds to undo.",
+  "titel_hook": "AI inbox cleanup: *60 seconds* to undo",
+  "szenen": [
+   {
+    "bildtext": "Gemini cleans Gmail in *bulk*",
+    "sprechertext": "Gemini can archive, delete, label, star, or mark emails read.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "delete",
+     "knoten": [
+      "Archive",
+      "Delete",
+      "Label",
+      "Star",
+      "Mark read"
+     ]
+    }
+   },
+   {
+    "bildtext": "One more prompt = undo *closed*",
+    "sprechertext": "But send one more prompt, and the undo window closes.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "closes",
+     "vorher": "Undo: open",
+     "nachher": "Undo: closed",
+     "streichen": [
+      "open"
+     ]
+    }
+   },
+   {
+    "bildtext": "Confirm, then *60 seconds* start",
+    "sprechertext": "Bulk actions need your confirmation, then the 60 seconds start.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "60",
+     "label": "seconds to undo",
+     "von": 0,
+     "bis": 60
+    }
+   },
+   {
+    "bildtext": "You think *everything*. It stops at 10,000.",
+    "sprechertext": "You think one prompt clears everything. It stops at 10,000 threads.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "10,000",
+     "label": "max threads",
+     "von": 0,
+     "bis": 10000
+    }
+   },
+   {
+    "bildtext": "No new labels. *Create it first.*",
+    "sprechertext": "It can't create labels, so make the label first.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "first",
+     "vorher": "Label: missing",
+     "nachher": "Label: created",
+     "streichen": [
+      "missing"
+     ]
+    }
+   },
+   {
+    "bildtext": "Archive all mail from [sender], label it *Newsletters*",
+    "sprechertext": "Prompt: archive everything from one sender and label it Newsletters.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "sender",
+     "knoten": [
+      "Create label",
+      "One sender",
+      "Check result"
+     ]
+    }
+   },
+   {
+    "bildtext": "Check label and inbox *before* time ends",
+    "sprechertext": "Confirm, then check the label and inbox, before the 60 seconds end.",
+    "zustand": {
+     "typ": "score",
+     "trigger": "before",
+     "label": "undo window",
+     "vorher": 60,
+     "nachher": 0,
+     "einheit": "s"
+    }
+   },
+   {
+    "bildtext": "Wrong result? *Undo first.*",
+    "sprechertext": "Looks wrong? Undo now, and don't type another prompt first.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "now",
+     "vorher": "Wrong result, new prompt",
+     "nachher": "Wrong result, undo first",
+     "streichen": [
+      "new",
+      "prompt"
+     ]
+    }
+   },
+   {
+    "bildtext": "Deleted mail stays *30 days*",
+    "sprechertext": "Happy? Scale up. Deleted emails stay in Trash 30 days.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "30",
+     "label": "days in Trash",
+     "von": 0,
+     "bis": 30
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *20,000* unread friend",
+   "sprech": "Send this to the friend with 20,000 unread emails."
+  },
+  "caption": "Gemini can bulk-clean Gmail, but you get 60 seconds to undo, and one new prompt closes that window. Create the label, test on one sender, check the result, then scale up.",
+  "hashtags": [
+   "#gemini",
+   "#gmail",
+   "#aiworkflows",
+   "#productivity",
+   "#inboxzero"
+  ],
+  "qualitaet": 7.3,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 7.3,
+ "verworfen": [],
+ "kosten_usd": 0.1941,
+ "erzeugt": "2026-12-17T17:53:08Z",
+ "gesperrt": false
+}

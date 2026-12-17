@@ -1,0 +1,101 @@
+{
+ "id": "t4_2010",
+ "plan": {
+  "tag": 4,
+  "slot": "20:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-code-four-shell-commands",
+  "saeule": "claude",
+  "thema": "Four commands to start, ask once, continue and resume Claude Code",
+  "fakten": "- Anthropic's quickstart lists the most important shell commands\n- `claude` starts interactive mode\n- `claude \"task\"` starts it with a first prompt, for example `claude \"fix the build error\"`\n- `claude -p \"query\"` runs a one-off query, then exits\n- `claude -c` continues the most recent conversation in the current directory\n- `claude -r` lets you resume a previous conversation\n- Inside a session: `/clear` starts a new conversation, `/help` lists commands, `/exit` leaves",
+  "nutzen": "Save the list; next morning use claude -c to pick up yesterday's chat in the same folder.",
+  "ueberraschung": "Closing the terminal doesn't lose the conversation: one flag brings it back.",
+  "teilgrund": "Send to the friend who just installed Claude Code and restarts from scratch each day.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Compact save-worthy list from official docs; basic for existing users.",
+  "quelle": "https://code.claude.com/docs/en/quickstart",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-claude-code-four-shell-commands",
+  "hook_kandidaten": [
+   "Stop restarting Claude Code. Yesterday's chat is one flag away.",
+   "Close the terminal. Yesterday's chat is one flag away.",
+   "You closed the terminal. Your Claude chat survived.",
+   "Stop retyping your project background every single morning.",
+   "One flag brings back the chat you closed yesterday."
+  ],
+  "hook": "Stop restarting Claude Code. Yesterday's chat is one flag away.",
+  "titel_hook": "Closed the terminal? *Chat survives*",
+  "szenen": [
+   {
+    "bildtext": "Every morning: *retype* the whole background",
+    "sprechertext": "Most people retype the whole project background every single morning."
+   },
+   {
+    "bildtext": "Terminal closed ≠ chat *lost*",
+    "sprechertext": "Closing the terminal doesn't lose the conversation, so reopen the same folder."
+   },
+   {
+    "bildtext": "Before: retype. After: `claude -c`",
+    "sprechertext": "Then run claude -c to continue the most recent conversation there."
+   },
+   {
+    "bildtext": "New task? Just type `claude`",
+    "sprechertext": "Starting fresh? Type claude for interactive mode."
+   },
+   {
+    "bildtext": "`claude \"fix the build error\"`",
+    "sprechertext": "Or add a first prompt: claude \"fix the build error\"."
+   },
+   {
+    "bildtext": "`claude -p \"query\"` = *one-off*, then exit",
+    "sprechertext": "Quick question? claude -p \"query\" runs a one-off query, then exits."
+   },
+   {
+    "bildtext": "Older chat? `claude -r` to *resume*",
+    "sprechertext": "Older chat? claude -r lets you resume a previous conversation."
+   },
+   {
+    "bildtext": "In a session: `/clear` `/help` `/exit`",
+    "sprechertext": "Inside a session, /clear starts fresh, /help lists commands, /exit leaves."
+   }
+  ],
+  "outro": {
+   "bild": "Save it. Run *claude -c* tomorrow",
+   "sprech": "Send this to the friend restarting Claude every morning."
+  },
+  "caption": "Shell commands from Anthropic's Claude Code quickstart: claude, claude -p, claude -c and claude -r. Save it, then run claude -c in the same folder tomorrow morning.",
+  "hashtags": [
+   "#claudecode",
+   "#claude",
+   "#aiworkflows",
+   "#anthropic",
+   "#aitools"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1627,
+ "erzeugt": "2026-12-17T17:54:16Z",
+ "gesperrt": false
+}

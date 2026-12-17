@@ -1,0 +1,163 @@
+{
+ "id": "t5_0010",
+ "plan": {
+  "tag": 5,
+  "slot": "00:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "kontrast",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "serie",
+  "trial": true,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-built-in-skills-need-no-invoking",
+  "saeule": "claude",
+  "thema": "You don't have to call Claude's built-in skills: they switch on by themselves",
+  "fakten": "- Anthropic ships built-in skills for Excel, Word, PowerPoint and PDF files\n- With code execution on, Claude uses them automatically when relevant\n- Turn it on: `Settings > Capabilities`, toggle `Code execution and file creation` (called `Create and edit files` in the updated layout)\n- Skills are available on Free, Pro, Max, Ultra, Team and Enterprise\n- If Claude isn't using a skill, say so: `Use my brand guidelines skill to create a presentation.`\n- The description of a skill tells Claude when to use it, so make it specific\n- Test a custom skill with several different prompts",
+  "nutzen": "Check the file-creation toggle once, then just ask for a deck or spreadsheet. For your own skill, name it in the prompt.",
+  "ueberraschung": "Even if you never open the skills list, Claude already uses Excel, Word, PowerPoint and PDF skills for them.",
+  "teilgrund": "Send to the friend who thinks skills are only for developers.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Corrects the 'skills are complicated' belief with one setting and one sentence to copy.",
+  "quelle": "https://support.claude.com/en/articles/12512180-using-skills-in-claude",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t1-built-in-skills-need-no-invoking",
+  "hook_kandidaten": [
+   "You never opened the skills list. Claude used four anyway.",
+   "You think skills need calling. Claude already used four.",
+   "Skills aren't only for developers. Claude uses them for you.",
+   "Stop hunting for skills. Claude already picked one.",
+   "You call skills by name. Claude never needed you to."
+  ],
+  "hook": "You never opened the skills list. Claude used four anyway.",
+  "titel_hook": "Claude used *four* skills you never opened",
+  "szenen": [
+   {
+    "bildtext": "You think: call every skill *by name*",
+    "sprechertext": "You think skills only work when you call them.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "call",
+     "vorher": "Call every skill by name",
+     "nachher": "Claude picks the skill itself",
+     "streichen": [
+      "Call",
+      "name"
+     ]
+    }
+   },
+   {
+    "bildtext": "Built-in skills: Excel, Word, PowerPoint, *PDF*",
+    "sprechertext": "Anthropic ships built-in skills for Excel, Word, PowerPoint and PDF files.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "PDF",
+     "label": "built-in file skills",
+     "von": 0,
+     "bis": 4
+    }
+   },
+   {
+    "bildtext": "Code execution on = *automatic*",
+    "sprechertext": "With code execution on, Claude uses them automatically when relevant.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "automatically",
+     "knoten": [
+      "Your prompt",
+      "Claude",
+      "Skill",
+      "File"
+     ]
+    }
+   },
+   {
+    "bildtext": "*Once*: Settings > Capabilities > Code execution and file creation",
+    "sprechertext": "Switch it on once; newer layouts call it Create and edit files."
+   },
+   {
+    "bildtext": "Ask for a deck. *No skill name* needed.",
+    "sprechertext": "Then ask for a deck. No skill name needed.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "deck",
+     "knoten": [
+      "Ask for a deck",
+      "PowerPoint skill",
+      "Deck file"
+     ]
+    }
+   },
+   {
+    "bildtext": "Spreadsheet, Word, *PDF*: same story",
+    "sprechertext": "Same for a spreadsheet, a Word document or a PDF.",
+    "zustand": {
+     "typ": "raster",
+     "trigger": "PDF",
+     "anzahl": 4,
+     "markiert": 4,
+     "verworfen_anteil": 0
+    }
+   },
+   {
+    "bildtext": "*Name it*: Use my brand guidelines skill to create a presentation.",
+    "sprechertext": "Your own skill is different: name it in the prompt."
+   },
+   {
+    "bildtext": "Specific description = *right trigger*",
+    "sprechertext": "A specific description tells Claude exactly when to use it.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "specific",
+     "vorher": "Helps with stuff",
+     "nachher": "Use for branded slide decks",
+     "streichen": [
+      "stuff"
+     ]
+    }
+   },
+   {
+    "bildtext": "Send it to the friend who thinks *skills* are for devs",
+    "sprechertext": "Send this to the friend who thinks skills are only for developers.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Send",
+     "vorher": "Skills are only for developers",
+     "nachher": "Skills work for everyone",
+     "streichen": [
+      "only",
+      "developers"
+     ]
+    }
+   }
+  ],
+  "caption": "Check the file-creation toggle once, then just ask for a deck or spreadsheet. Built-in Excel, Word, PowerPoint and PDF skills switch on by themselves.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#excel",
+   "#powerpoint",
+   "#productivity"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1964,
+ "erzeugt": "2026-12-17T17:59:04Z",
+ "gesperrt": false
+}

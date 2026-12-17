@@ -1,0 +1,107 @@
+{
+ "id": "t4_2210",
+ "plan": {
+  "tag": 4,
+  "slot": "22:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "direct_provocation",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": true,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-chatgpt-voice-clips-30-days",
+  "saeule": "tools",
+  "thema": "ChatGPT voice or video call: the clips are stored for 30 days",
+  "fakten": "- OpenAI's voice FAQ: a transcript is added to the chat after the call, and it may not exactly match what was said\n- Audio and video clips are stored with the transcript for `30 days`\n- Deleting a chat also deletes its clips within 30 days\n- Archiving does not delete them\n- Background conversations are controlled in `Settings > Voice`; the call continues while you use other apps or lock the phone",
+  "nutzen": "After a sensitive voice call, delete the chat instead of archiving it.",
+  "ueberraschung": "Archiving a chat looks like cleaning up, but it leaves the audio and video clips in place.",
+  "teilgrund": "Send to the colleague who uses voice chat for work ideas and thinks it vanishes.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Clear official retention fact with a small action; archive vs delete is the hook.",
+  "quelle": "https://help.openai.com/en/articles/8400625-voice-mode-faq",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-chatgpt-voice-clips-30-days",
+  "hook_kandidaten": [
+   "You didn't delete that voice call. You just hid it.",
+   "Archiving your voice call deletes nothing. Nothing at all.",
+   "Your voice call is still stored. Archiving didn't help.",
+   "Stop archiving sensitive voice calls. It keeps the clips.",
+   "Cleaning up your voice chat? You're doing it wrong."
+  ],
+  "hook": "You didn't delete that voice call. You just hid it.",
+  "titel_hook": "Archiving a voice call *keeps* the clips",
+  "szenen": [
+   {
+    "bildtext": "Voice and video calls leave *clips* behind",
+    "sprechertext": "Voice and video calls leave audio and video clips behind."
+   },
+   {
+    "bildtext": "Clips and transcript: stored *30 days*",
+    "sprechertext": "Clips are stored with the transcript for 30 days."
+   },
+   {
+    "bildtext": "Archive feels like cleaning up. The clips *stay*.",
+    "sprechertext": "Archiving feels like cleaning up, but the clips stay."
+   },
+   {
+    "bildtext": "The fix: *delete* the chat",
+    "sprechertext": "The fix: delete the whole chat instead of archiving it."
+   },
+   {
+    "bildtext": "Delete chat = clips gone within *30 days*",
+    "sprechertext": "Deleting a chat also deletes its clips within 30 days."
+   },
+   {
+    "bildtext": "Lock your phone? The call *keeps going*",
+    "sprechertext": "The call continues even when you lock the phone."
+   },
+   {
+    "bildtext": "Background conversations: *Settings > Voice*",
+    "sprechertext": "Control background conversations in Settings > Voice."
+   },
+   {
+    "bildtext": "Archived: clips *stay*. Deleted: clips *go*.",
+    "sprechertext": "Archived: clips stay. Deleted: clips go within 30 days."
+   },
+   {
+    "bildtext": "Sensitive call? *Delete* the chat right after",
+    "sprechertext": "After a sensitive call, delete the chat right away."
+   },
+   {
+    "bildtext": "Send to the colleague who thinks it *vanishes*",
+    "sprechertext": "Send this to the colleague who thinks voice ideas just vanish."
+   }
+  ],
+  "caption": "Archiving a ChatGPT voice chat keeps its clips; deleting the chat removes them within 30 days. Save this for your next sensitive call.",
+  "hashtags": [
+   "#chatgpt",
+   "#aitips",
+   "#privacy",
+   "#aiworkflows",
+   "#openai"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [
+  "t4-chatgpt-spreadsheet-upload-no-token-cap"
+ ],
+ "kosten_usd": 0.2837,
+ "erzeugt": "2026-12-17T17:56:16Z",
+ "gesperrt": false
+}
