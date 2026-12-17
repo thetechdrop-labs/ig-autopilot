@@ -1,0 +1,189 @@
+{
+ "id": "t5_0410",
+ "plan": {
+  "tag": 5,
+  "slot": "04:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "price_anchor",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 9
+ },
+ "thema": {
+  "id": "t3-gemini-quiz-flashcards-prompts",
+  "saeule": "tools",
+  "thema": "Four Gemini prompts that turn your notes into quizzes, flashcards and practice tests",
+  "fakten": "- Google's help page names four study materials in Gemini Apps: quizzes, flashcards, practice tests and study guides.\n- Prompt starters from the page: `Create a quiz about`, `Create flashcards about`, `Create a study guide about`.\n- For a full test: `Generate a full length practice test for the [test name]`.\n- Click Add files to upload your own source material; results open in the Canvas panel.\n- Quizzes offer hints and a More questions button; flashcards can be shuffled and read aloud with text to speech.\n- You can share a quiz with a link and turn on an anonymous leaderboard.\n- Work or school Google accounts cannot share these materials.",
+  "nutzen": "Upload your lecture notes or manual, then ask for flashcards about it and test yourself.",
+  "ueberraschung": "The quiz can have a shareable link and a leaderboard, so a team can take the same test.",
+  "teilgrund": "Send to the student or trainer who still writes flashcards by hand.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Copyable prompt starters from an official page; useful but the idea of AI quizzes is already common.",
+  "quelle": "https://support.google.com/gemini/answer/16275879",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t3-gemini-quiz-flashcards-prompts",
+  "hook_kandidaten": [
+   "Tutors sell practice tests. Your notes can make one.",
+   "Stop writing flashcards by hand. Your notes can quiz you.",
+   "Hand-written flashcards are the slow way to study.",
+   "Your lecture notes can turn into a full practice test.",
+   "This quiz tool needs only your own notes."
+  ],
+  "hook": "Tutors sell practice tests. Your notes can make one.",
+  "titel_hook": "Notes in, *practice test* out",
+  "szenen": [
+   {
+    "bildtext": "Flashcards by *hand*?",
+    "sprechertext": "You still copy your lecture notes onto cards by hand.",
+    "code": "# notes -> cards: manual",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "By hand",
+      "With a prompt",
+      "Notes",
+      "Cards"
+     ],
+     "status": "SLOW",
+     "titel": "Study Mode",
+     "trigger": "hand"
+    }
+   },
+   {
+    "bildtext": "Step 1: *Add files*",
+    "sprechertext": "In Gemini Apps, click Add files and upload your own notes.",
+    "code": "Add files > lecture_notes",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> Add files",
+      "uploaded: lecture notes"
+     ],
+     "status": "UPLOADED",
+     "titel": "Gemini Apps",
+     "trigger": "upload"
+    }
+   },
+   {
+    "bildtext": "Step 2: *flashcards*",
+    "sprechertext": "Then type: Create flashcards about, and name your topic.",
+    "code": "Create flashcards about [topic]",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Create flashcards about [topic]"
+     ],
+     "status": "TYPING",
+     "titel": "Prompt",
+     "trigger": "flashcards"
+    }
+   },
+   {
+    "bildtext": "Or a *quiz*",
+    "sprechertext": "Want questions instead? Create a quiz about that topic.",
+    "code": "Create a quiz about [topic]",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Create a quiz about [topic]"
+     ],
+     "status": "QUIZ",
+     "titel": "Prompt",
+     "trigger": "quiz"
+    }
+   },
+   {
+    "bildtext": "Full exam: *practice test*",
+    "sprechertext": "For an exam, ask: Generate a full length practice test.",
+    "code": "Generate a full length practice test for the [test name]"
+   },
+   {
+    "bildtext": "Opens in *Canvas*",
+    "sprechertext": "Results open in the Canvas panel, with hints and More questions.",
+    "liste": [
+     "Opens in Canvas panel",
+     "Hints on every question",
+     "More questions button"
+    ]
+   },
+   {
+    "bildtext": "Shuffle and *listen*",
+    "sprechertext": "Flashcards shuffle, and text to speech reads them aloud.",
+    "code": "shuffle + text to speech",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "Card",
+      "Question from your notes",
+      "Shuffle / Read aloud"
+     ],
+     "status": "SHUFFLED",
+     "titel": "Flashcards",
+     "trigger": "shuffle"
+    }
+   },
+   {
+    "bildtext": "Quiz link plus *leaderboard*",
+    "sprechertext": "Share the quiz with a link, and turn on an anonymous leaderboard.",
+    "code": "Share > link > leaderboard: on",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "1",
+      "Anonymous",
+      "Top score"
+     ],
+     "status": "SHARED",
+     "titel": "Team Quiz",
+     "trigger": "leaderboard"
+    }
+   },
+   {
+    "bildtext": "Work or school account? *No sharing*",
+    "sprechertext": "Work or school Google accounts cannot share these materials.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Share this quiz?",
+      "Not on work or school accounts"
+     ],
+     "status": "BLOCKED",
+     "titel": "Share",
+     "trigger": "cannot"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Your notes, *quizzed* back",
+   "sprech": "Send this to the student handwriting flashcards."
+  },
+  "caption": "Upload your notes with Add files, then use Create flashcards about or Create a quiz about to test yourself. Quiz links and leaderboards need a personal Google account.",
+  "hashtags": [
+   "#gemini",
+   "#studytips",
+   "#flashcards",
+   "#aiworkflows",
+   "#aiforstudents"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "price_anchor"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1995,
+ "erzeugt": "2026-12-17T18:01:55Z",
+ "gesperrt": false
+}

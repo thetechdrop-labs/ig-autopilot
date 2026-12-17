@@ -1,0 +1,165 @@
+{
+ "id": "t5_1110",
+ "plan": {
+  "tag": 5,
+  "slot": "11:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t3-notebooklm-is-gemini-notebook",
+  "saeule": "tools",
+  "thema": "NotebookLM is now called Gemini Notebook: same product, new name",
+  "fakten": "- Google's blog post dated July 16, 2026 says it is renaming NotebookLM to `Gemini Notebook`.\n- The blog calls it the same standalone product, positioned as a primary research tool.\n- You can create and access notebooks directly in the Gemini app, and they sync fully with the standalone product.\n- Notebooks are coming to AI Mode in Search.\n- Each notebook gets a secure cloud computer that can write and run code to analyze data from your sources.\n- That feature is live for Google AI Ultra and some Workspace customers; Pro users on the web follow.\n- The post reports over `30 million` users.",
+  "nutzen": "Search for Gemini Notebook when you look for help pages, and try creating a notebook inside the Gemini app.",
+  "ueberraschung": "The name you know is gone, but the product is the same and now also lives inside the Gemini app.",
+  "teilgrund": "Send to the friend who says they cannot find NotebookLM anymore.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official, clear and relatable confusion, but a rename is not a skill, and the news is months old.",
+  "quelle": "https://blog.google/innovation-and-ai/products/gemini-notebook/notebooklm-gemini-notebook/",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t3-notebooklm-is-gemini-notebook",
+  "hook_kandidaten": [
+   "Stop searching for NotebookLM. It's inside the Gemini app now.",
+   "Stop searching for NotebookLM. It has a new name.",
+   "Can't find NotebookLM? You're searching the wrong name.",
+   "Stop reinstalling a tool that never left. Only the name did.",
+   "Stop blaming Google. Your notebook tool is still there."
+  ],
+  "hook": "Stop searching for NotebookLM. It's inside the Gemini app now.",
+  "titel_hook": "Can't find NotebookLM? *Search this*",
+  "szenen": [
+   {
+    "bildtext": "Over *30 million* users, one new name",
+    "sprechertext": "Over 30 million users now face a new name.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "million",
+     "label": "million users",
+     "von": 0,
+     "bis": 30
+    }
+   },
+   {
+    "bildtext": "New name = new tool? *No.*",
+    "sprechertext": "You think it's a new tool. It's the same standalone product."
+   },
+   {
+    "bildtext": "NotebookLM is now *Gemini Notebook*",
+    "sprechertext": "On July 16, 2026, Google renamed it Gemini Notebook.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "renamed",
+     "vorher": "NotebookLM",
+     "nachher": "Gemini Notebook",
+     "streichen": [
+      "NotebookLM"
+     ]
+    }
+   },
+   {
+    "bildtext": "Smallest test: *create* one notebook in the Gemini app",
+    "sprechertext": "Test: create a notebook in the Gemini app. It syncs fully.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "create",
+     "knoten": [
+      "Gemini app",
+      "New notebook",
+      "Synced"
+     ]
+    }
+   },
+   {
+    "bildtext": "Each notebook gets a *cloud computer*",
+    "sprechertext": "Each notebook gets a secure cloud computer that writes and runs code.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "computer",
+     "knoten": [
+      "Your sources",
+      "Cloud computer",
+      "Code runs"
+     ]
+    }
+   },
+   {
+    "bildtext": "Example: data file in, *analysis* out",
+    "sprechertext": "Example: add a data file as a source, ask for analysis.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "analysis",
+     "knoten": [
+      "Data file",
+      "Ask",
+      "Analysis"
+     ]
+    }
+   },
+   {
+    "bildtext": "Live now: *AI Ultra* and some Workspace",
+    "sprechertext": "Live for Google AI Ultra and some Workspace customers; Pro on web follows."
+   },
+   {
+    "bildtext": "Next: notebooks in *AI Mode*",
+    "sprechertext": "Notebooks are also coming to AI Mode in Search.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "coming",
+     "knoten": [
+      "Notebook",
+      "AI Mode",
+      "Search"
+     ]
+    }
+   },
+   {
+    "bildtext": "Search *Gemini Notebook* for help pages",
+    "sprechertext": "Search Gemini Notebook for help pages, not the old name.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "Search",
+     "vorher": "NotebookLM help",
+     "nachher": "Gemini Notebook help",
+     "streichen": [
+      "NotebookLM"
+     ]
+    }
+   }
+  ],
+  "caption": "NotebookLM is now Gemini Notebook: same product, new name, and you can create notebooks inside the Gemini app. Send this to the friend who says they can't find NotebookLM anymore.",
+  "hashtags": [
+   "#GeminiNotebook",
+   "#NotebookLM",
+   "#Gemini",
+   "#GoogleAI",
+   "#AIworkflows"
+  ],
+  "qualitaet": 6.2,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.2,
+ "verworfen": [
+  "t2-openai-goal-not-steps",
+  "t3-notebooklm-is-gemini-notebook"
+ ],
+ "kosten_usd": 0.4596,
+ "erzeugt": "2026-12-17T18:08:01Z",
+ "gesperrt": false
+}

@@ -1,0 +1,183 @@
+{
+ "id": "t5_0210",
+ "plan": {
+  "tag": 5,
+  "slot": "02:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-copilot-goal-only-required",
+  "saeule": "prompt",
+  "thema": "You do not need a long prompt: Microsoft says only the goal is required",
+  "fakten": "- Microsoft's Copilot prompt guide names four parts: goal, context, source, expectations\n- Only a clear goal is required; add the rest when you need more specific results\n- Goal only: `Create a short presentation about time management.`\n- Goal plus source: `Write a summary based on all emails from Sam in the past two weeks.`\n- Goal plus expectations: `Write a warm, casual thank-you note to my neighbor for watering my plants. Keep it under 80 words.`\n- Follow-up prompts are normal, so expect back-and-forth\n- The same prompt can give different results because of built-in randomness",
+  "nutzen": "Start with a one-line goal, then add exactly one missing part (source or expectations) only if the first answer is too generic.",
+  "ueberraschung": "The official guide does not ask for a perfect, long prompt: the goal alone is enough to begin.",
+  "teilgrund": "Send to the coworker who thinks prompting needs a 10-line template.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Relatable myth (long prompts only) corrected by an official source, with three copyable examples; the four-part idea is known to some.",
+  "quelle": "https://support.microsoft.com/en-us/topic/learn-about-copilot-prompts-f6c3b467-f07c-4db1-ae54-ffac96184dd5",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-copilot-goal-only-required",
+  "hook_kandidaten": [
+   "Four prompt parts exist. Only one is required.",
+   "Four parts, one required: stop padding your prompts.",
+   "Your long prompt needs four parts. It needs one.",
+   "One line is enough to start a Copilot prompt.",
+   "Everyone writes four prompt parts. Only one is required."
+  ],
+  "hook": "Four prompt parts exist. Only one is required.",
+  "titel_hook": "Four prompt parts, only *one* required",
+  "szenen": [
+   {
+    "bildtext": "Four parts, only *one* required",
+    "sprechertext": "Microsoft's Copilot guide names goal, context, source and expectations.",
+    "liste": [
+     "1 Goal (required)",
+     "2 Context",
+     "3 Source",
+     "4 Expectations"
+    ],
+    "zustand": {
+     "typ": "raster",
+     "trigger": "goal",
+     "anzahl": 4,
+     "markiert": 1,
+     "verworfen_anteil": 0.75
+    }
+   },
+   {
+    "bildtext": "You think *4*. It is only *1*.",
+    "sprechertext": "You think you need all four. Only a clear goal is required.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "goal",
+     "label": "parts required",
+     "von": 4,
+     "bis": 1
+    }
+   },
+   {
+    "bildtext": "Smallest case: *goal only*",
+    "sprechertext": "Smallest case: one line, goal only, and you can start.",
+    "code": "Create a short presentation about time management.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "start",
+     "knoten": [
+      "Goal",
+      "Answer"
+     ]
+    }
+   },
+   {
+    "bildtext": "Answer too generic? Add *one* part",
+    "sprechertext": "If the first answer is too generic, add exactly one part.",
+    "liste": [
+     "Source",
+     "Expectations"
+    ],
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "generic",
+     "knoten": [
+      "Goal",
+      "Generic?",
+      "+1 part"
+     ]
+    }
+   },
+   {
+    "bildtext": "Before: vague. After: *source* added",
+    "sprechertext": "A source tells Copilot what material to use.",
+    "code": "Write a summary based on all emails from Sam in the past two weeks."
+   },
+   {
+    "bildtext": "Goal plus *expectations*",
+    "sprechertext": "Expectations shape tone and length: warm, casual, under 80 words.",
+    "code": "Write a warm, casual thank-you note to my neighbor for watering my plants. Keep it under 80 words.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "under",
+     "label": "max words",
+     "von": 0,
+     "bis": 80
+    }
+   },
+   {
+    "bildtext": "*Follow-up* prompts are normal",
+    "sprechertext": "Follow-up prompts are normal, so expect back-and-forth.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "normal",
+     "knoten": [
+      "Prompt",
+      "Answer",
+      "Follow-up"
+     ]
+    }
+   },
+   {
+    "bildtext": "*Built-in* randomness varies results",
+    "sprechertext": "The same prompt can differ because of built-in randomness.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "differ",
+     "vorher": "Same prompt: answer A",
+     "nachher": "Same prompt: answer B",
+     "streichen": [
+      "A"
+     ]
+    }
+   },
+   {
+    "bildtext": "One goal line. Then *one* part.",
+    "sprechertext": "Start with one goal line, then add one missing part.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "missing",
+     "knoten": [
+      "One-line goal",
+      "Read answer",
+      "Add 1 part"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to the *template* coworker",
+   "sprech": "Which prompt part do you add most often?"
+  },
+  "caption": "Microsoft's Copilot prompt guide names four parts, but only a clear goal is required. Start with one line, then add a source or expectations only if the answer is too generic.",
+  "hashtags": [
+   "#copilot",
+   "#prompting",
+   "#aiworkflows",
+   "#promptengineering",
+   "#productivity"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "number_contrast"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.2096,
+ "erzeugt": "2026-12-17T18:00:34Z",
+ "gesperrt": false
+}

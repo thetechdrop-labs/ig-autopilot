@@ -1,5 +1,5 @@
 {
- "kosten_usd": 12.4929,
+ "kosten_usd": 13.7124,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -17,7 +17,9 @@
   "t3-copilot-notebooks-300-files",
   "t5-claude-retract-unsupported-claims",
   "t3-chatgpt-custom-instructions-memory",
-  "t4-chatgpt-spreadsheet-upload-no-token-cap"
+  "t4-chatgpt-spreadsheet-upload-no-token-cap",
+  "t2-openai-goal-not-steps",
+  "t3-notebooklm-is-gemini-notebook"
  ],
  "fehlversuche": {}
 }

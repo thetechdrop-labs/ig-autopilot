@@ -1,0 +1,167 @@
+{
+ "id": "t5_0810",
+ "plan": {
+  "tag": 5,
+  "slot": "08:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "contradiction",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-excel-name-your-columns",
+  "saeule": "prompt",
+  "thema": "Asking Copilot about 'the data'? Name the columns instead",
+  "fakten": "- Microsoft's Excel Copilot page gives one tip: be specific\n- Naming the columns you want analyzed produces more accurate results\n- Broad question (our label): `Are there any outliers or anomalies in this data?`\n- Names the column: `Which region had the highest and lowest sales?`\n- Names the column: `Add a column that shows each region's percentage of total sales.`\n- Text columns work too: `Review the customer feedback on this sheet and identify major themes.`\n- Try the broad and the column-named version on the same sheet and compare",
+  "nutzen": "Rewrite your next sheet question so it names the exact columns, e.g. the region and sales columns.",
+  "ueberraschung": "Microsoft's tip: naming the columns you want analyzed gives more accurate results.",
+  "teilgrund": "Send to the analyst who says Copilot gives them vague insights.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Simple before/after with an official tip; the vague-versus-named test is my framing of the page's advice.",
+  "quelle": "https://support.microsoft.com/en-us/excel/copilot/data-insights-with-copilot-in-excel",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-excel-name-your-columns",
+  "hook_kandidaten": [
+   "Copilot isn't vague. Your question is.",
+   "You asked Copilot about 'the data'. That's the mistake.",
+   "Your Copilot answers are vague because of one word.",
+   "Copilot guesses when you say 'the data'.",
+   "Same sheet, same Copilot, better answer. One change."
+  ],
+  "hook": "Copilot isn't vague. Your question is.",
+  "titel_hook": "Stop saying *'the data'* to Copilot",
+  "szenen": [
+   {
+    "bildtext": "Asking about *'the data'*?",
+    "sprechertext": "You asked about the data, and got a vague answer.",
+    "code": "Are there any outliers or anomalies in this data?",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "vague",
+     "vorher": "the data",
+     "nachher": "vague answer",
+     "streichen": [
+      "data"
+     ]
+    }
+   },
+   {
+    "bildtext": "Broad question, *broad* guess",
+    "sprechertext": "Here is the broad version, which Copilot has to guess at.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "guess",
+     "knoten": [
+      "Question",
+      "Whole sheet",
+      "Guess"
+     ]
+    }
+   },
+   {
+    "bildtext": "You think: smarter AI. Truth: *be specific*",
+    "sprechertext": "You think it needs smarter AI. Microsoft's tip is simply: be specific.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "specific",
+     "vorher": "Smarter AI",
+     "nachher": "Be specific",
+     "streichen": [
+      "Smarter"
+     ]
+    }
+   },
+   {
+    "bildtext": "Name the *columns* you want analyzed",
+    "sprechertext": "Naming the columns you want analyzed gives more accurate results.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "columns",
+     "knoten": [
+      "Region",
+      "Sales",
+      "Copilot"
+     ]
+    }
+   },
+   {
+    "bildtext": "Smallest case: *region* and sales",
+    "sprechertext": "Smallest case: name the region and sales columns.",
+    "code": "Which region had the highest and lowest sales?",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "region",
+     "vorher": "this data",
+     "nachher": "region + sales",
+     "streichen": [
+      "data"
+     ]
+    }
+   },
+   {
+    "bildtext": "Ask for a *new column*",
+    "sprechertext": "Next, ask for a new column with each region's percentage of total.",
+    "code": "Add a column that shows each region's percentage of total sales."
+   },
+   {
+    "bildtext": "Text columns work *too*",
+    "sprechertext": "Text columns work too. Ask for themes in customer feedback.",
+    "code": "Review the customer feedback on this sheet and identify major themes."
+   },
+   {
+    "bildtext": "Same sheet. *Compare* both.",
+    "sprechertext": "Run the broad and the column-named version on the same sheet, then compare.",
+    "liste": [
+     "1 Broad question",
+     "2 Column-named question"
+    ]
+   },
+   {
+    "bildtext": "Your next question names the *columns*",
+    "sprechertext": "Next time, rewrite your question so it names the exact columns.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "names",
+     "vorher": "Are there any outliers in this data?",
+     "nachher": "Which region had the highest sales?",
+     "streichen": [
+      "data"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Which *question* will you rewrite first?",
+   "sprech": "Which vague Copilot question will you rewrite first?"
+  },
+  "caption": "Copilot gives better answers when your question names the columns, not 'the data'. Send this to the analyst who gets vague insights.",
+  "hashtags": [
+   "#excel",
+   "#copilot",
+   "#aiworkflows",
+   "#exceltips",
+   "#dataanalysis"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1937,
+ "erzeugt": "2026-12-17T18:03:20Z",
+ "gesperrt": false
+}
