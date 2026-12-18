@@ -775,8 +775,10 @@ def test_skript_pruefe_ohne_gh(tmp_path):
     gh.chmod(0o755)
     env = {**os.environ, "SLOT_GH": str(gh), "PATH": f"{tmp_path}:{os.environ['PATH']}"}
     erwartet = {("2026-12-17", "23:10"): 0, ("2026-12-18", "00:10"): 0, ("2026-12-24", "22:10"): 0,
-                ("2026-12-25", "00:10"): 1, ("2026-12-17", "00:10"): 1, ("2026-12-24", "23:10"): 0,
-                ("2026-12-25", "02:10"): 0, ("2026-12-25", "22:10"): 1, ("2026-12-18", "01:10"): 1}
+                ("2026-12-25", "00:10"): 0, ("2026-12-17", "00:10"): 1, ("2026-12-24", "23:10"): 0,
+                ("2026-12-25", "02:10"): 0, ("2026-12-25", "22:10"): 0, ("2026-12-18", "01:10"): 1,
+                ("2026-12-31", "22:10"): 0, ("2026-12-31", "23:10"): 0, ("2027-01-01", "00:10"): 1,
+                ("2027-01-01", "22:10"): 1, ("2027-01-01", "02:10"): 0}
     for (d, s), rc in erwartet.items():
         r = subprocess.run([zsh, str(ROOT / "lokal" / "slot-ausloeser.sh"), "--pruefe", d, s], env=env,
                            capture_output=True, text=True)
@@ -797,7 +799,8 @@ def test_skript_trocken_loest_nie_aus(tmp_path):
     gh.chmod(0o755)
     env = {**os.environ, "SLOT_GH": str(gh)}
     for jetzt, soll in (("2026-12-17 23:10", "slot 23:10"), ("2026-12-18 00:10", "slot 00:10"),
-                        ("2026-12-24 22:10", "slot 22:10"), ("2026-12-25 00:10", "kein Slot")):
+                        ("2026-12-25 00:10", "slot 00:10"), ("2026-12-31 22:10", "slot 22:10"),
+                        ("2027-01-01 00:10", "kein Slot")):
         r = subprocess.run([zsh, str(ROOT / "lokal" / "slot-ausloeser.sh"), "--trocken"], env={**env, "SLOT_JETZT": jetzt},
                            capture_output=True, text=True)
         assert r.returncode == 0 and soll in r.stdout, (jetzt, r.stdout)

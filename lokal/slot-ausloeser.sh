@@ -14,7 +14,7 @@ REPO="thetechdrop-labs/ig-autopilot"
 SLOTS=(02:10 08:10 11:10 14:10 17:10 20:10 23:10)
 TEST_SLOTS=(00:10 04:10 10:10 13:10 16:10 19:10 22:10)
 TEST_VON=2026-12-18
-TEST_BIS=2026-12-24
+TEST_BIS=2026-12-31
 GH=${SLOT_GH:-/opt/homebrew/bin/gh}
 
 # slot_gilt <datum> <slot>: 0, wenn dieser Slot an diesem UTC-Datum ausgeloest wird

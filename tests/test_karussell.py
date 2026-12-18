@@ -143,7 +143,7 @@ def test_inhalt_rueckfall_und_config():
     i = texte.inhalt({}, "Nische aus Datei")
     assert i["nische"] == "Nische aus Datei" and i["serie"] == texte.SERIE_STANDARD
     assert set(i["hook_arten"]) == set(texte.HOOK_ARTEN) and texte.saeulen_slugs(i["saeulen"]) == ["tools", "claude", "prompt"]   # Rückfall ohne Config
-    assert texte.saeulen_slugs(lade_config()["inhalt"]["saeulen"]) == ["tools", "claude", "prompt", "karriere", "humor"]
+    assert texte.saeulen_slugs(lade_config()["inhalt"]["saeulen"]) == ["tools", "claude", "prompt", "karriere", "humor", "coding"]
     j = texte.inhalt({"inhalt": {"nische": " Neu ", "hook_arten": ["frage", "Eigener Hook-Text"], "serie": "S",
                                  "saeulen": ["budget (Spartipps)"], "kategorie": "Geld"}}, "x")
     assert j["nische"] == "Neu" and list(j["hook_arten"]) == ["frage", "Eigener Hook-Text"]

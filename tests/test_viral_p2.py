@@ -16,7 +16,7 @@ def test_config_viral_werte():
     c = lade_config()
     assert str(c["stichtag_viral"]) == "2026-12-12" and c["tempos"] == ["fix"] and c["design_reel"] == "glow"
     slugs = texte.saeulen_slugs(c["inhalt"]["saeulen"])
-    assert slugs == ["tools", "claude", "prompt", "karriere", "humor"]
+    assert slugs == ["tools", "claude", "prompt", "karriere", "humor", "coding"]
     assert "0,36" not in (Path(__file__).resolve().parent.parent / "config.yaml").read_text(encoding="utf-8")
     assert optimierung.stichtag_viral(c) == "2026-12-12" and optimierung.stichtag_viral({}) is None
     assert optimierung.stichtag_viral({"stichtag_viral": "quatsch"}) is None

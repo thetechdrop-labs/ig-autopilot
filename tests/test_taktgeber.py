@@ -197,21 +197,56 @@ def test_kette_17_12_23_11_waehlt_0010():
     assert "2026-12-18|00:10" in s.calls[-1]            # ZULETZT der naechsten Runde: Datum des neuen Tages
 
 
-def test_kette_24_12_23_11_waehlt_0210():
+def test_kette_24_12_23_11_waehlt_0010():
+    """Testende ist 31.12.: nach 23:10 am 24.12. geht die Kette mit 00:10 am 25.12. weiter (Planzeile Tag 8)."""
     s, schlaf = Sess(), []
     env = {**ENV_AN, "ZULETZT": "2026-12-24|23:10"}
     assert taktgeber.main([], env, td(24, 23, 11), schlaf.append, s, posten=[]) == 0
+    assert schlaf == [3600] and slots_gesendet(s) == ["00:10"]
+    assert "2026-12-25|00:10" in s.calls[-1]
+
+
+def test_kette_31_12_23_11_waehlt_0210_ohne_0010():
+    """Nach dem Test (ab 1.1.2027): kein Zusatz-Slot, die Kette springt auf den regulaeren Slot 02:10."""
+    s, schlaf = Sess(), []
+    env = {**ENV_AN, "ZULETZT": "2026-12-31|23:10"}
+    assert taktgeber.main([], env, td(31, 23, 11), schlaf.append, s, posten=[]) == 0
     assert schlaf == [3 * 3600] and slots_gesendet(s) == ["02:10"]
-    assert "2026-12-25|02:10" in s.calls[-1]
+    assert "2027-01-02|02:10" not in s.calls[-1] and "2027-01-01|02:10" in s.calls[-1]
+
+
+def test_kein_0010_am_1_1_2027_und_kein_doppelslot():
+    cfg_ = lade_config(overlay=False)
+    assert "00:10" not in taktgeber.lade_slots(cfg_, ENV_AN, datetime(2027, 1, 1, 0, 11, tzinfo=timezone.utc))
+    assert "00:10" in taktgeber.lade_slots(cfg_, ENV_AN, datetime(2026, 12, 31, 0, 11, tzinfo=timezone.utc))
+    # zweiter Aufruf im selben Slot (31.12. 22:11, 22:10 laut Log schon bearbeitet): kein zweiter Dispatch fuer 22:10
+    s, schlaf = Sess(), []
+    posten = [{"datum": "2026-12-31", "slot": "22:10"}]
+    taktgeber.main([], ENV_AN, td(31, 22, 11), schlaf.append, s, posten=posten)
+    assert "22:10" not in slots_gesendet(s) and slots_gesendet(s) == ["23:10"]
+
+
+def test_slot_ohne_planzeile_wird_nicht_in_slots_am_gefuehrt(tmp_path):
+    """Tag 7 (24.12.) ohne Planzeile 10:10: slots_am laesst ihn weg; run.py:328 beendet einen solchen Zusatz-Slot mit Exit 0
+    ohne Post. Die Kette (takt_slots) kennt den Plan nicht und loest ihn trotzdem aus; das ist harmlos."""
+    cfg_ = lade_config(overlay=False)
+    plan = [{"tag": 7, "slot": s, "format": "reel"} for s in breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24")
+            if s != "10:10"]
+    (tmp_path / "content").mkdir()
+    (tmp_path / "content" / "breitentest_plan.json").write_text(_json.dumps({"zeilen": plan}))
+    assert "10:10" not in breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24", tmp_path)
+    assert breitentest.ist_zusatz(cfg_, "10:10")
+    # fehlender Plan: Verhalten wie vor dem Umbau (alle 14 Slots)
+    assert len(breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24", tmp_path / "leer")) == 14
 
 
 def test_kette_luckenlos_alle_14_slots_am_testtag():
-    """Von 17.12. 23:11 bis 25.12. 02:10: jede Runde waehlt den naechsten Slot, die Kette kennt keine Luecke."""
+    """Von 17.12. 23:11 bis 1.1.2027 02:10: jede Runde waehlt den naechsten Slot, die Kette kennt keine Luecke."""
     cfg_ = lade_config(overlay=False)
     erwartet = []
-    for tag in range(18, 25):
+    for tag in range(18, 32):
         erwartet += [f"2026-12-{tag}|{x}" for x in breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, f"2026-12-{tag}")]
-    erwartet.append("2026-12-25|02:10")
+    erwartet.append("2027-01-01|02:10")
     gewaehlt, jetzt, zuletzt = [], td(17, 23, 11), "2026-12-17|23:10"
     for _ in erwartet:
         s, schlaf = Sess(), []
@@ -219,7 +254,7 @@ def test_kette_luckenlos_alle_14_slots_am_testtag():
         zuletzt = _json.loads(s.calls[-1])["client_payload"]["zuletzt"]
         gewaehlt.append(zuletzt)
         jetzt = jetzt + timedelta(seconds=schlaf[0] if schlaf else 0) + timedelta(minutes=1)
-    assert gewaehlt == erwartet and len(erwartet) == 7 * 14 + 1
+    assert gewaehlt == erwartet and len(erwartet) == 14 * 14 + 1
 
 
 def test_wartender_lauf_ohne_schalter_kennt_zusatz_slot_nicht():
@@ -287,17 +322,19 @@ def test_anstoesse_kommentare_bei_ja_und_test(tmp_path):
 
 def test_anstoesse_vorproduktion_am_listenende(tmp_path, monkeypatch):
     env = {"WORT_AN": "ja", "VORPRODUKTION_ZIEL": "7"}
-    got, s = arten_an(env, tt(9, 6, 0), frei=5, root=tmp_path)           # 9.12.: vor 23:10 am 24.12.
+    got, s = arten_an(env, tt(9, 6, 0), frei=5, root=tmp_path)           # 9.12.: vor Guthaben-Ende 24.12. 00:00
     assert got == ["waechter", "themen", "insights", "kommentare", "vorproduktion"]
     assert _json.loads(s.calls[-1])["event_type"] == "vorproduktion"
     got, _ = arten_an({"VORPRODUKTION_ZIEL": "0"}, tt(9, 6, 0), root=tmp_path)
     assert got == ["waechter", "insights"]
     got, _ = arten_an({"VORPRODUKTION_ZIEL": "7"}, datetime(2026, 12, 25, 6, 0, tzinfo=timezone.utc), root=tmp_path)
-    assert got == ["waechter", "insights"]                                # Fenster vorbei
+    assert got == ["waechter", "insights"]                                # Fenster vorbei (API-Guthaben endet 24.12. 00:00)
+    got, _ = arten_an({"VORPRODUKTION_ZIEL": "7"}, datetime(2026, 12, 23, 23, 59, tzinfo=timezone.utc), root=tmp_path)
+    assert got == ["waechter", "insights", "vorproduktion"]               # letzte Minute davor noch im Fenster
     (tmp_path / "content" / "vorrat").mkdir(parents=True)
     monkeypatch.setattr(breitentest, "_vorrat", lambda p: True)
-    for i in range(98):
-        (tmp_path / "content" / "vorrat" / f"t{i % 7 + 1}_{i:04d}.json").write_text("{}")
+    for i in range(196):   # PLAN_ZEILEN (14 Tage x 14 Slots)
+        (tmp_path / "content" / "vorrat" / f"t{i % 14 + 1}_{i:04d}.json").write_text("{}")
     got, _ = arten_an({"VORPRODUKTION_ZIEL": "98"}, tt(9, 6, 0), root=tmp_path)
     assert got == ["waechter", "insights"]                                # Vorrat voll
 
