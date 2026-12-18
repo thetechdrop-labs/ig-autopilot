@@ -45,7 +45,8 @@ inhalt:
   nische: "KI-Workflows, Englisch. Säulen: KI-Tools & Repos, Claude & Workflows, Prompts, KI für Karriere & Geld, KI-Humor. Zahlen-Hooks und Tool-Listen funktionieren bei KI-Konten."
   saeulen: ["tools (AI tools and repos)", "claude (Claude and workflows)", "prompt (prompting)",
             "karriere (AI for your job and money: only provable facts, no income promises)",
-            "humor (AI everyday life, funny but never demeaning)"]   # erstes Wort = Kurzname in themen.json; karriere/humor 11.12. als Test (Dimension saeule, Auswertung ab stichtag_viral)
+            "humor (AI everyday life, funny but never demeaning)",
+            "coding (tech and coding explained with AI: Claude Code, Cursor, Copilot, learning to code with AI)"]   # erstes Wort = Kurzname in themen.json; karriere/humor 11.12. als Test (Dimension saeule, Auswertung ab stichtag_viral)
   hook_arten: [zahl, ergebnis, fehler]   # Namen aus texte.HOOK_ARTEN oder eigener Beschreibungstext
   serie: "AI workflows, one tip at a time"
   kategorie: "AI workflows"   # Rückfall für die Titelbild-Kategorie (Säulen tools/claude/prompt haben eigene)
@@ -201,7 +202,7 @@ kommentare:
 # Breitentest: wirkt nur mit Repo-Variable BREITENTEST_AN=ja und nur von..bis (UTC-Tage)
 breitentest:
   von: "2026-12-18"
-  bis: "2026-12-24"
+  bis: "2026-12-31"
   zusatz_slots: ["00:10", "04:10", "10:10", "13:10", "16:10", "19:10", "22:10"]
   max_fehler_tag: 3
   wort: {frische_h: 6, abbruch_min_reels: 8, abbruch_anteil: 0.5}

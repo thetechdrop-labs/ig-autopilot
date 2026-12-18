@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parent.parent
 CFG = lade_config(ROOT / "config.yaml", overlay=False)
 AN = {"BREITENTEST_AN": "ja"}
 AUS = [{}, {"BREITENTEST_AN": ""}, {"BREITENTEST_AN": "nein"}, {"BREITENTEST_AN": "JA"}, {"BREITENTEST_AN": "unsinn"}]
-PLAN = bt.lade_plan(ROOT)
+PLAN_ALL = bt.lade_plan(ROOT)
+PLAN = [z for z in PLAN_ALL if z["tag"] <= 7]   # Tage 1-7: die urspruengliche Verteilung
+NEUE = {"saeule", "trend", "remix"}
 
 
 def utc(s):
@@ -24,20 +26,22 @@ def utc(s):
 # --- Plan ---------------------------------------------------------------------------------------------------------
 
 def test_plan_gross_und_eindeutig():
-    assert len(PLAN) == 98
-    assert len({(z["tag"], z["slot"]) for z in PLAN}) == 98
-    assert len({bt.zeilen_id(z) for z in PLAN}) == 98
-    assert PLAN == sorted(PLAN, key=lambda z: (z["tag"], z["slot"]))
-    for t in range(1, 8):
-        assert [z["slot"] for z in PLAN if z["tag"] == t] == bt.slots_am(CFG, AN, f"2026-12-{17 + t}")
+    assert len(PLAN) == 98 and len(PLAN_ALL) == 196
+    assert len({(z["tag"], z["slot"]) for z in PLAN_ALL}) == 196
+    assert len({bt.zeilen_id(z) for z in PLAN_ALL}) == 196
+    assert PLAN_ALL == sorted(PLAN_ALL, key=lambda z: (z["tag"], z["slot"]))
+    for t in range(1, 15):
+        assert [z["slot"] for z in PLAN_ALL if z["tag"] == t] == bt.slots_am(CFG, AN, f"2026-12-{17 + t}", ROOT)
 
 
 def test_plan_verteilung_normal_und_wort():
     normal, wort = [z for z in PLAN if not z["wort"]], [z for z in PLAN if z["wort"]]
     assert (len(normal), len(wort)) == (84, 14)
-    for feld, werte in (("format", ("R1", "R2", "R4")), ("stil", ("A", "B")),
-                        ("hook_gruppe", ("widerlegen", "zahl", "luecke")), ("schluss", ("schicken", "frage", "serie"))):
+    # hook_gruppe: Tag 4-7 hat je Tag eine Zeile mit Gruppe "liste" (vorher eine andere Gruppe), siehe unten
+    for feld, werte in (("format", ("R1", "R2", "R4")), ("stil", ("A", "B")), ("schluss", ("schicken", "frage", "serie"))):
         assert Counter(z[feld] for z in normal) == {w: 84 // len(werte) for w in werte}
+    gr = Counter(z["hook_gruppe"] for z in normal)
+    assert gr["liste"] == 4 and sum(gr.values()) == 84 and all(24 <= gr[g] <= 28 for g in ("widerlegen", "zahl", "luecke"))
     assert Counter(z["stil"] for z in wort) == {"A": 7, "B": 7}
     assert sorted(z["wort"] for z in wort) == list(range(1, 15))
     assert all(z["format"] == "R1" and z["trial"] is False and z["schluss"] == "schicken" for z in wort)
@@ -48,8 +52,9 @@ def test_plan_zeitbloecke_und_je_block_gleich():
         zb = [z for z in PLAN if bt.zeitblock(z["slot"]) == b]
         assert sum(1 for z in zb if z["wort"]) == w and sum(1 for z in zb if not z["wort"]) == n
         normal = [z for z in zb if not z["wort"]]
-        for feld, k in (("format", 3), ("stil", 2), ("hook_gruppe", 3)):
+        for feld, k in (("format", 3), ("stil", 2)):
             assert set(Counter(z[feld] for z in normal).values()) == {n // k}
+        assert sum(1 for z in normal if z["hook_gruppe"] == "liste") <= 4
 
 
 def test_plan_tage_wort_und_trial():
@@ -70,7 +75,7 @@ def test_plan_felder_gueltig():
         assert z["stimme"] in CFG["stimmen"] and z["untertitel"] in CFG["untertitel"]
         assert (z["beat"] is None) == (z["format"] == "R4") and z["beat"] in (None, *CFG["beats"])
         assert z["wort"] is None or 1 <= z["wort"] <= 14
-        assert set(z) == {"tag", "slot", "format", "stil", "hook_gruppe", "hook_formel", "hook_art", "stimme",
+        assert set(z) - NEUE == {"tag", "slot", "format", "stil", "hook_gruppe", "hook_formel", "hook_art", "stimme",
                           "untertitel", "beat", "schluss", "trial", "wort"}
     assert Counter(z["stimme"] for z in PLAN).most_common()[0][1] <= 34   # gleichmaessig (98 / 3)
 
@@ -79,7 +84,7 @@ def test_plan_cli(capsys):
     assert bt.main(["--plan"]) == 0
     zeilen = capsys.readouterr().out.splitlines()
     tabelle = [z for z in zeilen if z[:3].strip().isdigit()]
-    assert len(tabelle) == 98
+    assert len(tabelle) == 196
     text = "\n".join(zeilen)
     for stichwort in ("Zeitblock 00-06", "format normal", "stil normal", "hook_gruppe normal", "schluss normal", "Trial"):
         assert stichwort in text
@@ -91,7 +96,7 @@ def test_lade_plan_defekt(tmp_path, capsys):
     p = tmp_path / "content" / "breitentest_plan.json"
     assert bt.lade_plan(tmp_path) == []                       # fehlt: still
     assert capsys.readouterr().out == ""
-    for inhalt in ("{kaputt", "[]", '{"zeilen": "x"}', '{"zeilen": [1]}', '{"zeilen": [{"tag": 9, "slot": "00:10"}]}',
+    for inhalt in ("{kaputt", "[]", '{"zeilen": "x"}', '{"zeilen": [1]}', '{"zeilen": [{"tag": 15, "slot": "00:10"}]}',
                    '{"zeilen": [{"tag": 1, "slot": "00:10"}, {"tag": 1, "slot": "00:10"}]}'):
         p.write_text(inhalt, encoding="utf-8")
         assert bt.lade_plan(tmp_path) == []
@@ -103,14 +108,14 @@ def test_lade_plan_defekt(tmp_path, capsys):
 # --- Schalter, Tage, Slots ----------------------------------------------------------------------------------------
 
 def test_fenster_mitternacht():
-    for d, erwartet in (("2026-12-17", False), ("2026-12-18", True), ("2026-12-24", True), ("2026-12-25", False)):
+    for d, erwartet in (("2026-12-17", False), ("2026-12-18", True), ("2026-12-31", True), ("2027-01-01", False)):
         assert bt.aktiv(CFG, AN, d) is erwartet
-    assert [bt.testtag(CFG, d) for d in ("2026-12-17", "2026-12-18", "2026-12-24", "2026-12-25")] == [None, 1, 7, None]
+    assert [bt.testtag(CFG, d) for d in ("2026-12-17", "2026-12-18", "2026-12-24", "2026-12-31", "2027-01-01")] == [None, 1, 7, 14, None]
     assert bt.testtag(CFG, "unsinn") is None and bt.testtag(CFG, None) is None
 
 
 @pytest.mark.parametrize("env", AUS)
-@pytest.mark.parametrize("datum", ["2026-12-17", "2026-12-18", "2026-12-25"])
+@pytest.mark.parametrize("datum", ["2026-12-17", "2026-12-18", "2027-01-01"])
 def test_aus_wie_slots_utc(env, datum, tmp_path):
     assert bt.aktiv(CFG, env, datum) is False
     assert bt.slots_am(CFG, env, datum) == CFG["slots_utc"]
@@ -120,7 +125,7 @@ def test_aus_wie_slots_utc(env, datum, tmp_path):
     assert bt.planzeile(CFG, env, ROOT, datum, "02:10") is None
 
 
-@pytest.mark.parametrize("datum", ["2026-12-17", "2026-12-25"])
+@pytest.mark.parametrize("datum", ["2026-12-17", "2027-01-01"])
 def test_an_ausserhalb_wie_slots_utc(datum):
     assert bt.slots_am(CFG, AN, datum) == CFG["slots_utc"]
     assert bt.planzeile(CFG, AN, ROOT, datum, "02:10") is None
@@ -142,20 +147,20 @@ def test_takt_slots_zusatz_je_vorkommen():
     def s(zeit):
         return bt.takt_slots(CFG, AN, utc(zeit))
     assert "00:10" in s("2026-12-17T23:11")          # naechstes 00:10 ist der 18.12.
-    assert "00:10" not in s("2026-12-24T23:11")      # naechstes 00:10 waere der 25.12.
+    assert "00:10" not in s("2026-12-31T23:11")      # naechstes 00:10 waere der 1.1.
     assert "00:10" in s("2026-12-18T00:12")          # 2 Min vorbei, Datum 18.12.
-    assert "00:10" not in s("2026-12-25T00:12")
-    assert "22:10" in s("2026-12-24T22:20") and "22:10" not in s("2026-12-24T23:30")
+    assert "00:10" not in s("2027-01-01T00:12")
+    assert "22:10" in s("2026-12-31T22:20") and "22:10" not in s("2026-12-31T23:30")
     assert len(s("2026-12-20T12:00")) == 14 and s("2026-12-20T12:00") == sorted(s("2026-12-20T12:00"))
     assert s("2026-12-16T10:00") == CFG["slots_utc"]
     assert bt.takt_slots(CFG, AN, None) == CFG["slots_utc"]   # wirft nie
 
 
 def test_kette_um_mitternacht():
-    """Der Taktgeber (23:10 ist per ZULETZT schon ausgeloest) waehlt: 23:11 am 17.12 -> 00:10; am 24.12 -> 02:10."""
+    """Der Taktgeber (23:10 ist per ZULETZT schon ausgeloest) waehlt: 23:11 am 17.12 -> 00:10; am 31.12 -> 02:10."""
     jetzt = utc("2026-12-17T23:11")
     assert taktgeber.plan(bt.takt_slots(CFG, AN, jetzt), jetzt, ausser=["23:10"])[0] == "00:10"
-    jetzt = utc("2026-12-24T23:11")
+    jetzt = utc("2026-12-31T23:11")
     assert taktgeber.plan(bt.takt_slots(CFG, AN, jetzt), jetzt, ausser=["23:10"])[0] == "02:10"
     assert taktgeber.plan(CFG["slots_utc"], jetzt, ausser=["23:10"])[0] == "02:10"   # ohne Test dasselbe Ziel
 
@@ -312,7 +317,7 @@ def test_wort_erlaubt_gruende(tmp_path):
     for aus in ({"BREITENTEST_AN": "ja"}, {"BREITENTEST_AN": "ja", "WORT_AN": "test"}, {"BREITENTEST_AN": "ja", "WORT_AN": "nein"},
                 {"WORT_AN": "ja"}, {}):
         assert bt.wort_erlaubt(CFG, aus, tmp_path, "2026-12-20", jetzt, [], []) == (False, "aus")
-    assert bt.wort_erlaubt(CFG, env, tmp_path, "2026-12-25", jetzt, [], []) == (False, "aus")
+    assert bt.wort_erlaubt(CFG, env, tmp_path, "2027-01-01", jetzt, [], []) == (False, "aus")
     assert bt.wort_erlaubt(CFG, env, tmp_path, "unsinn", None, [], []) == (False, "aus")
 
 
@@ -346,7 +351,7 @@ def test_lade_wort(tmp_path, capsys):
 def test_zeilen_id():
     assert bt.zeilen_id({"tag": 1, "slot": "00:10"}) == "t1_0010"
     assert bt.zeilen_id({"tag": 7, "slot": "23:10"}) == "t7_2310"
-    for falsch in ({}, {"tag": 8, "slot": "00:10"}, {"tag": 1, "slot": "../x"}, {"tag": "a", "slot": "00:10"}, None):
+    for falsch in ({}, {"tag": 15, "slot": "00:10"}, {"tag": 1, "slot": "../x"}, {"tag": "a", "slot": "00:10"}, None):
         assert bt.zeilen_id(falsch) == ""
 
 
@@ -369,7 +374,7 @@ def test_lade_vorrat(tmp_path):
     assert bt.lade_vorrat(tmp_path, {"tag": 9}) is None
 
 
-@pytest.mark.parametrize("wert,erwartet", [("1", 1), ("7", 7), ("98", 98), (" 14 ", 14), ("0", 0), ("99", 0), ("-3", 0),
+@pytest.mark.parametrize("wert,erwartet", [("1", 1), ("7", 7), ("196", 196), (" 14 ", 14), ("0", 0), ("197", 0), ("-3", 0),
                                            ("", 0), (None, 0), ("abc", 0), ("7.5", 0), ("1000", 0), ("²", 0), ("ja", 0)])
 def test_vorproduktion_ziel(wert, erwartet):
     env = {} if wert is None else {"VORPRODUKTION_ZIEL": wert}
@@ -382,16 +387,106 @@ def test_vorproduktion_faellig(tmp_path):
     assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is True        # kein Vorrat, Fenster offen
     assert bt.vorproduktion_faellig(CFG, {}, tmp_path, jetzt) is False
     assert bt.vorproduktion_faellig(CFG, {"VORPRODUKTION_ZIEL": "0"}, tmp_path, jetzt) is False
-    assert bt.vorproduktion_faellig(CFG, {"VORPRODUKTION_ZIEL": "99"}, tmp_path, jetzt) is False
-    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-24T23:10")) is True
-    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-24T23:11")) is False
-    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-25T00:05")) is False
+    assert bt.vorproduktion_faellig(CFG, {"VORPRODUKTION_ZIEL": "197"}, tmp_path, jetzt) is False
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-31T23:10")) is True
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2027-01-01T00:05")) is False
     assert bt.vorproduktion_faellig({}, env, tmp_path, jetzt) is False
-    for z in PLAN[:97]:
+    for z in PLAN_ALL[:195]:
         _vorrat(tmp_path, f"{bt.zeilen_id(z)}.json", {"id": bt.zeilen_id(z)})
-    assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is True        # 97 < 98
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is True        # 195 < 196
     _vorrat(tmp_path, f"{bt.zeilen_id(PLAN[0])}.json", {"id": bt.zeilen_id(PLAN[0]), "gesperrt": True})
     assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is True        # gesperrte Datei zaehlt nicht
     _vorrat(tmp_path, f"{bt.zeilen_id(PLAN[0])}.json", {"id": bt.zeilen_id(PLAN[0])})
-    _vorrat(tmp_path, f"{bt.zeilen_id(PLAN[97])}.json", {"id": bt.zeilen_id(PLAN[97])})
-    assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is False       # 98 gueltige Dateien
+    _vorrat(tmp_path, f"{bt.zeilen_id(PLAN_ALL[195])}.json", {"id": bt.zeilen_id(PLAN_ALL[195])})
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, jetzt) is False       # 196 gueltige Dateien
+
+
+# --- Plan Tage 1-14 -----------------------------------------------------------------------------------------------
+
+def _git_head_plan():
+    import subprocess
+    out = subprocess.run(["git", "-C", str(ROOT), "show", "HEAD:content/breitentest_plan.json"],
+                         capture_output=True, text=True)
+    return out.stdout if out.returncode == 0 else None
+
+
+def _zeilen_text(tage):
+    text = (ROOT / "content" / "breitentest_plan.json").read_text(encoding="utf-8")
+    return [l.rstrip(",") for l in text.splitlines() if l.startswith('{"tag": ') and json.loads(l.rstrip(","))["tag"] in tage]
+
+
+def test_plan_tage_1_bis_3_bytegleich_zu_head():
+    kopf = _git_head_plan()
+    if kopf is None:
+        pytest.skip("kein git")
+    alt = [l.rstrip(",") for l in kopf.splitlines() if l.startswith('{"tag": ') and json.loads(l.rstrip(","))["tag"] <= 3]
+    if len(alt) != 42:
+        pytest.skip("HEAD enthaelt die Tage nicht wie erwartet")
+    assert _zeilen_text({1, 2, 3}) == alt
+
+
+def test_plan_tag_4_bis_7_fuenf_aenderungen():
+    for t in range(4, 8):
+        zt = [z for z in PLAN_ALL if z["tag"] == t]
+        coding = [z for z in zt if z.get("saeule") == "coding"]
+        trend = [z for z in zt if z.get("trend")]
+        assert len(coding) == 3 and len(trend) == 2
+        assert len(coding) + len(trend) == sum(1 for z in zt if NEUE & set(z))
+        assert not any(z["wort"] or z["trial"] for z in coding + trend)
+        assert any(z["hook_gruppe"] == "liste" and z["hook_formel"] == "numbered_promise" for z in coding)
+        assert not any(z.get("remix") for z in zt)
+
+
+def test_plan_tag_8_bis_14():
+    for t in range(8, 15):
+        zt = [z for z in PLAN_ALL if z["tag"] == t]
+        assert len(zt) == 14
+        assert sum(1 for z in zt if z.get("trend")) == 2 and sum(1 for z in zt if z.get("remix")) == 1
+        assert sum(1 for z in zt if z["trial"]) == 1
+        assert not any(z["wort"] for z in zt)
+        assert not any(z["trial"] and (z.get("trend") or z.get("remix")) for z in zt)
+        assert {z["hook_gruppe"] for z in zt} == {"zahl", "fehler", "liste"}
+        assert not any(z.get("trend") and z.get("remix") for z in zt)
+
+
+def test_slots_am_tag_ohne_zeilen_leer():
+    assert bt.slots_am(CFG, AN, "2026-12-31", ROOT) != []
+    assert bt.slots_am(CFG, AN, "2027-01-01", ROOT) == CFG["slots_utc"]   # nach dem Test: wie slots_utc, keine Ausnahme
+    assert bt.testtag(CFG, "2027-01-01") is None and bt.planzeile(CFG, AN, ROOT, "2027-01-01", "00:10") is None
+
+
+def test_slots_am_nur_mit_planzeile(tmp_path):
+    (tmp_path / "content").mkdir()
+    (tmp_path / "content" / "breitentest_plan.json").write_text(json.dumps({"zeilen": [
+        {"tag": 1, "slot": "00:10"}, {"tag": 1, "slot": "02:10"}]}), encoding="utf-8")
+    assert bt.slots_am(CFG, AN, "2026-12-18", tmp_path) == ["00:10", "02:10"]
+    assert bt.slots_am(CFG, AN, "2026-12-19", tmp_path) == []   # Tag ohne Zeilen
+    assert bt.slots_am(CFG, AN, "2026-12-18", tmp_path / "leer") == bt.slots_am(CFG, AN, "2026-12-18", tmp_path / "x")
+
+
+def test_alter_plan_ohne_neue_felder(tmp_path):
+    (tmp_path / "content").mkdir()
+    alt = [dict(z) for z in PLAN if z["tag"] == 1]
+    for z in alt:
+        for k in NEUE:
+            z.pop(k, None)
+    (tmp_path / "content" / "breitentest_plan.json").write_text(json.dumps({"zeilen": alt}), encoding="utf-8")
+    assert len(bt.lade_plan(tmp_path)) == 14
+    z = bt.planzeile(CFG, AN, tmp_path, "2026-12-18", "00:10")
+    assert z and not z.get("trend") and not z.get("remix") and z.get("saeule") is None
+
+
+def test_trend_und_remix_zugleich_abgelehnt(tmp_path, capsys):
+    (tmp_path / "content").mkdir()
+    (tmp_path / "content" / "breitentest_plan.json").write_text(json.dumps({"zeilen": [
+        {"tag": 1, "slot": "00:10", "trend": True, "remix": True}]}), encoding="utf-8")
+    assert bt.lade_plan(tmp_path) == []
+    assert "Plan defekt" in capsys.readouterr().out
+
+
+def test_plan_tag_15_ungueltig(tmp_path):
+    (tmp_path / "content").mkdir()
+    (tmp_path / "content" / "breitentest_plan.json").write_text(json.dumps({"zeilen": [
+        {"tag": 15, "slot": "00:10"}]}), encoding="utf-8")
+    assert bt.lade_plan(tmp_path) == []
+    assert bt.zeilen_id({"tag": 15, "slot": "00:10"}) == ""

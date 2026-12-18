@@ -20,7 +20,8 @@ PLAN_PFAD = "content/breitentest_plan.json"
 WORT_PFAD = "content/wort_test.json"
 VORRAT_VERZ = "content/vorrat"
 STAND_PFAD = "log/kommentare_stand.json"
-PLAN_ZEILEN = 98          # 7 Tage x 14 Slots
+PLAN_TAGE = 14            # Testtage 1-14 (18.-31.12.)
+PLAN_ZEILEN = 196         # 14 Tage x 14 Slots
 VORRAT_MAX = PLAN_ZEILEN
 STANDARD = {"max_fehler_tag": 3, "frische_h": 6, "abbruch_min_reels": 8, "abbruch_anteil": 0.5}
 _SLOT = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
@@ -101,7 +102,7 @@ def aktiv(config, env, datum):
 
 
 def testtag(config, datum):
-    """Testtag 1-7 (von = 1) oder None, ohne Schalter."""
+    """Testtag 1-14 (von = 1) oder None, ohne Schalter."""
     try:
         b = _block(config)
         d = _tag(datum)
@@ -110,12 +111,18 @@ def testtag(config, datum):
         return None
 
 
-def slots_am(config, env, datum):
-    """Sortierte Slots des Tages: 14 im Test (slots_utc plus zusatz_slots), sonst slots_utc (7)."""
+def slots_am(config, env, datum, root=None):
+    """Sortierte Slots des Tages: im Test slots_utc plus zusatz_slots, sonst slots_utc (7). Im Test nur Slots mit
+    Planzeile (Tag ohne Zeilen: leer); ein fehlender oder leerer Plan filtert nicht (Verhalten wie vor dem Umbau)."""
     basis = _basis(config)
     if not aktiv(config, env, datum):
         return basis
-    return sorted(set(basis) | set(_block(config)["zusatz"]))
+    slots = sorted(set(basis) | set(_block(config)["zusatz"]))
+    plan = lade_plan(ROOT if root is None else root)
+    if not plan:
+        return slots
+    tag = testtag(config, datum)
+    return [s for s in slots if any(z["tag"] == tag and z["slot"] == s for z in plan)]
 
 
 def ist_zusatz(config, slot):
@@ -161,6 +168,13 @@ def _lese_json(pfad, was):
         return None
 
 
+def _felder_ok(z):
+    """Optionale Felder saeule (str/None), trend, remix (bool); trend und remix zugleich sind ungueltig."""
+    saeule, trend, remix = z.get("saeule"), z.get("trend", False), z.get("remix", False)
+    return (saeule is None or isinstance(saeule, str)) and isinstance(trend, bool) and isinstance(remix, bool) \
+        and not (trend and remix)
+
+
 def lade_plan(root):
     """Planzeilen aus content/breitentest_plan.json (Liste von dicts); fehlt die Datei oder ist sie defekt: []."""
     d = _lese_json(Path(root) / PLAN_PFAD, "Plan")
@@ -171,11 +185,11 @@ def lade_plan(root):
     ok = isinstance(zeilen, list)
     for z in zeilen if ok else []:
         t, s = (z.get("tag"), z.get("slot")) if isinstance(z, dict) else (None, None)
-        ok = ok and isinstance(t, int) and not isinstance(t, bool) and 1 <= t <= 7 and isinstance(s, str) \
-            and bool(_SLOT.fullmatch(s)) and (t, s) not in schluessel
+        ok = ok and isinstance(t, int) and not isinstance(t, bool) and 1 <= t <= PLAN_TAGE and isinstance(s, str) \
+            and bool(_SLOT.fullmatch(s)) and (t, s) not in schluessel and _felder_ok(z)
         schluessel.add((t, s))
     if not ok:
-        _warn("Plan defekt (Zeilen ohne tag/slot oder doppelt): Plan leer")
+        _warn("Plan defekt (Zeilen ohne tag/slot, doppelt oder trend und remix zugleich): Plan leer")
         return []
     return zeilen
 
@@ -184,7 +198,7 @@ def planzeile(config, env, root, datum, slot):
     """Planzeile (dict) fuer Datum und Slot oder None (Test aus, Slot nicht im Tag, Zeile fehlt)."""
     try:
         tag = testtag(config, datum) if aktiv(config, env, datum) else None
-        if tag is None or slot not in slots_am(config, env, datum):
+        if tag is None or slot not in slots_am(config, env, datum, root):
             return None
         return next((dict(z) for z in lade_plan(root) if z["tag"] == tag and z["slot"] == slot), None)
     except Exception as e:
@@ -196,7 +210,7 @@ def zeilen_id(zeile):
     """Id einer Planzeile, z. B. "t1_0010" (Tag 1, Slot 00:10); bei ungueltiger Zeile ""."""
     try:
         tag, slot = int(zeile["tag"]), str(zeile["slot"])
-        return f"t{tag}_{slot.replace(':', '')}" if 1 <= tag <= 7 and _SLOT.fullmatch(slot) else ""
+        return f"t{tag}_{slot.replace(':', '')}" if 1 <= tag <= PLAN_TAGE and _SLOT.fullmatch(slot) else ""
     except (KeyError, ValueError, TypeError):
         return ""
 
@@ -324,7 +338,7 @@ def vorproduktion_ziel(env):
 
 
 def vorproduktion_faellig(config, env, root, jetzt):
-    """True bei Ziel > 0, Fenster nicht vorbei (bis 23:10 UTC des letzten Testtags, spaetester Slot) und weniger als 98
+    """True bei Ziel > 0, Fenster nicht vorbei (bis 23:10 UTC des letzten Testtags, spaetester Slot) und weniger als PLAN_ZEILEN
     gueltigen Vorratsdateien. Das genaue Ziel liest vorproduktion.yml frisch."""
     try:
         b = _block(config)
@@ -334,7 +348,7 @@ def vorproduktion_faellig(config, env, root, jetzt):
         ende = datetime.combine(b["bis"], datetime.min.time(), timezone.utc) + timedelta(minutes=takt._minuten(letzter))
         if _utc(jetzt) > ende:
             return False
-        vorhanden = sum(1 for p in (Path(root) / VORRAT_VERZ).glob("t[1-7]_[0-9][0-9][0-9][0-9].json") if _vorrat(p))
+        vorhanden = sum(1 for p in (Path(root) / VORRAT_VERZ).glob("t[0-9]*_[0-9][0-9][0-9][0-9].json") if _vorrat(p))
         return vorhanden < VORRAT_MAX
     except Exception as e:
         _warn(f"vorproduktion_faellig fehlgeschlagen ({type(e).__name__})")
