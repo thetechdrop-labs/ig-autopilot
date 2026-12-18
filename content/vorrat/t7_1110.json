@@ -1,0 +1,105 @@
+{
+ "id": "t7_1110",
+ "plan": {
+  "tag": 7,
+  "slot": "11:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "stakes_question",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null,
+  "saeule": "coding"
+ },
+ "thema": {
+  "id": "t6-coding-terminal-5-tricks",
+  "saeule": "coding",
+  "thema": "5 terminal tricks that save you hours",
+  "fakten": "- `Ctrl+R` searches your command history\n- `!!` repeats the last command, so `sudo !!` reruns it with sudo\n- `cd -` jumps back to the previous folder\n- `Ctrl+A` and `Ctrl+E` jump to the start and end of the line\n- `tail -f app.log` follows a log file live",
+  "nutzen": "Try Ctrl+R in your terminal right now and search for an old command.",
+  "ueberraschung": "Each trick replaces a long retype.",
+  "teilgrund": "Send to the friend who uses the arrow key forty times.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Universal list, short, shareable.",
+  "quelle": "https://www.gnu.org/software/bash/manual/bash.html",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t6-coding-terminal-5-tricks",
+  "hook_kandidaten": [
+   "Why tap the arrow forty times when Ctrl+R exists?",
+   "Forty arrow taps, or one Ctrl+R. Which costs more?",
+   "What is forty arrow taps really costing you?",
+   "Still tapping the arrow forty times to find one command?",
+   "Why retype a command you already ran once?"
+  ],
+  "hook": "Why tap the arrow forty times when Ctrl+R exists?",
+  "titel_hook": "5 terminal tricks, *zero* retyping",
+  "szenen": [
+   {
+    "bildtext": "Every retype is *seconds* gone",
+    "sprechertext": "Every retyped command is a few seconds gone for good."
+   },
+   {
+    "bildtext": "1. *Ctrl+R* searches history",
+    "sprechertext": "Trick one: press Ctrl+R and type a few letters of the command."
+   },
+   {
+    "bildtext": "2. *sudo !!* reruns it",
+    "sprechertext": "Trick two: sudo !! reruns your last command with sudo added."
+   },
+   {
+    "bildtext": "3. *cd -* goes back",
+    "sprechertext": "Trick three: cd - jumps straight back to the previous folder."
+   },
+   {
+    "bildtext": "4. *Ctrl+A* start, *Ctrl+E* end",
+    "sprechertext": "Trick four: Ctrl+A jumps to the line start, Ctrl+E to the end."
+   },
+   {
+    "bildtext": "5. *tail -f app.log*",
+    "sprechertext": "Trick five: tail -f app.log follows your log file live."
+   },
+   {
+    "bildtext": "Before: *40* arrow taps",
+    "sprechertext": "Before: forty arrow taps to reach one old command."
+   },
+   {
+    "bildtext": "After: *Ctrl+R*, letters, Enter",
+    "sprechertext": "After: Ctrl+R, a few letters, Enter, and it runs again."
+   },
+   {
+    "bildtext": "Try *Ctrl+R* right now",
+    "sprechertext": "Try Ctrl+R on an old command right now."
+   }
+  ],
+  "caption": "Ctrl+R, sudo !!, cd -, Ctrl+A, Ctrl+E and tail -f app.log each replace a long retype. Send this to the friend who uses the arrow key forty times.",
+  "hashtags": [
+   "#terminal",
+   "#coding",
+   "#developer",
+   "#productivity",
+   "#linux"
+  ],
+  "qualitaet": 6.2,
+  "hook_formel": "stakes_question"
+ },
+ "qualitaet": 6.2,
+ "verworfen": [
+  "t6-coding-let-agent-run-tests",
+  "t6-coding-terminal-5-tricks"
+ ],
+ "kosten_usd": 0.2851,
+ "erzeugt": "2026-12-18T10:38:00Z",
+ "gesperrt": false
+}

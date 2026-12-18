@@ -1,0 +1,101 @@
+{
+ "id": "t7_0210",
+ "plan": {
+  "tag": 7,
+  "slot": "02:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-code-be-ambitious",
+  "saeule": "claude",
+  "thema": "Claude Code builds the smallest thing unless you tell it to be ambitious",
+  "fakten": "- Anthropic's best-practices page: Claude tends to read a request conservatively and build the smallest thing that satisfies it\n- It can't see how much you were hoping for\n- One phrase that still helps: `be ambitious`\n- Docs example: `build the settings page from the mockup. be ambitious: empty and error states, the save flow wired up, keyboard navigation, not just the layout`\n- This tells Claude about scope, which only you know, not how hard to think",
+  "nutzen": "Add 'be ambitious' plus a list of what you also want to your next build request.",
+  "ueberraschung": "A short, bare request gets a minimal result because the AI can't read your hopes.",
+  "teilgrund": "Send to the person who says Claude's first result is always too basic.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "One phrase with a clear before/after effect from the official page; applies to build-style requests.",
+  "quelle": "https://code.claude.com/docs/en/best-practices",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-claude-code-be-ambitious",
+  "hook_kandidaten": [
+   "Your settings page came back bare. Claude wasn't being lazy.",
+   "Claude didn't skip your features. You never asked.",
+   "Your prompt was fine. Claude just can't read minds.",
+   "Short prompts get small builds. Two words change that.",
+   "Everyone blames Claude for basic builds. Wrong target."
+  ],
+  "hook": "Your settings page came back bare. Claude wasn't being lazy.",
+  "titel_hook": "Why Claude builds *so little*",
+  "szenen": [
+   {
+    "bildtext": "Short request = *smallest* build",
+    "sprechertext": "It builds the smallest thing that satisfies a short request."
+   },
+   {
+    "bildtext": "It can't see your *hopes*",
+    "sprechertext": "It can't see how much you were hoping for."
+   },
+   {
+    "bildtext": "> *build the settings page* from the mockup",
+    "sprechertext": "So build the settings page gets you a bare layout."
+   },
+   {
+    "bildtext": "Anthropic's *best-practices* page: one phrase still helps",
+    "sprechertext": "Anthropic's best-practices page names one phrase that still helps."
+   },
+   {
+    "bildtext": "Add: *be ambitious*",
+    "sprechertext": "Add be ambitious after your request."
+   },
+   {
+    "bildtext": "+ empty and error states, save flow, *keyboard navigation*",
+    "sprechertext": "Then list what you want: empty and error states, save flow, keyboard navigation."
+   },
+   {
+    "bildtext": "Before: *bare layout*. After: your whole list.",
+    "sprechertext": "Before: a bare layout. After: every item on your list."
+   },
+   {
+    "bildtext": "Scope is *your* call, not effort",
+    "sprechertext": "That sets scope, which only you know, not how hard Claude thinks."
+   },
+   {
+    "bildtext": "*be ambitious* + your list",
+    "sprechertext": "Add be ambitious plus your list. Send this to the friend who finds Claude basic."
+   }
+  ],
+  "caption": "Claude reads a short request conservatively and builds the smallest thing that fits. Add \"be ambitious\" plus a list of what you also want, as in Anthropic's best-practices docs.",
+  "hashtags": [
+   "#claudecode",
+   "#claude",
+   "#aiworkflows",
+   "#prompting",
+   "#aitools"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1556,
+ "erzeugt": "2026-12-18T10:31:44Z",
+ "gesperrt": false
+}

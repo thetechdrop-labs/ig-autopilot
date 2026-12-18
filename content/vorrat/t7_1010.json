@@ -1,0 +1,176 @@
+{
+ "id": "t7_1010",
+ "plan": {
+  "tag": 7,
+  "slot": "10:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "contradiction",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-claude-md-short-200-lines",
+  "saeule": "claude",
+  "thema": "A longer CLAUDE.md makes Claude Code worse, not better",
+  "fakten": "- Anthropic's best-practices page: `CLAUDE.md` is loaded into every session, so every line takes a little attention on every task\n- Keep only what Claude can't work out from the code: test commands, misleading spots, team decisions, anything corrected twice\n- Generate a starting version with `/init`, then mostly remove lines; the memory guide recommends staying under `200`\n- `/doctor` suggests cuts; `/doctor prompt-audit` flags outdated or contradicting lines\n- Personal preferences go in `CLAUDE.local.md`, kept out of the repo with `.gitignore`\n- Adding IMPORTANT probably won't fix a line that is ignored",
+  "nutzen": "Open your CLAUDE.md, delete everything Claude could find by reading the code, and aim for under 200 lines.",
+  "ueberraschung": "Adding more instructions, or shouting them, can make Claude miss the ones that matter.",
+  "teilgrund": "Send to the person whose instruction file has grown to several pages.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Counter-intuitive official advice with exact commands; for Claude Code users.",
+  "quelle": "https://code.claude.com/docs/en/best-practices",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-claude-md-short-200-lines",
+  "hook_kandidaten": [
+   "You added more rules, and Claude followed fewer.",
+   "Your longer CLAUDE.md is quietly making Claude Code worse.",
+   "More instructions, worse results. Your CLAUDE.md proves it.",
+   "Shouting IMPORTANT in capitals will not fix ignored rules.",
+   "Your instruction file grew. Claude's accuracy shrank."
+  ],
+  "hook": "You added more rules, and Claude followed fewer.",
+  "titel_hook": "Longer *CLAUDE.md* = worse Claude",
+  "szenen": [
+   {
+    "bildtext": "Every line costs *attention*",
+    "sprechertext": "CLAUDE.md loads every session, so every line costs attention.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "costs",
+     "knoten": [
+      "CLAUDE.md",
+      "Session",
+      "Every task"
+     ]
+    }
+   },
+   {
+    "bildtext": "More rules = more control? *No*",
+    "sprechertext": "You think more rules add control; they bury the ones that matter."
+   },
+   {
+    "bildtext": "*IMPORTANT* will not rescue it",
+    "sprechertext": "Adding IMPORTANT probably won't fix a line that is ignored.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "probably",
+     "vorher": "IMPORTANT: use the test script",
+     "nachher": "Rewrite it or delete it",
+     "streichen": [
+      "IMPORTANT:"
+     ]
+    }
+   },
+   {
+    "bildtext": "Start with */init*, then cut",
+    "sprechertext": "Run /init for a starting version, then mostly remove lines.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "remove",
+     "knoten": [
+      "/init",
+      "Draft",
+      "Delete lines"
+     ]
+    }
+   },
+   {
+    "bildtext": "Keep only what code can't *tell*",
+    "sprechertext": "Keep only what Claude can't work out from the code.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "only",
+     "vorher": "Describes what the code already shows",
+     "nachher": "Only what Claude can't read",
+     "streichen": [
+      "already",
+      "shows"
+     ]
+    }
+   },
+   {
+    "bildtext": "Four things *worth keeping*",
+    "sprechertext": "Test commands, misleading spots, team decisions, anything corrected twice.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "decisions",
+     "knoten": [
+      "Test commands",
+      "Misleading spots",
+      "Team decisions",
+      "Corrected twice"
+     ]
+    }
+   },
+   {
+    "bildtext": "Stay under *200* lines",
+    "sprechertext": "Stay under 200 lines, as the memory guide recommends.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "200",
+     "label": "max lines",
+     "von": 0,
+     "bis": 200
+    }
+   },
+   {
+    "bildtext": "*/doctor* does the audit",
+    "sprechertext": "/doctor suggests cuts, and /doctor prompt-audit flags outdated or contradicting lines.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "flags",
+     "knoten": [
+      "/doctor",
+      "Suggests cuts",
+      "prompt-audit"
+     ]
+    }
+   },
+   {
+    "bildtext": "Personal stuff: *CLAUDE.local.md*",
+    "sprechertext": "Personal preferences go in CLAUDE.local.md, kept out of the repo.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "kept",
+     "knoten": [
+      "CLAUDE.md",
+      "CLAUDE.local.md"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Cut it under *200* lines",
+   "sprech": "Send this to whoever's CLAUDE.md has grown several pages."
+  },
+  "caption": "A longer CLAUDE.md makes Claude Code worse: every line takes attention on every task. Cut it with /init, /doctor and a 200-line limit.",
+  "hashtags": [
+   "#claudecode",
+   "#claude",
+   "#aiworkflows",
+   "#anthropic",
+   "#promptengineering"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.2036,
+ "erzeugt": "2026-12-18T10:35:56Z",
+ "gesperrt": false
+}

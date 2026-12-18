@@ -1,0 +1,192 @@
+{
+ "id": "t7_1310",
+ "plan": {
+  "tag": 7,
+  "slot": "13:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "result_first",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 13
+ },
+ "thema": {
+  "id": "t1-excel-prompts-keep-formulas",
+  "saeule": "claude",
+  "thema": "Three Excel prompts that make Claude explain, flex and debug your workbook",
+  "fakten": "- Claude for Excel answers questions about open workbooks with cell-level citations you can click\n- Explain: `Walk me through how the revenue number in cell C42 is calculated.`\n- Change: `Change the [rate name] to 8% and update dependent calculations.` The docs say formula relationships stay intact\n- Debug: `Find the source of the #REF! error in the summary tab.`\n- It can also sort, filter, edit pivot tables, apply conditional formatting and create dropdowns\n- Persistent rules go into `Instructions` in the add-in settings, for example thousand separators\n- Available on Pro, Max, Team and Enterprise",
+  "nutzen": "Copy one of the three prompts, swap in your own cell and tab names, and run it on a copy of your workbook.",
+  "ueberraschung": "Answers come with clickable cell citations, so you can check each claim in the sheet.",
+  "teilgrund": "Send to the colleague who loses an hour tracing one broken cell.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Copy-paste prompts for a tool everyone in an office uses, with official wording.",
+  "quelle": "https://claude.com/docs/office-agents/excel",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t1-excel-prompts-keep-formulas",
+  "hook_kandidaten": [
+   "One #REF! error shouldn't cost you an hour.",
+   "Stop tracing broken cells tab by tab.",
+   "Your workbook can prove every number it gives you.",
+   "This one sentence finds your #REF! source.",
+   "Everyone else traces cells by hand. I ask."
+  ],
+  "hook": "One #REF! error shouldn't cost you an hour.",
+  "titel_hook": "One *#REF!*, one sentence, found",
+  "szenen": [
+   {
+    "bildtext": "Tracing one cell, *tab by tab*",
+    "sprechertext": "You trace one cell tab by tab.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Tabs checked",
+      "every tab"
+     ],
+     "status": "SLOW",
+     "titel": "Workbook",
+     "trigger": "tab"
+    }
+   },
+   {
+    "bildtext": "Then *#REF!* breaks the summary",
+    "sprechertext": "Then #REF! breaks the summary tab.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Revenue C42",
+      "Totals row",
+      "#REF!"
+     ],
+     "status": "BROKEN",
+     "titel": "Summary tab",
+     "badges": [
+      "ok",
+      "med",
+      "high"
+     ],
+     "trigger": "ref"
+    }
+   },
+   {
+    "bildtext": "*Cell-level* citations you can click",
+    "sprechertext": "Claude for Excel answers with cell-level citations you can click.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "1",
+      "Revenue = C42",
+      "cell-level citation"
+     ],
+     "status": "CITED",
+     "titel": "Excel add-in",
+     "trigger": "click"
+    }
+   },
+   {
+    "bildtext": "1. Explain: *Walk me through how*",
+    "sprechertext": "Walk me through how the revenue number in cell C42 is calculated.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Walk me through how the",
+      "revenue number in cell C42",
+      "is calculated."
+     ],
+     "status": "ASKING",
+     "titel": "Explain",
+     "trigger": "calculated"
+    }
+   },
+   {
+    "bildtext": "2. Flex: *Change the* rate. Formulas stay intact",
+    "sprechertext": "Change the rate name to 8% and update dependent calculations.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Change the [rate name] to 8%",
+      "and update dependent",
+      "calculations."
+     ],
+     "status": "UPDATING",
+     "titel": "Flex",
+     "trigger": "update"
+    }
+   },
+   {
+    "bildtext": "3. Debug: *Find the source of* it",
+    "sprechertext": "Find the source of the #REF! error in the summary tab.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Find the source of the #REF!",
+      "error in the summary tab."
+     ],
+     "status": "FOUND 1",
+     "titel": "Debug",
+     "trigger": "source"
+    }
+   },
+   {
+    "bildtext": "Every claim: *click* the cell, check it",
+    "sprechertext": "Each claim links to a cell, so you check it yourself."
+   },
+   {
+    "bildtext": "Same rules every time: *Instructions*",
+    "sprechertext": "Repeat rules, like thousand separators, go into Instructions in the add-in settings.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Instructions",
+      "Use thousand separators"
+     ],
+     "status": "SAVED",
+     "titel": "Add-in settings",
+     "trigger": "instructions"
+    }
+   },
+   {
+    "bildtext": "Swap your names. Run it on a *copy*",
+    "sprechertext": "Swap in your cell and tab names. Run it on a copy.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "Open a copy of the workbook",
+      "Paste prompt, swap names"
+     ],
+     "status": "FIXED",
+     "titel": "Your copy",
+     "trigger": "copy"
+    }
+   }
+  ],
+  "caption": "Three Excel prompts for Claude: walk me through how a number is calculated, change the rate, find the source of an error. Answers come with clickable cell-level citations.",
+  "hashtags": [
+   "#excel",
+   "#claude",
+   "#aiworkflows",
+   "#spreadsheets",
+   "#productivity"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t1-excel-prompts-keep-formulas"
+ ],
+ "kosten_usd": 0.1921,
+ "erzeugt": "2026-12-18T10:39:17Z",
+ "gesperrt": false
+}

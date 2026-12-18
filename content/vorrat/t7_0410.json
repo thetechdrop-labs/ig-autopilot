@@ -1,0 +1,184 @@
+{
+ "id": "t7_0410",
+ "plan": {
+  "tag": 7,
+  "slot": "04:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "direct_provocation",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t6-coding-one-agent-one-worktree",
+  "saeule": "coding",
+  "thema": "Run two AI agents without them overwriting each other",
+  "fakten": "- `git worktree add ../feature-a feature-a` creates a second folder on another branch\n- Each folder has its own files but shares one repository\n- Give each agent its own folder and its own branch\n- Merge the branches yourself after reviewing both diffs\n- Remove a folder with `git worktree remove ../feature-a`",
+  "nutzen": "Create one worktree per task before you start a second agent.",
+  "ueberraschung": "Two agents in one folder edit the same files.",
+  "teilgrund": "Send to the friend who runs several AI agents at once.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Advanced but concrete workflow.",
+  "quelle": "https://git-scm.com/docs/git-worktree",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t6-coding-one-agent-one-worktree",
+  "hook_kandidaten": [
+   "Your two AI agents are quietly wrecking each other's work.",
+   "Stop letting two agents share one folder.",
+   "Your second AI agent is erasing your first one.",
+   "Running two agents in one folder is a mistake.",
+   "You are running AI agents wrong, and they overwrite each other."
+  ],
+  "hook": "Your two AI agents are quietly wrecking each other's work.",
+  "titel_hook": "Two agents, one folder? *Big* mistake",
+  "szenen": [
+   {
+    "bildtext": "Same folder. Same *files*.",
+    "sprechertext": "Both agents open the same folder and edit the same files.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Agent A",
+      "Agent B"
+     ],
+     "status": "CLASH",
+     "titel": "Shared folder",
+     "trigger": "same"
+    }
+   },
+   {
+    "bildtext": "One overwrites the other. *Silently*.",
+    "sprechertext": "One overwrites the other, and nobody notices until later.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Overwrite changes?",
+      "Agent B replaced Agent A's edit"
+     ],
+     "status": "LOST",
+     "titel": "Save file",
+     "trigger": "overwrites"
+    }
+   },
+   {
+    "bildtext": "One agent. One *folder*. One branch.",
+    "sprechertext": "Give each agent its own folder and its own branch.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Agent A: folder + branch",
+      "Agent B: folder + branch"
+     ],
+     "status": "SPLIT",
+     "titel": "Setup",
+     "badges": [
+      "ok",
+      "ok"
+     ],
+     "trigger": "own"
+    }
+   },
+   {
+    "bildtext": "*Run* git worktree add ../feature-a feature-a",
+    "sprechertext": "Run git worktree add ../feature-a feature-a for a second folder.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ git worktree add ../feature-a",
+      "Preparing worktree",
+      "Done"
+     ],
+     "status": "CREATED",
+     "titel": "Terminal",
+     "trigger": "second"
+    }
+   },
+   {
+    "bildtext": "Own files. One shared *repository*.",
+    "sprechertext": "Each folder has its own files but shares one repository."
+   },
+   {
+    "bildtext": "No more *collisions*.",
+    "sprechertext": "Now agent A edits feature-a while agent B edits its own folder.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Before: one folder",
+      "After: two folders"
+     ],
+     "status": "FIXED",
+     "titel": "Two folders",
+     "trigger": "now"
+    }
+   },
+   {
+    "bildtext": "You *merge*. Not the agents.",
+    "sprechertext": "Review both diffs, then merge the branches yourself.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Diff A checked",
+      "Diff B checked",
+      "Merge branches"
+     ],
+     "status": "REVIEW",
+     "titel": "Review",
+     "badges": [
+      "ok",
+      "ok",
+      "med"
+     ],
+     "trigger": "merge"
+    }
+   },
+   {
+    "bildtext": "git worktree remove ../feature-a",
+    "sprechertext": "Done? Remove the folder with git worktree remove ../feature-a."
+   },
+   {
+    "bildtext": "One worktree per *task*. Every time.",
+    "sprechertext": "Create one worktree per task before you start a second agent.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "New task, new worktree?",
+      "Create it first"
+     ],
+     "status": "READY",
+     "titel": "Second agent?",
+     "trigger": "before"
+    }
+   }
+  ],
+  "caption": "Save this setup for your next multi-agent session: git worktree add ../feature-a feature-a, and later git worktree remove ../feature-a. Send it to the friend who runs several AI agents at once.",
+  "hashtags": [
+   "#aiagents",
+   "#git",
+   "#claudecode",
+   "#aiworkflow",
+   "#coding"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "direct_provocation"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [
+  "t5-think-step-by-step-not-a-keyword"
+ ],
+ "kosten_usd": 0.3816,
+ "erzeugt": "2026-12-18T10:34:29Z",
+ "gesperrt": false
+}

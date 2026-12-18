@@ -1,5 +1,5 @@
 {
- "kosten_usd": 21.7109,
+ "kosten_usd": 22.9289,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -39,7 +39,11 @@
   "t6-coding-5-security-holes-ai-code",
   "t6-coding-5-prompt-mistakes-code",
   "t6-coding-paste-full-traceback",
-  "t6-coding-grep-before-asking"
+  "t6-coding-grep-before-asking",
+  "t5-think-step-by-step-not-a-keyword",
+  "t6-coding-let-agent-run-tests",
+  "t6-coding-terminal-5-tricks",
+  "t1-excel-prompts-keep-formulas"
  ],
  "fehlversuche": {}
 }
