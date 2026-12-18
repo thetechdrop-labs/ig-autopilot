@@ -13,113 +13,104 @@
   "beat": "text",
   "schluss": "schicken",
   "trial": false,
-  "wort": null
+  "wort": null,
+  "saeule": "coding"
  },
  "thema": {
-  "id": "t4-chatgpt-upload-limits-list",
-  "saeule": "tools",
-  "thema": "ChatGPT upload limits in one list: size, rate and storage",
-  "fakten": "- Documents and presentations: up to `512 MB` per file\n- Text and document files are capped at `2 million tokens` per file\n- Images: `20 MB` each; audio up to `512 MB`\n- Rate: `80 files every 3 hours`; Free users get 3 uploads per day\n- Storage: `25 GB` per user, 100 GB per organization\n- Failed uploads can count toward the rate limit\n- Deleting a chat does not delete a file saved in Library",
-  "nutzen": "Check the file size and your 3-hour count before you upload a whole folder of contracts.",
-  "ueberraschung": "A failed upload can still use up part of your rate limit.",
-  "teilgrund": "Send to the colleague who got an upload error in the middle of a deadline.",
+  "id": "t6-coding-grep-before-asking",
+  "saeule": "coding",
+  "thema": "Search your code with grep before asking the AI",
+  "fakten": "- `grep -rn \"name\" .` lists every match with file and line number\n- `grep -rn` goes through all subfolders\n- Add `--include=\"*.py\"` to search only Python files\n- Paste the matching lines into the prompt instead of whole files\n- Smaller context means a more focused answer",
+  "nutzen": "Run grep for the function name, then paste only the hits into your prompt.",
+  "ueberraschung": "Less pasted code often gives a better answer.",
+  "teilgrund": "Send to the friend who pastes whole files into chat.",
   "format_eignung": [
    "C1",
    "R2"
   ],
   "viral_score": 7,
-  "score_grund": "Official numbers in one list; useful but limits can change at peak hours.",
-  "quelle": "https://help.openai.com/en/articles/8555545-file-uploads-faq",
+  "score_grund": "Handy trick that improves prompting.",
+  "quelle": "https://www.gnu.org/software/grep/manual/grep.html",
   "version": 2
  },
  "drehbuch": {
   "stil": "A",
-  "thema_id": "t4-chatgpt-upload-limits-list",
+  "thema_id": "t6-coding-grep-before-asking",
   "hook_kandidaten": [
-   "Upload failed? It can still eat into your limit.",
-   "Zero files uploaded, yet your 80-file limit shrinks.",
-   "Your upload error may still count against you.",
-   "Stop assuming a failed upload costs nothing.",
-   "Free users get 3 uploads a day. Know yours."
+   "Whole file pasted: worse answer. Few lines pasted: better answer.",
+   "You paste whole files. You should paste hits.",
+   "Your AI answers worse the more code you paste.",
+   "Stop feeding your AI entire files. Do this first.",
+   "One grep command makes your AI prompts sharper."
   ],
-  "hook": "Upload failed? It can still eat into your limit.",
-  "titel_hook": "ChatGPT *upload limits* in one list",
+  "hook": "Whole file pasted: worse answer. Few lines pasted: better answer.",
+  "titel_hook": "Paste *less* code, get better answers",
   "szenen": [
    {
-    "bildtext": "Failed upload, *still counted*",
-    "sprechertext": "A failed upload can still count toward your rate limit.",
-    "code": "upload failed > rate limit still used"
+    "bildtext": "Your AI doesn't need *every* file",
+    "sprechertext": "Most people drop entire files into the chat and hope."
    },
    {
-    "bildtext": "The rate: *80 files*",
-    "sprechertext": "That limit is 80 files every 3 hours.",
-    "code": "80 files every 3 hours"
+    "bildtext": "Too much *context*, blurry answer",
+    "sprechertext": "The model then has to guess which lines actually matter."
    },
    {
-    "bildtext": "Free plan: only *3* a day",
-    "sprechertext": "Free users get only 3 uploads per day.",
-    "code": "free plan = 3 uploads per day"
+    "bildtext": "Search first with *grep*",
+    "sprechertext": "Run grep with the function name before you open the chat.",
+    "code": "grep -rn \"name\" ."
    },
    {
-    "bildtext": "Size caps per *file*",
-    "sprechertext": "Documents and audio reach 512 MB per file; images stop at 20 MB.",
+    "bildtext": "Every match: file + *line number*",
+    "sprechertext": "It lists every match across all subfolders with file and line number."
+   },
+   {
+    "bildtext": "Only Python? *Filter* it",
+    "sprechertext": "Add include star dot py to search only Python files.",
+    "code": "grep -rn \"name\" . --include=\"*.py\""
+   },
+   {
+    "bildtext": "Three steps, *no* whole files",
+    "sprechertext": "Paste the matching lines into the prompt, not whole files.",
     "liste": [
-     "Docs, slides: 512 MB",
-     "Audio: 512 MB",
-     "Images: 20 MB"
+     "Run grep -rn \"name\"",
+     "Copy the hits",
+     "Paste into your prompt"
     ]
    },
    {
-    "bildtext": "Text files count in *tokens*",
-    "sprechertext": "Text files also cap at 2 million tokens each.",
-    "code": "text file max = 2 million tokens"
+    "bildtext": "Smaller context, *focused* answer",
+    "sprechertext": "Smaller context means a more focused answer from the model."
    },
    {
-    "bildtext": "Storage: *25 GB* each",
-    "sprechertext": "Storage is 25 GB per user, 100 GB per organization.",
-    "liste": [
-     "Per user: 25 GB",
-     "Per organization: 100 GB"
-    ]
+    "bildtext": "Less pasted code = *better* answer",
+    "sprechertext": "Surprisingly, less pasted code often gives you a better answer."
    },
    {
-    "bildtext": "Delete chat, *file stays*",
-    "sprechertext": "Deleting a chat does not delete a file saved in Library.",
-    "code": "delete chat != delete Library file"
-   },
-   {
-    "bildtext": "Your *pre-upload* check",
-    "sprechertext": "Before uploading contracts, check each file's size and your 3-hour count.",
-    "liste": [
-     "1. File under its cap",
-     "2. Count in last 3 hours",
-     "3. Then upload"
-    ]
-   },
-   {
-    "bildtext": "Folder over 80 files = *two windows*",
-    "sprechertext": "A folder larger than 80 files needs more than one 3-hour window.",
-    "code": "81+ files > wait for next window"
+    "bildtext": "Grep the *name*, paste the hits",
+    "sprechertext": "Grep the function name, paste only the hits, then ask."
    }
   ],
   "outro": {
-   "bild": "Check the *limits* before you upload",
-   "sprech": "Send this to the colleague who got upload errors."
+   "bild": "Save it for your next *prompt*",
+   "sprech": "Send this to the friend who pastes whole files."
   },
-  "caption": "ChatGPT upload limits in one list: 512 MB per file, 80 files every 3 hours, 25 GB storage per user. A failed upload can still count toward your rate limit, so check before you upload.",
+  "caption": "Run grep -rn \"name\" . first, then paste only the matching lines into your prompt. Less code in the chat often means a sharper answer.",
   "hashtags": [
-   "#chatgpt",
-   "#aiworkflows",
-   "#aitools",
-   "#productivity",
-   "#aitips"
+   "#grep",
+   "#coding",
+   "#claude",
+   "#aiworkflow",
+   "#developer"
   ],
-  "qualitaet": 6.7,
-  "hook_formel": "contradiction"
+  "qualitaet": 6.2,
+  "hook_formel": "before_after"
  },
- "qualitaet": 6.7,
- "verworfen": [],
- "kosten_usd": 0.1629,
- "erzeugt": "2026-12-17T18:16:11Z",
+ "qualitaet": 6.2,
+ "verworfen": [
+  "t6-coding-paste-full-traceback",
+  "t6-coding-grep-before-asking"
+ ],
+ "kosten_usd": 0.2874,
+ "erzeugt": "2026-12-18T10:24:14Z",
  "gesperrt": false
 }

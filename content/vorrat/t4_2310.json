@@ -5,7 +5,7 @@
   "slot": "23:10",
   "format": "R4",
   "stil": "B",
-  "hook_gruppe": "zahl",
+  "hook_gruppe": "liste",
   "hook_formel": "numbered_promise",
   "hook_art": "zahl",
   "stimme": "bm_george",
@@ -13,158 +13,173 @@
   "beat": null,
   "schluss": "serie",
   "trial": false,
-  "wort": null
+  "wort": null,
+  "saeule": "coding"
  },
  "thema": {
-  "id": "t5-think-step-by-step-not-a-keyword",
-  "saeule": "prompt",
-  "thema": "\"Think step by step\" is plain text in Claude Code, not a keyword. `ultrathink` is the exception",
-  "fakten": "- Anthropic's best-practices page: phrases like `think step by step` or `be thorough` are ordinary prompt text, not keywords\n- The main control for how hard Claude thinks is the effort level\n- Such wording can nudge Claude within its effort setting but won't lift it past it\n- What helps more: a specific prompt that names the file, describes the symptom and says what fixed looks like\n- Docs example: `users report login fails after the session times out. look at token refresh in src/auth/, write a failing test that reproduces it, then fix it`",
-  "nutzen": "Replace 'think harder' with the file name, the symptom and what done looks like.",
-  "ueberraschung": "Think harder is read as ordinary text, while `ultrathink` still asks for deeper reasoning on that turn.",
-  "teilgrund": "Send to the friend who ends every prompt with 'think very hard'.",
+  "id": "t6-coding-5-checks-before-merging-ai-code",
+  "saeule": "coding",
+  "thema": "5 checks to run before you merge AI-written code",
+  "fakten": "- Run the code once yourself: `python app.py` or your test command, not just read it\n- Search the diff for packages you never installed: models sometimes invent package names\n- Look for hard-coded keys, passwords and unencrypted web addresses and `TODO` leftovers\n- Run `git diff --stat` to see every file the AI touched, not only the one you asked about\n- Ask the AI to explain each changed function in one sentence; vague answers mean you do not understand it yet",
+  "nutzen": "Paste these five checks into your pull request template and tick them before every merge.",
+  "ueberraschung": "Code that looks right can still call a function that does not exist.",
+  "teilgrund": "Send to the friend who merges whatever the AI wrote.",
   "format_eignung": [
    "R4",
    "R1"
   ],
   "viral_score": 8,
-  "score_grund": "Debunks a widespread prompt habit from an official page, with a before/after example.",
-  "quelle": "https://code.claude.com/docs/en/best-practices",
+  "score_grund": "Concrete checklist, list hook fits, broad audience of AI coders.",
+  "quelle": "https://git-scm.com/docs/git-diff",
   "version": 2
  },
  "drehbuch": {
   "stil": "B",
-  "thema_id": "t5-think-step-by-step-not-a-keyword",
+  "thema_id": "t6-coding-5-checks-before-merging-ai-code",
   "hook_kandidaten": [
-   "Think harder is plain text. One word still isn't.",
-   "Your think very hard habit does nothing. One word doesn't.",
-   "You end prompts with think very hard. Claude shrugs.",
-   "Think step by step is not a keyword. This one is.",
-   "One magic word still works. Think harder isn't it."
+   "It looked perfect. It called a function that doesn't exist.",
+   "Five checks catch the function your AI invented.",
+   "You review AI code by reading it. That's the mistake.",
+   "Your AI code looks right. Five checks prove it.",
+   "Clean-looking AI code can call a function that's fake."
   ],
-  "hook": "Think harder is plain text. One word still isn't.",
-  "titel_hook": "*Think harder* is just plain text",
+  "hook": "It looked perfect. It called a function that doesn't exist.",
+  "titel_hook": "*5 checks* before you merge AI code",
   "szenen": [
    {
-    "bildtext": "Fix the bug. *think step by step*",
-    "sprechertext": "Most prompts end with think step by step.",
+    "bildtext": "Reads clean. Still *broken*.",
+    "sprechertext": "AI code that reads clean can still be broken.",
     "zustand": {
      "typ": "zeile",
-     "trigger": "step",
-     "vorher": "Fix the bug. think step by step",
-     "nachher": "Fix the bug.",
+     "trigger": "broken",
+     "vorher": "looks right = safe",
+     "nachher": "looks right = untested",
      "streichen": [
-      "think",
-      "step",
-      "by",
-      "step"
+      "safe"
      ]
     }
    },
    {
-    "bildtext": "best-practices page: *ordinary prompt text*",
-    "sprechertext": "The best-practices page calls it ordinary prompt text, not keywords.",
-    "zustand": {
-     "typ": "zeile",
-     "trigger": "ordinary",
-     "vorher": "think step by step = keyword",
-     "nachher": "ordinary prompt text",
-     "streichen": [
-      "keyword"
-     ]
-    }
-   },
-   {
-    "bildtext": "The real control: *effort level*",
-    "sprechertext": "The real control is the effort level."
-   },
-   {
-    "bildtext": "*be thorough* nudges inside the setting",
-    "sprechertext": "Be thorough nudges Claude inside that setting, not past it.",
+    "bildtext": "1/5 Run *python app.py*",
+    "sprechertext": "One: run python app.py yourself, don't just read it.",
     "zustand": {
      "typ": "fluss",
-     "trigger": "nudges",
+     "trigger": "yourself",
      "knoten": [
-      "be thorough",
-      "nudge",
-      "effort setting"
+      "Read",
+      "Run",
+      "python app.py"
      ]
     }
    },
    {
-    "bildtext": "File. *Symptom*. What fixed looks like.",
-    "sprechertext": "Name the file, the symptom, and what fixed looks like."
-   },
-   {
-    "bildtext": "*users report login fails* after the session times out",
-    "sprechertext": "Example: users report login fails after the session times out.",
+    "bildtext": "2/5 Models *invent* package names",
+    "sprechertext": "Two: search the diff for packages you never installed.",
     "zustand": {
      "typ": "zeile",
-     "trigger": "users",
-     "vorher": "think very hard, fix login",
-     "nachher": "users report login fails after the session times out",
+     "trigger": "never",
+     "vorher": "looks like a real package",
+     "nachher": "invented package name",
      "streichen": [
-      "think",
-      "very",
-      "hard"
+      "real"
      ]
     }
    },
    {
-    "bildtext": "token refresh in *src/auth/* + failing test",
-    "sprechertext": "Look at token refresh in src/auth/, write a failing test, fix.",
-    "zustand": {
-     "typ": "fluss",
-     "trigger": "failing",
-     "knoten": [
-      "src/auth/",
-      "failing test",
-      "fix"
-     ]
-    }
-   },
-   {
-    "bildtext": "Think harder = text. *ultrathink* = deeper turn",
-    "sprechertext": "Only ultrathink is different: it still asks for deeper reasoning that turn.",
+    "bildtext": "3/5 *hard-coded* keys, http, TODO",
+    "sprechertext": "Three: hunt hard-coded keys, passwords, http addresses and TODO leftovers.",
     "zustand": {
      "typ": "zeile",
-     "trigger": "ultrathink",
-     "vorher": "think harder",
-     "nachher": "ultrathink",
+     "trigger": "TODO",
+     "vorher": "hard-coded key, TODO",
+     "nachher": "clean diff",
      "streichen": [
-      "think",
-      "harder"
+      "hard-coded",
+      "TODO"
      ]
     }
    },
    {
-    "bildtext": "Send to the friend who ends with *think very hard*",
-    "sprechertext": "Send this to the friend who ends prompts with think very hard.",
+    "bildtext": "4/5 *git diff --stat*",
+    "sprechertext": "Four: run git diff --stat to see every file touched.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "every",
+     "vorher": "the one file you asked about",
+     "nachher": "every file the AI touched",
+     "streichen": [
+      "one"
+     ]
+    }
+   },
+   {
+    "bildtext": "5/5 Explain each function in *one sentence*",
+    "sprechertext": "Five: ask the AI to explain each changed function in one sentence.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "sentence",
+     "vorher": "it handles things",
+     "nachher": "one clear sentence",
+     "streichen": [
+      "handles",
+      "things"
+     ]
+    }
+   },
+   {
+    "bildtext": "Vague answer = *you don't get it yet*",
+    "sprechertext": "A vague answer means you don't understand the change yet.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "vague",
+     "vorher": "vague answer",
+     "nachher": "not understood yet",
+     "streichen": [
+      "vague"
+     ]
+    }
+   },
+   {
+    "bildtext": "Tick all five in your *PR template*",
+    "sprechertext": "Tick all five in your pull request template before every merge.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "Tick",
+     "label": "checks ticked",
+     "von": 0,
+     "bis": 5
+    }
+   },
+   {
+    "bildtext": "Send to the one who *merges blind*",
+    "sprechertext": "Send this to the friend who merges whatever the AI wrote.",
     "zustand": {
      "typ": "fluss",
-     "trigger": "friend",
+     "trigger": "merges",
      "knoten": [
-      "File",
-      "Symptom",
-      "Fixed looks like"
+      "AI code",
+      "5 checks",
+      "Merge"
      ]
     }
    }
   ],
-  "caption": "\"Think step by step\" and \"be thorough\" are ordinary prompt text in Claude Code; only ultrathink still asks for deeper reasoning. Name the file, the symptom and what fixed looks like, and send this to the friend who ends every prompt with \"think very hard\".",
+  "caption": "Five checks to tick before you merge AI-written code, from python app.py to git diff --stat. Send it to the friend who merges whatever the AI wrote.",
   "hashtags": [
-   "#claudecode",
-   "#claude",
-   "#promptengineering",
-   "#aiworkflow",
-   "#aitools"
+   "#aicoding",
+   "#codereview",
+   "#git",
+   "#python",
+   "#aiworkflows"
   ],
   "qualitaet": 6.8,
-  "hook_formel": "curiosity_gap"
+  "hook_formel": "contradiction"
  },
  "qualitaet": 6.8,
- "verworfen": [],
- "kosten_usd": 0.1952,
- "erzeugt": "2026-12-17T17:57:34Z",
+ "verworfen": [
+  "t6-coding-5-security-holes-ai-code"
+ ],
+ "kosten_usd": 0.3545,
+ "erzeugt": "2026-12-18T10:19:42Z",
  "gesperrt": false
 }

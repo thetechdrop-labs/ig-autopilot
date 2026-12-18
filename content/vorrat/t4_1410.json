@@ -13,166 +13,141 @@
   "beat": "mockup",
   "schluss": "frage",
   "trial": false,
-  "wort": null
+  "wort": null,
+  "saeule": "coding"
  },
  "thema": {
-  "id": "t5-claude-code-be-ambitious",
-  "saeule": "claude",
-  "thema": "Claude Code builds the smallest thing unless you tell it to be ambitious",
-  "fakten": "- Anthropic's best-practices page: Claude tends to read a request conservatively and build the smallest thing that satisfies it\n- It can't see how much you were hoping for\n- One phrase that still helps: `be ambitious`\n- Docs example: `build the settings page from the mockup. be ambitious: empty and error states, the save flow wired up, keyboard navigation, not just the layout`\n- This tells Claude about scope, which only you know, not how hard to think",
-  "nutzen": "Add 'be ambitious' plus a list of what you also want to your next build request.",
-  "ueberraschung": "A short, bare request gets a minimal result because the AI can't read your hopes.",
-  "teilgrund": "Send to the person who says Claude's first result is always too basic.",
+  "id": "t6-coding-secrets-in-prompts",
+  "saeule": "coding",
+  "thema": "Never paste your API key into a coding prompt",
+  "fakten": "- Keys in a chat or in code can end up in logs, screenshots and repositories\n- Store secrets in environment variables, read with `os.environ`\n- Add `.env` to your `.gitignore` before the first commit\n- If a key leaked, revoke it at the provider and create a new one\n- Deleting the line in a later commit does not remove it from git history",
+  "nutzen": "Move every key in your project to a `.env` file and add it to `.gitignore` today.",
+  "ueberraschung": "Deleting the key from the file does not delete it from history.",
+  "teilgrund": "Send to the friend who pasted a key into a chat once.",
   "format_eignung": [
-   "C2",
+   "R4",
    "R1"
   ],
-  "viral_score": 8,
-  "score_grund": "One phrase with a clear before/after effect from the official page; applies to build-style requests.",
-  "quelle": "https://code.claude.com/docs/en/best-practices",
+  "viral_score": 9,
+  "score_grund": "High stakes, quick fix, safe to share.",
+  "quelle": "https://git-scm.com/docs/gitignore",
   "version": 2
  },
  "drehbuch": {
   "stil": "B",
-  "thema_id": "t5-claude-code-be-ambitious",
+  "thema_id": "t6-coding-secrets-in-prompts",
   "hook_kandidaten": [
-   "Claude built the smallest thing. You asked it to.",
-   "Two words stop Claude from building the bare minimum.",
-   "Claude can't see how much you were hoping for.",
-   "Your short prompt quietly told Claude to do less.",
-   "Claude's first result is basic. Your prompt made it so."
+   "You deleted the key. Git still remembers it.",
+   "Your fix commit did not remove the leaked key.",
+   "The key is gone from your file, not from history.",
+   "Pasting a key into a coding chat feels harmless.",
+   "You fixed the leak, yet the key still exists."
   ],
-  "hook": "Claude built the smallest thing. You asked it to.",
-  "titel_hook": "Why Claude builds *too basic*",
+  "hook": "You deleted the key. Git still remembers it.",
+  "titel_hook": "Deleted your *API key*? Git kept it",
   "szenen": [
    {
-    "bildtext": "Short request = *smallest* build",
-    "sprechertext": "A bare request like build the settings page gets a bare result.",
-    "ui": {
-     "typ": "prompt",
-     "zeilen": [
-      "build the settings page"
-     ],
-     "status": "MINIMAL",
-     "titel": "Build request",
-     "trigger": "bare"
-    }
+    "bildtext": "Pasted your key into a *coding chat*?",
+    "sprechertext": "Say you paste your key into a coding chat."
    },
    {
-    "bildtext": "The *best-practices* page says so",
-    "sprechertext": "Anthropic's best-practices page says Claude reads requests conservatively.",
-    "ui": {
-     "typ": "dialog",
-     "zeilen": [
-      "How does Claude read you?",
-      "Conservatively"
-     ],
-     "titel": "best-practices",
-     "trigger": "conservatively"
-    }
+    "bildtext": "Logs, screenshots, *repositories*",
+    "sprechertext": "Chats and code can leak it into logs, screenshots and repositories."
    },
    {
-    "bildtext": "It can't see your *hopes*",
-    "sprechertext": "It can't see how much you were hoping for.",
-    "ui": {
-     "typ": "split",
-     "zeilen": [
-      "You hoped for",
-      "Claude built",
-      "full page",
-      "smallest thing"
-     ],
-     "status": "GAP",
-     "titel": "Your hopes",
-     "trigger": "hoping"
-    }
+    "bildtext": "Deleted line, still in *git history*",
+    "sprechertext": "Deleting the line later does not remove it from git history."
    },
    {
-    "bildtext": "Add one phrase: *be ambitious*",
-    "sprechertext": "So add one phrase: be ambitious.",
-    "ui": {
-     "typ": "prompt",
-     "zeilen": [
-      "build the settings page",
-      "be ambitious"
-     ],
-     "status": "ADDED",
-     "titel": "Build request",
-     "trigger": "ambitious"
-    }
-   },
-   {
-    "bildtext": "Then spell out your *extras*",
-    "sprechertext": "Then spell out extras: empty and error states, the save flow, keyboard navigation."
-   },
-   {
-    "bildtext": "The *docs* example, word for word",
-    "sprechertext": "Full prompt: build the settings page from the mockup, be ambitious, then your list.",
+    "bildtext": "Read secrets with *os.environ*",
+    "sprechertext": "Instead, store secrets in environment variables and read them with os.environ.",
     "ui": {
      "typ": "terminal",
      "zeilen": [
-      "build the settings page",
-      "from the mockup. be ambitious:",
-      "empty and error states,",
-      "not just the layout"
+      "import os",
+      "key = os.environ[\"API_KEY\"]"
      ],
-     "titel": "Docs example",
-     "trigger": "list"
+     "status": "LOADED",
+     "titel": "Python",
+     "trigger": "osenviron"
     }
    },
    {
-    "bildtext": "Bare aims at *layout*. Ambitious aims past it",
-    "sprechertext": "The bare prompt aims at the layout. The ambitious one aims past it."
+    "bildtext": "Key lives in an *env* file",
+    "sprechertext": "Put the key in an env file, never in the prompt.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "API_KEY=your_key_here"
+     ],
+     "status": "LOCAL ONLY",
+     "titel": ".env file",
+     "trigger": "never"
+    }
    },
    {
-    "bildtext": "Scope, not *effort*",
-    "sprechertext": "This sets scope, not how hard Claude thinks.",
+    "bildtext": "One line in *.gitignore*",
+    "sprechertext": "Add the env line to gitignore before the first commit.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      ".env",
+      "first commit comes after",
+      "git skips the file"
+     ],
+     "status": "IGNORED",
+     "titel": ".gitignore",
+     "badges": [
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "gitignore"
+    }
+   },
+   {
+    "bildtext": "Prompt: key vs *variable name*",
+    "sprechertext": "Before: key in the prompt. After: just the variable name."
+   },
+   {
+    "bildtext": "Leaked already? *Revoke*, then replace",
+    "sprechertext": "If it leaked, revoke the key and create a new one.",
     "ui": {
      "typ": "dialog",
      "zeilen": [
-      "Who knows the scope?",
-      "Only you"
+      "Revoke this key?",
+      "Then create a new one"
      ],
-     "titel": "Scope",
-     "trigger": "scope"
+     "status": "REVOKED",
+     "titel": "Provider",
+     "trigger": "revoke"
     }
    },
    {
-    "bildtext": "Next build: *be ambitious* + your list",
-    "sprechertext": "Next build request: add be ambitious, then your list of extras.",
-    "ui": {
-     "typ": "prompt",
-     "zeilen": [
-      "build ...",
-      "be ambitious:",
-      "+ your list of extras"
-     ],
-     "status": "READY",
-     "titel": "Next request",
-     "trigger": "extras"
-    }
+    "bildtext": "Every key in *.env* today",
+    "sprechertext": "Today, move every key in your project into that file."
    }
   ],
   "outro": {
-   "bild": "Send this to the *basic*-build friend",
-   "sprech": "Which of your builds came out too basic?"
+   "bild": "Send this to *that* friend",
+   "sprech": "Which key did you paste into a chat once?"
   },
-  "caption": "Claude tends to build the smallest thing that satisfies your request, and only you know the scope. Add \"be ambitious\" plus a list of what you also want to your next build request.",
+  "caption": "Deleting a key from your file does not delete it from git history. Keep keys in a .env file, list it in .gitignore, and read them with os.environ.",
   "hashtags": [
-   "#claudecode",
-   "#aiworkflows",
-   "#promptengineering",
-   "#claude",
-   "#aitips"
+   "#coding",
+   "#apikey",
+   "#git",
+   "#python",
+   "#aiworkflows"
   ],
-  "qualitaet": 6.8,
-  "hook_formel": "direct_provocation"
+  "qualitaet": 6.7,
+  "hook_formel": "curiosity_gap"
  },
- "qualitaet": 6.8,
+ "qualitaet": 6.7,
  "verworfen": [
-  "t5-claude-retract-unsupported-claims"
+  "t6-coding-invented-package-names"
  ],
- "kosten_usd": 0.3437,
- "erzeugt": "2026-12-17T17:49:19Z",
+ "kosten_usd": 0.3657,
+ "erzeugt": "2026-12-18T10:17:05Z",
  "gesperrt": false
 }

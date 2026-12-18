@@ -1,5 +1,5 @@
 {
- "kosten_usd": 19.0676,
+ "kosten_usd": 20.8093,
  "verworfen": [
   "t3-gemini-notebook-sources",
   "t5-hallucination-accuracy-never-100",
@@ -33,7 +33,13 @@
   "t4-copilot-powerpoint-from-word-tips",
   "t2-gemini-power-prompt",
   "t2-openai-revise-not-redraft",
-  "t5-chatgpt-ask-it-to-search"
+  "t5-chatgpt-ask-it-to-search",
+  "t6-coding-git-commit-before-ai",
+  "t6-coding-invented-package-names",
+  "t6-coding-5-security-holes-ai-code",
+  "t6-coding-5-prompt-mistakes-code",
+  "t6-coding-paste-full-traceback",
+  "t6-coding-grep-before-asking"
  ],
  "fehlversuche": {}
 }

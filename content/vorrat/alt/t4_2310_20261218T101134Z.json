@@ -1,0 +1,170 @@
+{
+ "id": "t4_2310",
+ "plan": {
+  "tag": 4,
+  "slot": "23:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-think-step-by-step-not-a-keyword",
+  "saeule": "prompt",
+  "thema": "\"Think step by step\" is plain text in Claude Code, not a keyword. `ultrathink` is the exception",
+  "fakten": "- Anthropic's best-practices page: phrases like `think step by step` or `be thorough` are ordinary prompt text, not keywords\n- The main control for how hard Claude thinks is the effort level\n- Such wording can nudge Claude within its effort setting but won't lift it past it\n- What helps more: a specific prompt that names the file, describes the symptom and says what fixed looks like\n- Docs example: `users report login fails after the session times out. look at token refresh in src/auth/, write a failing test that reproduces it, then fix it`",
+  "nutzen": "Replace 'think harder' with the file name, the symptom and what done looks like.",
+  "ueberraschung": "Think harder is read as ordinary text, while `ultrathink` still asks for deeper reasoning on that turn.",
+  "teilgrund": "Send to the friend who ends every prompt with 'think very hard'.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Debunks a widespread prompt habit from an official page, with a before/after example.",
+  "quelle": "https://code.claude.com/docs/en/best-practices",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-think-step-by-step-not-a-keyword",
+  "hook_kandidaten": [
+   "Think harder is plain text. One word still isn't.",
+   "Your think very hard habit does nothing. One word doesn't.",
+   "You end prompts with think very hard. Claude shrugs.",
+   "Think step by step is not a keyword. This one is.",
+   "One magic word still works. Think harder isn't it."
+  ],
+  "hook": "Think harder is plain text. One word still isn't.",
+  "titel_hook": "*Think harder* is just plain text",
+  "szenen": [
+   {
+    "bildtext": "Fix the bug. *think step by step*",
+    "sprechertext": "Most prompts end with think step by step.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "step",
+     "vorher": "Fix the bug. think step by step",
+     "nachher": "Fix the bug.",
+     "streichen": [
+      "think",
+      "step",
+      "by",
+      "step"
+     ]
+    }
+   },
+   {
+    "bildtext": "best-practices page: *ordinary prompt text*",
+    "sprechertext": "The best-practices page calls it ordinary prompt text, not keywords.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "ordinary",
+     "vorher": "think step by step = keyword",
+     "nachher": "ordinary prompt text",
+     "streichen": [
+      "keyword"
+     ]
+    }
+   },
+   {
+    "bildtext": "The real control: *effort level*",
+    "sprechertext": "The real control is the effort level."
+   },
+   {
+    "bildtext": "*be thorough* nudges inside the setting",
+    "sprechertext": "Be thorough nudges Claude inside that setting, not past it.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "nudges",
+     "knoten": [
+      "be thorough",
+      "nudge",
+      "effort setting"
+     ]
+    }
+   },
+   {
+    "bildtext": "File. *Symptom*. What fixed looks like.",
+    "sprechertext": "Name the file, the symptom, and what fixed looks like."
+   },
+   {
+    "bildtext": "*users report login fails* after the session times out",
+    "sprechertext": "Example: users report login fails after the session times out.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "users",
+     "vorher": "think very hard, fix login",
+     "nachher": "users report login fails after the session times out",
+     "streichen": [
+      "think",
+      "very",
+      "hard"
+     ]
+    }
+   },
+   {
+    "bildtext": "token refresh in *src/auth/* + failing test",
+    "sprechertext": "Look at token refresh in src/auth/, write a failing test, fix.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "failing",
+     "knoten": [
+      "src/auth/",
+      "failing test",
+      "fix"
+     ]
+    }
+   },
+   {
+    "bildtext": "Think harder = text. *ultrathink* = deeper turn",
+    "sprechertext": "Only ultrathink is different: it still asks for deeper reasoning that turn.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "ultrathink",
+     "vorher": "think harder",
+     "nachher": "ultrathink",
+     "streichen": [
+      "think",
+      "harder"
+     ]
+    }
+   },
+   {
+    "bildtext": "Send to the friend who ends with *think very hard*",
+    "sprechertext": "Send this to the friend who ends prompts with think very hard.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "friend",
+     "knoten": [
+      "File",
+      "Symptom",
+      "Fixed looks like"
+     ]
+    }
+   }
+  ],
+  "caption": "\"Think step by step\" and \"be thorough\" are ordinary prompt text in Claude Code; only ultrathink still asks for deeper reasoning. Name the file, the symptom and what fixed looks like, and send this to the friend who ends every prompt with \"think very hard\".",
+  "hashtags": [
+   "#claudecode",
+   "#claude",
+   "#promptengineering",
+   "#aiworkflow",
+   "#aitools"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1952,
+ "erzeugt": "2026-12-17T17:57:34Z",
+ "gesperrt": false
+}

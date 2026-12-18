@@ -1,0 +1,203 @@
+{
+ "id": "t4_0010",
+ "plan": {
+  "tag": 4,
+  "slot": "00:10",
+  "format": "R2",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-gemini-one-prompt-per-step",
+  "saeule": "prompt",
+  "thema": "Google's tip for complex tasks: one prompt per instruction",
+  "fakten": "- Google's Gemini prompting page: instead of many instructions in one prompt, create one prompt per instruction\n- For multistep work, make each step a prompt and chain them in sequence\n- For parallel work, run different operations on separate parts of the data, then combine the results\n- Say what to do and what to avoid\n- Name the format: `table`, `bulleted list`, `elevator pitch`, keywords, sentence or paragraph\n- Too many examples can make the model overfit; keep few-shot examples in the same format",
+  "nutzen": "Split your next long request into steps, e.g. summarize first, then extract actions, then draft the email.",
+  "ueberraschung": "Google recommends smaller prompts chained together over one giant instruction block.",
+  "teilgrund": "Send to the person whose single mega-prompt keeps missing half the instructions.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official advice that contradicts the pile-everything-in-one-prompt habit; the example split is my own.",
+  "quelle": "https://aistudio.google.com/docs/prompting-strategies",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-gemini-one-prompt-per-step",
+  "hook_kandidaten": [
+   "Your mega-prompt needs fewer instructions, not better wording.",
+   "Stop polishing your prompt. Shrink it instead.",
+   "One prompt, six jobs: here's what Google suggests instead.",
+   "Your long prompt has one problem: too many jobs.",
+   "Before you rewrite that prompt, split it in three."
+  ],
+  "hook": "Your mega-prompt needs fewer instructions, not better wording.",
+  "titel_hook": "One prompt, one *instruction*",
+  "szenen": [
+   {
+    "bildtext": "One prompt, *six* jobs",
+    "sprechertext": "You paste six instructions into one prompt and hope.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Summarize, list, rank, draft,",
+      "translate, format... all at once"
+     ],
+     "status": "TOO MUCH",
+     "titel": "New chat",
+     "trigger": "six"
+    }
+   },
+   {
+    "bildtext": "Google's tip: one prompt per *instruction*",
+    "sprechertext": "Google's Gemini prompting page suggests one prompt per instruction.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "How to handle complex tasks?",
+      "One prompt per instruction"
+     ],
+     "status": "SPLIT",
+     "titel": "Prompt guide",
+     "trigger": "instruction"
+    }
+   },
+   {
+    "bildtext": "Each step a prompt, *chained* in sequence",
+    "sprechertext": "Make each step a prompt and chain them in sequence.",
+    "code": "prompt 1 > prompt 2 > prompt 3",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ run prompt 1",
+      "$ run prompt 2",
+      "$ run prompt 3"
+     ],
+     "status": "CHAINED",
+     "titel": "Chain",
+     "trigger": "chain"
+    }
+   },
+   {
+    "bildtext": "Step 1: *summarize* the meeting notes",
+    "sprechertext": "Prompt one summarizes the notes as a bulleted list.",
+    "code": "Prompt 1: Summarize these notes as a bulleted list.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Summarize these notes as a",
+      "bulleted list."
+     ],
+     "status": "STEP 1",
+     "titel": "Step 1",
+     "trigger": "summarizes"
+    }
+   },
+   {
+    "bildtext": "Step 2: extract *actions* into a table",
+    "sprechertext": "Prompt two extracts the actions as a table.",
+    "code": "Prompt 2: Extract the actions as a table: owner, task.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Owner: Sam | Task: send recap",
+      "Owner: Lee | Task: book room"
+     ],
+     "status": "STEP 2",
+     "titel": "Step 2",
+     "badges": [
+      "ok",
+      "ok"
+     ],
+     "trigger": "extracts"
+    }
+   },
+   {
+    "bildtext": "Step 3: *draft* the email from that table",
+    "sprechertext": "Prompt three drafts the email from that table.",
+    "code": "Prompt 3: Draft a short email from this table.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Email draft ready",
+      "Built from the action table",
+      "now"
+     ],
+     "status": "STEP 3",
+     "titel": "Step 3",
+     "trigger": "drafts"
+    }
+   },
+   {
+    "bildtext": "Before: *1* prompt. After: *3* prompts.",
+    "sprechertext": "Before: one prompt, all jobs. After: three prompts, one job each."
+   },
+   {
+    "bildtext": "Name the *format* every time",
+    "sprechertext": "Name the format each time: table, bulleted list, or elevator pitch.",
+    "liste": [
+     "table",
+     "bulleted list",
+     "elevator pitch"
+    ],
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "table",
+      "bulleted list",
+      "elevator pitch"
+     ],
+     "status": "FORMAT SET",
+     "titel": "Formats",
+     "badges": [
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "format"
+    }
+   },
+   {
+    "bildtext": "Split your next *request*. Source: Google Gemini prompting page",
+    "sprechertext": "Split your next request, and send this to whoever's prompt skips steps.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Mega-prompt friend",
+      "Split it into steps",
+      "now"
+     ],
+     "status": "SEND",
+     "titel": "Send to",
+     "trigger": "send"
+    }
+   }
+  ],
+  "caption": "Google's Gemini prompting page suggests one prompt per instruction: summarize as a bulleted list, extract actions as a table, then draft the email. Send this to the person whose mega-prompt skips steps.",
+  "hashtags": [
+   "#promptengineering",
+   "#gemini",
+   "#aiworkflows",
+   "#aitips",
+   "#productivity"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.2052,
+ "erzeugt": "2026-12-17T17:36:55Z",
+ "gesperrt": false
+}

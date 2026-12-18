@@ -1,0 +1,123 @@
+{
+ "id": "t5_1010",
+ "plan": {
+  "tag": 5,
+  "slot": "10:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "relatable_pain",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t1-claude-code-voice-tap-mode",
+  "saeule": "claude",
+  "thema": "Talk to Claude Code: /voice tap, three-word rule and 20 languages",
+  "fakten": "- Run `/voice` to enable dictation; the default is hold mode, where you hold `Space` to record\n- `/voice tap` switches to tap mode: tap Space to start, tap again to send\n- Three words or more are submitted automatically; fewer are inserted but not sent\n- It needs a sign-in with your Claude account: not available with an API key, Amazon Bedrock or Microsoft Foundry, and not in cloud or SSH sessions\n- Transcription doesn't use messages or tokens and doesn't count toward `/usage`\n- Recording stops after 60 seconds without words or after 10 minutes\n- Dictation defaults to English; set a language such as `de` in `/config`; `Esc` cancels a recording",
+  "nutzen": "Type /voice tap once, tap Space on an empty prompt and say your request out loud.",
+  "ueberraschung": "Dictation doesn't use up your usage limit, and a tap with fewer than three words won't send by accident.",
+  "teilgrund": "Send to the friend who types long prompts and would rather just talk.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Simple trick with exact commands and a surprising no-limit detail; the audience is Claude Code users.",
+  "quelle": "https://code.claude.com/docs/en/voice-dictation",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-claude-code-voice-tap-mode",
+  "hook_kandidaten": [
+   "Typing a long prompt always takes longer than thinking it.",
+   "You still type every prompt by hand? Rough.",
+   "Your fingers are the slowest part of your workflow.",
+   "Long prompts always eat your focus right before deadlines.",
+   "Why are you typing what you could just say?"
+  ],
+  "hook": "Typing a long prompt always takes longer than thinking it.",
+  "titel_hook": "Stop typing prompts. *Talk* instead.",
+  "szenen": [
+   {
+    "bildtext": "Long prompts = *slow*",
+    "sprechertext": "You know exactly what you want, but typing it drags."
+   },
+   {
+    "bildtext": "Turn on dictation with */voice*",
+    "sprechertext": "Claude Code has dictation built in. Start with one command.",
+    "code": "/voice"
+   },
+   {
+    "bildtext": "Default: hold *Space* to record",
+    "sprechertext": "Default is hold mode: hold Space to record."
+   },
+   {
+    "bildtext": "Want hands free? Use *tap mode*",
+    "sprechertext": "Prefer hands free? Switch to tap mode.",
+    "code": "/voice tap"
+   },
+   {
+    "bildtext": "Tap *Space*, talk, tap again",
+    "sprechertext": "Tap Space to start, tap again to send."
+   },
+   {
+    "bildtext": "The *three-word* rule",
+    "sprechertext": "Three words or more send automatically; fewer are only inserted.",
+    "liste": [
+     "2 words: inserted only",
+     "3+ words: sent"
+    ]
+   },
+   {
+    "bildtext": "Free for your *limit*",
+    "sprechertext": "Transcription doesn't use tokens and doesn't count toward /usage.",
+    "code": "/usage"
+   },
+   {
+    "bildtext": "Other language? Set *de* in config",
+    "sprechertext": "Dictation defaults to English; set de in /config for German.",
+    "code": "/config"
+   },
+   {
+    "bildtext": "Check the *catch*",
+    "sprechertext": "It needs a Claude sign-in, so no API key. Esc cancels.",
+    "liste": [
+     "Claude account sign-in",
+     "No API key",
+     "No cloud or SSH",
+     "Esc cancels"
+    ]
+   },
+   {
+    "bildtext": "Empty prompt. *Tap Space.* Talk.",
+    "sprechertext": "Tap Space on an empty prompt and say your request."
+   }
+  ],
+  "outro": {
+   "bild": "Stop typing. Start *talking*.",
+   "sprech": "Send this to the friend who types huge prompts."
+  },
+  "caption": "Claude Code can take dictation: run /voice tap, tap Space and just say your request. Transcription doesn't count toward /usage.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflows",
+   "#claude",
+   "#promptengineering",
+   "#aitools"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1571,
+ "erzeugt": "2026-12-17T18:04:22Z",
+ "gesperrt": false
+}

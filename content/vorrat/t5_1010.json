@@ -13,111 +13,108 @@
   "beat": "text",
   "schluss": "schicken",
   "trial": false,
-  "wort": null
+  "wort": null,
+  "saeule": "coding"
  },
  "thema": {
-  "id": "t1-claude-code-voice-tap-mode",
-  "saeule": "claude",
-  "thema": "Talk to Claude Code: /voice tap, three-word rule and 20 languages",
-  "fakten": "- Run `/voice` to enable dictation; the default is hold mode, where you hold `Space` to record\n- `/voice tap` switches to tap mode: tap Space to start, tap again to send\n- Three words or more are submitted automatically; fewer are inserted but not sent\n- It needs a sign-in with your Claude account: not available with an API key, Amazon Bedrock or Microsoft Foundry, and not in cloud or SSH sessions\n- Transcription doesn't use messages or tokens and doesn't count toward `/usage`\n- Recording stops after 60 seconds without words or after 10 minutes\n- Dictation defaults to English; set a language such as `de` in `/config`; `Esc` cancels a recording",
-  "nutzen": "Type /voice tap once, tap Space on an empty prompt and say your request out loud.",
-  "ueberraschung": "Dictation doesn't use up your usage limit, and a tap with fewer than three words won't send by accident.",
-  "teilgrund": "Send to the friend who types long prompts and would rather just talk.",
+  "id": "t6-coding-ask-for-tests-first",
+  "saeule": "coding",
+  "thema": "Ask the AI for tests before the code",
+  "fakten": "- Write the prompt as: here are the cases, write `pytest` tests first, put them in `tests/`\n- Include at least `3` cases: one normal, one empty input and one invalid input\n- Run the tests and see them fail before any code exists\n- Then ask for the smallest code that makes them pass\n- Tests you wrote stay valid even when the AI rewrites the function",
+  "nutzen": "Describe three input and output pairs, get tests, then ask for the function.",
+  "ueberraschung": "The tests define the task more clearly than the prompt does.",
+  "teilgrund": "Send to the friend who asks for code and hopes it works.",
   "format_eignung": [
    "C2",
    "R1"
   ],
-  "viral_score": 7,
-  "score_grund": "Simple trick with exact commands and a surprising no-limit detail; the audience is Claude Code users.",
-  "quelle": "https://code.claude.com/docs/en/voice-dictation",
+  "viral_score": 8,
+  "score_grund": "Practical workflow that changes results.",
+  "quelle": "https://docs.pytest.org/",
   "version": 2
  },
  "drehbuch": {
   "stil": "A",
-  "thema_id": "t1-claude-code-voice-tap-mode",
+  "thema_id": "t6-coding-ask-for-tests-first",
   "hook_kandidaten": [
-   "Typing a long prompt always takes longer than thinking it.",
-   "You still type every prompt by hand? Rough.",
-   "Your fingers are the slowest part of your workflow.",
-   "Long prompts always eat your focus right before deadlines.",
-   "Why are you typing what you could just say?"
+   "You paste AI code and pray. Do this first.",
+   "AI code looks right until you run it.",
+   "You asked for code. You should have asked for tests.",
+   "Stop hoping your AI code works. Define it first.",
+   "Three lines of tests beat a page of prompt."
   ],
-  "hook": "Typing a long prompt always takes longer than thinking it.",
-  "titel_hook": "Stop typing prompts. *Talk* instead.",
+  "hook": "You paste AI code and pray. Do this first.",
+  "titel_hook": "Ask for *tests* before the code",
   "szenen": [
    {
-    "bildtext": "Long prompts = *slow*",
-    "sprechertext": "You know exactly what you want, but typing it drags."
+    "bildtext": "Paste. Run. *Pray.*",
+    "sprechertext": "You ask for a function, paste it, and hope it works.",
+    "code": "$ write me a slugify function"
    },
    {
-    "bildtext": "Turn on dictation with */voice*",
-    "sprechertext": "Claude Code has dictation built in. Start with one command.",
-    "code": "/voice"
+    "bildtext": "Write the *cases* first",
+    "sprechertext": "Instead, write cases first. Say, Hello World becomes hello-world.",
+    "code": "\"Hello World\" -> \"hello-world\""
    },
    {
-    "bildtext": "Default: hold *Space* to record",
-    "sprechertext": "Default is hold mode: hold Space to record."
-   },
-   {
-    "bildtext": "Want hands free? Use *tap mode*",
-    "sprechertext": "Prefer hands free? Switch to tap mode.",
-    "code": "/voice tap"
-   },
-   {
-    "bildtext": "Tap *Space*, talk, tap again",
-    "sprechertext": "Tap Space to start, tap again to send."
-   },
-   {
-    "bildtext": "The *three-word* rule",
-    "sprechertext": "Three words or more send automatically; fewer are only inserted.",
+    "bildtext": "At least *3 cases*",
+    "sprechertext": "Add at least three: one normal, one empty, one invalid.",
     "liste": [
-     "2 words: inserted only",
-     "3+ words: sent"
+     "normal: \"Hello World\"",
+     "empty: \"\"",
+     "invalid: None"
     ]
    },
    {
-    "bildtext": "Free for your *limit*",
-    "sprechertext": "Transcription doesn't use tokens and doesn't count toward /usage.",
-    "code": "/usage"
+    "bildtext": "The *prompt*, word for word",
+    "sprechertext": "Now the prompt: pytest tests first, saved in the tests folder.",
+    "code": "Here are the cases. Write `pytest` tests first, put them in `tests/`"
    },
    {
-    "bildtext": "Other language? Set *de* in config",
-    "sprechertext": "Dictation defaults to English; set de in /config for German.",
-    "code": "/config"
+    "bildtext": "Red first. *Failing* is the point.",
+    "sprechertext": "Run them and watch them fail, before any code exists.",
+    "code": "$ pytest tests/"
    },
    {
-    "bildtext": "Check the *catch*",
-    "sprechertext": "It needs a Claude sign-in, so no API key. Esc cancels.",
-    "liste": [
-     "Claude account sign-in",
-     "No API key",
-     "No cloud or SSH",
-     "Esc cancels"
-    ]
+    "bildtext": "Now the *smallest* code",
+    "sprechertext": "Then ask for the smallest code that makes them pass.",
+    "code": "Now write the smallest code that makes these tests pass."
    },
    {
-    "bildtext": "Empty prompt. *Tap Space.* Talk.",
-    "sprechertext": "Tap Space on an empty prompt and say your request."
+    "bildtext": "Green. Now \"works\" is *defined*.",
+    "sprechertext": "Now you know it works, because you defined works.",
+    "code": "$ pytest tests/  # 3 passed"
+   },
+   {
+    "bildtext": "AI rewrites? Tests *stay valid*.",
+    "sprechertext": "If the AI rewrites the function later, your tests stay valid.",
+    "code": "$ pytest tests/  # same tests, new code"
+   },
+   {
+    "bildtext": "Tests beat the *prompt*",
+    "sprechertext": "Those cases define the task more clearly than your prompt did."
    }
   ],
   "outro": {
-   "bild": "Stop typing. Start *talking*.",
-   "sprech": "Send this to the friend who types huge prompts."
+   "bild": "Tests first. *Code* second.",
+   "sprech": "Send to the friend who pastes AI code blindly."
   },
-  "caption": "Claude Code can take dictation: run /voice tap, tap Space and just say your request. Transcription doesn't count toward /usage.",
+  "caption": "Describe three input and output pairs, get pytest tests in tests/, then ask for the smallest function that passes them.",
   "hashtags": [
-   "#claudecode",
-   "#aiworkflows",
+   "#aicoding",
+   "#pytest",
+   "#python",
    "#claude",
-   "#promptengineering",
-   "#aitools"
+   "#aiworkflows"
   ],
-  "qualitaet": 6.8,
+  "qualitaet": 7.2,
   "hook_formel": "relatable_pain"
  },
- "qualitaet": 6.8,
- "verworfen": [],
- "kosten_usd": 0.1571,
- "erzeugt": "2026-12-17T18:04:22Z",
+ "qualitaet": 7.2,
+ "verworfen": [
+  "t6-coding-5-prompt-mistakes-code"
+ ],
+ "kosten_usd": 0.3247,
+ "erzeugt": "2026-12-18T10:21:57Z",
  "gesperrt": false
 }

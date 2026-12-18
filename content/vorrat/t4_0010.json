@@ -13,191 +13,213 @@
   "beat": "mockup",
   "schluss": "serie",
   "trial": false,
-  "wort": null
+  "wort": null,
+  "saeule": "coding"
  },
  "thema": {
-  "id": "t2-gemini-one-prompt-per-step",
-  "saeule": "prompt",
-  "thema": "Google's tip for complex tasks: one prompt per instruction",
-  "fakten": "- Google's Gemini prompting page: instead of many instructions in one prompt, create one prompt per instruction\n- For multistep work, make each step a prompt and chain them in sequence\n- For parallel work, run different operations on separate parts of the data, then combine the results\n- Say what to do and what to avoid\n- Name the format: `table`, `bulleted list`, `elevator pitch`, keywords, sentence or paragraph\n- Too many examples can make the model overfit; keep few-shot examples in the same format",
-  "nutzen": "Split your next long request into steps, e.g. summarize first, then extract actions, then draft the email.",
-  "ueberraschung": "Google recommends smaller prompts chained together over one giant instruction block.",
-  "teilgrund": "Send to the person whose single mega-prompt keeps missing half the instructions.",
+  "id": "t6-coding-agent-instructions-file",
+  "saeule": "coding",
+  "thema": "Give your coding agent a rules file",
+  "fakten": "- Many coding agents read a project instruction file at the start of a session\n- Put in it how to run tests, like `pytest -q`, and how to start the app\n- List folders it must not touch, such as `migrations/`\n- State your code style in a few lines\n- Keep it short: long files get skimmed, like they do with people",
+  "nutzen": "Write five lines: run command, test command, style, no-go folders, and one rule you keep repeating.",
+  "ueberraschung": "You can stop repeating the same prompt every session.",
+  "teilgrund": "Send to the friend who retypes the same instructions daily.",
   "format_eignung": [
    "C1",
    "R2"
   ],
-  "viral_score": 7,
-  "score_grund": "Official advice that contradicts the pile-everything-in-one-prompt habit; the example split is my own.",
-  "quelle": "https://aistudio.google.com/docs/prompting-strategies",
+  "viral_score": 8,
+  "score_grund": "Saves time for every agent user.",
+  "quelle": "https://agents.md/",
   "version": 2
  },
  "drehbuch": {
   "stil": "A",
-  "thema_id": "t2-gemini-one-prompt-per-step",
+  "thema_id": "t6-coding-agent-instructions-file",
   "hook_kandidaten": [
-   "Your mega-prompt needs fewer instructions, not better wording.",
-   "Stop polishing your prompt. Shrink it instead.",
-   "One prompt, six jobs: here's what Google suggests instead.",
-   "Your long prompt has one problem: too many jobs.",
-   "Before you rewrite that prompt, split it in three."
+   "Five lines end the prompt you paste every morning.",
+   "Stop retyping the same prompt every single morning.",
+   "Your agent forgets your rules because you never wrote them.",
+   "This five-line file replaces your daily prompt paste.",
+   "You paste the same rules daily. Your agent can read them."
   ],
-  "hook": "Your mega-prompt needs fewer instructions, not better wording.",
-  "titel_hook": "One prompt, one *instruction*",
+  "hook": "Five lines end the prompt you paste every morning.",
+  "titel_hook": "Five lines replace your *daily prompt*",
   "szenen": [
    {
-    "bildtext": "One prompt, *six* jobs",
-    "sprechertext": "You paste six instructions into one prompt and hope.",
-    "ui": {
-     "typ": "prompt",
-     "zeilen": [
-      "Summarize, list, rank, draft,",
-      "translate, format... all at once"
-     ],
-     "status": "TOO MUCH",
-     "titel": "New chat",
-     "trigger": "six"
-    }
-   },
-   {
-    "bildtext": "Google's tip: one prompt per *instruction*",
-    "sprechertext": "Google's Gemini prompting page suggests one prompt per instruction.",
-    "ui": {
-     "typ": "dialog",
-     "zeilen": [
-      "How to handle complex tasks?",
-      "One prompt per instruction"
-     ],
-     "status": "SPLIT",
-     "titel": "Prompt guide",
-     "trigger": "instruction"
-    }
-   },
-   {
-    "bildtext": "Each step a prompt, *chained* in sequence",
-    "sprechertext": "Make each step a prompt and chain them in sequence.",
-    "code": "prompt 1 > prompt 2 > prompt 3",
+    "bildtext": "Agents *read* a project file at start",
+    "sprechertext": "Many coding agents read a project instruction file first.",
     "ui": {
      "typ": "terminal",
      "zeilen": [
-      "$ run prompt 1",
-      "$ run prompt 2",
-      "$ run prompt 3"
+      "$ agent start",
+      "reading rules file..."
      ],
-     "status": "CHAINED",
-     "titel": "Chain",
-     "trigger": "chain"
+     "status": "READING",
+     "titel": "Agent Session",
+     "trigger": "read"
     }
    },
    {
-    "bildtext": "Step 1: *summarize* the meeting notes",
-    "sprechertext": "Prompt one summarizes the notes as a bulleted list.",
-    "code": "Prompt 1: Summarize these notes as a bulleted list.",
+    "bildtext": "No file = the *same rules* again",
+    "sprechertext": "Otherwise you paste the same rules every morning.",
     "ui": {
      "typ": "prompt",
      "zeilen": [
-      "Summarize these notes as a",
-      "bulleted list."
+      "Run tests first.",
+      "Skip the no-go folders.",
+      "Use our style."
      ],
-     "status": "STEP 1",
-     "titel": "Step 1",
-     "trigger": "summarizes"
+     "status": "AGAIN",
+     "titel": "New Session",
+     "trigger": "paste"
     }
    },
    {
-    "bildtext": "Step 2: extract *actions* into a table",
-    "sprechertext": "Prompt two extracts the actions as a table.",
-    "code": "Prompt 2: Extract the actions as a table: owner, task.",
+    "bildtext": "Line 1: how to *run* the app",
+    "sprechertext": "Line one: how to start the app.",
+    "code": "Run: python app.py",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "1 Run: python app.py"
+     ],
+     "status": "LINE 1",
+     "titel": "Rules File",
+     "trigger": "start"
+    }
+   },
+   {
+    "bildtext": "Line 2: tests with *pytest -q*",
+    "sprechertext": "Line two: how to run tests, like pytest -q.",
+    "code": "Test: pytest -q",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "1 Run: python app.py",
+      "2 Test: pytest -q"
+     ],
+     "status": "LINE 2",
+     "titel": "Rules File",
+     "trigger": "tests"
+    }
+   },
+   {
+    "bildtext": "Line 3: no-go folder *migrations/*",
+    "sprechertext": "Line three: folders it must not touch, such as migrations/.",
+    "code": "No-go: migrations/",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "No-go: migrations/",
+      "Agent may edit it?"
+     ],
+     "status": "BLOCKED",
+     "titel": "Rules File",
+     "trigger": "touch"
+    }
+   },
+   {
+    "bildtext": "Line 4: your *code style*",
+    "sprechertext": "Line four: your code style, in a few words.",
+    "code": "Style: type hints, short functions",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Style: type hints,",
+      "short functions"
+     ],
+     "status": "LINE 4",
+     "titel": "Rules File",
+     "trigger": "style"
+    }
+   },
+   {
+    "bildtext": "Line 5: the rule you *keep repeating*",
+    "sprechertext": "Line five: the one rule you keep repeating.",
+    "code": "Rule: ask before adding packages",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Rule: ask before",
+      "adding packages"
+     ],
+     "status": "LINE 5",
+     "titel": "Rules File",
+     "trigger": "repeating"
+    }
+   },
+   {
+    "bildtext": "Keep it *short*: long files get skimmed",
+    "sprechertext": "Keep it short; long files get skimmed, like with people.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Long file",
+      "Short file",
+      "Skimmed",
+      "Read"
+     ],
+     "status": "SHORT",
+     "titel": "File Length",
+     "trigger": "skimmed"
+    }
+   },
+   {
+    "bildtext": "Five lines, *read* every session",
+    "sprechertext": "Now every session starts with those five lines read.",
     "ui": {
      "typ": "liste",
      "zeilen": [
-      "Owner: Sam | Task: send recap",
-      "Owner: Lee | Task: book room"
+      "Run: python app.py",
+      "Test: pytest -q",
+      "No-go: migrations/",
+      "Style + one rule"
      ],
-     "status": "STEP 2",
-     "titel": "Step 2",
+     "status": "5 LINES",
+     "titel": "Rules File",
      "badges": [
       "ok",
-      "ok"
-     ],
-     "trigger": "extracts"
-    }
-   },
-   {
-    "bildtext": "Step 3: *draft* the email from that table",
-    "sprechertext": "Prompt three drafts the email from that table.",
-    "code": "Prompt 3: Draft a short email from this table.",
-    "ui": {
-     "typ": "handy",
-     "zeilen": [
-      "Email draft ready",
-      "Built from the action table",
-      "now"
-     ],
-     "status": "STEP 3",
-     "titel": "Step 3",
-     "trigger": "drafts"
-    }
-   },
-   {
-    "bildtext": "Before: *1* prompt. After: *3* prompts.",
-    "sprechertext": "Before: one prompt, all jobs. After: three prompts, one job each."
-   },
-   {
-    "bildtext": "Name the *format* every time",
-    "sprechertext": "Name the format each time: table, bulleted list, or elevator pitch.",
-    "liste": [
-     "table",
-     "bulleted list",
-     "elevator pitch"
-    ],
-    "ui": {
-     "typ": "liste",
-     "zeilen": [
-      "table",
-      "bulleted list",
-      "elevator pitch"
-     ],
-     "status": "FORMAT SET",
-     "titel": "Formats",
-     "badges": [
       "ok",
       "ok",
       "ok"
      ],
-     "trigger": "format"
+     "trigger": "five"
     }
    },
    {
-    "bildtext": "Split your next *request*. Source: Google Gemini prompting page",
-    "sprechertext": "Split your next request, and send this to whoever's prompt skips steps.",
+    "bildtext": "Send to the friend who *retypes* daily",
+    "sprechertext": "Send to the friend who retypes the same instructions daily.",
     "ui": {
-     "typ": "handy",
+     "typ": "split",
      "zeilen": [
-      "Mega-prompt friend",
-      "Split it into steps",
-      "now"
+      "Before",
+      "After",
+      "Retype",
+      "Auto-read"
      ],
-     "status": "SEND",
-     "titel": "Send to",
-     "trigger": "send"
+     "status": "FIXED",
+     "titel": "Every Session",
+     "trigger": "retypes"
     }
    }
   ],
-  "caption": "Google's Gemini prompting page suggests one prompt per instruction: summarize as a bulleted list, extract actions as a table, then draft the email. Send this to the person whose mega-prompt skips steps.",
+  "caption": "Five lines in a project rules file replace the prompt you retype daily: pytest -q, a no-go folder like migrations/, your style and one repeated rule. Save it for your next project.",
   "hashtags": [
-   "#promptengineering",
-   "#gemini",
+   "#claude",
    "#aiworkflows",
-   "#aitips",
-   "#productivity"
+   "#codingagent",
+   "#promptengineering",
+   "#vibecoding"
   ],
-  "qualitaet": 6.7,
-  "hook_formel": "stop_mistake"
+  "qualitaet": 6.5,
+  "hook_formel": "numbered_promise"
  },
- "qualitaet": 6.7,
- "verworfen": [],
- "kosten_usd": 0.2052,
- "erzeugt": "2026-12-17T17:36:55Z",
+ "qualitaet": 6.5,
+ "verworfen": [
+  "t6-coding-git-commit-before-ai"
+ ],
+ "kosten_usd": 0.4093,
+ "erzeugt": "2026-12-18T10:14:27Z",
  "gesperrt": false
 }
