@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "0 4 * * 0"
     - cron: "0 4 * * 3"
+    - cron: "23 5 21-31 12 *"   # Trend-Lauf, nur 21.-31.12.2026
   repository_dispatch:
     types: [themen]
   workflow_dispatch:
@@ -11,6 +12,11 @@ on:
         description: "Auch bei vollem Vorrat neue v2-Themen holen"
         type: boolean
         default: false
+      modus:
+        description: "normal oder trend (nur frische News, 4 Themen)"
+        type: choice
+        options: [normal, trend]
+        default: normal
 
 concurrency:
   group: themen
@@ -37,6 +43,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           THEMEN_ERZWINGEN: ${{ inputs.erzwingen && 'ja' || 'nein' }}
+          THEMEN_MODUS: ${{ inputs.modus || (github.event.schedule == '23 5 21-31 12 *' && 'trend') || 'normal' }}
         run: python -m autopilot.run --themen-auffuellen
       - name: Sichern
         if: ${{ always() }}

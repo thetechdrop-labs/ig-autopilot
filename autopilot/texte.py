@@ -165,7 +165,7 @@ FLOSKELN = ("game changer", "game-changer", "you won't believe", "you wont belie
             "mindblowing", "insane", "secret hack", "nobody talks about", "no one talks about", "blow your mind",
             "life-changing", "life changing", "changes everything", "next level", "hidden gem", "you need to see this")
 KATEGORIE = {"tools": "AI tools & repos", "claude": "Claude & workflows", "prompt": "Prompts", "karriere": "AI for work & money",
-             "humor": "AI humor"}
+             "humor": "AI humor", "coding": "AI coding"}
 STIL_BESCHREIBUNG = {
     "A": "Terminal tip: each scene shows a short line typed into a dark terminal; optional field 'code' holds a "
          "prompt, command or formula typed after it; optional 'liste' (2-4 items, max 28 characters each) shows a numbered list instead. Voice explains each scene.",

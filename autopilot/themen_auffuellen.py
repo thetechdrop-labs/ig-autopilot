@@ -20,6 +20,16 @@ MIN_VORRAT_STANDARD = 21   # wie config.yaml `themen.min_vorrat` (Puffer; Laufza
 # (1 + 2 pause_turn-Fortsetzungen) mit je höchstens MAX_TOKENS Ausgabe-Token. Läuft bei Vorrat < min_vorrat (ca. 2x/Woche).
 WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 10}
 MAX_FORTSETZUNGEN = 2
+# Modus trend (THEMEN_MODUS=trend): nur frische News, wenige Themen, hartes Kostenlimit je Lauf
+MODUS_TREND = "trend"
+TREND_THEMEN = 4
+TREND_SUCHEN = 5
+TREND_MAX_TOKENS = 12000
+TREND_STUNDEN = 48
+TREND_GUELTIG_TAGE = 2   # aktuell_bis = Lauftag + 2
+TREND_KOSTENDECKEL_USD = 1.0
+PREIS_MIO = {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_read": 0.1}   # USD je Mio Tokens (wie vorproduktion.PREIS_MIO)
+PREIS_SUCHE = 0.01   # USD je Websuche
 ABGABE_TOOL = {"name": "themen_abgeben", "description": "Submit the finished list of topics (final step).",
                "input_schema": {"type": "object", "required": ["themen"], "properties": {
                    "themen": {"type": "array", "items": {"type": "object"}}}}}
@@ -281,24 +291,48 @@ def _websuchen(r):
     n = getattr(getattr(getattr(r, "usage", None), "server_tool_use", None), "web_search_requests", 0)
     return n if isinstance(n, int) and not isinstance(n, bool) else 0
 
-def _anfrage(client, modell, system, user, root=ROOT):
+class KostendeckelFehler(Exception):
+    """Kostendeckel des Laufs erreicht. `gerettet` = vollständig lesbare Themen-Objekte aus der letzten Antwort (noch zu prüfen)."""
+    def __init__(self, msg="", gerettet=()):
+        super().__init__(msg)
+        self.gerettet = list(gerettet)
+
+
+def antwort_usd(r):
+    """Kosten einer Antwort in USD (Tokens plus Websuchen); ohne usage nur die Suchen."""
+    u = getattr(r, "usage", None)
+    summe = _websuchen(r) * PREIS_SUCHE
+    for feld, preis in (("input", "input_tokens"), ("output", "output_tokens"),
+                        ("cache_read", "cache_read_input_tokens"), ("cache_write", "cache_creation_input_tokens")):
+        w = getattr(u, preis, 0)
+        if isinstance(w, int) and not isinstance(w, bool):
+            summe += w * PREIS_MIO[feld] / 1e6
+    return summe
+
+
+def _anfrage(client, modell, system, user, root=ROOT, max_tokens=MAX_TOKENS, such_tool=WEB_SEARCH_TOOL, deckel=None, modul="themen"):
     messages = [{"role": "user", "content": user}]
     ende = time.monotonic() + API_BUDGET
+    kosten = 0.0
     for _ in range(1 + MAX_FORTSETZUNGEN):  # pause_turn: serverseitige Schleife fortsetzen
         rest = ende - time.monotonic()
         if rest < 30:
             log.warning("Zeitbudget für Themen-Aufrufe aufgebraucht (%d s)", API_BUDGET)
             break
         # Timeout x (Versuche des SDK) bleibt im Restbudget: alle Aufrufe zusammen unter API_BUDGET
-        r = client.messages.create(model=modell, max_tokens=MAX_TOKENS, system=system, messages=messages,
-                                   tools=[WEB_SEARCH_TOOL, ABGABE_TOOL], tool_choice={"type": "auto"},
+        r = client.messages.create(model=modell, max_tokens=max_tokens, system=system, messages=messages,
+                                   tools=[such_tool, ABGABE_TOOL], tool_choice={"type": "auto"},
                                    timeout=min(ANFRAGE_TIMEOUT, rest / (SDK_MAX_RETRIES + 1)))
-        texte.logge_kosten(root, "themen", r, modell, extra={"websuchen": _websuchen(r)})
+        texte.logge_kosten(root, modul, r, modell, extra={"websuchen": _websuchen(r)})
+        kosten += antwort_usd(r) if deckel is not None else 0.0
         if getattr(r, "stop_reason", None) != "pause_turn":
             break
+        if deckel is not None and kosten > deckel:
+            raise KostendeckelFehler(f"Kostendeckel {deckel:.2f} USD erreicht ({kosten:.2f} USD), Lauf abgebrochen",
+                                     _gerettete_objekte(r.content))
         messages = messages[:1] + [{"role": "assistant", "content": r.content}]
     if getattr(r, "stop_reason", None) == "max_tokens":
-        raise AbgeschnittenFehler(f"Themen-Antwort bei max_tokens={MAX_TOKENS} abgeschnitten (Modell {modell})",
+        raise AbgeschnittenFehler(f"Themen-Antwort bei max_tokens={max_tokens} abgeschnitten (Modell {modell})",
                                   _gerettete_objekte(r.content))
     ergebnis = [b.input for b in r.content if getattr(b, "type", "") == "tool_use"
                 and getattr(b, "name", "") == ABGABE_TOOL["name"] and isinstance(getattr(b, "input", None), dict)]
@@ -380,12 +414,96 @@ def freie_themen(root, heute=None):
     return [t for t in daten["themen"] if t["id"] not in verwendet and ist_v2(t) and not abgelaufen(t, heute)]
 
 
-def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=False, heute=None):
+def _prompt_trend(anzahl, vorhandene, sperrwoerter, inh, heute):
+    slugs = texte.saeulen_slugs(inh["saeulen"])
+    system = ("You research breaking news for short faceless Instagram Reels (English) that go viral while the news is hot. Niche: "
+              + (inh["nische"] or "AI workflows") + ". Use the web search tool, read the source pages. " + texte.TABU_REGEL
+              + " When your research is done, submit the topics by calling the tool themen_abgeben (field themen = the array). "
+              "If you answer in text instead, answer with ONE bare JSON array of objects only.")
+    user = (
+        f"Today is {heute.isoformat()}. Find up to {anzahl} NEW news topics, each published within the last {TREND_STUNDEN} hours "
+        f"(on or after {(heute - timedelta(days=TREND_GUELTIG_TAGE)).isoformat()}). Check the publication date on the source page; "
+        "drop anything older. Fewer topics are fine, an empty list is fine when nothing fresh exists. Pillars: " + ", ".join(inh["saeulen"]) + ". "
+        "Rules: only free or open-source tools or official products; no links or URLs inside the text fields; facts only from the "
+        "cited source page, no invented facts, no hype; no ads. Do not use any of these words: " + ", ".join(sperrwoerter) + ".\n"
+        "Each item: {\"id\": lowercase-kebab-case unique id, \"saeule\": \"" + "|".join(slugs) + "\", \"thema\": short title, "
+        f"\"fakten\": {MIN_PUNKTE} to 8 concrete points, one per line starting with '- ', at most {MAX_FAKTEN} characters in total, "
+        "every command, file name and exact value in backticks (at least 2 per topic), "
+        "\"nutzen\": what the viewer can do afterwards, \"ueberraschung\": the non-obvious part, \"teilgrund\": who would you send this to and why, "
+        "\"quelle_datum\": ISO publication date of the source (YYYY-MM-DD), "
+        f"\"viral_score\": integer 1-10 (items below {MIN_SCORE} are dropped), \"score_grund\": one sentence why, "
+        "\"format_eignung\": [\"C1\", \"R2\"], \"quelle\": https URL of the source page}.\n"
+        "Already existing titles (do not repeat): " + "; ".join(vorhandene))
+    return system, user
+
+
+def trend_frisch(t, heute):
+    """quelle_datum liegt höchstens 48 h zurück (Lauftag oder die zwei Tage davor) und nicht in der Zukunft."""
+    try:
+        d = date.fromisoformat(str(t.get("quelle_datum"))[:10])
+    except ValueError:
+        return False
+    return heute - timedelta(days=TREND_GUELTIG_TAGE) <= d <= heute
+
+
+def _trend_auffuellen(config, env, root, client, session, heute):
+    root = Path(root)
+    pfad = root / "themen.json"
+    daten = json.loads(pfad.read_text(encoding="utf-8"))
+    if client is None:
+        if not env.get("ANTHROPIC_API_KEY"):
+            raise RuntimeError("ANTHROPIC_API_KEY fehlt: Themen können nicht aufgefüllt werden")
+        import anthropic
+        client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"], max_retries=SDK_MAX_RETRIES)
+    sperr = config.get("sperrwoerter", [])
+    inh = texte.inhalt(config, daten.get("nische", ""))
+    modell = config.get("modell_stark", "claude-sonnet-5-5")
+    system, user = _prompt_trend(TREND_THEMEN, [t["thema"] for t in daten["themen"]], sperr, inh, heute)
+    deckel = float((config.get("themen") or {}).get("trend_kostendeckel_usd", TREND_KOSTENDECKEL_USD))
+    such = dict(WEB_SEARCH_TOOL, max_uses=TREND_SUCHEN)
+    try:
+        kandidaten = _json_liste(_anfrage(client, modell, system, user, root, TREND_MAX_TOKENS, such, deckel, "themen_trend"))
+    except (AbgeschnittenFehler, KostendeckelFehler) as e:
+        kandidaten = e.gerettet
+        log.warning("%s: %d vollständige Themen gerettet", e, len(kandidaten))
+    except ValueError:
+        kandidaten = []   # leere oder unlesbare Antwort: kein Absturz
+    ids = {t["id"] for t in daten["themen"]}
+    titel = [normalisiere_titel(t["thema"]) for t in daten["themen"]]
+    bis = (heute + timedelta(days=TREND_GUELTIG_TAGE)).isoformat()
+    neu = []
+    for t in kandidaten if isinstance(kandidaten, list) else []:
+        if len(neu) >= TREND_THEMEN:
+            break
+        if not isinstance(t, dict) or not trend_frisch(t, heute):
+            log.warning("Trend-Thema verworfen (%s): Quelle nicht innerhalb %d h", t.get("id") if isinstance(t, dict) else "?", TREND_STUNDEN)
+            continue
+        f = pruefe_thema({**t, "aktuell_bis": bis}, ids, titel, sperr, session, texte.saeulen_slugs(inh["saeulen"]))
+        if f:
+            log.warning("Thema verworfen (%s): %s", t.get("id"), "; ".join(f))
+            continue
+        t = _schlank({**t, "aktuell_bis": bis})
+        neu.append(t)
+        ids.add(t["id"])
+        titel.append(normalisiere_titel(t["thema"]))
+    if neu:
+        daten["themen"] += neu
+        pfad.write_text(json.dumps(daten, indent=2, ensure_ascii=False), encoding="utf-8")
+    else:
+        log.info("Trend: keine frischen Themen (höchstens %d h alt) gefunden, nichts geschrieben", TREND_STUNDEN)
+    log.info("%d neue Trend-Themen übernommen (%d Kandidaten)", len(neu), len(kandidaten))
+    return len(neu)
+
+
+def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=False, heute=None, modus=None):
     """Ergänzt themen.json; gibt Anzahl neuer Themen zurück. Ohne ANTHROPIC_API_KEY: RuntimeError.
     Vorrat = freie v2-Themen (ohne version = v1 zählt nicht). erzwingen (oder env THEMEN_ERZWINGEN=ja): MAX_NEU Themen
     auch bei vollem Vorrat."""
     erzwingen = bool(erzwingen) or str(env.get("THEMEN_ERZWINGEN", "")).strip().lower() == "ja"
     heute = heute or date.today()
+    modus = modus or str(env.get("THEMEN_MODUS", "")).strip().lower()
+    if modus == MODUS_TREND:
+        return _trend_auffuellen(config, env, root, client, session, heute)
     root = Path(root)
     cfg = config.get("themen") or {}
     min_vorrat = cfg.get("min_vorrat", MIN_VORRAT_STANDARD)
