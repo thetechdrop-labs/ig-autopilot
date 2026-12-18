@@ -1,0 +1,127 @@
+{
+ "id": "t7_2210",
+ "plan": {
+  "tag": 7,
+  "slot": "22:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null,
+  "saeule": "coding"
+ },
+ "thema": {
+  "id": "t1-claude-code-voice-tap-mode",
+  "saeule": "claude",
+  "thema": "Talk to Claude Code: /voice tap, three-word rule and 20 languages",
+  "fakten": "- Run `/voice` to enable dictation; the default is hold mode, where you hold `Space` to record\n- `/voice tap` switches to tap mode: tap Space to start, tap again to send\n- Three words or more are submitted automatically; fewer are inserted but not sent\n- It needs a sign-in with your Claude account: not available with an API key, Amazon Bedrock or Microsoft Foundry, and not in cloud or SSH sessions\n- Transcription doesn't use messages or tokens and doesn't count toward `/usage`\n- Recording stops after 60 seconds without words or after 10 minutes\n- Dictation defaults to English; set a language such as `de` in `/config`; `Esc` cancels a recording",
+  "nutzen": "Type /voice tap once, tap Space on an empty prompt and say your request out loud.",
+  "ueberraschung": "Dictation doesn't use up your usage limit, and a tap with fewer than three words won't send by accident.",
+  "teilgrund": "Send to the friend who types long prompts and would rather just talk.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Simple trick with exact commands and a surprising no-limit detail; the audience is Claude Code users.",
+  "quelle": "https://code.claude.com/docs/en/voice-dictation",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-claude-code-voice-tap-mode",
+  "hook_kandidaten": [
+   "Stop typing long prompts. Talking costs zero usage.",
+   "Typing prompts burns minutes. Talking burns zero usage.",
+   "Your keyboard is the slowest way to prompt Claude Code.",
+   "Two words won't send. Three will. Here's why.",
+   "Claude Code can listen. It costs zero usage."
+  ],
+  "hook": "Stop typing long prompts. Talking costs zero usage.",
+  "titel_hook": "Talk to Claude Code: *zero usage*",
+  "szenen": [
+   {
+    "bildtext": "Long prompts are *slow* to type",
+    "sprechertext": "A long prompt takes ages to type out by hand.",
+    "code": "> write a long prompt..."
+   },
+   {
+    "bildtext": "Turn on *dictation*",
+    "sprechertext": "Run /voice to enable dictation. Default is hold Space to record.",
+    "code": "/voice"
+   },
+   {
+    "bildtext": "Tap mode: *no holding*",
+    "sprechertext": "Or /voice tap: tap Space to start, tap again to send.",
+    "code": "/voice tap"
+   },
+   {
+    "bildtext": "The *three-word* rule",
+    "sprechertext": "Three words or more are submitted automatically. Fewer are inserted, not sent.",
+    "liste": [
+     "Under 3 words: inserted",
+     "3 words or more: sent"
+    ]
+   },
+   {
+    "bildtext": "Short tap? *No accident*",
+    "sprechertext": "Say \"fix this\" and it only lands in the prompt box.",
+    "code": "\"fix this\"  ->  inserted, not sent"
+   },
+   {
+    "bildtext": "Costs *zero* usage",
+    "sprechertext": "Transcription uses no messages or tokens, and skips /usage entirely.",
+    "liste": [
+     "No messages used",
+     "No tokens used",
+     "Not counted in /usage"
+    ]
+   },
+   {
+    "bildtext": "Switch the *language*",
+    "sprechertext": "Dictation defaults to English. Set de in /config for German.",
+    "code": "/config  ->  language: de"
+   },
+   {
+    "bildtext": "Needs a Claude *sign-in*",
+    "sprechertext": "Requires a Claude sign-in. No API key, Bedrock, Foundry, cloud or SSH.",
+    "liste": [
+     "Claude account: works",
+     "API key: not available",
+     "Bedrock, Foundry: no",
+     "Cloud, SSH: no"
+    ]
+   },
+   {
+    "bildtext": "Tap *Space*, say it",
+    "sprechertext": "Tap Space on an empty prompt. Say it.",
+    "code": "[Space]  \"refactor this function\"  [Space]"
+   }
+  ],
+  "outro": {
+   "bild": "Type less. *Talk* more.",
+   "sprech": "Send this to the friend who types long prompts."
+  },
+  "caption": "Run /voice tap once, tap Space on an empty prompt and say your request out loud. Dictation doesn't count toward /usage, and a tap with fewer than three words won't send.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflows",
+   "#claude",
+   "#aitips",
+   "#productivity"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [],
+ "kosten_usd": 0.1603,
+ "erzeugt": "2026-12-18T10:45:31Z",
+ "gesperrt": false
+}

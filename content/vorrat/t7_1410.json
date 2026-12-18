@@ -1,0 +1,101 @@
+{
+ "id": "t7_1410",
+ "plan": {
+  "tag": 7,
+  "slot": "14:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "before_after",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": true,
+  "wort": null
+ },
+ "thema": {
+  "id": "t6-coding-5-ways-to-debug-with-ai",
+  "saeule": "coding",
+  "thema": "5 ways to debug faster with AI",
+  "fakten": "- Paste the full traceback and the command that caused it\n- Add the smallest input that fails\n- Ask for `3` possible causes, ranked, before any fix\n- Ask which `print` lines or `breakpoint()` calls would prove each cause\n- Say what you already tried so it does not repeat it",
+  "nutzen": "Use the three ranked causes prompt on your next bug.",
+  "ueberraschung": "One prompt can give a plan, not just a patch.",
+  "teilgrund": "Send to the friend who debugs by asking fix it.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "List hook, high usefulness.",
+  "quelle": "https://docs.python.org/3/library/pdb.html",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t6-coding-5-ways-to-debug-with-ai",
+  "hook_kandidaten": [
+   "Before: one blind fix. After: 3 ranked causes.",
+   "Your AI debugging fails because you ask for a fix.",
+   "Stop asking AI to fix it. Ask for 3 causes.",
+   "One debugging prompt gives a plan, not just a patch.",
+   "Everyone pastes the error. Almost nobody adds these 5 things."
+  ],
+  "hook": "Before: one blind fix. After: 3 ranked causes.",
+  "titel_hook": "Stop typing *fix it* to AI",
+  "szenen": [
+   {
+    "bildtext": "\"fix it\" = a patch, *no plan*",
+    "sprechertext": "Typing fix it gets you a patch, not a plan."
+   },
+   {
+    "bildtext": "One prompt: a *plan*, not just a patch",
+    "sprechertext": "One prompt can give you a plan, not just a patch."
+   },
+   {
+    "bildtext": "1. Full *traceback* + the command that caused it",
+    "sprechertext": "Paste the full traceback and the command that caused it."
+   },
+   {
+    "bildtext": "2. The *smallest input* that fails",
+    "sprechertext": "Add the smallest input that fails."
+   },
+   {
+    "bildtext": "3. What you *already tried*",
+    "sprechertext": "Say what you already tried so it does not repeat it."
+   },
+   {
+    "bildtext": "4. Ask for *3* possible causes, ranked, before any fix",
+    "sprechertext": "Now ask for 3 possible causes, ranked, before any fix."
+   },
+   {
+    "bildtext": "5. Which *print* lines or breakpoint() calls prove each cause?",
+    "sprechertext": "Then ask which print lines or breakpoint() calls would prove each cause."
+   },
+   {
+    "bildtext": "Before: one patch. After: *3 causes* + a check each",
+    "sprechertext": "You get three ranked causes, each with a check to run."
+   },
+   {
+    "bildtext": "Next bug: *3 ranked causes*. Send to the \"fix it\" friend",
+    "sprechertext": "Send this to the friend who debugs by asking fix it."
+   }
+  ],
+  "caption": "Don't ask AI to just fix it. Ask for 3 ranked causes, plus the print lines or breakpoint() calls that prove each one, and send this to the friend who debugs by typing \"fix it\".",
+  "hashtags": [
+   "#debugging",
+   "#coding",
+   "#aitools",
+   "#python",
+   "#promptengineering"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "before_after"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1352,
+ "erzeugt": "2026-12-18T10:40:13Z",
+ "gesperrt": false
+}

@@ -1,0 +1,170 @@
+{
+ "id": "t7_2010",
+ "plan": {
+  "tag": 7,
+  "slot": "20:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "luecke",
+  "hook_formel": "curiosity_gap",
+  "hook_art": "ergebnis",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t6-coding-dependencies-keep-small",
+  "saeule": "coding",
+  "thema": "Why your AI keeps adding libraries you do not need",
+  "fakten": "- Models often reach for a package even when the standard library can do it\n- Every package adds code you must update and trust\n- Add a line to the prompt: use only the standard library\n- Check `requirements.txt` after each session with `git diff`\n- Remove what you do not import by searching with `grep -rn \"import\"`",
+  "nutzen": "Add use only the standard library to your next prompt and compare the code.",
+  "ueberraschung": "Your small script can end up with ten dependencies.",
+  "teilgrund": "Send to the friend whose project folder keeps growing.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Relatable annoyance with a fix.",
+  "quelle": "https://docs.python.org/3/library/index.html",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t6-coding-dependencies-keep-small",
+  "hook_kandidaten": [
+   "You asked for one script. Your AI added ten packages.",
+   "Your AI installs things you never asked for.",
+   "Why does a tiny script need ten dependencies?",
+   "Stop letting your AI fill requirements.txt.",
+   "One prompt line stops the package pile."
+  ],
+  "hook": "You asked for one script. Your AI added ten packages.",
+  "titel_hook": "One script, *ten* packages?",
+  "szenen": [
+   {
+    "bildtext": "requirements.txt keeps *growing*",
+    "sprechertext": "Small script, but requirements.txt keeps growing line by line.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "growing",
+     "label": "dependencies, worst case",
+     "von": 1,
+     "bis": 10
+    }
+   },
+   {
+    "bildtext": "Models grab a *package* first",
+    "sprechertext": "Models often reach for a package the standard library covers.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "package",
+     "knoten": [
+      "Prompt",
+      "Model",
+      "Package",
+      "Script"
+     ]
+    }
+   },
+   {
+    "bildtext": "You think *1*. It can be *ten*.",
+    "sprechertext": "You think it is one import. It can be ten.",
+    "zustand": {
+     "typ": "balken",
+     "trigger": "ten",
+     "items": [
+      {
+       "label": "Script",
+       "wert": 1
+      },
+      {
+       "label": "Dependencies",
+       "wert": 10
+      }
+     ]
+    }
+   },
+   {
+    "bildtext": "Every package = code to *trust*",
+    "sprechertext": "Every package is code you must update and trust.",
+    "zustand": {
+     "typ": "raster",
+     "trigger": "trust",
+     "anzahl": 10,
+     "markiert": 10,
+     "verworfen_anteil": 0
+    }
+   },
+   {
+    "bildtext": "Smallest case: fetch a page",
+    "sprechertext": "Fetching a page? Models import requests, but urllib is already built in.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "urllib",
+     "vorher": "import requests",
+     "nachher": "import urllib.request",
+     "streichen": [
+      "requests"
+     ]
+    }
+   },
+   {
+    "bildtext": "Add: *use only the standard library*",
+    "sprechertext": "So add one line to your prompt: use only the standard library."
+   },
+   {
+    "bildtext": "Run *git diff*, open requirements.txt",
+    "sprechertext": "After each session, run git diff and look at requirements.txt.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "diff",
+     "knoten": [
+      "Session",
+      "git diff",
+      "requirements.txt"
+     ]
+    }
+   },
+   {
+    "bildtext": "grep -rn \"import\" finds what you *use*",
+    "sprechertext": "Then search grep -rn \"import\" and remove what you never import.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "remove",
+     "vorher": "packages you never import",
+     "nachher": "only what you import",
+     "streichen": [
+      "never"
+     ]
+    }
+   },
+   {
+    "bildtext": "Same task. Two prompts. *Compare.*",
+    "sprechertext": "Run both prompts on one task and compare the code."
+   }
+  ],
+  "outro": {
+   "bild": "Send this to your *growing* folder friend",
+   "sprech": "Know someone whose project folder keeps growing?"
+  },
+  "caption": "Your AI can reach for packages the standard library already covers. Add \"use only the standard library\" to your next prompt, then check requirements.txt with git diff.",
+  "hashtags": [
+   "#claude",
+   "#aicoding",
+   "#python",
+   "#promptengineering",
+   "#aiworkflow"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.198,
+ "erzeugt": "2026-12-18T10:44:18Z",
+ "gesperrt": false
+}

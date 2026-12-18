@@ -1,0 +1,207 @@
+{
+ "id": "t7_1610",
+ "plan": {
+  "tag": 7,
+  "slot": "16:10",
+  "format": "R2",
+  "stil": "B",
+  "hook_gruppe": "liste",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null,
+  "saeule": "coding"
+ },
+ "thema": {
+  "id": "t6-coding-ask-ai-to-explain-first",
+  "saeule": "coding",
+  "thema": "Ask the AI to explain the code before it changes it",
+  "fakten": "- Prompt: `explain this function step by step, change nothing`\n- Check whether the explanation matches what you expect\n- Ask which edge cases it handles, like `None` or an empty list, and which it does not\n- Only then request the change\n- A wrong explanation shows a wrong change before it exists",
+  "nutzen": "Use an explain-only prompt before your next edit request.",
+  "ueberraschung": "The mistake shows up before any code is written.",
+  "teilgrund": "Send to the friend who lets the AI edit code it has not understood.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Easy habit that catches errors early.",
+  "quelle": "https://docs.python.org/3/tutorial/index.html",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t6-coding-ask-ai-to-explain-first",
+  "hook_kandidaten": [
+   "\"Fix it\" is the mistake. One prompt comes first.",
+   "You pasted code and typed fix it. Wrong order.",
+   "Your AI edits code it never explained to you.",
+   "Why your AI edit breaks: you skipped one prompt.",
+   "One explain-only prompt shows the bug before the edit."
+  ],
+  "hook": "\"Fix it\" is the mistake. One prompt comes first.",
+  "titel_hook": "Stop saying \"fix it\". Say *this* first",
+  "szenen": [
+   {
+    "bildtext": "Paste code. \"Fix it\". *Pray*.",
+    "sprechertext": "You paste a function, type fix it, and pray.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "fix this function"
+     ],
+     "status": "RISKY",
+     "titel": "Code chat",
+     "trigger": "pray"
+    }
+   },
+   {
+    "bildtext": "Misread code = *wrong* edit",
+    "sprechertext": "A misread function means a wrong edit.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Misread",
+      "Wrong edit"
+     ],
+     "status": "WRONG",
+     "titel": "Edit result",
+     "trigger": "wrong"
+    }
+   },
+   {
+    "bildtext": "explain this function step by step, *change nothing*",
+    "sprechertext": "So type: explain this function step by step, change nothing.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "explain this function step",
+      "by step, change nothing"
+     ],
+     "status": "EXPLAIN ONLY",
+     "titel": "Code chat",
+     "kapitel": "The *prompt*",
+     "trigger": "nothing"
+    }
+   },
+   {
+    "bildtext": "It says None is handled. Your code *disagrees*",
+    "sprechertext": "Say it claims None returns an empty list. Yours crashes.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "None returns an empty list",
+      "Does this match your code?"
+     ],
+     "status": "MISMATCH",
+     "titel": "AI explanation",
+     "trigger": "crashes"
+    }
+   },
+   {
+    "bildtext": "The *bug* shows up before any edit",
+    "sprechertext": "That mismatch is the bug, found before any edit.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Wrong explanation",
+      "Edit stopped"
+     ],
+     "status": "CAUGHT",
+     "titel": "Before / after",
+     "trigger": "bug"
+    }
+   },
+   {
+    "bildtext": "Ask for edge cases: *None*, empty list",
+    "sprechertext": "Ask which edge cases it handles, like None, and which not.",
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "None",
+      "Empty list",
+      "Not handled: ?"
+     ],
+     "status": "ASK",
+     "titel": "Edge cases",
+     "trigger": "none"
+    }
+   },
+   {
+    "bildtext": "Only *then* request the change",
+    "sprechertext": "Only then request the change.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Now change it"
+     ],
+     "status": "GO",
+     "titel": "Code chat",
+     "trigger": "then"
+    }
+   },
+   {
+    "bildtext": "Wrong explanation = wrong change, *seen early*",
+    "sprechertext": "A wrong explanation shows a wrong change before it exists.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "explain",
+      "check",
+      "edit"
+     ],
+     "status": "FIXED",
+     "titel": "Workflow",
+     "trigger": "exists"
+    }
+   },
+   {
+    "bildtext": "Next edit: *explain-only* first",
+    "sprechertext": "Use an explain-only prompt before your next edit request.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "explain this function step",
+      "by step, change nothing"
+     ],
+     "status": "NEXT EDIT",
+     "titel": "Code chat",
+     "trigger": "explainonly"
+    }
+   },
+   {
+    "bildtext": "For the friend who edits *unread* code",
+    "sprechertext": "Send this to the friend who edits code unread.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Explain first",
+      "Then edit"
+     ],
+     "status": "SEND",
+     "titel": "Message",
+     "trigger": "friend"
+    }
+   }
+  ],
+  "caption": "Before the AI edits your code, ask: explain this function step by step, change nothing. Then check edge cases like None.",
+  "hashtags": [
+   "#ai",
+   "#coding",
+   "#promptengineering",
+   "#aiworkflows",
+   "#programming"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.2078,
+ "erzeugt": "2026-12-18T10:41:38Z",
+ "gesperrt": false
+}

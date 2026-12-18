@@ -1,0 +1,110 @@
+{
+ "id": "t7_1910",
+ "plan": {
+  "tag": 7,
+  "slot": "19:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "luecke",
+  "hook_formel": "news_for_you",
+  "hook_art": "ergebnis",
+  "stimme": "am_michael",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "schicken",
+  "trial": false,
+  "wort": 14
+ },
+ "thema": {
+  "id": "t1-chat-search-prompts",
+  "saeule": "claude",
+  "thema": "Find an old Claude chat with one sentence",
+  "fakten": "- Chat search works on paid plans (Pro, Max, Ultra, Team, Enterprise) on web, desktop and mobile\n- Ask `What did we discuss about [topic]?`\n- Or `Can you find our conversation about [subject]?`\n- To pick up an old thread: `Let's continue where we left off with [project]`\n- Searches show as tool calls in the chat, with citations to the original chats\n- It searches all chats outside projects, or only the chats inside one project\n- Switch it off with `Search and reference chats` under `Settings > Your Claude`\n- The search is designed not to look into chats where Claude used your linked Personal Finance accounts",
+  "nutzen": "Next time you can't find a good answer, ask Claude to find the conversation instead of scrolling the sidebar.",
+  "ueberraschung": "Claude shows the search as a visible tool call and cites the chats it found.",
+  "teilgrund": "Send to the person who scrolls through weeks of chats to find that one answer.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Relatable pain, three copyable prompts, official source.",
+  "quelle": "https://support.claude.com/en/articles/11817273-use-claude-s-chat-search-and-memory-to-build-on-previous-context",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t1-chat-search-prompts",
+  "hook_kandidaten": [
+   "Stop scrolling your sidebar. Claude can find that old chat.",
+   "Your old Claude answer is one sentence away.",
+   "You never need to scroll old Claude chats again.",
+   "New for paid Claude users: search your past chats.",
+   "Claude remembers which chat held your best answer."
+  ],
+  "hook": "Stop scrolling your sidebar. Claude can find that old chat.",
+  "titel_hook": "Find any old *Claude chat* instantly",
+  "szenen": [
+   {
+    "bildtext": "You remember the *answer*, not the chat",
+    "sprechertext": "You remember the answer, just not which chat holds it.",
+    "code": "> where was that answer?"
+   },
+   {
+    "bildtext": "Weeks of titles. One *sidebar*.",
+    "sprechertext": "So you scroll weeks of titles, opening chat after chat."
+   },
+   {
+    "bildtext": "Just *ask* Claude",
+    "sprechertext": "Instead, ask Claude in plain words what you discussed.",
+    "code": "What did we discuss about [topic]?"
+   },
+   {
+    "bildtext": "Or search by *subject*",
+    "sprechertext": "Or ask it to find the conversation by subject.",
+    "code": "Can you find our conversation about [subject]?"
+   },
+   {
+    "bildtext": "The search is a visible *tool call*",
+    "sprechertext": "Claude shows the search as a tool call, citing original chats.",
+    "liste": [
+     "Tool call shown",
+     "Citations to old chats"
+    ]
+   },
+   {
+    "bildtext": "Pick up the *thread*",
+    "sprechertext": "To resume an old thread, say where you left off.",
+    "code": "Let's continue where we left off with [project]"
+   },
+   {
+    "bildtext": "All chats, or one *project*",
+    "sprechertext": "It searches all chats outside projects, or only chats inside one project."
+   },
+   {
+    "bildtext": "Paid plans. Easy to switch *off*.",
+    "sprechertext": "It needs a paid plan, and you can switch it off.",
+    "code": "Settings > Your Claude > Search and reference chats"
+   }
+  ],
+  "outro": {
+   "bild": "Ask Claude. Skip the *scrolling*.",
+   "sprech": "Send this to whoever scrolls weeks of chats."
+  },
+  "caption": "Ask Claude \"What did we discuss about [topic]?\" and it finds the old chat for you, with citations. Works on paid plans on web, desktop and mobile.",
+  "hashtags": [
+   "#claude",
+   "#aiworkflows",
+   "#promptengineering",
+   "#productivity",
+   "#aitips"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.1758,
+ "erzeugt": "2026-12-18T10:42:50Z",
+ "gesperrt": false
+}
