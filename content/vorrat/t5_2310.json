@@ -1,0 +1,151 @@
+{
+ "id": "t5_2310",
+ "plan": {
+  "tag": 5,
+  "slot": "23:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "liste",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null,
+  "saeule": "coding"
+ },
+ "thema": {
+  "id": "t6-coding-tests-that-always-pass",
+  "saeule": "coding",
+  "thema": "3 signs the AI wrote tests that prove nothing",
+  "fakten": "- The test has no `assert` line, so it cannot fail\n- The expected value is copied from the function output instead of computed by hand\n- Everything is mocked with `unittest.mock`, so no real code runs\n- Break the function on purpose: if the test stays green, it is useless\n- Check that each test fails for the right reason before trusting it",
+  "nutzen": "Change one line of the code under test and see which tests turn red.",
+  "ueberraschung": "A green test run can mean nothing was checked.",
+  "teilgrund": "Send to the friend who trusts the green checkmark.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Counterintuitive truth, numbered hook ready.",
+  "quelle": "https://docs.pytest.org/",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t6-coding-tests-that-always-pass",
+  "hook_kandidaten": [
+   "Your AI's green tests may check nothing. Spot 3 signs.",
+   "Green tests can mean nothing was checked. 3 signs.",
+   "Three signs your AI's tests can never fail.",
+   "The green checkmark lied. Here are 3 tells.",
+   "Your AI tests pass because they test nothing."
+  ],
+  "hook": "Your AI's green tests may check nothing. Spot 3 signs.",
+  "titel_hook": "AI tests that *prove nothing*",
+  "szenen": [
+   {
+    "bildtext": "All tests *green*",
+    "sprechertext": "The AI wrote your tests and the run is green.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "green",
+     "vorher": "All tests green",
+     "nachher": "Nothing checked",
+     "streichen": [
+      "green"
+     ]
+    }
+   },
+   {
+    "bildtext": "Green is not *correct*",
+    "sprechertext": "You think green means correct, but nothing may be checked.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "nothing",
+     "vorher": "green = correct",
+     "nachher": "green = nothing checked",
+     "streichen": [
+      "correct"
+     ]
+    }
+   },
+   {
+    "bildtext": "Sign 1: no *assert*",
+    "sprechertext": "Sign one: no assert line, so the test cannot fail.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "assert",
+     "vorher": "def test_add(): add(2, 3)",
+     "nachher": "def test_add(): assert add(2, 3) == 5",
+     "streichen": [
+      "add(2,",
+      "3)"
+     ]
+    }
+   },
+   {
+    "bildtext": "Sign 2: *copied* expected value",
+    "sprechertext": "Sign two: the expected value was copied from the function output.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "copied",
+     "vorher": "expected = add(2, 3)",
+     "nachher": "expected = 5 (by hand)",
+     "streichen": [
+      "add(2,",
+      "3)"
+     ]
+    }
+   },
+   {
+    "bildtext": "Sign 3: *unittest.mock* everywhere",
+    "sprechertext": "Sign three: everything is mocked with unittest.mock, so no real code runs."
+   },
+   {
+    "bildtext": "*Break* the function on purpose",
+    "sprechertext": "Now break the function on purpose and rerun the tests."
+   },
+   {
+    "bildtext": "Still green? *Useless*",
+    "sprechertext": "If the test stays green, it is useless."
+   },
+   {
+    "bildtext": "Red for the *right reason*",
+    "sprechertext": "Red? Check it failed for the right reason."
+   },
+   {
+    "bildtext": "Change *one line*, watch for red",
+    "sprechertext": "Change one line and see which tests turn red.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "one",
+     "label": "line changed",
+     "von": 0,
+     "bis": 1
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Green is not *proof*",
+   "sprech": "Send this to the teammate who merges on green."
+  },
+  "caption": "A green run can mean nothing was checked: look for a missing assert, copied expected values and everything hidden behind unittest.mock. Break one line on purpose and see which tests turn red.",
+  "hashtags": [
+   "#aicoding",
+   "#unittesting",
+   "#python",
+   "#softwaredevelopment",
+   "#claude"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "numbered_promise"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1783,
+ "erzeugt": "2026-12-18T10:25:32Z",
+ "gesperrt": false
+}

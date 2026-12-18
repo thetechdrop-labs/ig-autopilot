@@ -1,0 +1,234 @@
+{
+ "id": "t6_2210",
+ "plan": {
+  "tag": 6,
+  "slot": "22:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "liste",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null,
+  "saeule": "coding"
+ },
+ "thema": {
+  "id": "t6-coding-git-bisect-find-bug",
+  "saeule": "coding",
+  "thema": "Find the commit that broke your code with git bisect",
+  "fakten": "- `git bisect start` begins the search\n- Mark the current commit with `git bisect bad`\n- Mark an older working one with `git bisect good <commit>`\n- Git checks out commits in the middle and you answer good or bad\n- The search needs about log2 of the number of commits, so 1000 commits take around 10 steps",
+  "nutzen": "Next time something broke somewhere, try bisect instead of reading history.",
+  "ueberraschung": "A thousand commits need only about ten checks.",
+  "teilgrund": "Send to the friend who scrolls through git log to find a bug.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Useful tool, surprising number.",
+  "quelle": "https://git-scm.com/docs/git-bisect",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t6-coding-git-bisect-find-bug",
+  "hook_kandidaten": [
+   "Your bug hides in 1000 commits. Find it in 10.",
+   "Stop scrolling git log. 10 checks beat 1000 commits.",
+   "1000 commits to search? You only need 10 checks.",
+   "You read 1000 commits. Git needs 10 answers.",
+   "Your afternoon of git log takes 10 checks."
+  ],
+  "hook": "Your bug hides in 1000 commits. Find it in 10.",
+  "titel_hook": "1000 commits, *10* checks",
+  "szenen": [
+   {
+    "bildtext": "Something broke, no idea *which* commit",
+    "sprechertext": "Something broke, and you have no idea which commit did it.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Which commit broke it?",
+      "1000 commits, no clue"
+     ],
+     "status": "BROKEN",
+     "titel": "Terminal",
+     "trigger": "broke"
+    }
+   },
+   {
+    "bildtext": "Scrolling git log = lost *afternoon*",
+    "sprechertext": "Scrolling through git log eats your whole afternoon.",
+    "ui": {
+     "typ": "handy",
+     "zeilen": [
+      "Build failed",
+      "Still scrolling git log",
+      "now"
+     ],
+     "titel": "Alert",
+     "trigger": "afternoon"
+    }
+   },
+   {
+    "bildtext": "Step 1: *start* the search",
+    "sprechertext": "Start the search with git bisect start.",
+    "code": "git bisect start",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ git bisect start"
+     ],
+     "status": "STARTED",
+     "titel": "Terminal",
+     "trigger": "start"
+    }
+   },
+   {
+    "bildtext": "Step 2: mark today as *bad*",
+    "sprechertext": "Mark today's broken commit with git bisect bad.",
+    "code": "git bisect bad",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ git bisect bad"
+     ],
+     "status": "BAD",
+     "titel": "Terminal",
+     "trigger": "bad"
+    }
+   },
+   {
+    "bildtext": "Step 3: mark an old commit *good*",
+    "sprechertext": "Then mark an older working commit with git bisect good <commit>.",
+    "code": "git bisect good <commit>",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "$ git bisect good <commit>"
+     ],
+     "status": "GOOD",
+     "titel": "Terminal",
+     "trigger": "good"
+    }
+   },
+   {
+    "bildtext": "Git jumps to the *middle*",
+    "sprechertext": "Git jumps to a commit in the middle and asks you.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Is this commit good or bad?",
+      "Middle of the range"
+     ],
+     "status": "MIDDLE",
+     "titel": "Bisect",
+     "trigger": "middle"
+    }
+   },
+   {
+    "bildtext": "Answer *good* or *bad*",
+    "sprechertext": "You answer good or bad, and half the suspects disappear.",
+    "ui": {
+     "typ": "tacho",
+     "zeilen": [
+      "Suspects left",
+      "half"
+     ],
+     "status": "HALVED",
+     "titel": "Suspects",
+     "trigger": "half"
+    }
+   },
+   {
+    "bildtext": "Every answer cuts the range in *half*",
+    "sprechertext": "Answer again, and the range shrinks by half every time.",
+    "liste": [
+     "Answer: good or bad",
+     "Range cut in half",
+     "Repeat until found"
+    ],
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "Answer: good or bad",
+      "Range cut in half",
+      "Repeat until found"
+     ],
+     "status": "FOUND",
+     "titel": "Loop",
+     "badges": [
+      "ok",
+      "ok",
+      "high"
+     ],
+     "trigger": "again"
+    }
+   },
+   {
+    "bildtext": "*1000* commits = about *10* checks",
+    "sprechertext": "So 1000 commits need only about 10 checks.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Reading history",
+      "Bisect",
+      "1000",
+      "10"
+     ],
+     "status": "FIXED",
+     "titel": "Search",
+     "trigger": "10"
+    }
+   },
+   {
+    "bildtext": "Next bug: try *bisect* first",
+    "sprechertext": "Next time something breaks, try bisect instead of reading history.",
+    "liste": [
+     "git bisect start",
+     "git bisect bad",
+     "git bisect good <commit>"
+    ],
+    "ui": {
+     "typ": "liste",
+     "zeilen": [
+      "git bisect start",
+      "git bisect bad",
+      "git bisect good <commit>"
+     ],
+     "status": "READY",
+     "titel": "Checklist",
+     "badges": [
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "trigger": "try"
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send to the *git log* scroller",
+   "sprech": "Which teammate still scrolls git log to find bugs?"
+  },
+  "caption": "git bisect finds the commit that broke your code: git bisect start, bad, good, then answer. 1000 commits take about 10 checks.",
+  "hashtags": [
+   "#git",
+   "#coding",
+   "#programming",
+   "#developer",
+   "#debugging"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "number_contrast"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.1775,
+ "erzeugt": "2026-12-18T10:29:27Z",
+ "gesperrt": false
+}

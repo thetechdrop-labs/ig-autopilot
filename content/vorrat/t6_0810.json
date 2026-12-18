@@ -1,0 +1,179 @@
+{
+ "id": "t6_0810",
+ "plan": {
+  "tag": 6,
+  "slot": "08:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null,
+  "saeule": "coding"
+ },
+ "thema": {
+  "id": "t6-coding-sql-injection-ai-code",
+  "saeule": "coding",
+  "thema": "AI code can build SQL from strings: use parameters",
+  "fakten": "- Code like `f\"SELECT * FROM users WHERE id={uid}\"` lets input change the query\n- Use placeholders such as `?` or `%s` and pass values separately\n- This is called a parameterized query\n- SQL injection is a long-standing entry in the OWASP Top 10 lists\n- Search your AI-written code for f-strings that contain `SELECT` or `INSERT`",
+  "nutzen": "Search your project for SELECT inside an f-string and replace it with a placeholder.",
+  "ueberraschung": "One quote character in a form field can rewrite the query.",
+  "teilgrund": "Send to the friend who builds apps with AI and no review.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Classic vulnerability, concrete search step.",
+  "quelle": "https://owasp.org/www-project-top-ten/",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t6-coding-sql-injection-ai-code",
+  "hook_kandidaten": [
+   "One quote character. Your entire query, rewritten.",
+   "Your AI-written login has one quote-sized hole.",
+   "You think it's text. The database reads code.",
+   "One quote in a form field rewrites your query.",
+   "Stop trusting AI-written SQL until you check this."
+  ],
+  "hook": "One quote character. Your entire query, rewritten.",
+  "titel_hook": "One *quote* rewrites your query",
+  "szenen": [
+   {
+    "bildtext": "AI builds *SQL* from strings",
+    "sprechertext": "Your AI probably builds queries by gluing strings together.",
+    "code": "f\"SELECT * FROM users WHERE id={uid}\""
+   },
+   {
+    "bildtext": "User input *changes* the query",
+    "sprechertext": "Code like this lets user input change the query.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "change",
+     "knoten": [
+      "Form field",
+      "f-string",
+      "Database"
+     ]
+    }
+   },
+   {
+    "bildtext": "You think text. It is *code*",
+    "sprechertext": "You think it's just text. The database reads commands.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "commands",
+     "vorher": "just text",
+     "nachher": "SQL command",
+     "streichen": [
+      "text"
+     ]
+    }
+   },
+   {
+    "bildtext": "One *quote* breaks it",
+    "sprechertext": "One quote in a form field can rewrite the query.",
+    "code": "uid = 1'"
+   },
+   {
+    "bildtext": "Smallest fix: a *placeholder*",
+    "sprechertext": "Smallest fix: use a placeholder such as ? or %s.",
+    "code": "SELECT * FROM users WHERE id=%s"
+   },
+   {
+    "bildtext": "Pass values *separately*",
+    "sprechertext": "Then pass the values separately. That is a parameterized query.",
+    "code": "cur.execute(\"SELECT * FROM users WHERE id=%s\", (uid,))",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "separately",
+     "knoten": [
+      "Query",
+      "Values",
+      "Database"
+     ]
+    }
+   },
+   {
+    "bildtext": "Input stays *data*",
+    "sprechertext": "Now input stays data. The query keeps its shape.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "data",
+     "vorher": "input = command",
+     "nachher": "input = data",
+     "streichen": [
+      "command"
+     ]
+    }
+   },
+   {
+    "bildtext": "A *long-standing* OWASP Top 10 entry",
+    "sprechertext": "SQL injection is a long-standing entry in the OWASP Top 10.",
+    "zustand": {
+     "typ": "raster",
+     "trigger": "long-standing",
+     "anzahl": 10,
+     "markiert": 1,
+     "verworfen_anteil": 0
+    }
+   },
+   {
+    "bildtext": "Scan your *AI-written* code",
+    "sprechertext": "Search your AI-written code for f-strings containing SELECT or INSERT.",
+    "code": "grep -rnE 'f\".*(SELECT|INSERT)' .",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "SELECT",
+     "label": "f-strings with SELECT",
+     "von": 0,
+     "bis": 10
+    }
+   },
+   {
+    "bildtext": "Find it. Swap it. *Test* it.",
+    "sprechertext": "Replace each with a placeholder, then run your tests.",
+    "liste": [
+     "1 find the f-string",
+     "2 swap in %s or ?",
+     "3 pass values apart"
+    ],
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "Replace",
+     "knoten": [
+      "Find",
+      "Replace",
+      "Test"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *friend* shipping unreviewed",
+   "sprech": "Send this to the friend shipping AI apps unreviewed."
+  },
+  "caption": "AI-written code often builds SQL with f-strings. Swap the string for a placeholder like %s and pass values separately.",
+  "hashtags": [
+   "#sqlinjection",
+   "#python",
+   "#aicoding",
+   "#cybersecurity",
+   "#vibecoding"
+  ],
+  "qualitaet": 6.5,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.5,
+ "verworfen": [],
+ "kosten_usd": 0.2484,
+ "erzeugt": "2026-12-18T10:27:25Z",
+ "gesperrt": false
+}

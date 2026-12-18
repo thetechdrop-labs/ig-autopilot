@@ -1,0 +1,106 @@
+{
+ "id": "t6_1410",
+ "plan": {
+  "tag": 6,
+  "slot": "14:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "contradiction",
+  "hook_art": "fehler",
+  "stimme": "bm_george",
+  "untertitel": "gruppe",
+  "beat": "text",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null,
+  "saeule": "coding"
+ },
+ "thema": {
+  "id": "t6-coding-refactor-small-steps",
+  "saeule": "coding",
+  "thema": "Refactor with AI in small steps, not one big prompt",
+  "fakten": "- Commit first, so you can go back with `git restore .`\n- Ask for one change at a time, like `rename`, `extract function` or `remove duplicate`\n- Run the tests after every step\n- If tests fail, undo that step instead of asking for a fix on top\n- Review the diff each time before the next prompt",
+  "nutzen": "Commit now, then ask for a single rename and run your tests.",
+  "ueberraschung": "Big rewrites hide the one change that broke it.",
+  "teilgrund": "Send to the friend who asked AI to rewrite the whole file.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Workflow with a clear safety net.",
+  "quelle": "https://git-scm.com/docs/git-restore",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t6-coding-refactor-small-steps",
+  "hook_kandidaten": [
+   "AI rewrote my whole file. Now nothing works.",
+   "AI rewrote my file. Nothing told me why.",
+   "I asked for one cleanup. AI changed everything.",
+   "Green tests before the rewrite. Red tests after.",
+   "Your refactor prompt is too big to debug."
+  ],
+  "hook": "AI rewrote my whole file. Now nothing works.",
+  "titel_hook": "Refactor with AI in *small* steps",
+  "szenen": [
+   {
+    "bildtext": "One prompt. *Every line* touched.",
+    "sprechertext": "One prompt touched every line, so I could not find the culprit."
+   },
+   {
+    "bildtext": "Big rewrites hide the *one change* that broke it",
+    "sprechertext": "Big rewrites hide the one change that broke it."
+   },
+   {
+    "bildtext": "Step 0: commit. Undo: `git restore .`",
+    "sprechertext": "Commit first, so git restore gets you back."
+   },
+   {
+    "bildtext": "Prompt 1: *rename* only",
+    "sprechertext": "Prompt one: rename only, touch nothing else."
+   },
+   {
+    "bildtext": "Run tests. Green? Read the *diff*.",
+    "sprechertext": "Run the tests. Green? Read the diff before the next prompt."
+   },
+   {
+    "bildtext": "extract function > remove duplicate. *One* at a time.",
+    "sprechertext": "Prompt two: extract function. Prompt three: remove duplicate. One at a time."
+   },
+   {
+    "bildtext": "Tests red? *Undo* that step.",
+    "sprechertext": "Tests red? Undo that step instead of asking for a fix on top."
+   },
+   {
+    "bildtext": "Small step, small diff, *obvious* culprit",
+    "sprechertext": "Each step is small, so the broken one is obvious."
+   },
+   {
+    "bildtext": "Commit now. One *rename*. Run tests.",
+    "sprechertext": "Commit now, ask for a single rename, then run your tests."
+   }
+  ],
+  "outro": {
+   "bild": "Small steps *win*",
+   "sprech": "Which friend still rewrites whole files with AI?"
+  },
+  "caption": "Commit first, then ask AI for one rename, one extract function or one remove duplicate at a time, and undo with git restore if tests fail. Send this to the friend who asked AI to rewrite the whole file.",
+  "hashtags": [
+   "#claude",
+   "#coding",
+   "#refactoring",
+   "#aiworkflow",
+   "#git"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "relatable_pain"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.1491,
+ "erzeugt": "2026-12-18T10:28:26Z",
+ "gesperrt": false
+}
