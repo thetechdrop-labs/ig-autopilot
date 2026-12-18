@@ -1,0 +1,181 @@
+{
+ "id": "t8_0010",
+ "plan": {
+  "tag": 8,
+  "slot": "00:10",
+  "format": "R4",
+  "stil": "A",
+  "hook_gruppe": "liste",
+  "hook_formel": "numbered_promise",
+  "hook_art": "zahl",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": null,
+  "schluss": "schicken",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-loop-needs-open-session-30-days",
+  "saeule": "claude",
+  "thema": "Claude Code's /loop is not a background robot: it stops when you close the terminal",
+  "fakten": "- Anthropic's scheduling docs: `/loop` tasks only fire while Claude Code is running and idle\n- Closing the terminal stops them; there is no catch-up for missed runs\n- Recurring tasks expire `30 days` after creation\n- Example: `/loop 5m check if the deployment finished and tell me what happened`\n- Units: `s`, `m`, `h`, `d`; seconds round up to the nearest minute\n- For work that must run without your machine, the docs point to cloud scheduled tasks",
+  "nutzen": "Use /loop for quick checks while you work, and use cloud tasks for anything that has to run overnight.",
+  "ueberraschung": "'Scheduled' doesn't mean it runs while your laptop is off: the session has to stay open.",
+  "teilgrund": "Send to the friend who set up a Claude Code check and wonders why nothing ran overnight.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official limit that corrects a natural assumption; narrow audience of Claude Code users.",
+  "quelle": "https://code.claude.com/docs/en/scheduled-tasks",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t5-loop-needs-open-session-30-days",
+  "hook_kandidaten": [
+   "Your overnight check ran zero times. Two rules explain it.",
+   "Closing your terminal silently cancels every scheduled check.",
+   "Scheduled doesn't mean it runs while you sleep.",
+   "Zero runs overnight: your check died with the terminal.",
+   "Stop trusting a check that dies when you close the lid."
+  ],
+  "hook": "Your overnight check ran zero times. Two rules explain it.",
+  "titel_hook": "Why your *overnight* check never ran",
+  "szenen": [
+   {
+    "bildtext": "Scheduled, then *silence* all night",
+    "sprechertext": "You typed the command, closed the laptop, and went to bed.",
+    "code": "/loop 5m check if the deployment finished and tell me what happened",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "closed",
+     "vorher": "Scheduled = runs all night",
+     "nachher": "Scheduled = session stays open",
+     "streichen": [
+      "runs",
+      "all",
+      "night"
+     ]
+    }
+   },
+   {
+    "bildtext": "Not a robot. A task inside your *session*",
+    "sprechertext": "You think it's a background robot, but it lives inside your session."
+   },
+   {
+    "bildtext": "Rule 1: only while *running and idle*",
+    "sprechertext": "Rule one: it fires only while Claude Code is running and idle.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "idle",
+     "vorher": "Claude closed or busy",
+     "nachher": "Claude running and idle",
+     "streichen": [
+      "closed",
+      "busy"
+     ]
+    }
+   },
+   {
+    "bildtext": "Rule 2: close the terminal, *runs stop*",
+    "sprechertext": "Rule two: close the terminal and every run stops.",
+    "liste": [
+     "Terminal closed",
+     "Runs stop"
+    ],
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "stops",
+     "knoten": [
+      "Terminal open",
+      "Terminal closed",
+      "Runs stop"
+     ]
+    }
+   },
+   {
+    "bildtext": "Missed run = gone. No *catch-up*",
+    "sprechertext": "Missed runs never come back; there is no catch-up.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "no",
+     "label": "catch-up runs",
+     "von": 1,
+     "bis": 0
+    }
+   },
+   {
+    "bildtext": "Smallest case: `/loop 5m check if`",
+    "sprechertext": "Five minutes between checks works fine while your terminal stays open.",
+    "code": "/loop 5m check if the deployment finished and tell me what happened",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "Five",
+     "label": "minutes between checks",
+     "von": 0,
+     "bis": 5
+    }
+   },
+   {
+    "bildtext": "Even open: gone after *30 days*",
+    "sprechertext": "Recurring tasks also expire 30 days after creation.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "expire",
+     "label": "days left",
+     "von": 30,
+     "bis": 0
+    }
+   },
+   {
+    "bildtext": "Use /loop for *quick checks*",
+    "sprechertext": "So use it for quick checks while you work.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "quick",
+     "vorher": "overnight job",
+     "nachher": "quick check at your desk",
+     "streichen": [
+      "overnight",
+      "job"
+     ]
+    }
+   },
+   {
+    "bildtext": "Overnight? Use *cloud tasks*",
+    "sprechertext": "For anything overnight, the docs point to cloud scheduled tasks.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "cloud",
+     "knoten": [
+      "Laptop off",
+      "Cloud task",
+      "Check runs"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *overnight* checker",
+   "sprech": "Send this to the friend asking why nothing ran."
+  },
+  "caption": "/loop only fires while Claude Code stays open and idle, and recurring tasks expire after 30 days. Use it for quick checks and cloud tasks for overnight work. Source: Anthropic scheduling docs.",
+  "hashtags": [
+   "#claudecode",
+   "#aiworkflows",
+   "#anthropic",
+   "#developertips",
+   "#automation"
+  ],
+  "qualitaet": 6.7,
+  "hook_formel": "curiosity_gap"
+ },
+ "qualitaet": 6.7,
+ "verworfen": [],
+ "kosten_usd": 0.2285,
+ "erzeugt": "2026-12-18T11:14:24Z",
+ "gesperrt": false
+}

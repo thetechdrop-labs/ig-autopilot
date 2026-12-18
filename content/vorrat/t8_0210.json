@@ -1,0 +1,209 @@
+{
+ "id": "t8_0210",
+ "plan": {
+  "tag": 8,
+  "slot": "02:10",
+  "format": "R4",
+  "stil": "B",
+  "hook_gruppe": "zahl",
+  "hook_formel": "number_contrast",
+  "hook_art": "zahl",
+  "stimme": "am_adam",
+  "untertitel": "gruppe",
+  "beat": null,
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t4-chatgpt-upload-limits-list",
+  "saeule": "tools",
+  "thema": "ChatGPT upload limits in one list: size, rate and storage",
+  "fakten": "- Documents and presentations: up to `512 MB` per file\n- Text and document files are capped at `2 million tokens` per file\n- Images: `20 MB` each; audio up to `512 MB`\n- Rate: `80 files every 3 hours`; Free users get 3 uploads per day\n- Storage: `25 GB` per user, 100 GB per organization\n- Failed uploads can count toward the rate limit\n- Deleting a chat does not delete a file saved in Library",
+  "nutzen": "Check the file size and your 3-hour count before you upload a whole folder of contracts.",
+  "ueberraschung": "A failed upload can still use up part of your rate limit.",
+  "teilgrund": "Send to the colleague who got an upload error in the middle of a deadline.",
+  "format_eignung": [
+   "C1",
+   "R2"
+  ],
+  "viral_score": 7,
+  "score_grund": "Official numbers in one list; useful but limits can change at peak hours.",
+  "quelle": "https://help.openai.com/en/articles/8555545-file-uploads-faq",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t4-chatgpt-upload-limits-list",
+  "hook_kandidaten": [
+   "One file under 512 MB, yet zero uploads left.",
+   "Your upload failed. It still cost you quota.",
+   "512 MB per file, but 80 files every 3 hours.",
+   "Size is fine. Your 3-hour count is the problem.",
+   "Three upload limits, and most people check one."
+  ],
+  "hook": "One file under 512 MB, yet zero uploads left.",
+  "titel_hook": "Why your *upload* really failed",
+  "szenen": [
+   {
+    "bildtext": "Size is only *1* of 3 limits",
+    "sprechertext": "Size is only one of three limits.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "three",
+     "label": "limits to check",
+     "von": 1,
+     "bis": 3
+    }
+   },
+   {
+    "bildtext": "Documents: *512 MB* per file",
+    "sprechertext": "Documents and presentations go up to 512 MB per file.",
+    "zustand": {
+     "typ": "balken",
+     "trigger": "512",
+     "items": [
+      {
+       "label": "Documents",
+       "wert": 512
+      },
+      {
+       "label": "Audio",
+       "wert": 512
+      },
+      {
+       "label": "Images",
+       "wert": 20
+      }
+     ]
+    }
+   },
+   {
+    "bildtext": "Images: just *20 MB* each",
+    "sprechertext": "Images are stricter at 20 MB each.",
+    "zustand": {
+     "typ": "score",
+     "trigger": "stricter",
+     "label": "Image limit",
+     "vorher": 512,
+     "nachher": 20,
+     "einheit": "MB"
+    }
+   },
+   {
+    "bildtext": "Text files: *2 million tokens* per file",
+    "sprechertext": "Text files also cap at 2 million tokens per file.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "tokens",
+     "vorher": "Under 512 MB is always fine",
+     "nachher": "Also under 2 million tokens",
+     "streichen": [
+      "always"
+     ]
+    }
+   },
+   {
+    "bildtext": "Rate: *80 files* every 3 hours",
+    "sprechertext": "Rate is 80 files every 3 hours.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "80",
+     "label": "files per 3 hours",
+     "von": 0,
+     "bis": 80
+    }
+   },
+   {
+    "bildtext": "Free users: *3 uploads* per day",
+    "sprechertext": "Free users get just 3 uploads per day.",
+    "zustand": {
+     "typ": "zaehler",
+     "trigger": "just",
+     "label": "free uploads per day",
+     "von": 0,
+     "bis": 3
+    }
+   },
+   {
+    "bildtext": "A *failed* upload can still count",
+    "sprechertext": "A failed upload can still use up your limit.",
+    "zustand": {
+     "typ": "zeile",
+     "trigger": "still",
+     "vorher": "Failed upload = free retry",
+     "nachher": "Failed upload = may still count",
+     "streichen": [
+      "free",
+      "retry"
+     ]
+    }
+   },
+   {
+    "bildtext": "Storage: *25 GB* per user",
+    "sprechertext": "Storage is 25 GB per user, 100 GB per organization.",
+    "zustand": {
+     "typ": "balken",
+     "trigger": "100",
+     "items": [
+      {
+       "label": "User",
+       "wert": 25
+      },
+      {
+       "label": "Organization",
+       "wert": 100
+      }
+     ]
+    }
+   },
+   {
+    "bildtext": "Deleting a chat keeps *Library* files",
+    "sprechertext": "Deleting a chat does not delete files saved in Library.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "Library",
+     "knoten": [
+      "Chat deleted",
+      "File in Library",
+      "Storage still used"
+     ]
+    }
+   },
+   {
+    "bildtext": "Over *80 files*? Split the folder",
+    "sprechertext": "Over 80 files? Wait for the next 3-hour window.",
+    "zustand": {
+     "typ": "fluss",
+     "trigger": "window",
+     "knoten": [
+      "Check file size",
+      "Count 3-hour files",
+      "Upload in batches"
+     ]
+    }
+   }
+  ],
+  "outro": {
+   "bild": "Send it to the *colleague* mid-deadline",
+   "sprech": "Who on your team just hit an upload error?"
+  },
+  "caption": "ChatGPT upload limits in one list: 512 MB per file, 20 MB per image, 80 files every 3 hours, 25 GB storage. A failed upload can still count, so check before you upload a folder.",
+  "hashtags": [
+   "#chatgpt",
+   "#aitools",
+   "#aiworkflow",
+   "#productivity",
+   "#promptengineering"
+  ],
+  "qualitaet": 6.8,
+  "hook_formel": "contradiction"
+ },
+ "qualitaet": 6.8,
+ "verworfen": [
+  "t2-gemini-one-prompt-per-step"
+ ],
+ "kosten_usd": 0.3837,
+ "erzeugt": "2026-12-18T11:17:16Z",
+ "gesperrt": false
+}

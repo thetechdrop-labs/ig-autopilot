@@ -1,0 +1,188 @@
+{
+ "id": "t7_2310",
+ "plan": {
+  "tag": 7,
+  "slot": "23:10",
+  "format": "R1",
+  "stil": "A",
+  "hook_gruppe": "widerlegen",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "am_michael",
+  "untertitel": "zeile",
+  "beat": "mockup",
+  "schluss": "frage",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t2-claude-plain-text-no-latex",
+  "saeule": "prompt",
+  "thema": "Claude shows math as strange symbols? One instruction fixes it",
+  "fakten": "- Anthropic's prompting guide says Claude's latest models default to LaTeX for math and technical explanations\n- If you prefer plain text, add: `Format your response in plain text only.`\n- Also tell it not to use LaTeX, MathJax or markup such as dollar signs\n- Ask for standard characters: `/` for division, `*` for multiplication, `^` for exponents\n- The guide's full snippet is a three-sentence instruction block\n- Tell Claude what to do (plain text) rather than only what not to do",
+  "nutzen": "Paste the plain-text line into your Claude custom instructions or at the start of a finance or Excel chat.",
+  "ueberraschung": "The odd symbols are not a bug: LaTeX is the default, and one line turns it off.",
+  "teilgrund": "Send to the friend who copies Claude's math answers into email or Excel.",
+  "format_eignung": [
+   "C2",
+   "R1"
+  ],
+  "viral_score": 7,
+  "score_grund": "Relatable annoyance with an official copyable fix; affects Claude users with math content only.",
+  "quelle": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "A",
+  "thema_id": "t2-claude-plain-text-no-latex",
+  "hook_kandidaten": [
+   "Stop pasting Claude's math into Excel with dollar signs.",
+   "Your Excel keeps choking on Claude's math. Here's why.",
+   "Stop fixing Claude's weird math symbols by hand.",
+   "Those backslashes in Claude's math are not a bug.",
+   "Claude's math breaks your email. One line fixes it."
+  ],
+  "hook": "Stop pasting Claude's math into Excel with dollar signs.",
+  "titel_hook": "Stop pasting *Claude math* into Excel",
+  "szenen": [
+   {
+    "bildtext": "Ask for a ratio, get *backslashes*",
+    "sprechertext": "Ask for a ratio, get backslashes and dollar signs.",
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> write the formula for a ratio",
+      "$\\frac{a}{b} \\times c$"
+     ],
+     "status": "MESSY",
+     "titel": "Chat",
+     "trigger": "backslashes"
+    }
+   },
+   {
+    "bildtext": "Paste into *Excel* or email: it breaks",
+    "sprechertext": "Paste that into Excel or email and it breaks.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Chat",
+      "Excel",
+      "$\\times$",
+      "$\\times$ stays as text"
+     ],
+     "status": "BROKEN",
+     "titel": "Paste test",
+     "trigger": "breaks"
+    }
+   },
+   {
+    "bildtext": "Not a bug: *LaTeX* is the default",
+    "sprechertext": "It's no bug. Latest Claude models default to LaTeX for math.",
+    "ui": {
+     "typ": "dialog",
+     "zeilen": [
+      "Bug or default?",
+      "Math defaults to LaTeX"
+     ],
+     "status": "DEFAULT",
+     "titel": "Why?",
+     "trigger": "default"
+    }
+   },
+   {
+    "bildtext": "*Format your response in plain text only*",
+    "sprechertext": "The fix is one line: format your response in plain text only.",
+    "code": "Format your response in plain text only.",
+    "ui": {
+     "typ": "prompt",
+     "zeilen": [
+      "Plain text only"
+     ],
+     "status": "LINE 1",
+     "titel": "Instructions",
+     "trigger": "plain"
+    }
+   },
+   {
+    "bildtext": "Then ban the *markup*",
+    "sprechertext": "Then ban the markup: no LaTeX, no MathJax, no dollar signs.",
+    "code": "Do not use LaTeX, MathJax or markup such as dollar signs."
+   },
+   {
+    "bildtext": "Ask for *standard characters*",
+    "sprechertext": "Request standard characters: slash divides, star multiplies, caret raises powers.",
+    "code": "Use / for division, * for multiplication, ^ for exponents.",
+    "ui": {
+     "typ": "karte",
+     "zeilen": [
+      "1",
+      "/ * ^",
+      "standard characters"
+     ],
+     "status": "LINE 3",
+     "titel": "Characters",
+     "trigger": "slash"
+    }
+   },
+   {
+    "bildtext": "The *three-sentence* block, copy it whole",
+    "sprechertext": "The guide's snippet is a three-sentence block; paste it whole.",
+    "code": "Format your response in plain text only. Do not use LaTeX, MathJax or markup such as dollar signs. Use / for division, * for multiplication, ^ for exponents.",
+    "liste": [
+     "Plain text only",
+     "No LaTeX, MathJax, $ signs",
+     "Use / * ^ characters"
+    ],
+    "ui": {
+     "typ": "terminal",
+     "zeilen": [
+      "> three-sentence block",
+      "3 lines, one paste"
+     ],
+     "status": "COPY",
+     "titel": "Full block",
+     "trigger": "paste"
+    }
+   },
+   {
+    "bildtext": "Before: *markup*. After: pasteable",
+    "sprechertext": "Same ratio question now returns plain a / b * c.",
+    "ui": {
+     "typ": "split",
+     "zeilen": [
+      "Before",
+      "After",
+      "$\\frac{a}{b}\\times c$",
+      "a / b * c"
+     ],
+     "status": "FIXED",
+     "titel": "Result",
+     "trigger": "plain"
+    }
+   },
+   {
+    "bildtext": "Save it in *custom instructions*",
+    "sprechertext": "Save it in custom instructions, or open finance chats with it."
+   }
+  ],
+  "outro": {
+   "bild": "Send to your *Excel* friend",
+   "sprech": "Which Claude answer last broke your spreadsheet?"
+  },
+  "caption": "Claude's odd math symbols are LaTeX by default, and one line turns it off: \"Format your response in plain text only.\" Add the three-sentence block to custom instructions or the start of a finance or Excel chat.",
+  "hashtags": [
+   "#claude",
+   "#claudeai",
+   "#excel",
+   "#aiworkflows",
+   "#prompts"
+  ],
+  "qualitaet": 7.0,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 7.0,
+ "verworfen": [],
+ "kosten_usd": 0.2173,
+ "erzeugt": "2026-12-18T11:12:46Z",
+ "gesperrt": false
+}

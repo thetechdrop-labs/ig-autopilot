@@ -1,0 +1,103 @@
+{
+ "id": "t8_0810",
+ "plan": {
+  "tag": 8,
+  "slot": "08:10",
+  "format": "R1",
+  "stil": "B",
+  "hook_gruppe": "fehler",
+  "hook_formel": "stop_mistake",
+  "hook_art": "fehler",
+  "stimme": "am_adam",
+  "untertitel": "zeile",
+  "beat": "text",
+  "schluss": "serie",
+  "trial": false,
+  "wort": null
+ },
+ "thema": {
+  "id": "t5-search-citation-not-proof",
+  "saeule": "tools",
+  "thema": "A source link next to the answer is not proof: OpenAI's own warning",
+  "fakten": "- OpenAI's ChatGPT search page says results and citations can be incomplete, outdated, or incorrect\n- Open the cited sources to confirm they support the answer\n- Check publication or update dates\n- For important matters, use an authoritative source\n- If a result looks wrong, ask again with a specific source, date, or location\n- A missing result for events or movies does not mean the event is sold out or canceled",
+  "nutzen": "Click the citation, find the sentence that backs the claim, and check the date before you pass it on.",
+  "ueberraschung": "The footnote exists, but the vendor says to open it and verify it says what the chatbot claims.",
+  "teilgrund": "Send to the colleague who thinks 'it has sources' means 'it is true'.",
+  "format_eignung": [
+   "R4",
+   "R1"
+  ],
+  "viral_score": 8,
+  "score_grund": "Official warning that corrects a common trust shortcut; short and easy to act on.",
+  "quelle": "https://help.openai.com/en/articles/9237897-chatgpt-search",
+  "version": 2
+ },
+ "drehbuch": {
+  "stil": "B",
+  "thema_id": "t5-search-citation-not-proof",
+  "hook_kandidaten": [
+   "Stop treating AI footnotes as proof. Its maker disagrees.",
+   "That source link under your AI answer? Verify it first.",
+   "Your AI answer has a source. Its maker still says check.",
+   "Stop copying AI answers just because a link sits beside them.",
+   "The footnote is there, and its maker says not to trust it."
+  ],
+  "hook": "Stop treating AI footnotes as proof. Its maker disagrees.",
+  "titel_hook": "Its own maker says: *verify* the footnote",
+  "szenen": [
+   {
+    "bildtext": "Search page warning: *incomplete*, outdated, or *incorrect*",
+    "sprechertext": "ChatGPT's search page says citations can be incomplete, outdated, or incorrect."
+   },
+   {
+    "bildtext": "Answer [1] ↗ a link is a *lead*",
+    "sprechertext": "A link beside the answer only means: go check."
+   },
+   {
+    "bildtext": "Unchecked share = *wrong claim* travels",
+    "sprechertext": "Pass it on unchecked and you repeat the error."
+   },
+   {
+    "bildtext": "Step 1: open the *cited source*",
+    "sprechertext": "Step one: open the cited source and confirm it supports the answer."
+   },
+   {
+    "bildtext": "Step 2: find the *sentence*, check the *date*",
+    "sprechertext": "Step two: find the sentence that backs the claim, then check the date."
+   },
+   {
+    "bildtext": "Looks wrong? Ask again: *source, date, location*",
+    "sprechertext": "Looks wrong? Ask again with a specific source, date, or location."
+   },
+   {
+    "bildtext": "No result ≠ *canceled*",
+    "sprechertext": "A missing result doesn't mean the event is canceled."
+   },
+   {
+    "bildtext": "Important matters: *authoritative* source",
+    "sprechertext": "For important matters, use an authoritative source instead."
+   },
+   {
+    "bildtext": "\"It has sources\" ≠ \"it is *true*\"",
+    "sprechertext": "Send this to the colleague who thinks sources mean true."
+   }
+  ],
+  "caption": "A source link next to an AI answer is a lead, not proof. Open it, find the sentence that backs the claim, and check the date before you pass it on.",
+  "hashtags": [
+   "#chatgpt",
+   "#aitips",
+   "#factchecking",
+   "#aiworkflows",
+   "#promptengineering"
+  ],
+  "qualitaet": 6.3,
+  "hook_formel": "stop_mistake"
+ },
+ "qualitaet": 6.3,
+ "verworfen": [
+  "t5-search-citation-not-proof"
+ ],
+ "kosten_usd": 0.1524,
+ "erzeugt": "2026-12-18T11:18:20Z",
+ "gesperrt": false
+}
