@@ -26,6 +26,8 @@ AUFSCHLAG = 1.15
 MAX_API_FEHLER = 3          # so viele Zeilen in Folge an der API gescheitert: Stopp
 MAX_FEHLVERSUCHE = 2        # so viele Inhaltsfehler je Zeile: die Zeile wird ausgelassen (blockiert die Schlange nicht)
 GUTHABEN_LEER = "credit balance is too low"
+FENSTER_ENDE = datetime(2026, 12, 24, tzinfo=timezone.utc)   # Verfall des API-Guthabens: danach kein Stapel, kein API-Aufruf
+ALT_VERZ = "alt"            # content/vorrat/alt: Vorrat geänderter Planzeilen (von git verfolgt, nie gelöscht)
 
 
 def zeile_usd(z):
@@ -125,15 +127,52 @@ def belegt(root, zid):
         return False
 
 
+def verschiebe_alt(root, zid, jetzt):
+    """Vorratsdatei nach content/vorrat/alt/<zid>_<Zeitstempel>.json verschieben (nie überschreiben, nie löschen); Zielpfad."""
+    quelle = Path(root) / breitentest.VORRAT_VERZ / f"{zid}.json"
+    alt = quelle.parent / ALT_VERZ
+    alt.mkdir(parents=True, exist_ok=True)
+    stempel = jetzt.strftime("%Y%m%dT%H%M%SZ")
+    ziel, n = alt / f"{zid}_{stempel}.json", 1
+    while ziel.exists():
+        n += 1
+        ziel = alt / f"{zid}_{stempel}_{n}.json"
+    os.replace(quelle, ziel)
+    return ziel
+
+
+def alten_vorrat_verschieben(config, root, jetzt, posts):
+    """Vorrat künftiger, noch nicht geposteter Planzeilen, deren Plan sich seit dem Schreiben geändert hat (auch: Zeile ist
+    jetzt trend oder remix), nach content/vorrat/alt; so schreibt die Vorproduktion die Zeile neu. Gesperrte und defekte Dateien
+    bleiben liegen. Liefert die verschobenen Zeilen-Ids."""
+    b = breitentest._block(config)
+    if not b:
+        return []
+    gepostet = {e.get("test_zeile") for e in posts if isinstance(e, dict) and e.get("media_id")}
+    weg = []
+    for z in breitentest.lade_plan(root):
+        zid = breitentest.zeilen_id(z)
+        if not zid or zid in gepostet or slot_zeit(z, b["von"]) <= jetzt:
+            continue
+        e = breitentest.lade_vorrat(root, z)
+        if e is None or not isinstance(e.get("plan"), dict) or not erzeugen.plan_geaendert(e["plan"], z):
+            continue
+        ziel = verschiebe_alt(root, zid, jetzt)
+        weg.append(zid)
+        print(f"::notice::Vorproduktion: Plan von {zid} geändert, alter Vorrat nach {ziel.parent.name}/{ziel.name}", flush=True)
+    return weg
+
+
 def offene_zeilen(config, root, ziel, jetzt, posts):
-    """Von den ersten `ziel` Planzeilen die ohne Datei, mit künftigem Slot, ohne schon veröffentlichten Post und (bei Wort) mit
-    Eintrag in wort_test.json. Reihenfolge wie im Plan."""
+    """Von den ersten `ziel` Planzeilen ohne trend und remix (die schreibt der Slot live) die ohne Datei, mit künftigem Slot,
+    ohne schon veröffentlichten Post und (bei Wort) mit Eintrag in wort_test.json. Reihenfolge wie im Plan."""
     b = breitentest._block(config)
     if not b:
         return []
     gepostet = {e.get("test_zeile") for e in posts if isinstance(e, dict) and e.get("media_id")}
     offen = []
-    for z in breitentest.lade_plan(root)[:ziel]:
+    zeilen = [z for z in breitentest.lade_plan(root) if not erzeugen.ist_live_zeile(z)]
+    for z in zeilen[:ziel]:
         zid = breitentest.zeilen_id(z)
         if not zid or belegt(root, zid) or zid in gepostet or slot_zeit(z, b["von"]) <= jetzt:
             continue
@@ -160,8 +199,13 @@ def main(argv=None, env=None, root=ROOT, client=None, jetzt=None):
         print(f"::warning::Vorproduktion: {STAND_PFAD} ist defekt ({e}), die Kosten sind unbekannt: kein Stapel, kein API-Aufruf",
               flush=True)
         return 3
+    if jetzt >= FENSTER_ENDE:
+        print(f"::notice::Vorproduktion: Fenster vorbei (Guthaben verfällt {FENSTER_ENDE:%Y-%m-%dT%H:%MZ}), kein Stapel, "
+              "kein API-Aufruf", flush=True)
+        return 3
     je_stapel, usd_stapel, usd_gesamt = werte(config)
     posts = pruefen.lese_log(root / "log" / "posts.jsonl")
+    alten_vorrat_verschieben(config, root, jetzt, posts)
     offen = offene_zeilen(config, root, ziel, jetzt, posts)
     ausgelassen = [breitentest.zeilen_id(z) for z in offen if stand["fehlversuche"].get(breitentest.zeilen_id(z), 0) >= MAX_FEHLVERSUCHE]
     if ausgelassen:

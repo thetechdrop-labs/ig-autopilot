@@ -50,7 +50,11 @@ def test_angaben(config, env, root, datum, jetzt, plan, posts, ins, testtag, vor
     wort_ok, grund = False, None
     if plan and plan.get("wort"):
         wort_ok, grund = (True, None) if vorschau else breitentest.wort_erlaubt(config, env, root, datum, jetzt, posts, ins)
-    vorrat = breitentest.lade_vorrat(root, plan) if plan else None
+    live = erzeugen.ist_live_zeile(plan)   # trend- und remix-Zeilen: nie Vorrat, der Slot schreibt sie live
+    if live:
+        print(f"::notice::Zeile {breitentest.zeilen_id(plan)} ist eine {'Trend' if plan.get('trend') else 'Remix'}-Zeile: live",
+              flush=True)
+    vorrat = breitentest.lade_vorrat(root, plan) if plan and not live else None
     if vorrat is not None:
         try:
             probleme = erzeugen.pruefe_vorrat(vorrat, plan, posts, jetzt.date(), config)

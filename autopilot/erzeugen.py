@@ -525,6 +525,8 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
     elif tv:     # Breitentest ohne brauchbaren Vorrat: live, gleiche Funktion wie die Vorproduktion
         e = schreibe_testdrehbuch(plan, config, root, env, roh, vergeben=vorrat_themen(root, plan), client=client, verworfen=verworfen)
         dreh, thema = e["drehbuch"], e["thema"]
+        if e.get("remix"):   # Remix-Zeile: Ausreißer im Log (Feld `remix`) wie im normalen Remix-Weg
+            remix_id, remix_thema = e["remix"], thema["id"]
     else:
         dreh, thema = _mit_themenwechsel(schreibe, thema, themen, alle, mindest, fmt, verworfen, sperre)
     hooktext = ht_je.get(id(dreh), hooktext)   # hooktext des gewählten Drehbuchs (geloggt und gerendert)
@@ -570,7 +572,9 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
 
 # ---------- Breitentest: Planzeile, Vorrat, Wort-Reels ----------
 TEST_THEMEN_PFAD = "content/themen_test.json"
-VORRAT_VERGLEICH = ("format", "stil", "hook_formel", "hook_art", "beat", "schluss", "wort")   # Planfelder, die zum Vorrat passen müssen
+VORRAT_VERGLEICH = ("format", "stil", "hook_formel", "hook_art", "beat", "schluss", "wort", "saeule", "trend", "remix")   # Planfelder, die zum Vorrat passen müssen
+VORRAT_NAME = re.compile(r"t([1-9][0-9]?)_[0-9]{4}")   # Vorratsdatei einer Planzeile, Tag 1 bis breitentest.PLAN_TAGE
+OUTLIER_PFAD = "log/outlier.jsonl"
 WORT_HINWEIS = ("This reel must be useful on its own: show the trick itself and the single most important line of the prompt, "
                 "word for word, in the scenes. Never claim or imply that this is the whole prompt or that more follows. "
                 "Never mention comments, DMs, messages, following or links.")
@@ -602,10 +606,33 @@ def _lese_themen(pfad):
     return [t for t in liste if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"]] if isinstance(liste, list) else []
 
 
+def plan_wert(plan, k):
+    """Planfeld für den Vergleich: trend und remix als bool (fehlt = False), sonst der Wert (fehlt = None)."""
+    return bool(plan.get(k)) if k in ("trend", "remix") else plan.get(k)
+
+
+def plan_geaendert(alt, neu):
+    """True, wenn ein Feld aus VORRAT_VERGLEICH zwischen dem Plan im Vorrat und der Planzeile abweicht."""
+    return any(plan_wert(alt, k) != plan_wert(neu, k) for k in VORRAT_VERGLEICH)
+
+
+def ist_live_zeile(plan):
+    """True bei trend- oder remix-Zeilen: nie Vorrat, der Slot schreibt sie live."""
+    return isinstance(plan, dict) and bool(plan.get("trend") or plan.get("remix"))
+
+
+def _vorrat_name_ok(stem):
+    m = VORRAT_NAME.fullmatch(stem)
+    return bool(m) and 1 <= int(m.group(1)) <= getattr(breitentest, "PLAN_TAGE", 14)
+
+
 def vorrat_eintraege(root, ohne=None):
-    """Gültige Vorratseinträge (content/vorrat, nicht gesperrt) als Liste; `ohne`: Zeilen-Id, die fehlen soll."""
+    """Gültige Vorratseinträge (content/vorrat, nicht gesperrt, Tag 1 bis PLAN_TAGE) als Liste; `ohne`: Zeilen-Id, die fehlen soll.
+    Unterordner (content/vorrat/alt) zählen nie."""
     out = []
-    for pfad in sorted((Path(root) / breitentest.VORRAT_VERZ).glob("t[1-7]_[0-9][0-9][0-9][0-9].json")):
+    for pfad in sorted((Path(root) / breitentest.VORRAT_VERZ).glob("t*_*.json")):
+        if not _vorrat_name_ok(pfad.stem):
+            continue
         e = breitentest._vorrat(pfad)
         if e is not None and pfad.stem != ohne:
             out.append(e)
@@ -625,8 +652,10 @@ def pruefe_vorrat(vorrat, plan, eintraege, heute, config):
     if not (isinstance(d, dict) and isinstance(t, dict) and t.get("id") and isinstance(p, dict)):
         return ["Vorrat unvollständig"]
     f = []
-    if any(p.get(k) != plan.get(k) for k in VORRAT_VERGLEICH):
+    if plan_geaendert(p, plan):
         f.append("Plan seit dem Schreiben geändert")
+    if ist_live_zeile(plan):
+        f.append("trend- oder remix-Zeile: nur live")
     if texte_abgelaufen(t, heute):
         f.append("Thema abgelaufen")
     eintraege = [e for e in eintraege if isinstance(e, dict)]
@@ -646,12 +675,52 @@ def _stand_verworfen(root):
     return {x for x in v if isinstance(x, str)} if isinstance(v, list) else set()
 
 
-def schreibe_testdrehbuch(plan, config, root, env, eintraege, vergeben=(), client=None, verworfen=None, nur_pool=False):
+def trend_themen(themen, heute, ohne=()):
+    """Trend-Themen (aktuell_bis nach `heute`, also News höchstens 48 h alt), frischestes zuerst (spätestes aktuell_bis, dann
+    viral_score, dann später in der Datei). `ohne`: Thema-Ids, die fehlen sollen. Ungültiges Datum: kein Trend-Thema."""
+    kand = []
+    for i, t in enumerate(themen):
+        if not isinstance(t, dict) or not t.get("id") or t["id"] in ohne:
+            continue
+        try:
+            bis = date.fromisoformat(str(t.get("aktuell_bis"))[:10])
+        except ValueError:
+            continue
+        if bis > heute:
+            kand.append((bis, _score(t), i, t))
+    return [k[-1] for k in sorted(kand, key=lambda k: k[:3], reverse=True)]
+
+
+def neuester_ausreisser(root, posts):
+    """Neuester Eintrag aus log/outlier.jsonl (post_datum, dann datum, dann faktor), der ein Thema hat und noch nicht
+    remixt wurde (Feld `remix` im Posts-Log, ohne Fehlerzeilen); fehlt die Datei oder ist nichts frei: None."""
+    try:
+        zeilen = (Path(root) / OUTLIER_PFAD).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    schon = {p.get("remix") for p in posts if isinstance(p, dict) and p.get("remix") and not p.get("fehler")}
+    frei = []
+    for z in zeilen:
+        try:
+            o = json.loads(z)
+        except ValueError:
+            continue
+        if isinstance(o, dict) and isinstance(o.get("media_id"), str) and o["media_id"] and isinstance(o.get("thema"), str) \
+                and o["thema"] and o["media_id"] not in schon:
+            frei.append(o)
+    f = lambda o: o.get("faktor") if isinstance(o.get("faktor"), (int, float)) and not isinstance(o.get("faktor"), bool) else 0
+    return max(frei, key=lambda o: (str(o.get("post_datum") or ""), str(o.get("datum") or ""), f(o)), default=None)
+
+
+def schreibe_testdrehbuch(plan, config, root, env, eintraege, vergeben=(), client=None, verworfen=None, nur_pool=False, heute=None):
     """Vorratseintrag für eine Planzeile (Vorproduktion und Slot nutzen diese Funktion). `eintraege`: Log (auch Fehlerzeilen,
     für Sperre, Rotation und Hook-Dubletten); `vergeben`: schon vergebene Themen (dicts oder Ids), sie zählen als Pseudo-Einträge,
     damit die Säulen wechseln; `verworfen` (Liste, wird ergänzt): durchgefallene Thema-Ids, Vorgabe sperrt sie. Thema: bei einer
     Wort-Zeile das Wort-Thema, sonst der Testpool (ohne Vergebene und Verworfene), sonst themen.json; mit `nur_pool` ohne
-    diesen Rückfall (`KeineThemen`). `kosten_usd` füllt der Aufrufer."""
+    diesen Rückfall (`KeineThemen`). `kosten_usd` füllt der Aufrufer.
+    Planfelder (optional): `trend` nimmt das frischeste Trend-Thema aus themen.json (`trend_themen`), `remix` das Thema des
+    neuesten Ausreißers (`neuester_ausreisser`, Eintrag bekommt `remix`: media_id); fehlt es, gilt die normale Wahl. `saeule`
+    filtert den Pool auf diese Säule; ist er dann leer: Warnung, normale Rotation. `heute`: Datum (Standard: UTC heute)."""
     verworfen = [] if verworfen is None else verworfen
     vorher = set(verworfen)
     tv = _test_varianten(plan, config)
@@ -680,17 +749,48 @@ def schreibe_testdrehbuch(plan, config, root, env, eintraege, vergeben=(), clien
             if nur_pool or not themen_json:
                 raise KeineThemen("Testpool leer")
             pool = themen_json   # Rückfall: normale Wahl wie sonst
+    heute = heute or datetime.now(timezone.utc).date()
+    vorgabe, remix_id = None, None
+    zid = breitentest.zeilen_id(plan)
+    if not wort_thema and plan.get("trend"):
+        benutzt = {e.get("thema") for e in alle}
+        kand = trend_themen(themen_json, heute, ohne=benutzt | belegt_ids | sperre)
+        if kand:
+            pool, vorgabe = kand, kand[0]
+            log.info("Trend-Zeile %s: frischestes Trend-Thema %s (aktuell bis %s)", zid, vorgabe["id"], vorgabe.get("aktuell_bis"))
+        else:
+            log.warning("Trend-Zeile %s: kein Trend-Thema, normales Thema der Säule", zid)
+    elif not wort_thema and plan.get("remix"):
+        o = neuester_ausreisser(root, roh)
+        t = next((t for t in list(themen_json) + _lese_themen(root / TEST_THEMEN_PFAD) if o and t.get("id") == o["thema"]), None)
+        if t:
+            pool, vorgabe, remix_id = [t], t, o["media_id"]
+            log.info("Remix-Zeile %s: Ausreißer %s, Thema %s", zid, remix_id, t["id"])
+        else:
+            log.warning("Remix-Zeile %s: kein Ausreißer mit bekanntem Thema, normales Thema", zid)
+    saeule = plan.get("saeule")
+    if saeule and not wort_thema and vorgabe is None:
+        passend = [t for t in pool if t.get("saeule") == saeule]
+        if not passend and not nur_pool and pool is not themen_json:
+            passend = [t for t in themen_json if t.get("saeule") == saeule]
+        if passend:
+            pool = passend
+        else:
+            log.warning("Zeile %s: kein Thema der Säule %s, normale Rotation", zid, saeule)
     mindest = texte._gate_werte(config)[1]
 
     def schreibe(t):
         extra = {"remix": WORT_HINWEIS} if wort_thema and t["id"] == wort_thema["id"] else {}
+        if remix_id and t["id"] == vorgabe["id"]:
+            extra = {"remix": lernen.REMIX_HINWEIS}
         return texte.erzeuge_drehbuch(tv["stil"], t, config, env, client=client, nische=inh["nische"], root=root,
                                       hook_art=tv["hook_art"], fmt=tv["format"], formel=tv["formel"], laenge=tv["laenge"],
                                       beat=tv["beat"], hooktext=tv["hooktext"], schluss=tv["schluss"], **extra)
     hooks = [{"hook": e.get("hook")} for e in roh] + [{"hook": (e.get("drehbuch") or {}).get("hook")}
                                                       for e in vorrat_eintraege(root, breitentest.zeilen_id(plan))]
     for versuch in (1, 2):
-        thema = waehle_thema(pool, mit_pseudo, fmt=tv["format"], gesperrt=sperre, mit_details=True)
+        thema = vorgabe if vorgabe is not None and versuch == 1 else \
+            waehle_thema(pool, mit_pseudo, fmt=tv["format"], gesperrt=sperre, mit_details=True)
         dreh, thema = _mit_themenwechsel(schreibe, thema, pool, mit_pseudo, mindest, tv["format"], verworfen, sperre)
         if not pruefen.pruefe_dublette(dreh.get("hook"), hooks):
             break
@@ -698,9 +798,12 @@ def schreibe_testdrehbuch(plan, config, root, env, eintraege, vergeben=(), clien
             raise texte.DrehbuchFehler(f"Hook-Dublette bei {thema['id']}", inhalt=True)
         log.warning("Hook-Dublette bei %s: einmal neu", thema["id"])
     dreh.pop("wort_schluss", None)
-    return {"id": breitentest.zeilen_id(plan), "plan": dict(plan), "thema": thema, "drehbuch": dreh,
-            "qualitaet": dreh.get("qualitaet"), "verworfen": [x for x in verworfen if x not in vorher], "kosten_usd": None,
-            "erzeugt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "gesperrt": False}
+    eintrag = {"id": breitentest.zeilen_id(plan), "plan": dict(plan), "thema": thema, "drehbuch": dreh,
+               "qualitaet": dreh.get("qualitaet"), "verworfen": [x for x in verworfen if x not in vorher], "kosten_usd": None,
+               "erzeugt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "gesperrt": False}
+    if remix_id and thema["id"] == vorgabe["id"]:   # nur Remix-Zeilen (nie im Vorrat): Ausreißer fürs Log
+        eintrag["remix"] = remix_id
+    return eintrag
 
 
 def _setze_wort(dreh, root, plan):

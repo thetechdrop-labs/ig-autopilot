@@ -200,16 +200,16 @@ def test_aus_normales_reel_ohne_neue_schluessel_und_ohne_test_aufrufe(harness, m
     assert r.reels.schluss[0]["art"] == "outro" and "comment" not in r.reels.schluss[0]["bild"].lower()
 
 
-@pytest.mark.parametrize("datum_tag,schalter", [(0, "ja"), (8, "ja"), (0, "test"), (8, "test")], ids=["17.12.", "25.12.", "17.12.-test", "25.12.-test"])
+@pytest.mark.parametrize("datum_tag,schalter", [(0, "ja"), (15, "ja"), (0, "test"), (15, "test")], ids=["17.12.", "01.01.", "17.12.-test", "01.01.-test"])
 def test_alle_schalter_an_ausserhalb_des_fensters_wie_aus(harness, monkeypatch, datum_tag, schalter):
-    """Fehlerfall 2: 17.12. und 25.12. mit allen Schaltern: 7 Slots, Karussell 20:10, Zusatz-Slot Exit 0 ohne Log, keine neuen Schlüssel."""
+    """Fehlerfall 2: 17.12. und 01.01. (Test bis 31.12.) mit allen Schaltern: 7 Slots, Karussell 20:10, Zusatz-Slot Exit 0 ohne Log, keine neuen Schlüssel."""
     arten = []
     monkeypatch.setattr(run, "verarbeite", lambda art, args, config, env, root, client, datum, session=None, slot=None, zeit=None,
                         status=None: arten.append((art, slot, datum)) or True)
     h = harness
     env = {"BREITENTEST_AN": "ja", "WORT_AN": schalter, "VORPRODUKTION_ZIEL": "98", "TRIAL_AN": "ja"}
     tag = datum_tag + 0
-    jetzt = datetime(2026, 12, 17 + tag, 20, 12, tzinfo=timezone.utc)
+    jetzt = datetime(2026, 12, 17, 20, 12, tzinfo=timezone.utc) + timedelta(days=tag)
     assert h.slot(env=env, jetzt=jetzt, uhr="20:10").rc == 0
     assert arten == [("karussell", "20:10", jetzt.strftime("%Y-%m-%d"))]
     for z in ("00:10", "04:10", "10:10", "13:10", "16:10", "19:10", "22:10"):
@@ -217,11 +217,11 @@ def test_alle_schalter_an_ausserhalb_des_fensters_wie_aus(harness, monkeypatch, 
     assert len(arten) == 1 and not (h.root / "log").exists()
 
 
-@pytest.mark.parametrize("datum_tag", [0, 8])
+@pytest.mark.parametrize("datum_tag", [0, 15])
 def test_alle_schalter_an_ausserhalb_des_fensters_reel_ohne_neue_schluessel(harness, datum_tag):
-    """Fehlerfall 2: echtes Reel am 17.12. / 25.12. mit allen Schaltern: keine Test-Schlüssel, kein Wort, alter Schluss, kein Trial."""
+    """Fehlerfall 2: echtes Reel am 17.12. / 01.01. mit allen Schaltern: keine Test-Schlüssel, kein Wort, alter Schluss, kein Trial."""
     h = harness
-    jetzt = datetime(2026, 12, 17 + datum_tag, 8, 12, tzinfo=timezone.utc)
+    jetzt = datetime(2026, 12, 17, 8, 12, tzinfo=timezone.utc) + timedelta(days=datum_tag)
     frisch(h.root, jetzt)
     r = h.slot(env={"TRIAL_AN": "ja"}, jetzt=jetzt, uhr="08:10")
     assert r.rc == 0 and len(r.log) == 1 and not (NEUE_SCHLUESSEL & set(r.log[0]))
@@ -263,10 +263,10 @@ def test_mitternacht_slot_2310_vom_24_12_mit_start_am_25_12(harness):
     assert r.rc == 0 and len(r.log) == 1 and len(r.ig.reels) == 0   # zu spät: nichts Neues
 
 
-def test_mitternacht_slot_0010_am_25_12_kein_test_mehr(harness):
-    """Slot 00:10 am 25.12.: Zusatz-Slot außerhalb des Tests: Exit 0, keine Logzeile."""
+def test_mitternacht_slot_0010_am_01_01_kein_test_mehr(harness):
+    """Slot 00:10 am 01.01. (Test bis 31.12.): Zusatz-Slot außerhalb des Tests: Exit 0, keine Logzeile."""
     h = harness
-    r = h.slot(uhr="00:10", jetzt=datetime(2026, 12, 25, 0, 12, tzinfo=timezone.utc))
+    r = h.slot(uhr="00:10", jetzt=datetime(2027, 1, 1, 0, 12, tzinfo=timezone.utc))
     assert r.rc == 0 and r.log == [] and not r.ig.reels and not (h.root / "log").exists()
 
 
@@ -641,3 +641,130 @@ def test_testzeile_dry_run_zeigt_wort_aufruf_ohne_netz(harness):
     e = json.loads((h.root / "out" / "posts.dry.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     assert e["wort"] == soll["wort"] and e["test_zeile"] == "t1_1310"
     assert run.main(["--dry-run", "--testzeile", "t9_9999"], root=h.root, env={}) == 1
+
+
+# ---------- welle3 P2: trend/remix live, Säule, geänderter Plan, Tage 8-14, Doppelanstoß (Planzeilen als Attrappen) ----------
+from autopilot import lernen, vorproduktion  # noqa: E402
+from .test_vorproduktion import plan_setzen, pz  # noqa: E402
+
+BASIS_THEMEN = [{"id": f"alt-{i}", "saeule": s, "thema": f"Thema {i}", "fakten": f"Fakt {i}."}
+                for i, s in enumerate(["tools", "claude", "prompt", "karriere", "humor", "tools", "claude", "prompt"])]
+
+
+def themen_setzen(monkeypatch, extra=()):
+    themen = BASIS_THEMEN + list(extra)
+    monkeypatch.setattr(texte, "lade_themen", lambda pfad=None: ("Nische", themen))
+
+
+def trend(i, bis, saeule="tools"):
+    return {"id": f"trend-{i}", "saeule": saeule, "thema": f"News {i}", "fakten": f"Neu {i}.", "aktuell_bis": bis}
+
+
+def nur_basis_pool(root):
+    """Testpool leer: der Slot nimmt themen.json (Attrappe) wie im Rückfall."""
+    (root / "content" / "themen_test.json").write_text(json.dumps({"themen": []}), encoding="utf-8")
+
+
+def test_trend_zeile_live_mit_frischestem_trend_thema_auch_bei_vorrat(harness, monkeypatch):
+    h = harness
+    plan_setzen(h.root, [pz(1, "13:10")])
+    vorrat_schreiben_eigen = vorproduktion.main([], env={"VORPRODUKTION_ZIEL": "1", "ANTHROPIC_API_KEY": "k"}, root=h.root,
+                                                client=Api(), jetzt=datetime(2026, 12, 17, 12, tzinfo=timezone.utc))
+    assert vorrat_schreiben_eigen == 3 and (h.root / "content" / "vorrat" / "t1_1310.json").exists()
+    plan_setzen(h.root, [pz(1, "13:10", trend=True)])
+    nur_basis_pool(h.root)
+    themen_setzen(monkeypatch, [trend(1, "2099-01-01"), trend(2, "2099-06-01"), trend(3, "2000-01-01")])
+    r = h.slot(uhr="13:10", env={"WORT_AN": "nein"})
+    assert r.rc == 0 and len(r.log) == 1 and r.api.n >= 1
+    e = r.log[0]
+    assert e["quelle_drehbuch"] == "live" and e["thema"] == "trend-2" and e["test_zeile"] == "t1_1310"
+
+
+def test_trend_zeile_ohne_trend_thema_nimmt_thema_der_saeule(harness, monkeypatch):
+    h = harness
+    plan_setzen(h.root, [pz(1, "13:10", trend=True, saeule="humor")])
+    nur_basis_pool(h.root)
+    themen_setzen(monkeypatch, [trend(3, "2000-01-01")])   # abgelaufen: kein Trend-Thema
+    r = h.slot(uhr="13:10", env={"WORT_AN": "nein"})
+    assert r.rc == 0 and r.log[0]["quelle_drehbuch"] == "live" and r.log[0]["thema"] == "alt-4"
+
+
+def test_trend_zeile_ohne_trend_und_ohne_saeulen_thema_rotation_kein_absturz(harness, monkeypatch):
+    h = harness
+    plan_setzen(h.root, [pz(1, "13:10", trend=True, saeule="coding")])
+    nur_basis_pool(h.root)
+    themen_setzen(monkeypatch)
+    r = h.slot(uhr="13:10", env={"WORT_AN": "nein"})
+    assert r.rc == 0 and len(r.log) == 1 and r.log[0]["media_id"] and r.log[0]["thema"].startswith("alt-")
+
+
+def test_remix_zeile_live_aus_neuestem_ausreisser(harness, monkeypatch):
+    h = harness
+    plan_setzen(h.root, [pz(1, "13:10", remix=True)])
+    themen_setzen(monkeypatch)
+    (h.root / "log").mkdir(exist_ok=True)
+    zeilen = [{"datum": "2026-12-18", "media_id": "m-alt", "post_datum": "2026-12-10", "format": "R1", "thema": "alt-1", "faktor": 9},
+              {"datum": "2026-12-18", "media_id": "m-neu", "post_datum": "2026-12-16", "format": "R1", "thema": "alt-3", "faktor": 2.6}]
+    (h.root / "log" / "outlier.jsonl").write_text("\n".join(json.dumps(z) for z in zeilen) + "\n", encoding="utf-8")
+    r = h.slot(uhr="13:10", env={"WORT_AN": "nein"})
+    assert r.rc == 0 and len(r.log) == 1
+    e = r.log[0]
+    assert e["quelle_drehbuch"] == "live" and e["thema"] == "alt-3" and e["remix"] == "m-neu"
+    assert any(lernen.REMIX_HINWEIS in p for p in r.api.prompts)
+
+
+def test_remix_zeile_ohne_ausreisser_normales_thema(harness, monkeypatch):
+    h = harness
+    plan_setzen(h.root, [pz(1, "13:10", remix=True, saeule="claude")])
+    nur_basis_pool(h.root)
+    themen_setzen(monkeypatch)
+    r = h.slot(uhr="13:10", env={"WORT_AN": "nein"})
+    assert r.rc == 0 and r.log[0]["thema"] in ("alt-1", "alt-6") and not r.log[0].get("remix")
+    assert not any(lernen.REMIX_HINWEIS in p for p in r.api.prompts)
+
+
+@pytest.mark.parametrize("zeile_kw", [{}, {"trend": True}, {"remix": True}])
+def test_doppelter_anstoss_derselben_zeile_genau_ein_post(harness, monkeypatch, zeile_kw):
+    h = harness
+    plan_setzen(h.root, [pz(1, "13:10", **zeile_kw)])
+    themen_setzen(monkeypatch, [trend(1, "2099-01-01")])
+    r1 = h.slot(uhr="13:10", env={"WORT_AN": "nein"})
+    r2 = h.slot(uhr="13:10", env={"WORT_AN": "nein"}, min_spaeter=5)
+    assert r1.rc == 0 and r2.rc == 0 and len(r1.ig.veroeffentlicht) == 1 and r2.ig.reels == [] and r2.api.n == 0
+    assert len([e for e in log_lesen(h.root) if e.get("media_id")]) == 1
+
+
+def test_geaenderter_plan_slot_nimmt_nie_den_alten_vorrat(harness):
+    h = harness
+    vor = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+    lauf = lambda: vorproduktion.main([], env={"VORPRODUKTION_ZIEL": "1", "ANTHROPIC_API_KEY": "k"}, root=h.root, client=Api(), jetzt=vor)
+    plan_setzen(h.root, [pz(1, "13:10")])
+    assert lauf() == 3
+    alt = json.loads((h.root / "content" / "vorrat" / "t1_1310.json").read_text(encoding="utf-8"))
+    plan_setzen(h.root, [pz(1, "13:10", stil="B")])
+    r = h.slot(uhr="13:10", env={"WORT_AN": "nein"})   # ohne neue Vorproduktion: live, alter Vorrat unbenutzt
+    assert r.log[-1]["quelle_drehbuch"] == "live" and r.log[-1]["stil"] == "B"
+
+
+def test_geaenderter_plan_vorproduktion_verschiebt_slot_nimmt_neuen_vorrat(harness):
+    h = harness
+    vor = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+    lauf = lambda: vorproduktion.main([], env={"VORPRODUKTION_ZIEL": "1", "ANTHROPIC_API_KEY": "k"}, root=h.root, client=Api(), jetzt=vor)
+    plan_setzen(h.root, [pz(1, "13:10")])
+    assert lauf() == 3
+    plan_setzen(h.root, [pz(1, "13:10", stil="B")])
+    assert lauf() == 3
+    assert len(list((h.root / "content" / "vorrat" / "alt").glob("t1_1310_*.json"))) == 1
+    neu = json.loads((h.root / "content" / "vorrat" / "t1_1310.json").read_text(encoding="utf-8"))
+    assert neu["plan"]["stil"] == "B"
+    r = h.slot(uhr="13:10", env={"WORT_AN": "nein"})
+    assert r.rc == 0 and r.log[0]["quelle_drehbuch"] == "vorrat" and r.log[0]["thema"] == neu["thema"]["id"] and r.api.n == 0
+
+
+def test_vorrat_an_tag_10_wird_im_slot_benutzt(harness):
+    h = harness
+    plan_setzen(h.root, [pz(10, "13:10")])
+    assert vorproduktion.main([], env={"VORPRODUKTION_ZIEL": "1", "ANTHROPIC_API_KEY": "k"}, root=h.root, client=Api(),
+                              jetzt=datetime(2026, 12, 17, 12, tzinfo=timezone.utc)) == 3
+    r = h.slot(tag=10, uhr="13:10", env={"WORT_AN": "nein"})
+    assert r.rc == 0 and r.log[0]["quelle_drehbuch"] == "vorrat" and r.log[0]["test_zeile"] == "t10_1310" and r.api.n == 0

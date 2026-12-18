@@ -135,7 +135,7 @@ def test_ziel_begrenzt_auf_die_ersten_zeilen_und_leer_ist_exit_3(tmp_path):
     root = projekt(tmp_path)
     assert lauf(root, 3) == 3
     assert dateien(root) == sorted(f"{z}.json" for z in plan_ids(root, 3))
-    for ziel in ("0", "", "abc", "99"):
+    for ziel in ("0", "", "abc", str(breitentest.VORRAT_MAX + 1)):
         assert vorproduktion.main([], env={"VORPRODUKTION_ZIEL": ziel, "ANTHROPIC_API_KEY": "k"}, root=root, client=FakeApi(), jetzt=VOR_TAG) == 3
 
 
@@ -598,3 +598,99 @@ def test_holen_scheitert_kein_stapel_lauf_rot(tmp_path):
     r, beob = stapel_lauf(alt, tmp_path, "t1_0010")
     assert r.returncode == 1 and beob == [] and "::error::Aktueller Stand von main nicht geholt, kein Stapel" in r.stdout
     assert not (alt / "content").exists()
+
+
+# ---------- welle3 P2: Säule, trend/remix, geänderte Planzeile, Fenster, Tage 8-14 (Planzeilen als Attrappen) ----------
+GRUND = {"format": "R1", "stil": "A", "hook_gruppe": "zahl", "hook_formel": "number_contrast", "hook_art": "zahl",
+         "stimme": "am_adam", "untertitel": "gruppe", "beat": "text", "schluss": "schicken", "trial": False, "wort": None}
+
+
+def pz(tag, slot, **kw):
+    """Planzeile-Attrappe nach dem Schema (neue Felder nur, wenn angegeben)."""
+    return {"tag": tag, "slot": slot, **GRUND, **kw}
+
+
+def plan_setzen(root, zeilen):
+    (Path(root) / "content" / "breitentest_plan.json").write_text(json.dumps({"zeilen": zeilen}), encoding="utf-8")
+
+
+def test_trend_und_remix_zeilen_ueberspringt_die_vorproduktion_und_zaehlen_nicht_zum_ziel(tmp_path):
+    root = projekt(tmp_path)
+    plan_setzen(root, [pz(1, "00:10", trend=True), pz(1, "02:10"), pz(1, "04:10", remix=True), pz(1, "06:10"), pz(1, "08:10")])
+    assert lauf(root, 2) == 3
+    assert dateien(root) == ["t1_0210.json", "t1_0610.json"]   # Ziel 2 = zwei Vorrat-Zeilen, trend/remix ohne Datei
+
+
+def test_saeule_filtert_den_pool(tmp_path):
+    root = projekt(tmp_path)
+    plan_setzen(root, [pz(1, "00:10", saeule="coding"), pz(1, "02:10", saeule="coding"), pz(1, "04:10")])
+    pool = [thema(i) for i in range(10)] + [thema(50, "coding"), thema(51, "coding")]
+    (root / "content" / "themen_test.json").write_text(json.dumps({"themen": pool}), encoding="utf-8")
+    assert lauf(root, 3) == 3
+    assert vorrat(root, "t1_0010")["thema"]["saeule"] == "coding" and vorrat(root, "t1_0210")["thema"]["saeule"] == "coding"
+    assert vorrat(root, "t1_0410")["thema"]["saeule"] != "coding"   # ohne Feld: normale Rotation
+
+
+def test_saeule_ohne_thema_faellt_auf_rotation_zurueck_mit_warnung(tmp_path, caplog):
+    root = projekt(tmp_path)
+    plan_setzen(root, [pz(1, "00:10", saeule="coding")])
+    with caplog.at_level("WARNING"):
+        assert lauf(root, 1) == 3
+    assert vorrat(root, "t1_0010")["thema"]["saeule"] in SAEULEN
+    assert "kein Thema der Säule coding" in caplog.text
+
+
+def test_geaenderte_planzeile_alter_vorrat_nach_alt_und_neu_geschrieben(tmp_path):
+    root = projekt(tmp_path)
+    plan_setzen(root, [pz(1, "00:10"), pz(1, "02:10")])
+    assert lauf(root, 2) == 3
+    alt_inhalt = (root / "content" / "vorrat" / "t1_0010.json").read_text(encoding="utf-8")
+    unveraendert = vorrat(root, "t1_0210")
+    plan_setzen(root, [pz(1, "00:10", saeule="tools"), pz(1, "02:10")])
+    assert lauf(root, 2) == 3
+    alt = list((root / "content" / "vorrat" / "alt").glob("t1_0010_*.json"))
+    assert len(alt) == 1 and alt[0].read_text(encoding="utf-8") == alt_inhalt   # verschoben, nicht gelöscht
+    assert vorrat(root, "t1_0010")["plan"]["saeule"] == "tools"                  # neu geschrieben
+    assert vorrat(root, "t1_0210") == unveraendert                               # gleiche Zeile bleibt
+    assert dateien(root) == ["t1_0010.json", "t1_0210.json"]                     # alt/ zählt nicht zum Vorrat
+
+
+def test_zeile_wird_trend_alter_vorrat_nach_alt_ohne_neuen(tmp_path):
+    root = projekt(tmp_path)
+    plan_setzen(root, [pz(1, "00:10")])
+    assert lauf(root, 1) == 3
+    plan_setzen(root, [pz(1, "00:10", trend=True)])
+    assert lauf(root, 1) == 3
+    assert dateien(root) == [] and len(list((root / "content" / "vorrat" / "alt").glob("t1_0010_*.json"))) == 1
+
+
+def test_plan_ohne_neue_felder_laesst_alten_vorrat_liegen(tmp_path):
+    """Alter Vorrat ohne saeule/trend/remix gegen Planzeile ohne diese Felder: kein Planwechsel, nichts verschoben."""
+    root = projekt(tmp_path)
+    plan_setzen(root, [pz(1, "00:10")])
+    assert lauf(root, 1) == 3
+    e = vorrat(root, "t1_0010")
+    e["plan"] = {k: v for k, v in e["plan"].items() if k not in ("saeule", "trend", "remix")}
+    vorproduktion.schreibe_atomar(root / "content" / "vorrat" / "t1_0010.json", e)
+    plan_setzen(root, [pz(1, "00:10", trend=False, saeule=None)])
+    assert lauf(root, 1) == 3
+    assert vorrat(root, "t1_0010") == e and not (root / "content" / "vorrat" / "alt").exists()
+
+
+def test_fenster_vorbei_ab_24_12_null_uhr_ohne_api_aufruf(tmp_path, capsys):
+    root = projekt(tmp_path)
+    plan_setzen(root, [pz(10, "00:10")])
+    api = FakeApi()
+    assert lauf(root, 1, api, jetzt=datetime(2026, 12, 24, 0, 0, tzinfo=timezone.utc)) == 3
+    assert api.n == 0 and dateien(root) == [] and "Fenster vorbei" in capsys.readouterr().out
+    assert lauf(root, 1, api, jetzt=datetime(2026, 12, 23, 23, 59, tzinfo=timezone.utc)) == 3   # kurz davor: Tag 10 wird geschrieben
+    assert dateien(root) == ["t10_0010.json"]
+
+
+def test_vorrat_der_tage_8_bis_14_wird_gelesen_und_falsche_namen_nicht(tmp_path):
+    root = projekt(tmp_path)
+    plan_setzen(root, [pz(8, "00:10"), pz(14, "23:10")])
+    assert lauf(root, 2) == 3
+    vz = root / "content" / "vorrat"
+    (vz / "t15_0010.json").write_text(vorrat(root, "t8_0010") and json.dumps({**vorrat(root, "t8_0010"), "id": "t15_0010"}))
+    assert sorted(e["id"] for e in erzeugen.vorrat_eintraege(root)) == ["t14_2310", "t8_0010"]
