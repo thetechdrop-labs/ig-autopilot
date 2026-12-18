@@ -388,7 +388,9 @@ def test_vorproduktion_faellig(tmp_path):
     assert bt.vorproduktion_faellig(CFG, {}, tmp_path, jetzt) is False
     assert bt.vorproduktion_faellig(CFG, {"VORPRODUKTION_ZIEL": "0"}, tmp_path, jetzt) is False
     assert bt.vorproduktion_faellig(CFG, {"VORPRODUKTION_ZIEL": "197"}, tmp_path, jetzt) is False
-    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-31T23:10")) is True
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-23T23:59")) is True   # letzte Minute vor Guthaben-Ende
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-24T00:01")) is False  # Guthaben verfallen
+    assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2026-12-31T23:10")) is False  # Testende, Fenster laengst zu
     assert bt.vorproduktion_faellig(CFG, env, tmp_path, utc("2027-01-01T00:05")) is False
     assert bt.vorproduktion_faellig({}, env, tmp_path, jetzt) is False
     for z in PLAN_ALL[:195]:

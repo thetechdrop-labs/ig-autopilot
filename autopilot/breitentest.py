@@ -337,6 +337,9 @@ def vorproduktion_ziel(env):
     return int(roh) if _ZIEL.fullmatch(roh) and 1 <= int(roh) <= VORRAT_MAX else 0
 
 
+GUTHABEN_ENDE = datetime(2026, 12, 24, tzinfo=timezone.utc)
+
+
 def vorproduktion_faellig(config, env, root, jetzt):
     """True bei Ziel > 0, Fenster nicht vorbei (bis 23:10 UTC des letzten Testtags, spaetester Slot) und weniger als PLAN_ZEILEN
     gueltigen Vorratsdateien. Das genaue Ziel liest vorproduktion.yml frisch."""
@@ -346,6 +349,7 @@ def vorproduktion_faellig(config, env, root, jetzt):
             return False
         letzter = max(_basis(config) + b["zusatz"])
         ende = datetime.combine(b["bis"], datetime.min.time(), timezone.utc) + timedelta(minutes=takt._minuten(letzter))
+        ende = min(ende, GUTHABEN_ENDE)   # Vorproduktion nur bis Verfall des API-Guthabens (vorproduktion.FENSTER_ENDE)
         if _utc(jetzt) > ende:
             return False
         vorhanden = sum(1 for p in (Path(root) / VORRAT_VERZ).glob("t[0-9]*_[0-9][0-9][0-9][0-9].json") if _vorrat(p))
