@@ -15,6 +15,8 @@ STARK = 5.0
 MIN_N = 10        # Posts je Format fuer eine belastbare Median-Basis
 FENSTER = 20      # Median der letzten ~20 Posts
 OPTIMIERT = ("sends_reach", "saves_reach")
+FAKTOR_NEU = 2.5  # Schwelle fuer views und watch_anteil (Median der eigenen Reels je Format)
+NEUE_METRIKEN = ("views", "watch_anteil")
 TRIAL_PAUSE_TAGE = 7
 
 
@@ -40,8 +42,18 @@ def _kz(e):
     return k
 
 
-def finde_outlier(eintraege, heute, min_n=MIN_N, fenster=FENSTER, posts=None):
-    """Outlier je Format. Ein Post je media_id (letzter Eintrag), nur datum < heute."""
+def _wert(e, metrik):
+    """Messwert einer Metrik oder None (fehlend, null, keine Zahl)."""
+    if metrik == "views":
+        w = (e.get("metriken") or {}).get("views")
+    else:
+        w = (_kz(e) or {}).get(metrik)
+    return w if isinstance(w, (int, float)) and not isinstance(w, bool) else None
+
+
+def finde_outlier(eintraege, heute, min_n=MIN_N, fenster=FENSTER, posts=None, faktor_neu=FAKTOR_NEU):
+    """Outlier je Format. Ein Post je media_id (letzter Eintrag), nur datum < heute.
+    sends_reach/saves_reach ab Faktor 3, views/watch_anteil ab `faktor_neu` (Standard 2,5); Feld `grund` nennt die Schwelle."""
     hf = {p["media_id"]: p.get("hook_formel") for p in (posts or []) if p.get("media_id")}
     je_post = {}
     for e in eintraege:
@@ -53,8 +65,9 @@ def finde_outlier(eintraege, heute, min_n=MIN_N, fenster=FENSTER, posts=None):
     out = []
     for fmt, liste in sorted(gruppen.items()):
         liste.sort(key=lambda e: (e.get("post_datum") or "", e["media_id"]))
-        for metrik in OPTIMIERT:
-            werte = [(e, _kz(e).get(metrik)) for e in liste]
+        for metrik in OPTIMIERT + NEUE_METRIKEN:
+            schwelle = faktor_neu if metrik in NEUE_METRIKEN else OUTLIER
+            werte = [(e, _wert(e, metrik)) for e in liste]
             werte = [(e, w) for e, w in werte if w is not None]
             if len(werte) < min_n:
                 continue
@@ -64,11 +77,11 @@ def finde_outlier(eintraege, heute, min_n=MIN_N, fenster=FENSTER, posts=None):
                 continue
             for e, w in werte:
                 faktor = w / med
-                if faktor >= OUTLIER:
+                if faktor >= schwelle:
                     out.append({"datum": heute, "media_id": e["media_id"], "post_datum": e.get("post_datum"),
                                 "format": fmt, "metrik": metrik, "wert": w, "median": round(med, 6),
                                 "faktor": round(faktor, 2), "klasse": "stark" if faktor >= STARK else "outlier",
-                                "n": len(werte), "thema": e.get("thema"), "hook_art": e.get("hook_art"),
+                                "n": len(werte), "grund": f"{metrik} >= {schwelle}x Median", "thema": e.get("thema"), "hook_art": e.get("hook_art"),
                                 "hook_formel": e.get("hook_formel") or hf.get(e["media_id"])})
     return out
 

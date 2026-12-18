@@ -123,3 +123,24 @@ def test_trial_ok_und_aus_per_standard(tmp_path, monkeypatch):
     c2 = FakeClient(False)
     assert run.main(["--art", "reel", "--beispiel", "--nur-container"], root=root2, env={}, client=c2) == 0
     assert c2.calls == [False]
+
+
+def _v(i, views, wa=None, fmt="R1"):
+    return {"typ": "media", "datum": "2026-12-05", "media_id": f"v{fmt}{i}", "post_datum": f"2026-11-{i % 28 + 1:02d}",
+            "format": fmt, "metriken": {"views": views}, "kennzahlen": {"sends_reach": 0.0, "saves_reach": 0.0, "watch_anteil": wa}}
+
+
+def test_outlier_views_und_watch_anteil():
+    es = [_v(i, 100, 0.2) for i in range(10)] + [_v(20, 260, 0.2), _v(21, 200, 0.6), _v(22, 240, 0.2)]
+    r = {(x["media_id"], x["metrik"]): x for x in lernen.finde_outlier(es, "2026-12-07")}
+    assert ("vR120", "views") in r and r[("vR120", "views")]["grund"]
+    assert ("vR121", "watch_anteil") in r and ("vR122", "views") not in r
+    assert ("vR120", "views") not in {(x["media_id"], x["metrik"]) for x in lernen.finde_outlier(es, "2026-12-07", faktor_neu=3)}
+
+
+def test_outlier_views_fehlerfaelle():
+    assert lernen.finde_outlier([_v(i, 100) for i in range(5)] + [_v(9, 900)], "2026-12-07") == []  # n < 10
+    es = [_v(i, 100) for i in range(10)] + [_v(30, None), {"typ": "media", "datum": "2026-12-05", "media_id": "x", "format": "R1",
+                                                           "kennzahlen": {}}]
+    assert lernen.finde_outlier(es, "2026-12-07") == []   # null/fehlend uebersprungen
+    assert lernen.finde_outlier([_v(i, 0, 0.0) for i in range(10)] + [_v(30, 50, 0.5)], "2026-12-07") == []  # Median 0
