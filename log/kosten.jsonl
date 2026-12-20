@@ -1559,3 +1559,4 @@
 {"datum": "2026-12-18", "modul": "kommentare", "input": 581, "output": 200, "cache_read": 0, "cache_write": 0, "modell": "claude-haiku-5-5"}
 {"datum": "2026-12-18", "modul": "kommentare", "input": 152, "output": 4, "cache_read": 0, "cache_write": 0, "modell": "claude-haiku-5-5"}
 {"datum": "2026-12-20", "modul": "strategie", "input": 3758, "output": 978}
+{"datum": "2026-12-20", "modul": "strategie", "input": 4273, "output": 1102}

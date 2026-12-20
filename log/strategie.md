@@ -15,3 +15,16 @@ fazit: Die Reichweite stieg um 194 % (2946 gegenüber 1001), und der Median lieg
 
 verworfen:
 - (nichts)
+
+## 2026-12-20
+
+probiert:
+- Regel: Voice am_michael reaches more people than am_adam. (n=22/30, reach-Median 102 vs 86, 2026-12-20)
+- Regel: Contradiction hooks reach more people than number-contrast hooks. (n=10/11, reach-Median 112 vs 85, 2026-12-20)
+
+gewirkt: Vorwoche 2026-12-13..2026-12-19: 49 Posts, Reichweite 4377, Median 103, saves 14, shares 4; davor 2026-12-06..2026-12-12: 29 Posts, Reichweite 1001, Median 22, saves 2, shares 0; Reichweite gesamt +337 %
+
+fazit: Die Reichweite stieg um 337 % (4377 gegenüber 1001), bei 49 statt 29 Posts. Der Median liegt bei 103 gegenüber 22. Saves: 14, Shares: 4. Reels tragen die Reichweite, Karussells erreichen kaum jemanden
+
+verworfen:
+- stimmen: schluessel_pfad ungültig

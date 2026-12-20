@@ -156,3 +156,5 @@ Anchor rules:
 <!-- Maintained only by the weekly strategy (strategie.py). Max 15 rules, each max 200 characters, each with evidence (n >= 6, median vs comparison), max 2 new per week. Do not edit by hand or from script generation. -->
 - Fehler-Hooks erreichen mehr Menschen als Ergebnis-Hooks. (n=24/22, reach-Median 98 vs 19.5, 2026-12-20)
 - Reels erreichen deutlich mehr Menschen als Karussells. (n=53/11, reach-Median 97 vs 1, 2026-12-20)
+- Voice am_michael reaches more people than am_adam. (n=22/30, reach-Median 102 vs 86, 2026-12-20)
+- Contradiction hooks reach more people than number-contrast hooks. (n=10/11, reach-Median 112 vs 85, 2026-12-20)
