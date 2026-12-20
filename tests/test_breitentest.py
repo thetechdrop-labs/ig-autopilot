@@ -405,9 +405,12 @@ def test_vorproduktion_faellig(tmp_path):
 
 # --- Plan Tage 1-14 -----------------------------------------------------------------------------------------------
 
+PLAN_BASIS = "6efd629"   # fester Stand vor P6 (Design je Planzeile); HEAD wandert mit jedem Commit
+
+
 def _git_head_plan():
     import subprocess
-    out = subprocess.run(["git", "-C", str(ROOT), "show", "HEAD:content/breitentest_plan.json"],
+    out = subprocess.run(["git", "-C", str(ROOT), "show", f"{PLAN_BASIS}:content/breitentest_plan.json"],
                          capture_output=True, text=True)
     return out.stdout if out.returncode == 0 else None
 
@@ -418,13 +421,13 @@ def _zeilen_text(tage):
 
 
 def test_plan_tage_1_bis_3_bytegleich_zu_head():
-    """Tag 1-2 bytegleich; ab Tag 3 kommt nur das Feld `design` dazu (P6), alle anderen Felder bleiben gleich HEAD."""
+    """Tag 1-2 bytegleich; ab Tag 3 kommt nur das Feld `design` dazu (P6), alle anderen Felder bleiben gleich dem Stand PLAN_BASIS (6efd629)."""
     kopf = _git_head_plan()
     if kopf is None:
         pytest.skip("kein git")
     alt = [l.rstrip(",") for l in kopf.splitlines() if l.startswith('{"tag": ') and json.loads(l.rstrip(","))["tag"] <= 3]
     if len(alt) != 42:
-        pytest.skip("HEAD enthaelt die Tage nicht wie erwartet")
+        pytest.skip("Stand 6efd629 enthaelt die Tage nicht wie erwartet")
     assert _zeilen_text({1, 2}) == alt[:28]
     ohne = [json.dumps({k: v for k, v in json.loads(l).items() if k != "design"}, ensure_ascii=False) for l in _zeilen_text({3})]
     assert ohne == alt[28:]

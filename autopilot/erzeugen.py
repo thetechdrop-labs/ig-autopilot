@@ -591,7 +591,7 @@ class KeineThemen(Exception):
 
 def _test_varianten(plan, config):
     """Varianten einer Planzeile (Format, Hook-Formel, Stil, Stimme, Hook-Art, Untertitel, Beat, Schluss); Länge kurz.
-    Hook-Text wie im normalen Pfad: R4 und Design glow ohne, sonst lang."""
+    Hook-Text: R4 ohne; sonst ohne, wenn das Reel-Design der Config (`design_reel`, nicht das Design der Planzeile) glow ist, sonst lang."""
     fmt = plan.get("format")
     formel = plan.get("hook_formel")
     return {"format": fmt, "formel": formel if formel in texte.HOOK_FORMELN else texte.waehle_hook_formel(fmt, 0),

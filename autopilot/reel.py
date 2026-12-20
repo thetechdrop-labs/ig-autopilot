@@ -726,6 +726,13 @@ def liste_karte(items, num_size, txt_size, n_sicht, breite=900, hmax=None, desig
 # (oben dann y >= 350, unter der Kategorie bei y 300). 3 Zeilen bei 160 px messen 588 px.
 TITEL_HOEHE_MAX = 600
 TITEL_NOTSTUFEN = (88, 76, 64, 52, 44, 36)   # unter der kleinsten Stufe weiter verkleinern, bis jedes Wort <= 880 px passt (sonst abgeschnitten)
+# Stil B (hell): Lage von Szenennummer und Bildtext (_layout_b); Oberkante = Sicherheitsrand oben (siehe SUB_Y), Unterkante aus dem Untertitel
+B_NUM_Y, B_TEXT_Y = 560, 860
+B_ABSTAND = 30          # Nummer-Unterkante mindestens so weit über der Text-Oberkante
+B_OBEN = 220            # Block beginnt frühestens hier
+B_RAND_UNTEN = 20       # Abstand Bildtext-Unterkante zur Untertitel-Pille
+B_SCHRIFT_STEP, B_SCHRIFT_MIN = 8, 72
+B_SCHRIFT_NOT = (64, 56, 48, 40)   # nur wenn der Block auch bei B_SCHRIFT_MIN nicht zwischen B_OBEN und Untertitelzone passt
 TITEL_GROESSEN = {"kurz": (240, 210, 180, 160), "lang": (140, 120, 100)}   # Titelbild Frame 0 je hooktext
 
 
@@ -785,8 +792,38 @@ class Renderer:
             else:
                 s["term"] = self._terminal_layout(s)
         else:
-            s["ebene"] = text_ebene(s["bild"], font("Inter", self.design["schrift_titel"], 700), 900, self.ink, None, self.acc, zeilenhoehe=1.12)
-            s["num"] = text_ebene(str(s["nr"]), font("Inter", 130, 700), 300, self.acc, None, self.acc)
+            self._layout_b(s)
+
+    def _layout_b(self, s):
+        """Stil B (hell): Szenennummer und Bildtext als Block. Normalfall Nummer-Mitte y 560, Text-Mitte y 860 (Schrift = schrift_titel).
+        Hält zwischen Nummer-Unterkante und Text-Oberkante nicht B_ABSTAND px, wird die Textschrift in B_SCHRITT-Schritten bis B_SCHRIFT_MIN
+        verkleinert; reicht das nicht, rückt der Block (Text bleibt unter der Nummer) nach oben, höchstens bis zur Oberkante y B_OBEN.
+        Die Unterkante bleibt über der Untertitelzone (B_UNTEN); weitere Notstufen unter B_SCHRIFT_MIN nur, wenn der Block sonst nicht passt."""
+        num = text_ebene(str(s["nr"]), font("Inter", 130, 700), 300, self.acc, None, self.acc)
+        hn = num.height
+        gr = self.design["schrift_titel"]
+        stufen = list(range(gr, B_SCHRIFT_MIN - 1, -B_SCHRIFT_STEP)) if gr > B_SCHRIFT_MIN else [gr]
+        if stufen[-1] > B_SCHRIFT_MIN:
+            stufen.append(B_SCHRIFT_MIN)
+        stufen += list(B_SCHRIFT_NOT)
+        for g in stufen:
+            e = text_ebene(s["bild"], font("Inter", g, 700), 900, self.ink, None, self.acc, zeilenhoehe=1.12)
+            num_y, text_y = B_NUM_Y, B_TEXT_Y
+            if text_y - e.height / 2 - (num_y + hn / 2) >= B_ABSTAND and text_y + e.height / 2 <= self._b_unten():
+                break   # Normalposition passt
+            if g > B_SCHRIFT_MIN:
+                continue   # erst verkleinern, dann verschieben
+            oben = max(B_TEXT_Y - e.height / 2, num_y + hn / 2 + B_ABSTAND)   # Text-Oberkante (nicht höher als bisher, nie in die Nummer)
+            ueber = oben + e.height - self._b_unten()
+            num_y, text_y = B_NUM_Y - max(0.0, ueber), oben + e.height / 2 - max(0.0, ueber)
+            if num_y - hn / 2 >= B_OBEN:
+                break
+        s["ebene"], s["num"], s["num_y"], s["text_y"] = e, num, num_y, text_y
+
+    def _b_unten(self):
+        """Obergrenze der Untertitelzone: Oberkante der höchsten Untertitel-Pille (2 Zeilen, siehe untertitel_ebene) abzüglich B_RAND_UNTEN."""
+        lh = int(self.sub_f.size * 1.2)
+        return SUB_Y - (2 * lh + 34) / 2 - B_RAND_UNTEN
 
     def _titelbild(self, s):
         """Einheitliches Titelbild (Frame 1): Kategorie klein blau, Titel groß dunkel + blaues Schlüsselwort,
@@ -909,8 +946,8 @@ class Renderer:
             else:
                 self._frame_terminal(img, s, lt)
         else:
-            pop(img, s["num"], W / 2, 560, lt)
-            pop(img, s["ebene"], W / 2, 860, lt)
+            pop(img, s["num"], W / 2, s["num_y"], lt)
+            pop(img, s["ebene"], W / 2, s["text_y"], lt)
         self._untertitel(img, t)
         return img
 
