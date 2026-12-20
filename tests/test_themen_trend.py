@@ -114,3 +114,32 @@ def test_modus_normal_nutzt_alten_pfad(root, monkeypatch):
 def test_kategorie_coding():
     from autopilot import texte
     assert texte.KATEGORIE["coding"]
+
+
+def _cron(root, client, heute, **env):
+    e = {"THEMEN_MODUS": "trend", "ANTHROPIC_API_KEY": "x", "GITHUB_EVENT_NAME": "schedule", **env}
+    return ta.auffuellen(CONFIG, e, root=root, client=client, session=seite(), heute=heute)
+
+
+def test_cron_trend_2026_greift(root):
+    c = Client([antwort([thema(1)])])
+    assert _cron(root, c, date(2026, 12, 21)) == 1 and len(c.aufrufe) == 1
+
+
+def test_cron_trend_2027_kein_api_aufruf_exit_0(root, caplog):
+    caplog.set_level("INFO")
+    c = Client([])
+    assert _cron(root, c, date(2027, 12, 21)) == 0
+    assert c.aufrufe == [] and gespeichert(root) == [] and "2026" in caplog.text
+
+
+def test_manuell_trend_2027_laeuft_weiter(root):
+    c = Client([antwort([thema(1, datum="2027-12-20")])])
+    assert _cron(root, c, date(2027, 12, 21), GITHUB_EVENT_NAME="workflow_dispatch") == 1
+
+
+def test_cron_modus_normal_unveraendert(root, monkeypatch):
+    monkeypatch.setattr(ta, "_trend_auffuellen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("trend")))
+    with pytest.raises(Exception) as ei:
+        _cron(root, object(), date(2027, 12, 21), THEMEN_MODUS="normal")
+    assert "trend" not in str(ei.value)

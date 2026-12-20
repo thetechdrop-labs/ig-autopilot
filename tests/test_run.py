@@ -188,3 +188,44 @@ def test_origin_log_liest_frischen_stand(tmp_path):
     env = {"GITHUB_ACTIONS": "true", "GITHUB_REF_NAME": "main"}
     assert len(run.origin_log(b, env)) == 1  # b hat das Log nie ausgecheckt
     assert run.origin_log(b, {}) == []
+
+
+# ---------- externer Auslöser: Basis-Slot ohne Planzeile (Testtag) ----------
+def _test_projekt(tmp_path, monkeypatch, ohne=()):
+    root = projekt(tmp_path)
+    (root / "content").mkdir()
+    plan = json.loads((ROOT / "content" / "breitentest_plan.json").read_text(encoding="utf-8"))
+    plan["zeilen"] = [z for z in plan["zeilen"] if (z["tag"], z["slot"]) not in ohne]
+    (root / "content" / "breitentest_plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    monkeypatch.setattr(run.breitentest, "ROOT", root)   # slots_am liest den Plan ohne root aus breitentest.ROOT
+    return root
+
+
+def _extern(root, monkeypatch, slot):
+    from datetime import datetime, timezone
+    arten = []
+    monkeypatch.setattr(run, "verarbeite", lambda art, *a, **k: arten.append(art) or True)
+    h, m = (int(x) for x in slot.split(":"))
+    jetzt = datetime(2026, 12, 18, h, m + 2, tzinfo=timezone.utc)
+    env = {"GITHUB_EVENT_NAME": "repository_dispatch", "SLOT": slot, "BREITENTEST_AN": "ja", "WORT_AN": "ja",
+           "IG_TOKEN": TOKEN, "IG_USER_ID": "42", "ANTHROPIC_API_KEY": "k"}
+    return run.main([], root=root, env=env, jetzt=jetzt, client=object()), arten
+
+
+def test_basis_slot_ohne_planzeile_rc0_ohne_post(tmp_path, monkeypatch, capsys):
+    root = _test_projekt(tmp_path, monkeypatch, ohne={(1, "02:10")})
+    rc, arten = _extern(root, monkeypatch, "02:10")
+    assert rc == 0 and arten == []
+    assert "02:10" in capsys.readouterr().out
+
+
+def test_basis_slot_mit_planzeile_postet(tmp_path, monkeypatch):
+    root = _test_projekt(tmp_path, monkeypatch)
+    rc, arten = _extern(root, monkeypatch, "02:10")
+    assert rc == 0 and len(arten) == 1
+
+
+def test_unbekannter_slot_bleibt_rc1(tmp_path, monkeypatch):
+    root = _test_projekt(tmp_path, monkeypatch)
+    rc, arten = _extern(root, monkeypatch, "05:37")
+    assert rc == 1 and arten == []

@@ -298,6 +298,10 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     if extern:
         # Slot aus client_payload (Env SLOT) oder letzter fälliger Slot; nie später als MAX_VERSPAETUNG_MIN
         wunsch = (env.get("SLOT") or "").strip()
+        if wunsch and wunsch not in slots and (wunsch in (config.get("slots_utc") or []) or breitentest.ist_zusatz(config, wunsch)):
+            # bekannter Basis- oder Zusatz-Slot ohne Planzeile am Testtag: kein Fehler, kein Post (kein roter Lauf, kein Alarm)
+            print(f"::notice::Slot {wunsch} hat am {datum} keine Planzeile, übersprungen", flush=True)
+            return 0
         if wunsch and wunsch not in slots and not breitentest.ist_zusatz(config, wunsch):
             log.error("::error::Unbekannter Slot %r (erlaubt: %s): kein Post", wunsch, ", ".join(slots))
             return 1

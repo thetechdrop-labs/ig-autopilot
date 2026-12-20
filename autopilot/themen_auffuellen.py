@@ -22,6 +22,7 @@ WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_use
 MAX_FORTSETZUNGEN = 2
 # Modus trend (THEMEN_MODUS=trend): nur frische News, wenige Themen, hartes Kostenlimit je Lauf
 MODUS_TREND = "trend"
+TREND_JAHR = 2026   # der Cron-Lauf (21.-31.12.) gilt nur in diesem Jahr
 TREND_THEMEN = 4
 TREND_SUCHEN = 5
 TREND_MAX_TOKENS = 12000
@@ -503,6 +504,9 @@ def auffuellen(config, env, root=ROOT, client=None, session=None, erzwingen=Fals
     heute = heute or date.today()
     modus = modus or str(env.get("THEMEN_MODUS", "")).strip().lower()
     if modus == MODUS_TREND:
+        if str(env.get("GITHUB_EVENT_NAME", "")) == "schedule" and heute.year != TREND_JAHR:   # Cron läuft jeden Dezember
+            log.info("Trend-Modus aus dem Cron nur %d (heute %s): kein API-Aufruf", TREND_JAHR, heute)
+            return 0
         return _trend_auffuellen(config, env, root, client, session, heute)
     root = Path(root)
     cfg = config.get("themen") or {}
