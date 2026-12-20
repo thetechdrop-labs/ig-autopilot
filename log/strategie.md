@@ -1,3 +1,17 @@
 # Strategie-Log
 
 Wöchentlicher Strategie-Agent: probiert, gewirkt, verworfen.
+
+## 2026-12-20
+
+probiert:
+- inhalt.hook_arten = ["fehler", "zahl"] (Hypothese: Hooks vom Typ ergebnis erreichen deutlich weniger Menschen (Median 19.5) als fehler (98) und zahl (101). Wenn wir sie weglassen, steigt der Reichweiten-Median pro Post.; Messgröße: reach)
+- Regel: Fehler-Hooks erreichen mehr Menschen als Ergebnis-Hooks. (n=24/22, reach-Median 98 vs 19.5, 2026-12-20)
+- Regel: Reels erreichen deutlich mehr Menschen als Karussells. (n=53/11, reach-Median 97 vs 1, 2026-12-20)
+
+gewirkt: Vorwoche 2026-12-13..2026-12-19: 35 Posts, Reichweite 2946, Median 101, saves 13, shares 4; davor 2026-12-06..2026-12-12: 29 Posts, Reichweite 1001, Median 22, saves 2, shares 0; Reichweite gesamt +194 %
+
+fazit: Die Reichweite stieg um 194 % (2946 gegenüber 1001), und der Median liegt bei 101 gegenüber 22. Saves gab es 13, Shares 4. Reels tragen die Reichweite (Median 97). Karussells liegen bei einem Median v
+
+verworfen:
+- (nichts)

@@ -154,3 +154,5 @@ Anchor rules:
 
 ## Learned rules
 <!-- Maintained only by the weekly strategy (strategie.py). Max 15 rules, each max 200 characters, each with evidence (n >= 6, median vs comparison), max 2 new per week. Do not edit by hand or from script generation. -->
+- Fehler-Hooks erreichen mehr Menschen als Ergebnis-Hooks. (n=24/22, reach-Median 98 vs 19.5, 2026-12-20)
+- Reels erreichen deutlich mehr Menschen als Karussells. (n=53/11, reach-Median 97 vs 1, 2026-12-20)

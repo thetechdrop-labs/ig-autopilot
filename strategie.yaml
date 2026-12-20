@@ -1,1 +1,4 @@
-{}
+inhalt:
+  hook_arten:
+  - fehler
+  - zahl
