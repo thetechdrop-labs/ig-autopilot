@@ -21,6 +21,7 @@ WORT_PFAD = "content/wort_test.json"
 VORRAT_VERZ = "content/vorrat"
 STAND_PFAD = "log/kommentare_stand.json"
 PLAN_TAGE = 14            # Testtage 1-14 (18.-31.12.)
+PLAN_DESIGNS = ("glow", "standard", "kontrast")   # erlaubte Werte des optionalen Planfelds `design` (Reels, ab Tag 3)
 PLAN_ZEILEN = 196         # 14 Tage x 14 Slots
 VORRAT_MAX = PLAN_ZEILEN
 STANDARD = {"max_fehler_tag": 3, "frische_h": 6, "abbruch_min_reels": 8, "abbruch_anteil": 0.5}
@@ -176,7 +177,8 @@ def _felder_ok(z):
 
 
 def lade_plan(root):
-    """Planzeilen aus content/breitentest_plan.json (Liste von dicts); fehlt die Datei oder ist sie defekt: []."""
+    """Planzeilen aus content/breitentest_plan.json (Liste von dicts); fehlt die Datei oder ist sie defekt: [].
+    Optionales Feld `design` (glow, standard, kontrast): ein anderer Wert wird mit Warnung entfernt."""
     d = _lese_json(Path(root) / PLAN_PFAD, "Plan")
     zeilen = d.get("zeilen") if isinstance(d, dict) else None
     if zeilen is None:
@@ -188,6 +190,9 @@ def lade_plan(root):
         ok = ok and isinstance(t, int) and not isinstance(t, bool) and 1 <= t <= PLAN_TAGE and isinstance(s, str) \
             and bool(_SLOT.fullmatch(s)) and (t, s) not in schluessel and _felder_ok(z)
         schluessel.add((t, s))
+        if ok and "design" in z and z["design"] not in PLAN_DESIGNS:   # unbekanntes Design: Feld verwerfen, Zeile rendert in design_reel
+            _warn(f"Plan {t}/{s}: unbekanntes design {str(z['design'])[:20]!r}: Feld ignoriert (design_reel)")
+            del z["design"]
     if not ok:
         _warn("Plan defekt (Zeilen ohne tag/slot, doppelt oder trend und remix zugleich): Plan leer")
         return []

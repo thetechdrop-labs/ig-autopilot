@@ -75,7 +75,7 @@ def test_plan_felder_gueltig():
         assert z["stimme"] in CFG["stimmen"] and z["untertitel"] in CFG["untertitel"]
         assert (z["beat"] is None) == (z["format"] == "R4") and z["beat"] in (None, *CFG["beats"])
         assert z["wort"] is None or 1 <= z["wort"] <= 14
-        assert set(z) - NEUE == {"tag", "slot", "format", "stil", "hook_gruppe", "hook_formel", "hook_art", "stimme",
+        assert set(z) - NEUE - {"design"} == {"tag", "slot", "format", "stil", "hook_gruppe", "hook_formel", "hook_art", "stimme",
                           "untertitel", "beat", "schluss", "trial", "wort"}
     assert Counter(z["stimme"] for z in PLAN).most_common()[0][1] <= 34   # gleichmaessig (98 / 3)
 
@@ -418,13 +418,16 @@ def _zeilen_text(tage):
 
 
 def test_plan_tage_1_bis_3_bytegleich_zu_head():
+    """Tag 1-2 bytegleich; ab Tag 3 kommt nur das Feld `design` dazu (P6), alle anderen Felder bleiben gleich HEAD."""
     kopf = _git_head_plan()
     if kopf is None:
         pytest.skip("kein git")
     alt = [l.rstrip(",") for l in kopf.splitlines() if l.startswith('{"tag": ') and json.loads(l.rstrip(","))["tag"] <= 3]
     if len(alt) != 42:
         pytest.skip("HEAD enthaelt die Tage nicht wie erwartet")
-    assert _zeilen_text({1, 2, 3}) == alt
+    assert _zeilen_text({1, 2}) == alt[:28]
+    ohne = [json.dumps({k: v for k, v in json.loads(l).items() if k != "design"}, ensure_ascii=False) for l in _zeilen_text({3})]
+    assert ohne == alt[28:]
 
 
 def test_plan_tag_4_bis_7_fuenf_aenderungen():

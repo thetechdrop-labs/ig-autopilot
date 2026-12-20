@@ -450,6 +450,11 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
         schluss = tv["schluss"]
     designs = reel.lade_designs(config)
     design = waehle_design(config, art, n, insights)
+    pd = plan.get("design") if plan and art == "reel" else None   # Breitentest ab Tag 3: Design je Planzeile (fehlt: design_reel)
+    if pd is not None and pd not in designs:
+        log.warning("Planzeile design=%s unbekannt: bleibt bei %s", str(pd)[:20], design)
+    elif pd is not None:
+        design = pd
     if erz.get("design") in designs:
         design = erz["design"]
     kategorie = texte.KATEGORIE.get(thema.get("saeule"), inh["kategorie"])
@@ -693,12 +698,14 @@ def trend_themen(themen, heute, ohne=()):
 
 def neuester_ausreisser(root, posts):
     """Neuester Eintrag aus log/outlier.jsonl (post_datum, dann datum, dann faktor), der ein Thema hat und noch nicht
-    remixt wurde (Feld `remix` im Posts-Log, ohne Fehlerzeilen); fehlt die Datei oder ist nichts frei: None."""
+    remixt wurde (Feld `remix` im Posts-Log, ohne Fehlerzeilen) und dessen Thema noch nicht remixt wurde (Feld `thema_id` dieser Posts); fehlt die Datei oder ist nichts frei: None."""
     try:
         zeilen = (Path(root) / OUTLIER_PFAD).read_text(encoding="utf-8").splitlines()
     except OSError:
         return None
-    schon = {p.get("remix") for p in posts if isinstance(p, dict) and p.get("remix") and not p.get("fehler")}
+    remixt = [p for p in posts if isinstance(p, dict) and p.get("remix") and not p.get("fehler")]
+    schon = {p["remix"] for p in remixt}
+    themen = {p["thema_id"] for p in remixt if isinstance(p.get("thema_id"), str) and p["thema_id"]}   # dasselbe Thema nicht noch einmal
     frei = []
     for z in zeilen:
         try:
@@ -706,7 +713,8 @@ def neuester_ausreisser(root, posts):
         except ValueError:
             continue
         if isinstance(o, dict) and isinstance(o.get("media_id"), str) and o["media_id"] and isinstance(o.get("thema"), str) \
-                and o["thema"] and o["media_id"] not in schon:
+                and o["thema"] and o["media_id"] not in schon \
+                and o["thema"] not in themen:
             frei.append(o)
     f = lambda o: o.get("faktor") if isinstance(o.get("faktor"), (int, float)) and not isinstance(o.get("faktor"), bool) else 0
     return max(frei, key=lambda o: (str(o.get("post_datum") or ""), str(o.get("datum") or ""), f(o)), default=None)
