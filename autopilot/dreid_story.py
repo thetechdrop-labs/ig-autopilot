@@ -19,7 +19,9 @@ log = logging.getLogger(__name__)
 SETS = ("apartment", "kitchen", "supermarket", "checkout", "sofa", "car", "bedroom", "restaurant")
 FIGUREN = ("you", "partner", "friend", "cashier", "neighbor", "waiter", "parent")
 MIN_SZENEN, MAX_SZENEN = 6, 14
-MIN_WOERTER, MAX_WOERTER = 60, 110
+# Sprechtempo ca. 0,40 s je Wort bei Tempo 0,92 (gemessen: 80 Woerter = 32,3 s), max_dauer 35 s, figur kuerzt nicht:
+# 78 Woerter + Outro (max 9) bleiben knapp unter der Grenze
+MIN_WOERTER, MAX_WOERTER = 55, 78
 MAX_WOERTER_HOOK = 10
 MIN_FORMEL = 2           # 'Of course' mindestens so oft im Sprechtext (Prompt verlangt 3)
 OUTRO_MAX_WOERTER = 9
@@ -79,7 +81,7 @@ def _prompt(anlass):
         "Figures are only roles: 'you' is the narrator herself (the figure that tells the story), 'partner' is her boyfriend. "
         "No hashtags or links in the story. Never ask for comments or DMs.")
     user = (f"Situation (the annoying thing about her boyfriend): {anlass}\n\n"
-            f"Write the story with {7}-{10} scenes. The spoken text of all scenes together is {64}-{84} words. "
+            f"Write the story with {7}-{10} scenes. The spoken text of all scenes together is {56}-{72} words. "
             f"The first scene's sentence is the hook: at most {MAX_WOERTER_HOOK} words, it starts with 'Of course he' and makes the viewer curious. "
             "Each scene: a set, 1-3 figures that are visible, and the sentence spoken over it (6-14 words, as two or three short sentences). "
             "The sentence must tell something the picture can show. Sentences stay in first person ('I', 'he', 'my'); never address the viewer as 'you'. "

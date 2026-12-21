@@ -98,7 +98,7 @@ def test_stimme_standard_emma():
 def test_fixture_drehbuch_im_neuen_plot():
     t = " ".join(s["satz"] for s in FIXTUR["story"]["szenen"])
     assert t.lower().count("of course") >= 3 and FIXTUR["nische"] == "beziehung"
-    assert 60 <= len(t.split()) <= 110
+    assert dreid_story.MIN_WOERTER <= len(t.split()) <= dreid_story.MAX_WOERTER
     assert dreid_story.pruefe_story(modell_antwort()) == []
 
 
@@ -109,7 +109,7 @@ def test_ok_liefert_r1_felder_und_story(root):
     assert d["hook"] == d["szenen"][0]["sprechertext"] == d["story"]["szenen"][0]["satz"]
     assert all(k in d for k in ("titel_hook", "caption", "hashtags", "outro", "szenen", "story"))
     assert {s["set"] for s in d["story"]["szenen"]} <= set(dreid_story.SETS)
-    assert 60 <= sum(len(s["sprechertext"].split()) for s in d["szenen"]) <= 110
+    assert dreid_story.MIN_WOERTER <= sum(len(s["sprechertext"].split()) for s in d["szenen"]) <= dreid_story.MAX_WOERTER
     zeilen = [json.loads(z) for z in (root / "log" / "kosten.jsonl").read_text().splitlines()]
     assert zeilen[0]["modul"] == "dreid_story" and zeilen[0]["input"] == 100
     assert len(c.aufrufe) == 1
@@ -225,3 +225,55 @@ def test_engine_wahl(monkeypatch):
     assert dreid.waehle_engine("figur", c) == "CYCLES"
     assert dreid.dreid_config({"dreid": {"engine": "gibts-nicht", "stimme": "x y"}})["engine"] == "WORKBENCH"
     assert dreid.dreid_config({"dreid": {"engine": "cycles"}})["engine"] == "CYCLES"
+
+
+def test_max_woerter_passt_zu_max_dauer():
+    """~0,40 s je Wort bei Tempo 0,92 (gemessen) plus Outro (max 9 Woerter) muss unter max_dauer bleiben."""
+    assert (dreid_story.MAX_WOERTER + dreid_story.OUTRO_MAX_WOERTER) * 0.40 <= dreid.STANDARD["max_dauer"] + 3
+    assert dreid_story.MAX_WOERTER * 0.40 < dreid.STANDARD["max_dauer"]
+
+
+def test_85_woerter_bei_10_szenen_abgelehnt(root):
+    d = modell_antwort()
+    base = d["szenen"][1]
+    # 10 Szenen: Hook 7 Woerter + 4 x 7 + 5 x 10 = 85
+    d["szenen"] = [dict(d["szenen"][0], satz="Of course he did it all again.")] + \
+                  [dict(base, satz="Of course he did that again today.") for _ in range(4)] + \
+                  [dict(base, satz="Of course he did that again today in my kitchen.") for _ in range(5)]
+    n = sum(dreid_story.woerter(s["satz"]) for s in d["szenen"])
+    assert len(d["szenen"]) == 10 and n == 85, n
+    c = FakeClient([d])
+    with pytest.raises(DreidFehler, match="Sprechtext 85 Woerter"):
+        dreid_story.schreibe_story(root, 0, client=c)
+
+
+class TextClient(FakeClient):
+    def create(self, **kw):
+        self.aufrufe.append(kw)
+        return NS(content=[NS(type="text", text="Sorry, I cannot do that.")], usage=NS(input_tokens=1, output_tokens=1), stop_reason="end_turn")
+
+
+def test_antwort_ohne_json(root):
+    c = TextClient([None])
+    with pytest.raises(DreidFehler, match="Kein gueltiges Story-Drehbuch"):
+        dreid_story.schreibe_story(root, 0, client=c)
+    assert len(c.aufrufe) == dreid_story.VERSUCHE
+
+
+@pytest.mark.parametrize("aendern", [
+    lambda d: d.__setitem__("szenen", "viele"),
+    lambda d: d.__setitem__("szenen", {"a": 1}),
+    lambda d: d["szenen"][2].__setitem__("satz", 123),
+    lambda d: d["szenen"][2].__setitem__("figuren", "you"),
+    lambda d: d.__setitem__("titel", 5),
+    lambda d: d.__setitem__("hashtags", "#a"),
+    lambda d: d.__setitem__("outro_sprech", ["x"]),
+    lambda d: d["szenen"].__setitem__(1, "text"),
+])
+def test_falsche_typen(root, aendern):
+    d = modell_antwort()
+    aendern(d)
+    with pytest.raises(DreidFehler):
+        dreid_story.schreibe_story(root, 0, client=FakeClient([d]))
+    assert isinstance(dreid_story.pruefe_story(d), list) and dreid_story.pruefe_story(d)
+    assert dreid_story.pruefe_story([]) and dreid_story.pruefe_story(None)

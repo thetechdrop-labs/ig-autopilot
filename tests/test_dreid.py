@@ -119,7 +119,7 @@ def test_gl_engine_fehlt_rueckfall_auf_cycles(attrappe, tmp_path, caplog):
     attrappe.delenv("DREID_ENGINE", raising=False)
     import logging
     with caplog.at_level(logging.WARNING, logger="autopilot.dreid"):
-        ordner, info = dreid.rendere_bilder("figur", SEGS, 2.0, None, {"akzent": "#FF8A3D"}, CFG, tmp_path)
+        ordner, info = dreid.rendere_bilder("mg", SEGS, 2.0, None, {"akzent": "#FF8A3D"}, CFG, tmp_path)
     assert info["render_engine"] == "ATTRAPPE-CYCLES" and info["bilder"] == 10
     assert any("Rueckfall auf CYCLES" in r.message for r in caplog.records)
 
@@ -129,3 +129,80 @@ def test_cycles_fehler_ohne_rueckfall(attrappe, tmp_path):
     attrappe.setenv("DREID_ENGINE", "CYCLES")
     with pytest.raises(DreidFehler, match="rc 3"):
         dreid.rendere_bilder("figur", SEGS, 2.0, None, {}, CFG, tmp_path)
+
+
+def test_figur_ohne_cycles_rueckfall(attrappe, tmp_path):
+    """figur: CYCLES waere zu langsam (Hochrechnung > timeout_s), daher kein Rueckfall: DreidFehler nach dem GL-Fehler."""
+    attrappe.setenv("ATTRAPPE_MODUS", "gl_fehlt")
+    attrappe.delenv("DREID_ENGINE", raising=False)
+    with pytest.raises(DreidFehler, match="kein CYCLES-Rueckfall"):
+        dreid.rendere_bilder("figur", SEGS, 2.0, None, {}, CFG, tmp_path)
+    assert len(list(tmp_path.glob("dreid_bilder_*"))) == 1   # nur ein Lauf
+
+
+def _befehl_erfassen(monkeypatch, tmp_path, art, engine, plattform="linux", display=None):
+    """Startet rendere_bilder mit gefaelschtem Popen, gibt den Befehl zurueck (Start schlaegt absichtlich fehl)."""
+    erfasst = []
+
+    def popen(cmd, **kw):
+        erfasst.append((cmd, kw))
+        raise OSError("nur Test")
+    monkeypatch.setattr(dreid.subprocess, "Popen", popen)
+    monkeypatch.setattr(dreid.sys, "platform", plattform)
+    monkeypatch.setattr(dreid.shutil, "which", lambda n: "/usr/bin/" + n)
+    monkeypatch.delenv("DREID_XVFB", raising=False)
+    if display:
+        monkeypatch.setenv("DISPLAY", display)
+    else:
+        monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.setenv("DREID_ENGINE", engine)
+    with pytest.raises(DreidFehler, match="nicht startbar"):
+        dreid.rendere_bilder(art, SEGS, 2.0, None, {}, CFG, tmp_path)
+    return erfasst[0]
+
+
+def test_xvfb_praefix_linux_ohne_display(monkeypatch, tmp_path):
+    cmd, kw = _befehl_erfassen(monkeypatch, tmp_path, "figur", "WORKBENCH")
+    assert cmd[0] == "xvfb-run" and "--python-exit-code" in cmd and kw["start_new_session"] is True
+
+
+def test_kein_xvfb_praefix_bei_cycles_display_oder_macos(monkeypatch, tmp_path):
+    assert _befehl_erfassen(monkeypatch, tmp_path, "figur", "CYCLES")[0][0] != "xvfb-run"
+    assert _befehl_erfassen(monkeypatch, tmp_path, "mg", "EEVEE", display=":0")[0][0] != "xvfb-run"
+    assert _befehl_erfassen(monkeypatch, tmp_path, "mg", "EEVEE", plattform="darwin")[0][0] != "xvfb-run"
+
+
+def test_python_ausnahme_rc_und_stderr_auszug(tmp_path, monkeypatch):
+    """Blender-Attrappe wie bei --python-exit-code 1: Traceback auf stderr, rc 1; Meldung nennt die letzten Zeilen ohne Benutzernamen."""
+    b = tmp_path / "blender"
+    b.write_text('#!/bin/sh\necho "Traceback (most recent call last):" >&2\n'
+                 'echo "  File \\"/Users/geheim/x/figur.py\\", line 3" >&2\necho "KeyError: set" >&2\nexit 1\n')
+    b.chmod(0o755)
+    monkeypatch.setenv("BLENDER_BIN", str(b))
+    monkeypatch.setenv("DREID_ENGINE", "CYCLES")
+    with pytest.raises(DreidFehler) as e:
+        dreid.rendere_bilder("figur", SEGS, 2.0, None, {}, CFG, tmp_path)
+    m = str(e.value)
+    assert "rc 1" in m and "KeyError: set" in m and "geheim" not in m and "/Users/~" in m
+
+
+def test_timeout_unter_xvfb_beendet_auch_kinder(tmp_path, monkeypatch):
+    """xvfb-run startet das Kommando als Kind (kein exec): nach Timeout-Kill darf kein Blender-Prozess uebrig bleiben."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    w = bin_ / "xvfb-run"
+    w.write_text('#!/bin/sh\nwhile [ "${1#-}" != "$1" ]; do if [ "$1" = "-s" ]; then shift; fi; shift; done\n"$@"\necho rc=$?\n')
+    w.chmod(0o755)
+    marker = tmp_path / "lebt"
+    kind = tmp_path / "blender"
+    kind.write_text(f"#!/bin/sh\nsleep 3\ntouch {marker}\n")
+    kind.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")
+    monkeypatch.setenv("DREID_XVFB", "1")
+    monkeypatch.setenv("BLENDER_BIN", str(kind))
+    monkeypatch.setenv("DREID_ENGINE", "WORKBENCH")
+    with pytest.raises(DreidFehler, match="Timeout"):
+        lauf_figur = {"dreid": {**CFG["dreid"], "timeout_s": 1}}
+        dreid.rendere_bilder("figur", SEGS, 2.0, None, {}, lauf_figur, tmp_path)
+    time.sleep(4)
+    assert not marker.exists(), "Blender-Kind lief nach dem Timeout-Kill weiter (Waise)"
