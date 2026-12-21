@@ -71,3 +71,50 @@ def test_hand_dispatch_echt_waehlt_keinen_3d_slot(harness, monkeypatch, uhr):
     harness.slot(tag=5, uhr=uhr, reels=Reel3D(), min_spaeter=0,
                  env={"GITHUB_EVENT_NAME": "workflow_dispatch", "SLOT": None, "DREID_AN": "ja", **OHNE_WORT})
     assert slots and "06:10" not in slots and "18:10" not in slots
+
+
+# ---------- Probe-CLI: Fehler nie still (Lauf 50782044140) ----------
+def test_cli_fehler_stderr_und_zeiten_zeile(monkeypatch, tmp_path, capsys):
+    def kaputt(*a, **k):
+        raise dreid.DreidFehler("Hochrechnung 2257 s liegt ueber timeout_s 1200")
+    monkeypatch.setattr(dreid, "probe", kaputt)
+    aus = tmp_path / "probe"
+    assert dreid.main(["--probe", "x.json", "--art", "mg", "--aus", str(aus), "--name", "mg_eevee"]) == 1
+    err = capsys.readouterr().err
+    assert "DreidFehler: Hochrechnung 2257 s" in err
+    zeile = (aus / "zeiten.txt").read_text()
+    assert zeile.startswith("mg_eevee (mg): FEHLER DreidFehler: Hochrechnung 2257 s") and zeile.endswith("\n")
+
+
+def test_cli_fremdfehler_traceback_und_systemexit(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(dreid, "probe", lambda *a, **k: 1 / 0)
+    assert dreid.main(["--probe", "x.json", "--art", "figur", "--aus", str(tmp_path)]) == 1
+    err = capsys.readouterr().err
+    assert "Traceback" in err and "ZeroDivisionError" in err and "FEHLER ZeroDivisionError" in (tmp_path / "zeiten.txt").read_text()
+
+    def pruef(*a, **k):
+        raise SystemExit("pruefe_ausgabe: zu lang")
+    monkeypatch.setattr(dreid, "probe", pruef)
+    assert dreid.main(["--probe", "x.json", "--art", "mg", "--aus", str(tmp_path)]) == 1
+    assert "pruefe_ausgabe: zu lang" in capsys.readouterr().err
+
+
+def test_cli_loggt_hochrechnung_sichtbar(monkeypatch, tmp_path):
+    import logging
+    monkeypatch.setattr(dreid, "probe", lambda *a, **k: None)
+    wurzel = logging.getLogger()
+    alt_h, alt_l = list(wurzel.handlers), wurzel.level
+    wurzel.handlers.clear()
+    wurzel.setLevel(logging.WARNING)
+    try:
+        assert dreid.main(["--probe", "x.json", "--art", "mg", "--aus", str(tmp_path)]) == 0
+        assert wurzel.getEffectiveLevel() <= logging.INFO and wurzel.handlers
+    finally:
+        wurzel.handlers[:] = alt_h
+        wurzel.setLevel(alt_l)
+
+
+def test_fehlerzeile_ohne_benutzernamen(tmp_path):
+    dreid._fehlerzeile(tmp_path, "mg", "mg", "DreidFehler", "Blender rc 1: /Users/jemand/x/y")
+    t = (tmp_path / "zeiten.txt").read_text()
+    assert "jemand" not in t and "/Users/~" in t

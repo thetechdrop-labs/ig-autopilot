@@ -31,9 +31,12 @@ jobs:
         with:
           path: assets
           key: assets-v2-${{ hashFiles('autopilot/assets_laden.py') }}
-      - name: Assets laden
-        if: steps.assets.outputs.cache-hit != 'true'
-        run: python -m autopilot.assets_laden
+      - name: Assets laden (immer; idempotent, holt bei Cache-Treffer fehlende Dateien nach)
+        run: |
+          python -m autopilot.assets_laden
+          for f in fonts/Inter.ttf fonts/JetBrainsMono.ttf kokoro/kokoro-v1.0.onnx kokoro/voices-v1.0.bin; do
+            test -s "assets/$f" || { echo "Asset fehlt: assets/$f"; exit 1; }
+          done
       - name: Blender-Cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -55,11 +58,23 @@ jobs:
       - name: Probe-Reels rendern
         run: |
           mkdir -p probe
-          # GL-Engines (Workbench/EEVEE) ohne GPU: xvfb-run (Mesa llvmpipe); nur wenn die Engine nicht CYCLES ist
-          if [ "${DREID_ENGINE:-EEVEE}" = "CYCLES" ]; then pre=""; else pre="xvfb-run -a"; fi
-          $pre python -m autopilot.dreid --probe tests/fixtures/drehbuch_probe.json --art mg
-          $pre python -m autopilot.dreid --probe tests/fixtures/drehbuch_story.json --art figur
+          # Jeder Arm laeuft einzeln: scheitert einer, laufen die anderen trotzdem (Fehlertext steht im Log und als FEHLER-Zeile in zeiten.txt);
+          # stderr wird nie unterdrueckt. GL-Engines (Workbench/EEVEE) ohne GPU: xvfb-run (Mesa llvmpipe); CYCLES braucht es nicht.
+          rc=0
+          arm() {  # arm <engine> <drehbuch> <art> <name>
+            local pre="xvfb-run -a"
+            [ "$1" = "CYCLES" ] && pre=""
+            echo "::group::Probe $4 ($3, $1)"
+            DREID_ENGINE="$1" $pre python -m autopilot.dreid --probe "$2" --art "$3" --name "$4" || { echo "::error::Arm $4 ($3, $1) gescheitert"; rc=1; }
+            echo "::endgroup::"
+          }
+          # mg: EEVEE ist auf llvmpipe zu langsam fuer timeout_s (Lauf 50782044140: Hochrechnung 2257 s > 1200); Workbench ist der CI-Arm, EEVEE nur Messung
+          arm WORKBENCH tests/fixtures/drehbuch_probe.json mg mg
+          arm WORKBENCH tests/fixtures/drehbuch_story.json figur figur
+          arm EEVEE tests/fixtures/drehbuch_probe.json mg mg_eevee
+          echo "== zeiten.txt =="; cat probe/zeiten.txt || true
           ls -l probe || true
+          exit $rc
       - name: Artefakt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -14,6 +14,7 @@ import struct
 import subprocess
 import sys
 import time
+import traceback
 import wave
 from array import array
 from pathlib import Path
@@ -312,6 +313,17 @@ def probe(drehbuch, art, aus, kokoro_dir=None, timeout_s=None, speed=None, name=
     return video
 
 
+def _fehlerzeile(aus, name, art, typ, grund):
+    """Probe: gescheiterter Arm bekommt trotzdem eine Zeile in zeiten.txt (Status FEHLER), damit der andere Arm und der Upload vollstaendig bleiben."""
+    grund = re.sub(r"(/Users|/home)/[^/\s]+", r"\1/~", grund)
+    try:
+        Path(aus).mkdir(parents=True, exist_ok=True)
+        with open(Path(aus) / "zeiten.txt", "a", encoding="utf-8") as f:
+            f.write(f"{name} ({art}): FEHLER {typ}: {grund}\n")
+    except OSError:
+        pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m autopilot.dreid")
     ap.add_argument("--probe", required=True, help="Drehbuch-JSON")
@@ -322,10 +334,17 @@ def main(argv=None):
     ap.add_argument("--speed", type=float, default=None, help="Probe: Sprechgeschwindigkeit (z. B. 0.92), Standard Reel-Tempo normal")
     ap.add_argument("--name", default=None, help="Probe: Dateiname ohne Endung (Standard: Art)")
     a = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s")   # log.info (Hochrechnung) sichtbar
     try:
         probe(a.probe, a.art, a.aus, a.kokoro_dir, a.timeout_s, a.speed, a.name)
-    except DreidFehler as e:
-        print(f"DreidFehler: {e}", file=sys.stderr)
+    except (DreidFehler, SystemExit, Exception) as e:   # nie still: Meldung auf stderr, Zeile in zeiten.txt, Traceback fuer Fremdfehler
+        if isinstance(e, SystemExit) and e.code in (0, None):
+            return 0
+        grund = str(e.code if isinstance(e, SystemExit) else e).replace("\n", " ")[:400]
+        if not isinstance(e, (DreidFehler, SystemExit)):
+            traceback.print_exc()
+        print(f"{type(e).__name__}: {grund}", file=sys.stderr)
+        _fehlerzeile(a.aus, a.name or a.art, a.art, type(e).__name__, grund)
         return 1
     return 0
 

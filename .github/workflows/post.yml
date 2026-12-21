@@ -72,8 +72,7 @@ jobs:
           path: assets
           key: assets-v2-${{ hashFiles('autopilot/assets_laden.py') }}
       - name: Assets laden (Schriften OFL, Kokoro-82M)
-        if: steps.assets.outputs.cache-hit != 'true'
-        run: python -m autopilot.assets_laden
+        run: python -m autopilot.assets_laden   # immer: idempotent, holt bei Cache-Treffer fehlende Dateien nach
       - name: Blender-Cache
         continue-on-error: true   # scheitert Blender, laeuft "Lauf" trotzdem: run.py wirft DreidFehler (BLENDER_BIN fehlt), loggt, rc 0
         if: ${{ vars.DREID_AN == 'ja' && (github.event.client_payload.slot == '06:10' || github.event.client_payload.slot == '18:10') }}
@@ -111,6 +110,7 @@ jobs:
           BREITENTEST_AN: ${{ vars.BREITENTEST_AN }}
           WORT_AN: ${{ vars.WORT_AN }}
           DREID_AN: ${{ vars.DREID_AN }}
+          DREID_ENGINE: WORKBENCH   # CI ohne GPU: EEVEE (mg) liegt auf llvmpipe weit ueber timeout_s (Probe-Lauf 50782044140: Hochrechnung 2257 s > 1200)
           DREID_XVFB: "1"   # GL-Engine (Workbench/EEVEE) ohne GPU: dreid.py ruft Blender ueber xvfb-run (Mesa llvmpipe); CYCLES braucht es nicht
           BLENDER_BIN: ${{ github.workspace }}/blender/blender-4.5.18-linux-x64/blender
           ERZWINGEN: ${{ inputs.erzwingen || '' }}
