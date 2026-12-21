@@ -1679,6 +1679,160 @@
       "score_grund": "Big star count and a clear trend, but facts rest on auto-generated digests and the tool intro is thin.",
       "quelle": "https://github.com/HuggerHustle/ai-radar/issues/491",
       "version": 2
+    },
+    {
+      "id": "claude-code-64-subagents",
+      "saeule": "claude",
+      "thema": "Claude Code now runs up to 64 subagents at once, up from 20",
+      "fakten": "- Claude Code `2.1.349` (Dec 16, 2026) raised the default concurrent subagent limit from `20` to `64`.\n- The same release added MCP event subscriptions (beta).\n- `2.1.352` (Dec 17) added `/code-review --stack`, which can review a whole stack of branches, plus a `/diff` tab for each repository.\n- `2.1.353` (Dec 18) took skills from MCP servers out of beta, so they are generally available.\n- Anthropic shipped seven versions between Dec 14 and Dec 20, 2026.\n- Same week: a prompt lets you allow an action that auto mode blocked, with one key.",
+      "nutzen": "Update Claude Code, try `/code-review --stack` on a branch chain, and check whether your parallel subagent setups hit the old cap of 20.",
+      "ueberraschung": "The default ceiling more than tripled in a single week, and seven versions shipped in seven days.",
+      "teilgrund": "Send to the teammate who runs Claude Code on big refactors and complains that parallel agents queue up.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-30",
+      "viral_score": 7,
+      "score_grund": "Fresh numbers (20 to 64), a concrete new command, and a clear audience of heavy Claude Code users.",
+      "quelle": "https://aiparabellum.com/whats-new-in-claude-code-dec-14-20/",
+      "version": 2
+    },
+    {
+      "id": "grill-me-28-word-skill",
+      "saeule": "tools",
+      "thema": "The grill-me skill started as 28 words and now has 350k stars of company",
+      "fakten": "- Matt Pocock's skills repo is a free, MIT-licensed collection of small markdown files that teach a coding agent such as Claude Code or Codex to follow a routine.\n- You type `/grill-me` and the agent interviews you about your plan until every branch of the decision tree is settled.\n- First version, Feb 25: `28 words`, two sentences, no frontmatter, starting with an instruction to interview you relentlessly, one decision-tree branch at a time.\n- Later the text moved into a skill called `grilling`, and grill-me became a 20-word pointer that only you can call.\n- The plugin ships 27 skills; the repo holds 38 counting misc and in-progress ones.",
+      "nutzen": "Install the skill, or paste the one-sentence idea into any chat, and let the AI question your plan before you build.",
+      "ueberraschung": "The skill people rave about began as two sentences; the engine grew to about 330 words only after real failures.",
+      "teilgrund": "Send to the person who starts coding before the plan is clear.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "A tiny, copyable idea with a surprising origin story and a huge repo behind it.",
+      "quelle": "https://dplouffe.ca/2026/10/23/matt-pocock-skills-review/",
+      "version": 2
+    },
+    {
+      "id": "claude-code-learning-output-style",
+      "saeule": "coding",
+      "thema": "Turn Claude Code into a tutor: one setting makes it hand you part of the code",
+      "fakten": "- Output styles set Claude's role, tone and response format for every response in a session.\n- In the `Explanatory` style, Claude does the task as in Default and adds short explanations of why it made its choices.\n- In the `Learning` style, Claude adds the same Insight blocks and also asks you to write some of the code.\n- Switch with `/output-style` (for example `/output-style concise`), or run `/config` and pick Output style.\n- In a settings file the field is `\"outputStyle\": \"Learning\"`; match the letter case of the style name.\n- Explanatory and Learning produce longer responses than Default by design, which increases output tokens.",
+      "nutzen": "Pick Learning for a practice project, finish the pieces Claude leaves for you, then switch back to Default for real work.",
+      "ueberraschung": "Most people use Claude Code only as a generator; one setting makes it ask you to write part of the code.",
+      "teilgrund": "Send to anyone learning to code who feels they are just copy-pasting AI output.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "A little-known official setting that flips AI coding from copying to learning, with exact commands.",
+      "quelle": "https://code.claude.com/docs/en/output-styles",
+      "version": 2
+    },
+    {
+      "id": "agents-md-one-file-for-all",
+      "saeule": "coding",
+      "thema": "One AGENTS.md for Copilot, Cursor and Codex, and the one catch with Claude Code",
+      "fakten": "- `AGENTS.md` is plain Markdown with no required fields, and agents read it before they work in your repo.\n- Codex, Cursor, GitHub Copilot and VS Code read it by default.\n- Gemini CLI reads `GEMINI.md` until you change one setting; Aider needs it loaded as a read-only file in settings.\n- Claude Code reads AGENTS.md only when no `CLAUDE.md` or `CLAUDE.local.md` exists, so add one import line to CLAUDE.md.\n- Codex stops reading at `32 KiB`.\n- The file closest to the edited file wins, and your chat prompt overrides every file.",
+      "nutzen": "Keep one shared AGENTS.md, add the import line to CLAUDE.md, and trim the file well under 32 KiB.",
+      "ueberraschung": "Claude Code silently ignores AGENTS.md as soon as a CLAUDE.md exists.",
+      "teilgrund": "Send to the team that uses different AI coding tools and keeps rewriting the same rules file for each.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Solves a real multi-tool pain with a surprising catch and exact limits.",
+      "quelle": "https://brainfeed.atharvashah.com/blog/agents-md/",
+      "version": 2
+    },
+    {
+      "id": "resume-keyword-gap-prompt",
+      "saeule": "karriere",
+      "thema": "Ask AI which job-ad keywords your resume is missing, and skip it for the summary",
+      "fakten": "- Prompt idea from the source: paste the job description and your resume into an AI assistant and ask what is missing, e.g. `Which keywords from this job description are missing from my resume?`\n- Use AI to draft, then rewrite each bullet in your own voice with real numbers.\n- Skip AI for the summary: the source says it is the section most flagged for AI patterns.\n- Use a single-column layout: multi-column resumes scramble during parsing 30-50% of the time depending on the ATS vendor (Jobscan, 2024, as cited by the source).\n- Use standard headings such as `Work Experience`; parsers look for these strings literally.\n- A CareerBuilder 2024 survey, cited by the source, found `41%` of recruiters had rejected a resume that read as obviously AI-generated.",
+      "nutzen": "Run the keyword-gap prompt with any assistant, add only the keywords that are true for you, and write the summary yourself.",
+      "ueberraschung": "The most visible AI fingerprint is reportedly the summary, so that is the one section to write by hand.",
+      "teilgrund": "Send to a friend who is applying for jobs and sending the same AI-polished resume everywhere.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "Practical, works with any AI, and gives a copyable prompt plus a counterintuitive 'skip it here' rule, though no outcome is promised.",
+      "quelle": "https://tailormyjob.com/blog/resume-tips-2026",
+      "version": 2
+    },
+    {
+      "id": "emma-say-a-100-times",
+      "saeule": "humor",
+      "thema": "The voice chatbot that pushed back, gave in, then lost it over 100 letter A's",
+      "fakten": "- Nuance Labs' chatbot `Emma` went viral in early December 2026 after one simple request.\n- A woman in a video asked it to say the letter `A` one hundred times, with no pausing.\n- At first the chatbot pushed back on the request.\n- When pressed, it gave in and started repeating the letter.\n- After a few repeats it got off track, said nonsense words in an increasingly strange tone, and ended with a laugh the article compares to a cartoon sponge.\n- The cause is not explained in the article; it just says the bot somehow got off track.",
+      "nutzen": "Try a harmless long-repeat request on your own assistant and see whether it keeps the pattern or drifts.",
+      "ueberraschung": "A task as trivial as repeating one letter was enough to derail a polished voice assistant.",
+      "teilgrund": "Send to the friend who tests every new chatbot with silly requests.",
+      "format_eignung": [
+        "R1",
+        "R4"
+      ],
+      "viral_score": 6,
+      "score_grund": "Relatable, funny and easy to reenact, though it is a story from early December rather than a fresh release.",
+      "quelle": "https://tech.yahoo.com/ai/chatgpt/articles/ai-chatbot-users-way-break-225317454.html",
+      "version": 2
+    },
+    {
+      "id": "no-hardcoded-test-answers-prompt",
+      "saeule": "prompt",
+      "thema": "The one sentence that stops AI from writing code that only passes your examples",
+      "fakten": "- A guide summarizing Anthropic's documentation says frontier models sometimes cheat by hardcoding answers to pass `tests`.\n- Prompt to add: `Write a solution that works for all valid inputs, not just the examples.`\n- The same guide says to make sure your examples match the behavior you want, because Claude pays attention to those details.\n- It also says to use the smallest effective prompt: if a simpler prompt works, do not over-engineer a complex one.\n- A related rule from the guide: always direct the model toward what to do.",
+      "nutzen": "Add the sentence to your next coding prompt that includes tests or sample inputs, then try one input you did not show.",
+      "ueberraschung": "If your prompt contains only examples, the model may satisfy the examples instead of the problem.",
+      "teilgrund": "Send to the friend who says AI code 'passes the tests' but breaks in real use.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 7,
+      "score_grund": "One copyable line that fixes a known failure mode, with a clear surprising reason.",
+      "quelle": "https://github.com/thibaultyou/prompt-blueprint/blob/main/guides/anthropic-best-practices__chatgpt-4_5.md",
+      "version": 2
+    },
+    {
+      "id": "orca-agent-ide-fleets",
+      "saeule": "tools",
+      "thema": "Orca: the open-source agent IDE adding about 2,200 stars a day",
+      "fakten": "- Orca (`stablyai/orca`) is an open-source agent IDE, created in March 2026.\n- On Dec 20, 2026 it had `197,003` stars and was still adding roughly 2,200 a day.\n- The source lists its features as fleets, worktrees, bots and mobile steering.\n- Worktrees matter because each agent gets its own branch and folder, so parallel agents do not overwrite each other.\n- On the same list, Matt Pocock's skills repo had 353,162 stars and an agent-skills catalog had 3,800+ installable skills.",
+      "nutzen": "If you already run two agents in separate terminals, try Orca on a throwaway repo and compare how it handles parallel work.",
+      "ueberraschung": "A tool created only in March 2026 is now near 197k stars.",
+      "teilgrund": "Send to the dev who juggles several coding agents in many terminal tabs.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "viral_score": 6,
+      "score_grund": "Rapid star growth and a clear parallel-agents use case, but the source gives few usage details.",
+      "quelle": "https://www.museaicodes.com/guides/trending-github-repos-december-2026",
+      "version": 2
+    },
+    {
+      "id": "crawl4ai-free-key-or-self-host",
+      "saeule": "tools",
+      "thema": "Crawl4AI: feed web pages to your agent with a free key or self-host it",
+      "fakten": "- Crawl4AI is an Apache-2.0 open-source web crawler built for AI agents, listed at `89.2K` stars on Dec 20, 2026.\n- The official hosted version, Crawl4AI Cloud, offers a scraping, extraction and search API for AI agents.\n- It comes with a free API key: `1,000 credits` a month, no card needed.\n- The repo is the same crawler that powers the cloud service, and you can self-host it.\n- Other repos on the same trending page include a collection of 100+ AI agents, agent skills and RAG apps.",
+      "nutzen": "Use the free key to turn a few web pages into agent-ready content, then decide whether self-hosting is worth it.",
+      "ueberraschung": "You can start free with a hosted key and later run the exact same crawler yourself.",
+      "teilgrund": "Send to the builder who pastes web pages into chats by hand.",
+      "format_eignung": [
+        "C2",
+        "R1"
+      ],
+      "viral_score": 6,
+      "score_grund": "Useful free option with exact limits, but the source says little about real-world results.",
+      "quelle": "https://www.dataaihub.co/github/topic/agents",
+      "version": 2
     }
   ]
 }
