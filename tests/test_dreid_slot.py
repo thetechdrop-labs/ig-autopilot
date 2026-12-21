@@ -25,14 +25,15 @@ class Reel3D:
         self.aufrufe, self.fehler = [], fehler
 
     def __call__(self, dreh, outdir, config, env, name="reel", kuerzen=None, dreid=None, **kw):
-        self.aufrufe.append({"dreid": dreid, "dreh": copy.deepcopy(dreh), "name": name, "kuerzen": kuerzen})
+        self.aufrufe.append({"dreid": dreid, "dreh": copy.deepcopy(dreh), "name": name, "kuerzen": kuerzen, "tempo": kw.get("tempo"),
+                             "tempo_wert": reel.TEMPOS.get(kw.get("tempo") or "normal")})
         if self.fehler:
             raise globals()["dreid_modul"].DreidFehler(self.fehler)
         out = Path(outdir)
         out.mkdir(parents=True, exist_ok=True)
         (out / "v.mp4").write_bytes(b"x")
         (out / "c.jpg").write_bytes(b"x")
-        info = {"dauer": 20.0, "hintergrund": "x" if not dreid else "3d", "woerter": 40}
+        info = {"dauer": 20.0, "hintergrund": "x" if not dreid else "3d", "woerter": 40, "tempo_wert": self.aufrufe[-1]["tempo_wert"]}
         if dreid:
             info.update({"dreid": dreid, "render_s": 321.5, "render_engine": "CYCLES", "bilder": 300})
         return out / "v.mp4", out / "c.jpg", info
@@ -91,6 +92,18 @@ def test_mg_nutzt_r1_drehbuch_und_loggt_3d_felder(harness, monkeypatch):
     assert e["trend"] is False and e["remix"] is False and "nische" in e and e["nische"] is None
     assert e["media_id"] and e["fehler"] is None and e["slot"] == "06:10" and e["quelle_drehbuch"] == "live"
     assert e["wort"] is None and e["thema"]
+
+
+def test_figur_nutzt_story_tempo_mg_waehle_tempo(harness, monkeypatch):
+    story_modul(monkeypatch)
+    erwartet = erzeugen.waehle_tempo(harness.config if hasattr(harness, "config") else {}, 0, [])
+    fig, mg = Reel3D(), Reel3D()
+    r = ein_slot(harness, 5, "18:10", fig)
+    assert fig.aufrufe[0]["tempo_wert"] == pytest.approx(1.0 / dreid.STORY_SPEED, abs=1e-3) and dreid.STORY_SPEED == 0.92
+    assert fig.aufrufe[0]["tempo"] != erwartet and r.log[0]["tempo_wert"] == fig.aufrufe[0]["tempo_wert"]
+    r = ein_slot(harness, 5, "06:10", mg)
+    assert mg.aufrufe[0]["tempo"] == erwartet and mg.aufrufe[0]["tempo_wert"] == reel.TEMPOS[erwartet]
+    assert r.log[-1]["tempo_wert"] == reel.TEMPOS[erwartet]
 
 
 # ---------- figur: schreibe_story ----------
