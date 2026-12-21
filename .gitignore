@@ -3,4 +3,5 @@ out/
 .env
 __pycache__/
 .pytest_cache/
-assets/
+assets/*
+!assets/hg3d/

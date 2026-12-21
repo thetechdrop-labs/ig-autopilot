@@ -12,7 +12,7 @@ from pathlib import Path
 
 from datetime import date, datetime, timezone
 
-from . import breitentest, karussell, lernen, optimierung, pruefen, reel, texte
+from . import breitentest, hintergrund3d, karussell, lernen, optimierung, pruefen, reel, texte
 from .konfig import ROOT
 
 log = logging.getLogger(__name__)
@@ -57,6 +57,30 @@ class Post:
     render_s: object = None    # 3D-Reel: Blender-Renderzeit in s
     render_engine: object = None  # 3D-Reel: Blender-Engine (CYCLES, BLENDER_EEVEE_NEXT ...)
     nische: object = None      # 3D-Reel figur: Nische aus dem Story-Drehbuch
+    hintergrund: object = None         # Reel: "standard" | "3d_<motiv>" (bewegter Blender-Loop), Log-Feld `hintergrund`
+    hintergrund_fehler: object = None  # Reel: Kurztext, wenn der Loop nicht nutzbar war (normaler Hintergrund), sonst None
+
+
+def waehle_hintergrund(config, env, plan, saeule, thema_id, hook, vorrat=None, datum=None):
+    """Motiv des 3D-Hintergrunds (code|licht|desk) oder None (Schalter HG3D_AN aus, oder dieses Reel gehört zur Standard-Hälfte).
+    Hälfte: mit bekanntem Slot (Planzeile) Slotnummer-Parität in der sortierten 2D-Tagesliste plus Plantag (bei 14 Slots genau 7,
+    am Folgetag die andere Hälfte); ohne Slot der im Vorrat mitgeführte Wert `hg3d`, sonst sha1(datum|thema|hook)."""
+    if not hintergrund3d.aktiv(env):
+        return None
+    try:
+        drei = None
+        if plan and plan.get("slot"):
+            b = breitentest._block(config) or {}
+            slots = (set(breitentest._basis(config)) | set(b.get("zusatz", []))) - set(breitentest.dreid_slots(config))
+            drei = hintergrund3d.ist_3d_slot(plan.get("slot"), plan.get("tag"), slots)
+        if drei is None and isinstance(vorrat, dict) and vorrat.get("hg3d") in ("3d", "standard"):
+            drei = vorrat["hg3d"] == "3d"
+        if drei is None:
+            drei = hintergrund3d.ist_3d_hash(datum or datetime.now(timezone.utc).strftime("%Y-%m-%d"), thema_id, hook)
+        return hintergrund3d.motiv_fuer(saeule, config) if drei else None
+    except Exception as e:   # nie ein Ausfall wegen des Hintergrunds
+        log.warning("Hintergrund-Wahl fehlgeschlagen (%s): Standard", type(e).__name__)
+        return None
 
 
 def _eintraege(log_pfade, art):
@@ -568,10 +592,12 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
         logge_drehbuch(neu, art + " gekürzt")
         return neu
 
+    hg_motiv = waehle_hintergrund(config, env, plan, thema.get("saeule"), thema["id"], dreh.get("hook"), vorrat)
+    hg_kw = {"hg3d_motiv": hg_motiv} if hg_motiv else {}   # ohne Schalter/Hälfte: Aufruf wie bisher
     (video, cover, info), design = _mit_design_rueckfall(
         lambda d: reel.erzeuge_reel(dreh, out, config, env, name=f"reel_{stil}_{thema['id']}", datum_index=n,
                                     root=root, design=d, laenge=laenge, tempo=tempo, untertitel=untertitel, hooktext=hooktext,
-                                    kuerzen=kuerzen), designs, design)
+                                    kuerzen=kuerzen, **hg_kw), designs, design)
     log.info("Reel %s (%s): %.1fs, Hintergrund %s, Design %s", stil, thema["id"], info["dauer"], info["hintergrund"], design)
     return Post("reel", dreh["hook"], _caption(dreh, wort), [video], cover=cover, ai_generated=ai, stil=stil,
                 thema_id=thema["id"], stimme=stimme, hook_art=hook_art, saeule=thema.get("saeule"),
@@ -579,7 +605,8 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
                 woerter=info.get("woerter"), woerter_gekuerzt=info.get("woerter_gekuerzt"), dauer_erste_synthese=info.get("dauer_erste_synthese"),
                 qualitaet_vor_kuerzung=True if dreh.get("qualitaet_vor_kuerzung") else None, schluss=schluss,
                 remix=remix_id if thema["id"] == remix_thema else None,
-                quelle_drehbuch=("vorrat" if vorrat else "live") if tv else None, wort=wort)
+                quelle_drehbuch=("vorrat" if vorrat else "live") if tv else None, wort=wort,
+                hintergrund=info.get("hg3d") or "standard", hintergrund_fehler=info.get("hg3d_fehler"))
 
 
 # ---------- 3D-Reels (Blender): Slots 06:10/18:10, Planfeld `dreid` ----------

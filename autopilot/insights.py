@@ -8,7 +8,7 @@ from . import optimierung, pruefen
 log = logging.getLogger(__name__)
 MAX_ALTER_TAGE = 21
 # Dimensionsfelder des Posts, die in die Insights-Zeilen gehören (eine Liste in optimierung.DIM_FELDER)
-DIM_FELDER = ("art", "trial") + optimierung.DIM_FELDER
+DIM_FELDER = ("art", "trial") + optimierung.DIM_FELDER + ("hintergrund",)
 
 
 def faellige_posts(posts, heute):

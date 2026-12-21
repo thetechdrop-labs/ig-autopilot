@@ -13,7 +13,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import breitentest, erzeugen, pruefen
+from . import breitentest, erzeugen, hintergrund3d, pruefen
 from .konfig import ROOT, lade_config
 
 log = logging.getLogger("autopilot")
@@ -267,6 +267,11 @@ def main(argv=None, env=None, root=ROOT, client=None, jetzt=None):
         stand = {"kosten_usd": round(bisher + kosten.summe(), 4), "verworfen": verworfen, "fehlversuche": fehlversuche}   # auch bei Fehlern: Geld ist weg
         if eintrag is not None:
             eintrag["kosten_usd"] = round(ausgabe, 4)
+            if hintergrund3d.aktiv(env):   # Hälfte für den 3D-Hintergrund (Slot hier unbekannt): sha1(datum|thema|hook), beim Rendern mitgeführt
+                try:
+                    eintrag["hg3d"] = "3d" if hintergrund3d.ist_3d_hash(jetzt.strftime("%Y-%m-%d"), eintrag["thema"]["id"], eintrag["drehbuch"].get("hook")) else "standard"
+                except Exception:
+                    pass   # nie ein Ausfall wegen des Hintergrunds: Feld fehlt, gilt als standard
             schreibe_atomar(root / breitentest.VORRAT_VERZ / f"{zid}.json", eintrag)
             vergeben[zid] = eintrag["thema"]
             hier += 1

@@ -114,6 +114,10 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                     "hook_formel": getattr(post, "hook_formel", None),
                     "verworfen": list(getattr(post, "verworfen", None) or []),
                     "schluss": getattr(post, "schluss", None)})
+    if art == "reel" and not getattr(post, "dreid", None):   # bewegter 3D-Hintergrund: standard | 3d_<motiv>; Fehlertext nur, wenn der Loop ausfiel
+        eintrag["hintergrund"] = getattr(post, "hintergrund", None) or "standard"
+        if getattr(post, "hintergrund_fehler", None):
+            eintrag["hintergrund_fehler"] = post.hintergrund_fehler
     if getattr(post, "dreid", None):
         eintrag.update({"dreid": post.dreid, "render_s": post.render_s, "render_engine": post.render_engine, "nische": post.nische})
     if test:

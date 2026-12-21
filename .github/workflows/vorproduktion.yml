@@ -31,6 +31,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           VORPRODUKTION_ZIEL: ${{ vars.VORPRODUKTION_ZIEL }}
+          HG3D_AN: ${{ vars.HG3D_AN }}
         # Hoechstens 4 Stapel; ein neuer nur, wenn weniger als 6600 s vergangen sind. Nach jedem Stapel sichern.
         # Exit von python -m autopilot.vorproduktion: 0 weiter, 3 fertig oder geordneter Stopp (Job gruen), 1 Fehler (erst sichern, dann rot).
         run: |

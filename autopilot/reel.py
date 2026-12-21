@@ -737,7 +737,11 @@ TITEL_GROESSEN = {"kurz": (240, 210, 180, 160), "lang": (140, 120, 100)}   # Tit
 
 
 class Renderer:
-    def __init__(self, stil, segmente, gesamt, design=None, untertitel="gruppe", hooktext=None):
+    hg3d = None          # bewegter 3D-Hintergrund (hintergrund3d.HG3D) oder None = Hintergrund wie bisher
+    hg3d_fehler = None   # Kurztext, falls der Loop mitten im Render ausfiel (danach normaler Hintergrund)
+
+    def __init__(self, stil, segmente, gesamt, design=None, untertitel="gruppe", hooktext=None, hg3d=None):
+        self.hg3d = hg3d
         self.hooktext = hooktext
         self.stil, self.segs, self.gesamt = stil, segmente, gesamt
         self.untertitel = untertitel if untertitel in UNTERTITEL_VARIANTEN else "gruppe"
@@ -908,7 +912,22 @@ class Renderer:
                 akt = s
         return akt
 
+    def hg3d_aus(self, fehler):
+        """Loop ausgefallen: Kurztext merken, ab jetzt normaler Hintergrund (nie ein Ausfall des Reels)."""
+        from . import hintergrund3d
+        self.hg3d_fehler = hintergrund3d.kurzfehler(fehler)
+        try:
+            self.hg3d.schliessen()
+        except Exception:
+            pass
+        self.hg3d = None
+
     def _grund(self, t):
+        if self.hg3d is not None and not self.glow:   # Look hell (A und B): Loop statt Verlauf/Blobs; glow nutzt ihn in glow.py
+            try:
+                return self.hg3d.frame(t)
+            except Exception as e:
+                self.hg3d_aus(e)
         if self.hg is None:
             return blob_frame(t, self.blob, design=self.design)
         ox, oy = int(80 + 60 * math.sin(t * 0.35)), int(120 + 90 * math.cos(t * 0.27))
@@ -1380,7 +1399,7 @@ def story_an_segmente(dreh, segs):
     return segs
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None, dreid=None):
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None, dreid=None, hg3d_motiv=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil.
     kuerzen: optionaler Rückruf kuerzen(ziel_woerter) -> gekürztes Drehbuch (LLM-Aufruf liegt in erzeugen.py, reel.py bleibt ohne LLM).
     Erste Synthese > max_dauer: Kürzen mit gleichem Tempo; Rückruf ohne Erfolg oder weiter zu lang: Tempo x KUERZUNG_TEMPO; dann ReelFehler."""
@@ -1432,8 +1451,20 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit)
         renderer = DreidRenderer(segs, dauer, ordner, dreid_modul.dreid_config(config)["render_fps"], design, untertitel=untertitel or "gruppe", story=dreid == "figur")
     else:
-        renderer = Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext)
-    rendere(renderer, dauer, wav, musik, video)
+        hg3d, hg3d_fehler = None, None
+        if hg3d_motiv:   # 3D-Hintergrund (Schalter und Hälfte entscheidet erzeugen.py); jeder Fehler: normaler Hintergrund
+            from . import hintergrund3d
+            try:
+                hg3d = hintergrund3d.HG3D(hg3d_motiv, "dunkel" if design_voll(design)["look"] == "glow" else "hell", root=root)
+            except Exception as e:
+                hg3d_fehler = hintergrund3d.kurzfehler(e)
+                log.warning("3D-Hintergrund %s nicht nutzbar (%s): normaler Hintergrund", str(hg3d_motiv)[:20], hg3d_fehler)
+        renderer = Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext, hg3d=hg3d)
+    try:
+        rendere(renderer, dauer, wav, musik, video)
+    finally:
+        if not dreid and getattr(renderer, "hg3d", None) is not None:
+            renderer.hg3d.schliessen()
     cover = titelbild(video, out / f"{name}_cover.jpg")
     fehler = pruefe_ausgabe(video, max_dauer)
     if fehler:
@@ -1443,6 +1474,11 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         return video, cover, {"dauer": dauer, "hintergrund": "3d", "tempo_wert": t0, "woerter": dreh.get("woerter"),
                               "woerter_gekuerzt": dreh.get("woerter_gekuerzt"), "dauer_erste_synthese": dreh.get("dauer_erste_synthese"),
                               "dreid": dreid, **dinfo}
-    return video, cover, {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf", "tempo_wert": t0,
-                          "woerter": dreh.get("woerter"), "woerter_gekuerzt": dreh.get("woerter_gekuerzt"),
-                          "dauer_erste_synthese": dreh.get("dauer_erste_synthese")}
+    if hg3d_motiv:
+        hg3d_fehler = getattr(renderer, "hg3d_fehler", None) or hg3d_fehler
+    info = {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf", "tempo_wert": t0,
+            "woerter": dreh.get("woerter"), "woerter_gekuerzt": dreh.get("woerter_gekuerzt"),
+            "dauer_erste_synthese": dreh.get("dauer_erste_synthese")}
+    if hg3d_motiv:   # nur mit Schalter und gewählter Hälfte; sonst bleibt info wie bisher
+        info.update({"hg3d": "3d_" + str(hg3d_motiv) if getattr(renderer, "hg3d", None) is not None else "standard", "hg3d_fehler": hg3d_fehler})
+    return video, cover, info

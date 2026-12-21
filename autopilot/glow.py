@@ -196,6 +196,7 @@ class GlowRenderer:
         self.f_prog2 = font("Inter", 22, 700)
         self.sub_f = font("Inter", 66, 850)
         self.basis = (None, None)    # (Szenen-Nr, Bild): nur die laufende Szene bleibt im Speicher
+        self._bg_akt = None          # nur beim Bau der Loop-Ebenen: einfarbiger Ersatz für self.bg (sonst None = self.bg)
         for s in r.segs:             # Intro-Element: Zahlen aus dem Hook (Bild-Titel, sonst gesprochener Hook), nie erfunden
             if s["art"] == "intro":
                 s["intro_z"] = zustand.intro_zahlen(s.get("bild")) or zustand.intro_zahlen(s.get("sprech"))
@@ -239,7 +240,7 @@ class GlowRenderer:
         return e
 
     def _szene(self, s):
-        img = self.bg.copy().convert("RGB")
+        img = (self.bg if self._bg_akt is None else self._bg_akt).copy().convert("RGB")
         art = s["art"]
         if art == "intro":
             e = self._titel(s["bild"], (84, 74, 66, 58))   # höchstens 2 Zeilen, ab Frame 0 lesbar
@@ -281,7 +282,7 @@ class GlowRenderer:
 
     def _szene_beat(self, s):
         """Basis einer Bild-Beat-Szene: nur Hintergrund + kleine Etiketten-Pille mit dem Bildtext oben."""
-        img = self.bg.copy()
+        img = (self.bg if self._bg_akt is None else self._bg_akt).copy()
         e = beat.chip_ebene(s.get("bild", ""), self.r.design, 40)
         img.alpha_composite(e, (int((W - e.width) / 2), 220))
         return img
@@ -314,20 +315,59 @@ class GlowRenderer:
             d.text((x1, y + 26), h, font=self.f_prog2, fill=(200, 200, 200), anchor="ra")
         return e
 
+    # -- bewegter 3D-Hintergrund (Loop) --
+    def _loop(self):
+        return getattr(self.r, "hg3d", None)
+
+    def _basis_bauen(self, s, mit_beat):
+        """Statische Szenenebene. Ohne Loop wie bisher (Bild mit festem Grund). Mit Loop: die Szene zweimal auf Schwarz und auf Weiß
+        gezeichnet; daraus je Pixel und Kanal Deckkraft (a = 1 - (Weiß - Schwarz) / 255) und vormultiplizierte Farbe. Je Frame gilt dann
+        Ergebnis = Schwarz-Fassung + Loop * (Weiß - Schwarz) / 255: Text und Figuren decken, Glow-Lichter legen sich additiv auf den Loop."""
+        bauer = self._szene_beat if mit_beat else self._szene
+        if self._loop() is None:
+            return bauer(s)
+        bilder = []
+        try:
+            for farbe in ((0, 0, 0, 255), (255, 255, 255, 255)):
+                self._bg_akt = Image.new("RGBA", (W, H), farbe)
+                bilder.append(bauer(s).convert("RGB"))
+        finally:
+            self._bg_akt = None
+        sb, sw = bilder
+        return (sb, ImageChops.subtract(sw, sb), [None, None])   # Schwarz-Fassung, Deckung (Weiß - Schwarz), Zwischenspeicher (Loop-Nr., Ergebnis)
+
+    def _basis_bild(self, basis, t):
+        """Neues RGBA-Bild der Basis; mit Loop-Ebenen (Tupel) wird das Loop-Bild zur Zeit t darunter gerechnet."""
+        if not isinstance(basis, tuple):
+            return basis.copy()
+        sb, d, speicher = basis
+        loop = self._loop()
+        i = loop.index(t)
+        if speicher[0] != i:   # der Loop läuft mit weniger Bildern/s als das Reel: Ergebnis je Loop-Bild und Szene nur einmal rechnen
+            roh = loop.frame_rgb(t)
+            speicher[:] = [i, ImageChops.add(sb, ImageChops.multiply(roh, d)).convert("RGBA")]
+        return speicher[1].copy()
+
     # -- je Frame --
     def frame(self, t):
         r = self.r
         s = r.seg_bei(t)
         i = r.segs.index(s)
         lt = max(0.0, t - s["start"])
-        schluessel = (i, bool(s.get("beat_fehler")))
+        schluessel = (i, bool(s.get("beat_fehler")), self._loop() is not None)
         if self.basis[0] != schluessel:
-            self.basis = (schluessel, self._szene_beat(s) if beat.hat_beat(s) else self._szene(s))
-        img = self.basis[1].copy()
+            self.basis = (schluessel, self._basis_bauen(s, beat.hat_beat(s)))
+        try:
+            img = self._basis_bild(self.basis[1], t)
+        except Exception as e:   # Loop ausgefallen: ab jetzt normaler Hintergrund, Reel läuft weiter
+            r.hg3d_aus(e)
+            schluessel = (i, bool(s.get("beat_fehler")), False)
+            self.basis = (schluessel, self._basis_bauen(s, beat.hat_beat(s)))
+            img = self._basis_bild(self.basis[1], t)
         if beat.hat_beat(s) and not beat.zeichne(img, s, lt, t, self):   # Fehler: Basis neu mit der heutigen Szene
-            schluessel = (i, True)
-            self.basis = (schluessel, self._szene(s))
-            img = self.basis[1].copy()
+            schluessel = (i, True, self._loop() is not None)
+            self.basis = (schluessel, self._basis_bauen(s, False))
+            img = self._basis_bild(self.basis[1], t)
         if s["art"] == "intro":     # Bewegung ab Frame 0 (Zähler / Kontrast-Balken)
             zustand.intro_zeichne(img, s.get("intro_z") or [], lt, self.acc)
         img.alpha_composite(self.prog)

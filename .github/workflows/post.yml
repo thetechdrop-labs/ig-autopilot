@@ -69,7 +69,9 @@ jobs:
         id: assets
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: assets
+          path: |
+            assets
+            !assets/hg3d
           key: assets-v2-${{ hashFiles('autopilot/assets_laden.py') }}
       - name: Assets laden (Schriften OFL, Kokoro-82M)
         run: python -m autopilot.assets_laden   # immer: idempotent, holt bei Cache-Treffer fehlende Dateien nach
@@ -111,6 +113,7 @@ jobs:
           WORT_AN: ${{ vars.WORT_AN }}
           DREID_AN: ${{ vars.DREID_AN }}
           DREID_ENGINE: WORKBENCH   # CI ohne GPU: EEVEE (mg) liegt auf llvmpipe weit ueber timeout_s (Probe-Lauf 50782044140: Hochrechnung 2257 s > 1200)
+          HG3D_AN: ${{ vars.HG3D_AN }}
           DREID_XVFB: "1"   # GL-Engine (Workbench/EEVEE) ohne GPU: dreid.py ruft Blender ueber xvfb-run (Mesa llvmpipe); CYCLES braucht es nicht
           BLENDER_BIN: ${{ github.workspace }}/blender/blender-4.5.18-linux-x64/blender
           ERZWINGEN: ${{ inputs.erzwingen || '' }}
