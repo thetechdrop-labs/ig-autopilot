@@ -637,7 +637,12 @@ def _erzeuge_post_dreid(config, root, env, log_pfade, outdir, client, verworfen,
     dreh.setdefault("serie", inh["serie"])
     designs = reel.lade_designs(config)
     out = Path(outdir or Path(root) / "out" / "reel")
-    tempo = waehle_tempo(config, n, [])
+    if dart == "figur":   # Story-Stimme: eigenes Tempo (dreid.STORY_SPEED), nicht waehle_tempo; reel.erzeuge_reel nimmt nur einen TEMPOS-Schlüssel
+        from . import dreid
+        tempo = "story"
+        reel.TEMPOS[tempo] = round(1.0 / dreid.STORY_SPEED, 4)   # tempo = 1/speed (wie dreid.probe)
+    else:
+        tempo = waehle_tempo(config, n, [])
     env_ = env
 
     def kuerzen(ziel):   # nur mg (R1-Text); die Story ist kurz geschrieben

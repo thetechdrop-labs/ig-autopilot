@@ -25,6 +25,7 @@ ARTEN = ("mg", "figur")
 SKRIPTE = Path(__file__).resolve().parent / "dreid_blender"
 STANDARD = {"slots": ["06:10", "18:10"], "render_fps": 15, "aufloesung": [720, 1280], "samples": 12, "timeout_s": 1200, "max_dauer": 35,
             "engine": "WORKBENCH", "engine_mg": "EEVEE", "stimme": "bf_emma"}
+STORY_SPEED = 0.92      # Kokoro-Sprechgeschwindigkeit der Story-Stimme (figur): trocken, vorwurfsvoll; im echten Slot statt waehle_tempo
 ENGINES = ("WORKBENCH", "EEVEE", "CYCLES")
 PROBE_BILDER = 10        # nach so vielen Bildern wird die Gesamtzeit hochgerechnet
 RMS_HZ = 60
