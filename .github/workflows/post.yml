@@ -75,12 +75,14 @@ jobs:
         if: steps.assets.outputs.cache-hit != 'true'
         run: python -m autopilot.assets_laden
       - name: Blender-Cache
+        continue-on-error: true   # scheitert Blender, laeuft "Lauf" trotzdem: run.py wirft DreidFehler (BLENDER_BIN fehlt), loggt, rc 0
         if: ${{ vars.DREID_AN == 'ja' && (github.event.client_payload.slot == '06:10' || github.event.client_payload.slot == '18:10') }}
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: blender
           key: blender-4.5.18-linux-x64
       - name: Blender laden (nur 3D-Slot)
+        continue-on-error: true   # Netz/sha256/apt: Job bleibt gruen, 3D-Slot endet als geloggter Fehler (ein Versuch), kein Post
         if: ${{ vars.DREID_AN == 'ja' && (github.event.client_payload.slot == '06:10' || github.event.client_payload.slot == '18:10') }}
         env:
           BLENDER_VERSION: "4.5.18"

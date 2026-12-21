@@ -128,7 +128,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
             api_nutzung = int(client.publishing_limit().get("quota_usage"))
         except Exception as e:
             sicht_fehler = [f"Tagesgrenze nicht prüfbar: {type(e).__name__}: {e}"[:300]]
-    fehler = sicht_fehler or pruefen.pruefe_post(post, config, check_log, datum, fremd, api_nutzung, **({"test": True} if test else {}))
+    fehler = sicht_fehler or pruefen.pruefe_post(post, config, check_log, datum, fremd, api_nutzung,
+                                 **({"test": True, "dreid_an": env.get("DREID_AN") == "ja"} if test else {}))
     if fehler:
         eintrag["fehler"] = "; ".join(fehler)
         schreibe_log(log_pfad, eintrag)
@@ -326,7 +327,8 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
             if spaet > takt.SCHEDULE_MAX_VERSPAETUNG_MIN:
                 print(f"::notice::Slot {slot} um {spaet} min verspätet (schedule), übersprungen", flush=True)
                 return 0
-        slot = slot if slot in slots else takt.naechster_slot(slots, jetzt.strftime("%H:%M"))
+        slot = slot if slot in slots else takt.naechster_slot([s for s in slots if s not in breitentest.dreid_slots(config)],
+                                                              jetzt.strftime("%H:%M"))   # 3D-Slots nie per Zeitnähe (wie beim externen Auslöser)
     art = args.art or "reel"   # ohne --art = Reel; im Schedule-Lauf bestimmt der Slot die Art
     posts, fremd = [], []
     test, test_slots = False, []
