@@ -1573,3 +1573,4 @@
 {"datum": "2026-12-21", "modul": "drehbuch", "input": 3578, "output": 3851, "cache_read": 7174, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3}
 {"datum": "2026-12-21", "modul": "gate", "input": 2185, "output": 382, "cache_read": 5988, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3, "note": 6.8}
 {"datum": "2026-12-21", "modul": "themen", "input": 168240, "output": 18844, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5", "websuchen": 10}
+{"datum": "2026-12-21", "modul": "themen_trend", "input": 94324, "output": 5456, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5", "websuchen": 5}

@@ -1833,6 +1833,60 @@
       "score_grund": "Useful free option with exact limits, but the source says little about real-world results.",
       "quelle": "https://www.dataaihub.co/github/topic/agents",
       "version": 2
+    },
+    {
+      "id": "rattle-anthropic-language-verify-ai-code",
+      "saeule": "coding",
+      "thema": "Anthropic's Rattle: a language that proves AI-written code correct, but not for production yet",
+      "fakten": "- Anthropic released a new programming language called `Rattle`, built to mathematically verify that software does what it should, with a focus on AI-written code.\n- Its proof assistant `AnTT` checks programs at every stage, from source code down to the `x86` bytes the processor executes.\n- Anthropic used it to verify a ray tracer, including its floating-point calculations.\n- Anthropic claims this approach could help avoid compiler errors.\n- The source says it is not yet ready for production use.\n- It reflects a wider push toward formal verification as AI-generated code becomes more common.",
+      "nutzen": "You can explain in one sentence why 'the tests pass' is weaker than a proof, and know to treat Rattle as a research preview to read about, not a tool for your production code.",
+      "ueberraschung": "The check does not stop at the source code: the proof goes all the way down to the machine bytes, and Anthropic itself says not to use it in production yet.",
+      "teilgrund": "Send it to the developer friend who says 'I just review whatever Claude writes' - it shows where checking AI code may be heading.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-23",
+      "viral_score": 7,
+      "score_grund": "A fresh Anthropic release with a clear hook (AI code that comes with a proof) and an honest 'not production ready' twist.",
+      "quelle": "https://insideai.news/news/vibe-coding/rattle-programming-language/17456/",
+      "version": 2
+    },
+    {
+      "id": "next-opus-pretraining-block-fallback-opus-55",
+      "saeule": "claude",
+      "thema": "Anthropic's next Opus will refuse LLM pretraining work and fall back to Opus 5.5",
+      "fakten": "- Anthropic's next Opus model will refuse work on LLM pretraining: data, tokenizers, architectures, optimizers and scaling.\n- Blocked requests fall back to `Claude Opus 5.5`.\n- Non-LLM coding and ML work is untouched, with fraud detection, recommendations and financial models named as examples.\n- The company admits the filters may misfire.\n- This was reported in the `Dec 20` AI news roundup.",
+      "nutzen": "If you build ML projects with Claude, you can check now whether your work counts as LLM pretraining or as ordinary ML, and expect a fallback to the older model only in the first case.",
+      "ueberraschung": "The fallback is to an older model rather than a plain refusal, and Anthropic itself says the filters may block the wrong things.",
+      "teilgrund": "Send it to a friend who trains or fine-tunes models and relies on Claude for coding help, so they are not surprised by a silent model switch.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-23",
+      "viral_score": 7,
+      "score_grund": "A concrete, rule-changing Claude story with a surprising detail (automatic fallback to Opus 5.5) that people will argue about.",
+      "quelle": "https://aiweekly.co/ai-news-today/edition/2026-12-20",
+      "version": 2
+    },
+    {
+      "id": "claude-code-2-1-353-mcp-skills-ga-ctrl-x-d",
+      "saeule": "claude",
+      "thema": "Claude Code 2.1.353: skills from MCP servers are out of beta, plus a one-key deny",
+      "fakten": "- Claude Code `2.1.353` is the latest bundled version in the Dec 19 release notes.\n- Skills from MCP servers are now generally available.\n- `ctrl+x d` denies a blocked site or command and moves on to the next prompt.\n- `earlier_results` was added to `claude -p --output-format json`: it returns the answers of earlier turns when background work starts another turn.\n- Fullscreen mode now supports keyboard text selection and opening links.\n- VS Code can bring back older messages.\n- Admins can set up company sign-in through their LLM gateway.",
+      "nutzen": "Update Claude Code, try `ctrl+x d` the next time a command is blocked, and if you script `claude -p`, check the JSON output for the new `earlier_results` field.",
+      "ueberraschung": "Skills can now ship alongside MCP tools from the server itself, so the instructions travel with the tool.",
+      "teilgrund": "Send it to the teammate who scripts Claude Code in CI and parses its JSON output, since the output shape changed.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-23",
+      "viral_score": 6,
+      "score_grund": "Useful, concrete changelog items with commands, but incremental compared with a new product launch.",
+      "quelle": "https://releasebot.io/updates/anthropic",
+      "version": 2
     }
   ]
 }
