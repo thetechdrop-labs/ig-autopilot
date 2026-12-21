@@ -1,138 +1,150 @@
 [
  {
-  "id": "grocery-list",
-  "anlass": "One of you writes a grocery list, the other shops without it."
- },
- {
-  "id": "five-minutes",
-  "anlass": "One of you says 'five more minutes' and means forty."
- },
- {
-  "id": "thermostat",
-  "anlass": "The thermostat is a silent daily negotiation."
- },
- {
-  "id": "dishwasher",
-  "anlass": "There is one correct way to load the dishwasher, and two opinions."
- },
- {
-  "id": "movie-night",
-  "anlass": "Choosing a movie takes longer than the movie."
- },
- {
-  "id": "parking",
-  "anlass": "A parking spot is found, the other one wanted the one closer to the door."
- },
- {
-  "id": "directions",
-  "anlass": "The navigation voice and the passenger give different directions."
- },
- {
-  "id": "leftovers",
-  "anlass": "A container of leftovers is labelled 'do not touch' by someone who forgot it."
- },
- {
-  "id": "blanket",
-  "anlass": "The blanket is shared fairly, which means one person has all of it."
- },
- {
-  "id": "alarm-clock",
-  "anlass": "Two alarms, one person wakes up, the other does not."
- },
- {
-  "id": "laundry",
-  "anlass": "The laundry basket is full, and both walk around it."
- },
- {
-  "id": "restaurant-order",
-  "anlass": "In a restaurant, one orders what the other wanted."
- },
- {
-  "id": "lost-keys",
-  "anlass": "The keys are lost, and they are in the hand that is pointing."
- },
- {
-  "id": "weekend-plan",
-  "anlass": "A weekend plan is made on Friday and cancelled by the couch."
- },
- {
-  "id": "charger",
-  "anlass": "There is exactly one phone charger and two phones at one percent."
- },
- {
-  "id": "fridge-light",
-  "anlass": "The fridge is opened four times with no new food inside."
- },
- {
-  "id": "shopping-cart",
-  "anlass": "The shopping cart pulls to the left, and so does the argument."
- },
- {
-  "id": "gift-idea",
-  "anlass": "A gift is hinted at for months and then misunderstood."
- },
- {
-  "id": "lateness",
-  "anlass": "One of you is always early, the other is always 'almost there'."
- },
- {
   "id": "takeout",
-  "anlass": "Takeout is ordered, and the delivery person is blamed for the wait."
- },
- {
-  "id": "closet",
-  "anlass": "One closet, two people, a very precise border."
+  "anlass": "He orders takeout for both of us and forgets the one thing I asked for."
  },
  {
   "id": "remote-control",
-  "anlass": "The remote control has vanished and both stare at the sofa."
+  "anlass": "He loses the remote control again, and it is under his own leg."
  },
  {
-  "id": "cooking-show",
-  "anlass": "One of you watches a cooking show and then decides to cook."
+  "id": "gaming-night",
+  "anlass": "He says one more game, and it is almost midnight."
  },
  {
-  "id": "roadtrip-snacks",
-  "anlass": "The road trip snacks are gone before the first exit."
+  "id": "gaming-headset",
+  "anlass": "He wears a headset on the sofa and answers me with a thumbs up."
  },
  {
-  "id": "plant",
-  "anlass": "A plant is bought together and watered by exactly one of you."
+  "id": "grocery-list",
+  "anlass": "He goes shopping without the list I wrote, and comes back with chips."
  },
  {
-  "id": "selfie",
-  "anlass": "A photo is taken fourteen times and the first one was fine."
+  "id": "shopping-cart",
+  "anlass": "He fills the cart with snacks and asks why the bill is so long."
  },
  {
-  "id": "quiet-evening",
-  "anlass": "A quiet evening is planned, and the neighbor starts drilling."
+  "id": "vacation-plan",
+  "anlass": "He promises to plan our vacation and has opened exactly one website."
+ },
+ {
+  "id": "vacation-packing",
+  "anlass": "He packs for the trip an hour before we leave, and forgets the tickets."
+ },
+ {
+  "id": "cold",
+  "anlass": "He has a cold and acts like the whole world should be quiet."
+ },
+ {
+  "id": "man-flu",
+  "anlass": "He sneezes twice and announces that he might not survive the week."
+ },
+ {
+  "id": "dishwasher",
+  "anlass": "He loads the dishwasher his own way and calls it a system."
+ },
+ {
+  "id": "dishes",
+  "anlass": "He puts his plate next to the sink, which is almost in it."
+ },
+ {
+  "id": "laundry",
+  "anlass": "He carries the laundry basket past me three times and never starts the machine."
+ },
+ {
+  "id": "socks",
+  "anlass": "He leaves his socks in the exact spot where I just vacuumed."
+ },
+ {
+  "id": "thermostat",
+  "anlass": "He turns the heat up the moment I leave the room."
+ },
+ {
+  "id": "alarm-clock",
+  "anlass": "He sets five alarms and sleeps through every one of them."
+ },
+ {
+  "id": "five-minutes",
+  "anlass": "He says five more minutes and means the whole morning."
+ },
+ {
+  "id": "movie-night",
+  "anlass": "He takes forty minutes to pick a movie and then falls asleep in it."
+ },
+ {
+  "id": "lateness",
+  "anlass": "He says he is almost ready and he is still looking for his shoes."
+ },
+ {
+  "id": "lost-keys",
+  "anlass": "He cannot find his keys while holding them."
+ },
+ {
+  "id": "parking",
+  "anlass": "He drives around the block four times for a closer parking spot."
+ },
+ {
+  "id": "directions",
+  "anlass": "He ignores the navigation voice and says he knows a shortcut."
+ },
+ {
+  "id": "birthday",
+  "anlass": "He forgets my birthday plan and acts surprised that I made one."
  },
  {
   "id": "anniversary",
-  "anlass": "An anniversary is remembered by one, mentioned by the other."
+  "anlass": "He remembers our anniversary the evening after."
+ },
+ {
+  "id": "fridge",
+  "anlass": "He opens the fridge, stares for a minute and says there is nothing to eat."
+ },
+ {
+  "id": "leftovers",
+  "anlass": "He eats my leftovers and leaves the empty box in the fridge."
+ },
+ {
+  "id": "cooking",
+  "anlass": "He watches a cooking show and decides the kitchen is his now."
  },
  {
   "id": "furniture",
-  "anlass": "Assembling furniture with instructions nobody reads."
+  "anlass": "He builds the new shelf without reading the instructions and has two screws left."
  },
  {
-  "id": "umbrella",
-  "anlass": "One umbrella, two people, one dry shoulder."
+  "id": "plant",
+  "anlass": "He says he will water the plant, and the plant has other plans."
  },
  {
-  "id": "birthday-cake",
-  "anlass": "A birthday cake is hidden so well that nobody can find it."
+  "id": "phone-charger",
+  "anlass": "He takes my phone charger and says it was his."
+ },
+ {
+  "id": "blanket",
+  "anlass": "He takes the whole blanket and swears he did not move."
  },
  {
   "id": "snore",
-  "anlass": "One of you says you do not snore, with a recording as evidence."
+  "anlass": "He denies that he snores while the recording plays."
+ },
+ {
+  "id": "party",
+  "anlass": "He says he does not want to go to the party, and then talks to everyone."
  },
  {
   "id": "pizza-slice",
-  "anlass": "The last slice of pizza is guarded by politeness."
+  "anlass": "He takes the last slice of pizza and says he thought I was done."
  },
  {
-  "id": "tidying-up",
-  "anlass": "A big tidy-up is announced and ends with a new pile."
+  "id": "coffee",
+  "anlass": "He makes coffee for himself only, and then asks if there is more."
+ },
+ {
+  "id": "trash",
+  "anlass": "He says he will take out the trash and walks past it for two days."
+ },
+ {
+  "id": "shelf",
+  "anlass": "He promises to fix the loose shelf and puts a book under it."
  }
 ]

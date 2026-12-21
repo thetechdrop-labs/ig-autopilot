@@ -1,111 +1,63 @@
 {
  "stil": "B",
- "thema_id": "story-grocery-list",
+ "thema_id": "story-takeout",
  "nische": "beziehung",
- "hook": "You write a list. He says he will remember.",
- "titel_hook": "He needs *no list*",
+ "hook": "Of course he forgot. Again.",
+ "titel_hook": "Of course he *forgot*",
  "szenen": [
   {
-   "bildtext": "You write a list. He says he will remember.",
-   "sprechertext": "You write a list. He says he will remember."
+   "bildtext": "Of course he forgot. Again.",
+   "sprechertext": "Of course he forgot. Again."
   },
   {
-   "bildtext": "At the store, he walks in with great confidence.",
-   "sprechertext": "At the store, he walks in with great confidence."
+   "bildtext": "He orders takeout. I ask for one thing. Extra sauce.",
+   "sprechertext": "He orders takeout. I ask for one thing. Extra sauce."
   },
   {
-   "bildtext": "Forty minutes later, the cart holds chips, chips, and a birthday candle.",
-   "sprechertext": "Forty minutes later, the cart holds chips, chips, and a birthday candle."
+   "bildtext": "The bag arrives. He opens it proudly.",
+   "sprechertext": "The bag arrives. He opens it proudly."
   },
   {
-   "bildtext": "The cashier scans everything slowly. Nobody speaks.",
-   "sprechertext": "The cashier scans everything slowly. Nobody speaks."
+   "bildtext": "Rice. No sauce. Of course he forgot.",
+   "sprechertext": "Rice. No sauce. Of course he forgot."
   },
   {
-   "bildtext": "In the car, he calls it a very successful trip.",
-   "sprechertext": "In the car, he calls it a very successful trip."
+   "bildtext": "Of course he says it is no big deal.",
+   "sprechertext": "Of course he says it is no big deal."
   },
   {
-   "bildtext": "At home, he opens the fridge and asks where the milk is.",
-   "sprechertext": "At home, he opens the fridge and asks where the milk is."
+   "bildtext": "I find one packet in the drawer. Of course it is expired.",
+   "sprechertext": "I find one packet in the drawer. Of course it is expired."
   },
   {
-   "bildtext": "You hand him the list. Milk is first, underlined twice.",
-   "sprechertext": "You hand him the list. Milk is first, underlined twice."
+   "bildtext": "He eats his half. Of course he eats mine too.",
+   "sprechertext": "He eats his half. Of course he eats mine too."
   },
   {
-   "bildtext": "He says you should have reminded him. You did. Three times.",
-   "sprechertext": "He says you should have reminded him. You did. Three times."
+   "bildtext": "Later he asks what is wrong. I say nothing. Nothing at all.",
+   "sprechertext": "Later he asks what is wrong. I say nothing. Nothing at all."
   }
  ],
  "outro": {
-  "bild": "Send this to your *list person*",
-  "sprech": "Send this to the one with the list."
+  "bild": "Send this to your *sauce person*",
+  "sprech": "Send this to someone who knows this boyfriend."
  },
- "caption": "Every shopping trip has a plot twist, and it is usually the milk.",
+ "caption": "One sauce. One job. Of course.",
  "hashtags": [
   "#relationships",
+  "#boyfriend",
   "#couplehumor",
-  "#relatable",
-  "#storytime",
-  "#dailylife"
+  "#relatable"
  ],
  "story": {
   "szenen": [
    {
-    "set": "apartment",
+    "set": "sofa",
     "figuren": [
      "you",
      "partner"
     ],
-    "satz": "You write a list. He says he will remember."
-   },
-   {
-    "set": "supermarket",
-    "figuren": [
-     "partner"
-    ],
-    "satz": "At the store, he walks in with great confidence."
-   },
-   {
-    "set": "supermarket",
-    "figuren": [
-     "you",
-     "partner"
-    ],
-    "satz": "Forty minutes later, the cart holds chips, chips, and a birthday candle."
-   },
-   {
-    "set": "checkout",
-    "figuren": [
-     "you",
-     "partner",
-     "cashier"
-    ],
-    "satz": "The cashier scans everything slowly. Nobody speaks."
-   },
-   {
-    "set": "car",
-    "figuren": [
-     "you",
-     "partner"
-    ],
-    "satz": "In the car, he calls it a very successful trip."
-   },
-   {
-    "set": "kitchen",
-    "figuren": [
-     "partner"
-    ],
-    "satz": "At home, he opens the fridge and asks where the milk is."
-   },
-   {
-    "set": "kitchen",
-    "figuren": [
-     "you",
-     "partner"
-    ],
-    "satz": "You hand him the list. Milk is first, underlined twice."
+    "satz": "Of course he forgot. Again."
    },
    {
     "set": "sofa",
@@ -113,10 +65,57 @@
      "you",
      "partner"
     ],
-    "satz": "He says you should have reminded him. You did. Three times."
+    "satz": "He orders takeout. I ask for one thing. Extra sauce."
+   },
+   {
+    "set": "apartment",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "The bag arrives. He opens it proudly."
+   },
+   {
+    "set": "kitchen",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "Rice. No sauce. Of course he forgot."
+   },
+   {
+    "set": "sofa",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "Of course he says it is no big deal."
+   },
+   {
+    "set": "kitchen",
+    "figuren": [
+     "you"
+    ],
+    "satz": "I find one packet in the drawer. Of course it is expired."
+   },
+   {
+    "set": "sofa",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "He eats his half. Of course he eats mine too."
+   },
+   {
+    "set": "bedroom",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "Later he asks what is wrong. I say nothing. Nothing at all."
    }
   ],
-  "anlass": "grocery-list",
-  "seed": 0
+  "anlass": "takeout",
+  "seed": 3
  }
 }

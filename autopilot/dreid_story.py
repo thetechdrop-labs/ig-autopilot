@@ -1,4 +1,5 @@
-"""Story-Drehbuch fuer den 3D-Arm `figur`: kurze Alltagsgeschichte (Beziehung), 2. Person, trocken, Pointe am Ende.
+"""Story-Drehbuch fuer den 3D-Arm `figur`: kurze Alltagsgeschichte, Erzaehlerin (Ich-Form) ist genervt von ihrem Freund,
+vorwurfsvoll-sarkastisch, Formel 'Of course he ...', trockene Pointe am Ende.
 
 schreibe_story(root, seed, *, client=None) -> Drehbuch-dict wie bei R1 (hook, titel_hook, szenen[{bildtext, sprechertext}], outro,
 caption, hashtags) plus `story: {"szenen": [{"set", "figuren", "satz"}]}` und `nische: "beziehung"`.
@@ -20,12 +21,13 @@ FIGUREN = ("you", "partner", "friend", "cashier", "neighbor", "waiter", "parent"
 MIN_SZENEN, MAX_SZENEN = 6, 14
 MIN_WOERTER, MAX_WOERTER = 60, 110
 MAX_WOERTER_HOOK = 10
+MIN_FORMEL = 2           # 'Of course' mindestens so oft im Sprechtext (Prompt verlangt 3)
 OUTRO_MAX_WOERTER = 9
 VERSUCHE = 3
 MAX_TOKENS = 3000
 NISCHE = "beziehung"
 ANLASS_PFAD = "content/story_anlaesse.json"
-HASHTAGS_STANDARD = ["#relationships", "#couplehumor", "#relatable", "#storytime", "#dailylife"]
+HASHTAGS_STANDARD = ["#relationships", "#boyfriend", "#couplehumor", "#relatable", "#storytime"]
 
 
 def lade_anlaesse(root):
@@ -50,7 +52,7 @@ def story_schema():
         "set": {"type": "string", "enum": list(SETS), "description": "the place of this scene"},
         "figuren": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"type": "string", "enum": list(FIGUREN)},
                     "description": "who is visible, 1-3 roles; 'you' is the main character"},
-        "satz": {"type": "string", "description": "the sentence(s) spoken over this scene, 6-14 words, second person"}}}
+        "satz": {"type": "string", "description": "the sentence(s) spoken over this scene, 6-14 words, first person, short sentences with full stops"}}}
     return {"type": "object", "required": ["titel", "szenen", "outro_sprech", "outro_bild", "caption", "hashtags"], "properties": {
         "titel": {"type": "string", "description": "title card, max 7 words, 1-2 key words in *asterisks*"},
         "szenen": {"type": "array", "minItems": MIN_SZENEN, "maxItems": MAX_SZENEN, "items": szene},
@@ -62,17 +64,26 @@ def story_schema():
 
 def _prompt(anlass):
     system = (
-        "You write very short comedy stories for an Instagram Reel about everyday life in a relationship. "
-        "Style: deadpan, dry, told in the second person ('you'), present tense, plain words, short sentences. "
-        "The story has one small situation that escalates a little and ends on a punchline in the last scene. "
+        "You write very short comedy stories for an Instagram Reel. The narrator is a woman who is fed up with her boyfriend. "
+        "She has no patience left for him. She tells the story in the first person ('I', 'he'), in the present tense. "
+        "Tone: reproachful, sarcastic, dry. Never shouting, never cruel: the annoyance is tired and exact, like someone who has seen it a hundred times. "
+        "Recurring formula: the sentence 'Of course he ...' returns at least three times, for example 'Of course he forgot.' or 'Of course he did.' "
+        "Always write 'Of course.' or 'Of course he ...' so that it can stand as its own short sentence. "
+        "The story is one small everyday situation that gets a little worse with every scene. The last scene is a dry punchline: one short, flat sentence, no exclamation mark. "
+        "The text is read aloud by a speech engine, so punctuation steers the stress. Write short sentences of 2-7 words. "
+        "End a sentence with a full stop whenever you want a pause or a stress: put a full stop, not a comma, before the punchline and before 'Of course'. "
+        "No exclamation marks, no question marks in the punchline, no dashes, no brackets, no ellipsis, no colons, no emoji, no numerals (write numbers as words). "
         "It is shown as simple clay-like figures in toy-box sets, cut every 2-4 seconds, so every scene is one clear picture. "
-        "Rules: invent everything, no real names, no brands, no products, no places, no quotes from existing shows or videos. "
-        "Figures are only roles. No hashtags or links in the story. Never ask for comments or DMs.")
-    user = (f"Situation: {anlass}\n\n"
-            f"Write the story with {7}-{10} scenes. The spoken text of all scenes together is {70}-{95} words. "
-            f"The first scene's sentence is the hook: at most {MAX_WOERTER_HOOK} words, it must make the viewer curious. "
-            "Each scene: a set, 1-3 figures that are visible, and the sentence spoken over it (6-14 words, may be two short sentences). "
-            "The sentence must tell something the picture can show. The last scene carries the punchline. "
+        "Rules: invent everything. No real names, no brands, no products, no places, no quotes from existing shows or videos. "
+        "No insults, nothing mean about any group of people, nothing about his body or his family: the annoyance is about what he does, not what he is. "
+        "Figures are only roles: 'you' is the narrator herself (the figure that tells the story), 'partner' is her boyfriend. "
+        "No hashtags or links in the story. Never ask for comments or DMs.")
+    user = (f"Situation (the annoying thing about her boyfriend): {anlass}\n\n"
+            f"Write the story with {7}-{10} scenes. The spoken text of all scenes together is {64}-{84} words. "
+            f"The first scene's sentence is the hook: at most {MAX_WOERTER_HOOK} words, it starts with 'Of course he' and makes the viewer curious. "
+            "Each scene: a set, 1-3 figures that are visible, and the sentence spoken over it (6-14 words, as two or three short sentences). "
+            "The sentence must tell something the picture can show. Sentences stay in first person ('I', 'he', 'my'); never address the viewer as 'you'. "
+            "The 'Of course he ...' sentence returns in at least three different scenes. The last scene carries the dry punchline. "
             f"Available sets: {', '.join(SETS)}. Available figures: {', '.join(FIGUREN)}. "
             "Also write a title card, a short caption (no hashtags) and 3-5 hashtags.")
     return system, user
@@ -109,6 +120,8 @@ def pruefe_story(d, sperrwoerter=(), max_hashtags=5):
         f.append(f"Sprechtext {n} Woerter, erwartet {MIN_WOERTER}-{MAX_WOERTER}")
     if isinstance(sz[0], dict) and isinstance(sz[0].get("satz"), str) and woerter(sz[0]["satz"]) > MAX_WOERTER_HOOK:
         f.append(f"erster Satz (Hook) ueber {MAX_WOERTER_HOOK} Woerter")
+    if sum(len(re.findall(r"\bof course\b", str(s.get("satz", "")).lower())) for s in sz if isinstance(s, dict)) < MIN_FORMEL:
+        f.append(f"Formel 'Of course he ...' mindestens {MIN_FORMEL} mal im Sprechtext erwartet")
     for k in ("titel", "caption"):
         if not isinstance(d.get(k), str) or not d[k].strip():
             f.append(f"{k} fehlt")
