@@ -48,12 +48,12 @@ def test_angaben(config, env, root, datum, jetzt, plan, posts, ins, testtag, vor
     """Breitentest-Angaben eines Slots: Planzeile, Wort-Erlaubnis (`wort_erlaubt`, in der Vorschau immer) und brauchbarer Vorrat
     (`erzeugen.pruefe_vorrat`; Problem: Warnung, dann live). `felder` sind die neuen Log-Schlüssel."""
     wort_ok, grund = False, None
-    if plan and plan.get("wort"):
+    if plan and plan.get("wort") and not plan.get("dreid"):   # 3D-Zeilen: nie ein Wort-Aufruf
         wort_ok, grund = (True, None) if vorschau else breitentest.wort_erlaubt(config, env, root, datum, jetzt, posts, ins)
     live = erzeugen.ist_live_zeile(plan)   # trend- und remix-Zeilen: nie Vorrat, der Slot schreibt sie live
     if live:
-        print(f"::notice::Zeile {breitentest.zeilen_id(plan)} ist eine {'Trend' if plan.get('trend') else 'Remix'}-Zeile: live",
-              flush=True)
+        art_zeile = "3D" if plan.get("dreid") else "Trend" if plan.get("trend") else "Remix"
+        print(f"::notice::Zeile {breitentest.zeilen_id(plan)} ist eine {art_zeile}-Zeile: live", flush=True)
     vorrat = breitentest.lade_vorrat(root, plan) if plan and not live else None
     if vorrat is not None:
         try:
@@ -81,6 +81,10 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         eintrag.update({"slot": slot, "zeit": zeit})
     if test:   # neue Schlüssel nur im Testfenster
         eintrag.update(test["felder"])
+    zeile = (test or {}).get("plan") or {}
+    eintrag.update({"trend": bool(zeile.get("trend")), "remix": False})   # Planzeile; `remix` wird bei echtem Remix zur media_id des Gewinners
+    if zeile.get("dreid"):   # auch Fehlerzeilen tragen `dreid` (zusatz_gesperrt, kein zweiter Versuch)
+        eintrag["dreid"] = zeile["dreid"]
     try:
         if args.beispiel:
             post = erzeugen.beispiel_post(art, out / "beispiel")
@@ -106,10 +110,12 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                     **({"folien": len(post.medien)} if art == "karussell" else {}),
                     "format": getattr(post, "format", None) or "unbekannt",
                     "struktur": getattr(post, "format", None) or "unbekannt",   # Format-Id (R1/R2/C1/C2) für strategie.py
-                    "remix": getattr(post, "remix", None),
+                    "remix": getattr(post, "remix", None) or False,
                     "hook_formel": getattr(post, "hook_formel", None),
                     "verworfen": list(getattr(post, "verworfen", None) or []),
                     "schluss": getattr(post, "schluss", None)})
+    if getattr(post, "dreid", None):
+        eintrag.update({"dreid": post.dreid, "render_s": post.render_s, "render_engine": post.render_engine, "nische": post.nische})
     if test:
         eintrag["quelle_drehbuch"] = getattr(post, "quelle_drehbuch", None)
         eintrag["wort"] = getattr(post, "wort", None)
@@ -292,7 +298,7 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     schedule = ereignis == "schedule" or extern   # workflow_dispatch und lokale Läufe übergehen die Slot-Prüfung
     slots = config.get("slots_utc") or []
     if breitentest.aktiv(config, env, datum):   # Testtag: 14 Slots (aus: genau slots_utc, wie bisher)
-        slots = breitentest.slots_am(config, env, datum)
+        slots = breitentest.slots_am(config, env, datum, root)
     kar = config.get("karussell") if isinstance(config.get("karussell"), dict) else {}
     kslot = kar.get("slot") if kar.get("an") is True and kar.get("slot") in slots else None   # nur wenn eingeschaltet
     if extern:
@@ -325,10 +331,17 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     if schedule:
         datum = takt.lauf_datum(slot, jetzt)   # 23:10-Lauf nach Mitternacht gehört zum Vortag
         test = breitentest.aktiv(config, env, datum)
-        test_slots = breitentest.slots_am(config, env, datum) if test else []
+        test_slots = breitentest.slots_am(config, env, datum, root) if test else []
         if test != breitentest.aktiv(config, env, jetzt.strftime("%Y-%m-%d")):   # Lauf nach Mitternacht für den Vortag: Slots und Karussell-Slot des Lauf-Datums
             slots = test_slots if test else (config.get("slots_utc") or [])
             kslot = kar.get("slot") if kar.get("an") is True and kar.get("slot") in slots else None
+        if slot and slot in breitentest.dreid_slots(config):   # 3D-Slot: Schalter DREID_AN, letzter Tag; sonst rc 0 ohne API-Aufruf
+            if env.get("DREID_AN") != "ja":
+                print(f"::notice::3D-Slot {slot}: DREID_AN nicht ja, übersprungen", flush=True)
+                return 0
+            if datum > erzeugen.DREID_ENDE:
+                print(f"::notice::3D-Slot {slot} am {datum} nach {erzeugen.DREID_ENDE}, übersprungen", flush=True)
+                return 0
         if slot and slot not in (test_slots if test else config.get("slots_utc") or []) and breitentest.ist_zusatz(config, slot):
             print(f"::notice::Zusatz-Slot {slot} am {datum} außerhalb des Tests, übersprungen", flush=True)
             return 0
@@ -358,6 +371,10 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
                for e in posts + fremd):
             log.info("::notice::Slot %s am %s schon bedient, kein weiterer Post", slot, datum)
             return 0
+        if slot in breitentest.dreid_slots(config) and any(
+                e.get("datum") == datum and e.get("slot") == slot for e in posts + fremd):   # 3D: ein Versuch, auch nach Fehler
+            print(f"::notice::3D-Slot {slot} am {datum} schon versucht, kein zweiter Versuch", flush=True)
+            return 0
         if test and breitentest.ist_zusatz(config, slot) and breitentest.zusatz_gesperrt(config, posts + fremd, datum):
             print(f"::notice::Zusatz-Slot {slot} am {datum} gesperrt (zu viele Fehler heute), übersprungen", flush=True)
             return 0
@@ -373,6 +390,9 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
         angaben = test_angaben(config, env, root, datum, jetzt, plan, posts + fremd, ins, breitentest.testtag(config, datum))
     ok = verarbeite(art, args, config, env, root, client, datum, session, slot, zeit, status=status,
                     **({"test": angaben} if test else {}))
+    if not ok and angaben and (angaben["plan"] or {}).get("dreid") and not status.get("unklar"):
+        log.warning("3D-Slot %s fehlgeschlagen: rc 0, kein Ersatzpost", slot)   # Fehler steht im Log (waechter zählt ihn)
+        return 0
     if art == "karussell" and not ok and schedule and not status.get("unklar") and not status.get("pages_tot"):
         log.warning("Karussell fehlgeschlagen: ein Neuversuch")
         ok = verarbeite(art, args, config, env, root, client, datum, session, slot, zeit, status=status)

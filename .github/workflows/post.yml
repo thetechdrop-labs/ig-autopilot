@@ -50,8 +50,8 @@ jobs:
   post:
     if: github.event_name == 'workflow_dispatch' || vars.POSTEN_AN != 'nein'
     runs-on: ubuntu-latest
-    # 45: schlimmster Pfad ca. 32 min (Erzeugen, 2x480 s Pages-Wartezeit mit einem Neubau, Trial-Reel-Container und Fallback)
-    timeout-minutes: 45
+    # 60: 3D-Slot (Blender-Render bis 20 min, Download); 2D-Pfad weiter ca. 32 min: schlimmster Pfad ca. 32 min (Erzeugen, 2x480 s Pages-Wartezeit mit einem Neubau, Trial-Reel-Container und Fallback)
+    timeout-minutes: 60
     env:
       # Schedule: leer, die Art bestimmt dann der Slot (run.py); Dispatch: reel (Default) oder karussell
       ART: ${{ inputs.art || '' }}
@@ -74,6 +74,29 @@ jobs:
       - name: Assets laden (Schriften OFL, Kokoro-82M)
         if: steps.assets.outputs.cache-hit != 'true'
         run: python -m autopilot.assets_laden
+      - name: Blender-Cache
+        if: ${{ vars.DREID_AN == 'ja' && (github.event.client_payload.slot == '06:10' || github.event.client_payload.slot == '18:10') }}
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: blender
+          key: blender-4.5.18-linux-x64
+      - name: Blender laden (nur 3D-Slot)
+        if: ${{ vars.DREID_AN == 'ja' && (github.event.client_payload.slot == '06:10' || github.event.client_payload.slot == '18:10') }}
+        env:
+          BLENDER_VERSION: "4.5.18"
+          BLENDER_SHA256: "1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 libglu1-mesa xvfb libgl1-mesa-dri libglx-mesa0
+          mkdir -p blender-dl
+          f="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          if [ ! -x "blender/blender-${BLENDER_VERSION}-linux-x64/blender" ]; then
+            curl -fsSL --retry 3 -o "blender-dl/$f" "https://download.blender.org/release/Blender4.5/$f"
+            echo "$BLENDER_SHA256  blender-dl/$f" | sha256sum -c -
+            mkdir -p blender
+            tar -xJf "blender-dl/$f" -C blender
+          fi
+          "blender/blender-${BLENDER_VERSION}-linux-x64/blender" --version | head -1
       - name: Lauf
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -85,6 +108,9 @@ jobs:
           TRIAL_AN: ${{ vars.TRIAL_AN }}
           BREITENTEST_AN: ${{ vars.BREITENTEST_AN }}
           WORT_AN: ${{ vars.WORT_AN }}
+          DREID_AN: ${{ vars.DREID_AN }}
+          DREID_XVFB: "1"   # GL-Engine (Workbench/EEVEE) ohne GPU: dreid.py ruft Blender ueber xvfb-run (Mesa llvmpipe); CYCLES braucht es nicht
+          BLENDER_BIN: ${{ github.workspace }}/blender/blender-4.5.18-linux-x64/blender
           ERZWINGEN: ${{ inputs.erzwingen || '' }}
         run: |
           args=""

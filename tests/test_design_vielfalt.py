@@ -76,7 +76,7 @@ def test_karussell_rotation_unveraendert():
 
 # 6. Verteilung im echten Plan
 def _tage():
-    plan = bt.lade_plan(ROOT)
+    plan = [z for z in bt.lade_plan(ROOT) if "dreid" not in z]   # die 3D-Zeilen haben kein Design-Schema
     return {t: [z for z in plan if z["tag"] == t] for t in range(1, 15)}
 
 
@@ -111,7 +111,8 @@ def test_plan_erweitern_deterministisch():
     a = m.als_text(m.erweitere(basis)[0])
     b = m.als_text(m.erweitere(m.lade_head(ROOT))[0])
     assert a == b
-    assert a == (ROOT / bt.PLAN_PFAD).read_text(encoding="utf-8")
+    datei = (ROOT / bt.PLAN_PFAD).read_text(encoding="utf-8").splitlines(keepends=True)
+    assert a == "".join(l for l in datei if not (l.startswith(",{") and '"dreid"' in l))   # angehaengte 3D-Zeilen sind nicht Teil des Erzeugers
 
 
 # 8. Remix: Ausreisser mit schon remixtem Thema wird uebersprungen

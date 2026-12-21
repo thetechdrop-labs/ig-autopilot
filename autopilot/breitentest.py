@@ -22,8 +22,9 @@ VORRAT_VERZ = "content/vorrat"
 STAND_PFAD = "log/kommentare_stand.json"
 PLAN_TAGE = 14            # Testtage 1-14 (18.-31.12.)
 PLAN_DESIGNS = ("glow", "standard", "kontrast")   # erlaubte Werte des optionalen Planfelds `design` (Reels, ab Tag 3)
-PLAN_ZEILEN = 196         # 14 Tage x 14 Slots
-VORRAT_MAX = PLAN_ZEILEN
+PLAN_DREID = ("mg", "figur")   # erlaubte Werte des optionalen Planfelds `dreid` (3D-Reels)
+PLAN_ZEILEN = 224         # 14 Tage x 16 Slots (14 normale + 2 3D-Slots)
+VORRAT_MAX = 196          # vorproduzierbare Zeilen (14 Tage x 14 Slots); 3D-Zeilen sind live und haben keinen Vorrat
 STANDARD = {"max_fehler_tag": 3, "frische_h": 6, "abbruch_min_reels": 8, "abbruch_anteil": 0.5}
 _SLOT = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 _WORT = re.compile(r"[A-Z]{5,12}")
@@ -84,6 +85,17 @@ def _block(config):
         return None
 
 
+def dreid_slots(config):
+    """Slots der 3D-Reels aus dem Config-Block `dreid` (Liste "HH:MM"); ohne oder mit defektem Block: []."""
+    roh = config.get("dreid") if isinstance(config, dict) else None
+    s = roh.get("slots") if isinstance(roh, dict) else None
+    if not isinstance(s, list) or not all(isinstance(x, str) and _SLOT.fullmatch(x) for x in s):
+        if roh is not None:
+            _warn("Config-Block dreid ohne gueltige slots: keine 3D-Slots")
+        return []
+    return sorted(set(s))
+
+
 def _basis(config):
     """Die regulaeren Slots (slots_utc), sortiert."""
     s = config.get("slots_utc") if isinstance(config, dict) else None
@@ -123,7 +135,9 @@ def slots_am(config, env, datum, root=None):
     if not plan:
         return slots
     tag = testtag(config, datum)
-    return [s for s in slots if any(z["tag"] == tag and z["slot"] == s for z in plan)]
+    dreid = set(dreid_slots(config))   # 3D-Slot nur mit gueltigem `dreid` in der Zeile, sonst wird er uebersprungen
+    return [s for s in slots if any(z["tag"] == tag and z["slot"] == s and (s not in dreid or z.get("dreid") in PLAN_DREID)
+                                    for z in plan)]
 
 
 def ist_zusatz(config, slot):
@@ -178,7 +192,8 @@ def _felder_ok(z):
 
 def lade_plan(root):
     """Planzeilen aus content/breitentest_plan.json (Liste von dicts); fehlt die Datei oder ist sie defekt: [].
-    Optionales Feld `design` (glow, standard, kontrast): ein anderer Wert wird mit Warnung entfernt."""
+    Optionales Feld `design` (glow, standard, kontrast) und `dreid` (mg, figur): ein anderer Wert wird mit Warnung
+    entfernt (die Zeile bleibt im Plan; ein 3D-Slot ohne gueltiges `dreid` wird in slots_am uebersprungen)."""
     d = _lese_json(Path(root) / PLAN_PFAD, "Plan")
     zeilen = d.get("zeilen") if isinstance(d, dict) else None
     if zeilen is None:
@@ -193,6 +208,9 @@ def lade_plan(root):
         if ok and "design" in z and z["design"] not in PLAN_DESIGNS:   # unbekanntes Design: Feld verwerfen, Zeile rendert in design_reel
             _warn(f"Plan {t}/{s}: unbekanntes design {str(z['design'])[:20]!r}: Feld ignoriert (design_reel)")
             del z["design"]
+        if ok and "dreid" in z and z["dreid"] not in PLAN_DREID:   # ungueltiges dreid: Feld verwerfen, nur dieser 3D-Slot faellt aus
+            _warn(f"Plan {t}/{s}: unbekanntes dreid {str(z['dreid'])[:20]!r}: Feld ignoriert")
+            del z["dreid"]
     if not ok:
         _warn("Plan defekt (Zeilen ohne tag/slot, doppelt oder trend und remix zugleich): Plan leer")
         return []
@@ -222,14 +240,18 @@ def zeilen_id(zeile):
 
 def zusatz_gesperrt(config, eintraege, datum):
     """True ab max_fehler_tag (3) verschiedenen Slots des Tages mit `fehler` und ohne `media_id`. Mehrfache Zeilen
-    desselben Slots zaehlen einmal; ein Slot mit spaeterem Erfolg (media_id) zaehlt nicht."""
+    desselben Slots zaehlen einmal; ein Slot mit spaeterem Erfolg (media_id) zaehlt nicht. Fehler der 3D-Slots
+    (config dreid.slots oder Logfeld `dreid`) zaehlen nicht mit."""
     try:
         b = _block(config)
         grenze = b["max_fehler"] if b else STANDARD["max_fehler_tag"]
         d = _tag(datum).isoformat()
+        dreid = set(dreid_slots(config))
         fehl, ok = set(), set()
         for e in eintraege or []:
             if not isinstance(e, dict) or e.get("datum") != d or not e.get("slot"):
+                continue
+            if e["slot"] in dreid or e.get("dreid"):
                 continue
             if e.get("media_id"):
                 ok.add(e["slot"])

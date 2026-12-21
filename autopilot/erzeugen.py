@@ -1,5 +1,6 @@
 """Post erzeugen (Reel oder Karussell) und Beispiel-Post."""
 import copy
+import hashlib
 import json
 import logging
 import os
@@ -52,6 +53,10 @@ class Post:
     verworfen: object = None   # Thema-IDs, die in diesem Lauf durchgefallen sind (Note unter Mindestnote oder Inhaltsfehler) -> Log-Feld `verworfen`
     quelle_drehbuch: object = None  # Breitentest: "vorrat" | "live", sonst None
     wort: object = None        # Breitentest: Wort, das wirklich im Reel steht (Bild, Sprache, Caption), sonst None
+    dreid: object = None       # 3D-Reel: "mg" | "figur", sonst None
+    render_s: object = None    # 3D-Reel: Blender-Renderzeit in s
+    render_engine: object = None  # 3D-Reel: Blender-Engine (CYCLES, BLENDER_EEVEE_NEXT ...)
+    nische: object = None      # 3D-Reel figur: Nische aus dem Story-Drehbuch
 
 
 def _eintraege(log_pfade, art):
@@ -386,6 +391,8 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
     if art not in ("reel", "karussell"):
         raise ValueError(f"Unbekannte Art: {art}")
     env = os.environ if env is None else env
+    if art == "reel" and plan and plan.get("dreid") is not None:   # 3D-Reel: eigener Weg, nie _mit_design_rueckfall
+        return _erzeuge_post_dreid(config, root, env, log_pfade, outdir, client, verworfen, plan)
     roh = [e for p in log_pfade for e in pruefen.lese_log(p)]
     alle = [e for e in roh if not e.get("fehler")]
     sperre = gesperrte_themen(roh)   # auch Läufe ohne Post (Zeile mit `fehler`) sperren ihre durchgefallenen Themen
@@ -575,6 +582,85 @@ def _erzeuge_post(art, config, root, env, log_pfade, stil, outdir, client, dry_r
                 quelle_drehbuch=("vorrat" if vorrat else "live") if tv else None, wort=wort)
 
 
+# ---------- 3D-Reels (Blender): Slots 06:10/18:10, Planfeld `dreid` ----------
+DREID_ARTEN = ("mg", "figur")
+DREID_ENDE = "2026-12-31"   # letzter Tag der 3D-Slots
+
+
+def dreid_seed(plan):
+    """Stabiler Seed der Story aus Tag und Slot der Planzeile (gleiche Zeile, gleicher Seed)."""
+    h = hashlib.sha256(f"{plan.get('tag')}|{plan.get('slot')}".encode("utf-8")).hexdigest()
+    return int(h[:8], 16)
+
+
+def _erzeuge_post_dreid(config, root, env, log_pfade, outdir, client, verworfen, plan):
+    """3D-Reel einer Planzeile mit `dreid` mg|figur. mg: R1-Drehbuch wie jede Testzeile (`schreibe_testdrehbuch`); figur: Story
+    aus `dreid_story.schreibe_story` (Import erst hier). Rendern über reel.erzeuge_reel(dreid=art), ohne Design-Rückfall:
+    jeder Fehler (auch DreidFehler) geht an den Aufrufer, es gibt keinen Ersatzpost."""
+    dart = plan.get("dreid")
+    if dart not in DREID_ARTEN:
+        raise ValueError(f"Unbekannte 3D-Art: {str(dart)[:20]}")
+    roh = [e for p in log_pfade for e in pruefen.lese_log(p)]
+    alle = [e for e in roh if not e.get("fehler")]
+    n = len([e for e in alle if e.get("art") == "reel"])
+    tv = _test_varianten(plan, config)
+    schluss, thema_id, saeule, thema = None, None, None, None
+    config = dict(config, stimme=tv["stimme"])
+    if dart == "figur":
+        from . import dreid_story
+        seed = dreid_seed(plan)
+        dreh = dreid_story.schreibe_story(root, seed, client=client)
+        dreh = copy.deepcopy(dreh)
+        dreh.setdefault("stil", tv["stil"])
+        thema_id = dreh.get("thema_id") or f"story_{seed}"
+    else:
+        e = schreibe_testdrehbuch(plan, config, root, env, roh, vergeben=vorrat_themen(root, plan), client=client, verworfen=verworfen)
+        dreh, thema = e["drehbuch"], e["thema"]
+        thema_id, saeule = thema["id"], thema.get("saeule")
+        schluss, teil = waehle_schluss(alle)
+        schluss = tv["schluss"]
+        dreh.pop("wort_schluss", None)
+        if schluss == "serie":
+            dreh["outro"] = serie_outro(teil)
+        elif schluss and not reel.outro_aus(dreh):
+            log.warning("Schlussanlass %s: outro fehlt oder ungültig, alter Schluss", schluss)
+            schluss = None
+    remix_id = e.get("remix") if dart == "mg" else None
+    logge_drehbuch(dreh, "reel 3d_" + dart)
+    try:
+        nische_datei, _ = texte.lade_themen(Path(root) / "themen.json")
+    except (OSError, ValueError, KeyError):
+        nische_datei = ""
+    inh = texte.inhalt(config, nische_datei)
+    dreh.setdefault("handle", config.get("handle"))
+    dreh.setdefault("kategorie", texte.KATEGORIE.get(saeule, inh["kategorie"]))
+    dreh.setdefault("serie", inh["serie"])
+    designs = reel.lade_designs(config)
+    out = Path(outdir or Path(root) / "out" / "reel")
+    tempo = waehle_tempo(config, n, [])
+    env_ = env
+
+    def kuerzen(ziel):   # nur mg (R1-Text); die Story ist kurz geschrieben
+        neu = texte.kuerze_drehbuch(dreh, ziel, config, env_, client=client, thema=thema, root=root, laenge="kurz")
+        logge_drehbuch(neu, "reel 3d gekürzt")
+        return neu
+
+    video, cover, info = reel.erzeuge_reel(dreh, out, config, env, name=f"reel_3d_{dart}_{thema_id}", datum_index=n, root=root,
+                                           design=designs.get("glow") or reel.DESIGN_STANDARD, laenge="kurz", tempo=tempo,
+                                           untertitel=tv["untertitel"], hooktext=None,
+                                           kuerzen=kuerzen if dart == "mg" else None, dreid=dart)
+    log.info("Reel 3d_%s (%s): %.1fs, Render %s s (%s)", dart, thema_id, info["dauer"], info.get("render_s"), info.get("render_engine"))
+    return Post("reel", dreh["hook"], texte.caption_text(dreh), [video], cover=cover, ai_generated=bool(config.get("ai_kennzeichnung", True)),
+                stil=dreh.get("stil"), thema_id=thema_id, stimme=tv["stimme"], hook_art=tv["hook_art"], saeule=saeule,
+                dauer=round(info["dauer"], 1), laenge="kurz", tempo=tempo, tempo_wert=info.get("tempo_wert"), design="3d_" + dart,
+                untertitel=tv["untertitel"], beat=None, hooktext=None, beats_ok=None, qualitaet=dreh.get("qualitaet"),
+                format=tv["format"], hook_formel=dreh.get("hook_formel"), woerter=info.get("woerter"),
+                woerter_gekuerzt=info.get("woerter_gekuerzt"), dauer_erste_synthese=info.get("dauer_erste_synthese"),
+                qualitaet_vor_kuerzung=True if dreh.get("qualitaet_vor_kuerzung") else None, schluss=schluss, remix=remix_id,
+                quelle_drehbuch="live", wort=None, dreid=dart, render_s=info.get("render_s"),
+                render_engine=info.get("render_engine"), nische=dreh.get("nische"))
+
+
 # ---------- Breitentest: Planzeile, Vorrat, Wort-Reels ----------
 TEST_THEMEN_PFAD = "content/themen_test.json"
 VORRAT_VERGLEICH = ("format", "stil", "hook_formel", "hook_art", "beat", "schluss", "wort", "saeule", "trend", "remix")   # Planfelder, die zum Vorrat passen müssen
@@ -622,8 +708,8 @@ def plan_geaendert(alt, neu):
 
 
 def ist_live_zeile(plan):
-    """True bei trend- oder remix-Zeilen: nie Vorrat, der Slot schreibt sie live."""
-    return isinstance(plan, dict) and bool(plan.get("trend") or plan.get("remix"))
+    """True bei trend-, remix- und 3D-Zeilen (`dreid`): nie Vorrat, der Slot schreibt sie live."""
+    return isinstance(plan, dict) and bool(plan.get("trend") or plan.get("remix") or plan.get("dreid"))
 
 
 def _vorrat_name_ok(stem):

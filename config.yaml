@@ -203,7 +203,11 @@ kommentare:
 breitentest:
   von: "2026-12-18"
   bis: "2026-12-31"
-  zusatz_slots: ["00:10", "04:10", "10:10", "13:10", "16:10", "19:10", "22:10"]
+  zusatz_slots: ["00:10", "04:10", "06:10", "10:10", "13:10", "16:10", "18:10", "19:10", "22:10"]
   max_fehler_tag: 3
   wort: {frische_h: 6, abbruch_min_reels: 8, abbruch_anteil: 0.5}
   vorproduktion: {je_stapel: 5, usd_je_stapel: 1.5, usd_gesamt: 28}
+
+# 3D-Reels (Blender): zusätzliche Slots im Breitentest, nur mit Repo-Variable DREID_AN=ja; Planfeld `dreid` (mg|figur)
+# Weitere Schluessel (Standard in autopilot/dreid.py STANDARD; tests/test_breitentest.py pinnt den Block): engine WORKBENCH (Story-Arm figur (WORKBENCH 26 s, EEVEE 150 s, CYCLES ca. 3500 s fuer 33 s auf dem Mac, siehe probe/zeiten.txt); engine_mg EEVEE: Motion-Graphics-Arm (EEVEE 87 s, CYCLES 1434 s fuer 18 s); stimme af_nicole: Kokoro, weiblich, ruhig (Story)
+dreid: {slots: ["06:10", "18:10"], render_fps: 15, aufloesung: [720, 1280], samples: 12, timeout_s: 1200, max_dauer: 35}

@@ -1,0 +1,305 @@
+"""3D-Renderer: ruft Blender headless (`blender -b --python`) und liefert PNG-Bilder fuer reel.DreidRenderer.
+
+rendere_bilder(art, segs, dauer, wav, design, config, arbeit) -> (ordner, info); jeder Abbruch wirft DreidFehler.
+BLENDER_BIN aus der Umgebung (Standard `blender`). CLI: python -m autopilot.dreid --probe <drehbuch.json> --art mg|figur"""
+import argparse
+import json
+import logging
+import math
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import wave
+from array import array
+from pathlib import Path
+
+from .konfig import ROOT
+
+log = logging.getLogger(__name__)
+
+ARTEN = ("mg", "figur")
+SKRIPTE = Path(__file__).resolve().parent / "dreid_blender"
+STANDARD = {"slots": ["06:10", "18:10"], "render_fps": 15, "aufloesung": [720, 1280], "samples": 12, "timeout_s": 1200, "max_dauer": 35,
+            "engine": "WORKBENCH", "engine_mg": "EEVEE", "stimme": "af_nicole"}
+ENGINES = ("WORKBENCH", "EEVEE", "CYCLES")
+PROBE_BILDER = 10        # nach so vielen Bildern wird die Gesamtzeit hochgerechnet
+RMS_HZ = 60
+DESIGN_3D = {"akzent": "#FF8A3D", "ink": "#FFFFFF", "hintergrund": "#08080A"}
+
+
+class DreidFehler(Exception):
+    pass
+
+
+def dreid_config(config):
+    """Block `dreid` der Config mit Standardwerten; ungueltige Werte -> Standard."""
+    roh = (config or {}).get("dreid")
+    out = dict(STANDARD)
+    for k, v in (roh if isinstance(roh, dict) else {}).items():
+        if k in ("render_fps", "samples", "timeout_s", "max_dauer") and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+            out[k] = v
+        elif k == "aufloesung" and isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, int) and 16 <= x <= 4096 for x in v):
+            out[k] = list(v)
+        elif k == "slots" and isinstance(v, list):
+            out[k] = v
+        elif k in ("engine", "engine_mg") and isinstance(v, str) and v.upper() in ENGINES:
+            out[k] = v.upper()
+        elif k == "stimme" and isinstance(v, str) and re.fullmatch(r"[a-z]{2}_[a-z]+", v):
+            out[k] = v
+    return out
+
+
+def waehle_engine(art, cfg):
+    """DREID_ENGINE (Umgebung) vor config.dreid.engine (figur) bzw. engine_mg (mg); ungueltig -> CYCLES."""
+    e = (os.environ.get("DREID_ENGINE") or cfg["engine_mg" if art == "mg" else "engine"]).upper()
+    return e if e in ENGINES else "CYCLES"
+
+
+def blender_bin():
+    return os.environ.get("BLENDER_BIN") or "blender"
+
+
+def rms_kurve(wav, hz=RMS_HZ):
+    """Lautstaerke je 1/hz s, auf 0..1 normiert (95. Perzentil = 1), leicht geglaettet. Ohne Datei/Stimme: [0.0]."""
+    try:
+        with wave.open(str(wav), "rb") as w:
+            sr, n, ch = w.getframerate(), w.getnframes(), w.getnchannels()
+            roh = array("h")
+            roh.frombytes(w.readframes(n))
+    except (OSError, EOFError, wave.Error, TypeError):
+        return [0.0]
+    if ch > 1:
+        roh = roh[::ch]
+    fen = max(1, int(sr / hz))
+    werte = []
+    for i in range(0, len(roh), fen):
+        blk = roh[i:i + fen]
+        werte.append(math.sqrt(sum(x * x for x in blk) / len(blk)) / 32768.0 if blk else 0.0)
+    if not werte:
+        return [0.0]
+    ref = sorted(werte)[int(0.95 * (len(werte) - 1))]
+    if ref < 1e-4:
+        return [0.0] * len(werte)
+    norm = [min(1.0, w / ref) for w in werte]
+    glatt, a = [], 0.0
+    for w in norm:
+        a = a * 0.45 + w * 0.55
+        glatt.append(round(a, 3))
+    return glatt
+
+
+def png_groesse(pfad):
+    """(breite, hoehe) aus dem PNG-Kopf oder None."""
+    try:
+        with open(pfad, "rb") as f:
+            kopf = f.read(24)
+    except OSError:
+        return None
+    if len(kopf) < 24 or kopf[:8] != b"\x89PNG\r\n\x1a\n" or kopf[12:16] != b"IHDR":
+        return None
+    return struct.unpack(">II", kopf[16:24])
+
+
+def _stoppen(p):
+    try:
+        p.kill()
+    except OSError:
+        pass
+    try:
+        p.wait(timeout=10)
+    except Exception:
+        pass
+
+
+class EngineFehler(DreidFehler):
+    """Blender lief mit einer GL-Engine (WORKBENCH/EEVEE) nicht durch (rc != 0, z. B. kein GL-Kontext): Rueckfall auf CYCLES."""
+
+
+def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine):
+    """Job-Dict fuer das Blender-Skript (Segmente mit Story-Feldern set/figuren/woerter, RMS-Kurve, Engine)."""
+    fps, (bw, bh) = int(cfg["render_fps"]), cfg["aufloesung"]
+    d = {**DESIGN_3D, **{k: v for k, v in (design or {}).items() if k in DESIGN_3D and isinstance(v, str)}}
+    fonts = ROOT / "assets" / "fonts"
+
+    def wz(s):
+        out = []
+        for w in s.get("woerter") or []:
+            try:
+                out.append([str(w[0]), float(w[1]), float(w[2])])
+            except (TypeError, ValueError, IndexError):
+                pass
+        return out
+    return {"art": art, "fps": fps, "aufloesung": [bw, bh], "samples": int(cfg["samples"]), "dauer": float(dauer),
+            "frames": max(1, int(round(dauer * fps))), "ausgabe": str(ordner), "design": d,
+            "font": str(fonts / "Inter.ttf"), "font_mono": str(fonts / "JetBrainsMono.ttf"),
+            "segs": [{"art": s.get("art"), "bild": str(s.get("bild") or ""), "sprech": str(s.get("sprech") or ""),
+                      "code": s.get("code") if isinstance(s.get("code"), str) else None,
+                      "set": s.get("set") if isinstance(s.get("set"), str) else None,
+                      "figuren": [str(x) for x in s["figuren"]] if isinstance(s.get("figuren"), list) else [],
+                      "woerter": wz(s),
+                      "start": float(s.get("start", 0.0)), "dauer": float(s.get("dauer", 0.0))} for s in segs],
+            "rms": rms_kurve(wav), "rms_hz": RMS_HZ, "engine": engine}
+
+
+def _braucht_xvfb():
+    """Linux ohne Display: GL-Engines laufen nur unter xvfb-run (Mesa llvmpipe). DREID_XVFB=1 erzwingt, =0 sperrt."""
+    v = os.environ.get("DREID_XVFB")
+    if v in ("0", "1"):
+        return v == "1" and bool(shutil.which("xvfb-run"))
+    return sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and bool(shutil.which("xvfb-run"))
+
+
+def _lauf(art, job, cfg, arbeit, ordner, frames, bw, bh, t0, engine):
+    """Ein Blender-Lauf in `ordner`; Zeitlimit zaehlt ab t0 (Gesamtzeit inkl. Rueckfall). Rueckgabe: PNG-Liste."""
+    jobpfad = arbeit / "dreid_job.json"
+    jobpfad.write_text(json.dumps(job), encoding="utf-8")
+    cmd = [blender_bin(), "-b", "--factory-startup", "--python", str(SKRIPTE / f"{art}.py"), "--", str(jobpfad)]
+    if engine != "CYCLES" and _braucht_xvfb():
+        cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x1024x24"] + cmd   # Linux ohne GPU: Mesa llvmpipe ueber virtuelles Display
+    logpfad = arbeit / "dreid_blender.log"
+    try:
+        with open(logpfad, "wb") as lg:
+            p = subprocess.Popen(cmd, stdout=lg, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    except OSError as e:
+        raise DreidFehler(f"Blender nicht startbar ({cmd[0]}): {e}") from e
+    geprueft = False
+    tl = cfg["timeout_s"]
+    while True:
+        try:
+            rc = p.wait(timeout=0.4)
+            break
+        except subprocess.TimeoutExpired:
+            pass
+        if time.time() - t0 > tl:
+            _stoppen(p)
+            raise DreidFehler(f"Blender-Timeout nach {tl} s")
+        if not geprueft:
+            pngs = sorted(ordner.glob("f_*.png"))
+            if len(pngs) >= PROBE_BILDER:
+                geprueft = True
+                n = PROBE_BILDER - 2   # das letzte Bild kann noch geschrieben werden
+                m0, m1 = pngs[0].stat().st_mtime, pngs[n - 1].stat().st_mtime
+                je_bild = max(0.0, m1 - m0) / (n - 1)
+                hoch = (m0 - t0) + je_bild * frames
+                log.info("Hochrechnung 3D: %.0f s fuer %d Bilder (%.2f s je Bild, %s)", hoch, frames, je_bild, engine)
+                if hoch > tl:
+                    _stoppen(p)
+                    raise DreidFehler(f"Hochrechnung {hoch:.0f} s liegt ueber timeout_s {tl}")
+    if rc != 0:
+        try:
+            ende = logpfad.read_text(errors="replace")[-400:]
+        except OSError:
+            ende = ""
+        fehler = EngineFehler if engine != "CYCLES" else DreidFehler
+        raise fehler(f"Blender rc {rc}: {ende}")
+    pngs = sorted(ordner.glob("f_*.png"))
+    if len(pngs) != frames:
+        raise DreidFehler(f"{len(pngs)} statt {frames} PNG-Bilder")
+    for pn in pngs:
+        if png_groesse(pn) != (bw, bh):
+            raise DreidFehler(f"PNG {pn.name} hat Groesse {png_groesse(pn)} statt {(bw, bh)}")
+    return pngs
+
+
+def rendere_bilder(art, segs, dauer, wav, design, config, arbeit):
+    if art not in ARTEN:
+        raise DreidFehler(f"unbekannte 3D-Art: {art!r}")
+    cfg = dreid_config(config)
+    (bw, bh) = cfg["aufloesung"]
+    frames = max(1, int(round(dauer * int(cfg["render_fps"]))))
+    arbeit = Path(arbeit)
+    engine = waehle_engine(art, cfg)
+    t0 = time.time()
+    versuche = [engine] + (["CYCLES"] if engine != "CYCLES" else [])
+    for i, eng in enumerate(versuche):
+        ordner = arbeit / f"dreid_bilder_{int(time.time() * 1000)}"   # frisch je Aufruf: keine Altbilder
+        ordner.mkdir(parents=True, exist_ok=True)
+        job = job_aus(art, segs, dauer, wav, design, cfg, ordner, eng)
+        try:
+            pngs = _lauf(art, job, cfg, arbeit, ordner, frames, bw, bh, t0, eng)
+            break
+        except EngineFehler as e:
+            if i + 1 >= len(versuche):
+                raise
+            log.warning("3D-Engine %s nicht verfuegbar (%s): Rueckfall auf CYCLES", eng, str(e).replace("\n", " ")[-160:])
+    render_s = time.time() - t0
+    engine = "CYCLES"
+    try:
+        engine = str(json.loads((ordner / "info.json").read_text(encoding="utf-8")).get("engine") or eng)
+    except (OSError, ValueError):
+        engine = eng
+    return ordner, {"render_s": round(render_s, 1), "render_engine": engine, "bilder": len(pngs)}
+
+
+# ---------- CLI: Probe-Reel ----------
+def _attrappe_stimme(reel):
+    """Ersatz fuer Kokoro: leises Murmeln im Silbentakt (Wortzahl bestimmt die Laenge), damit Untertitel und Mund laufen."""
+    import numpy as np
+
+    class Murmeln:
+        def create(self, text, voice=None, speed=1.0, lang=None):
+            sr = 24000
+            n = max(1, len(text.split()))
+            s = n * 0.36 / max(speed, 0.1)
+            t = np.arange(int(sr * s)) / sr
+            env = np.abs(np.sin(2 * np.pi * 3.2 * t)) ** 0.7
+            return (0.12 * env * np.sin(2 * np.pi * 170 * t)).astype(np.float32), sr
+    reel.lade_stimme = lambda root, config: reel.Stimme(Murmeln(), "attrappe", "en-us")
+
+
+def probe(drehbuch, art, aus, kokoro_dir=None, timeout_s=None):
+    from . import reel
+    from .konfig import lade_config
+    aus = Path(aus)
+    aus.mkdir(parents=True, exist_ok=True)
+    config = lade_config()
+    if timeout_s:   # nur Probe: ausgelasteter Rechner
+        config["dreid"] = {**dreid_config(config), "timeout_s": timeout_s}
+    dreh = json.loads(Path(drehbuch).read_text(encoding="utf-8"))
+    dreh = dreh.get("drehbuch", dreh)
+    kd = Path(kokoro_dir) if kokoro_dir else ROOT / config.get("kokoro_dir", "assets/kokoro")
+    if (kd / "kokoro-v1.0.onnx").is_file() and (kd / "voices-v1.0.bin").is_file():
+        config["kokoro_dir"] = str(kd)
+        stimme = "Kokoro"
+    else:
+        _attrappe_stimme(reel)
+        stimme = "Attrappe (Kokoro fehlt)"
+        print("Hinweis: Kokoro nicht gefunden, Stimme ist eine leise Attrappe", file=sys.stderr)
+    designs = reel.lade_designs(config)
+    t0 = time.time()
+    video, cover, info = reel.erzeuge_reel(dreh, aus, config, os.environ, name=art, design=designs.get("glow"), dreid=art)
+    fehler = reel.pruefe_ausgabe(video, dreid_config(config)["max_dauer"])
+    if fehler:
+        raise SystemExit("pruefe_ausgabe: " + "; ".join(fehler))
+    for i, anteil in enumerate((0.08, 0.45, 0.8), 1):
+        reel.titelbild(video, aus / f"{art}_still{i}.png", t=round(info["dauer"] * anteil, 2))
+    zeile = (f"{art}: render_s={info['render_s']} bilder={info['bilder']} bilder_je_s={info['bilder'] / max(info['render_s'], 0.1):.2f} "
+             f"engine={info['render_engine']} dauer={info['dauer']:.1f}s gesamt_s={time.time() - t0:.0f} stimme={stimme}\n")
+    with open(aus / "zeiten.txt", "a", encoding="utf-8") as f:
+        f.write(zeile)
+    print(zeile, end="")
+    return video
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m autopilot.dreid")
+    ap.add_argument("--probe", required=True, help="Drehbuch-JSON")
+    ap.add_argument("--art", required=True, choices=ARTEN)
+    ap.add_argument("--aus", default="probe", help="Ausgabeordner (Standard ./probe)")
+    ap.add_argument("--kokoro-dir", default=None)
+    ap.add_argument("--timeout-s", type=int, default=None, help="Probe: Render-Timeout statt config.dreid.timeout_s")
+    a = ap.parse_args(argv)
+    try:
+        probe(a.probe, a.art, a.aus, a.kokoro_dir, a.timeout_s)
+    except DreidFehler as e:
+        print(f"DreidFehler: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

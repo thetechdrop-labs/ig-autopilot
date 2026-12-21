@@ -1,0 +1,131 @@
+import json
+import os
+import struct
+import time
+import wave
+from pathlib import Path
+
+import pytest
+
+from autopilot import dreid, reel
+from autopilot.dreid import DreidFehler
+
+ATTRAPPE = Path(__file__).parent / "fixtures" / "blender_attrappe.py"
+FIXTUR = Path(__file__).parent / "fixtures" / "drehbuch_probe.json"
+SEGS = [{"art": "intro", "bild": "Hook *wort*", "sprech": "Hook wort", "start": 0.0, "dauer": 1.0},
+        {"art": "outro", "bild": "Ende", "sprech": "Ende", "start": 1.0, "dauer": 1.0}]
+CFG = {"dreid": {"render_fps": 5, "aufloesung": [64, 48], "samples": 1, "timeout_s": 60}}
+
+
+@pytest.fixture
+def attrappe(monkeypatch):
+    monkeypatch.setenv("BLENDER_BIN", str(ATTRAPPE))
+    return monkeypatch
+
+
+def lauf(tmp_path, dauer=2.0, config=CFG):
+    return dreid.rendere_bilder("mg", SEGS, dauer, None, {"akzent": "#FF8A3D"}, config, tmp_path)
+
+
+def test_ok_liefert_bilder_und_info(attrappe, tmp_path):
+    ordner, info = lauf(tmp_path)
+    assert len(list(ordner.glob("f_*.png"))) == 10 == info["bilder"]
+    assert info["render_engine"] == "ATTRAPPE" and info["render_s"] >= 0
+    job = json.loads((tmp_path / "dreid_job.json").read_text())
+    assert job["frames"] == 10 and job["aufloesung"] == [64, 48] and job["segs"][0]["bild"] == "Hook *wort*"
+
+
+def test_blender_rc_ungleich_null(attrappe, tmp_path):
+    attrappe.setenv("ATTRAPPE_MODUS", "rc")
+    with pytest.raises(DreidFehler, match="rc 3"):
+        lauf(tmp_path)
+
+
+def test_blender_fehlt(monkeypatch, tmp_path):
+    monkeypatch.setenv("BLENDER_BIN", str(tmp_path / "gibt-es-nicht"))
+    with pytest.raises(DreidFehler, match="nicht startbar"):
+        lauf(tmp_path)
+
+
+def test_timeout(attrappe, tmp_path):
+    attrappe.setenv("ATTRAPPE_MODUS", "haengt")
+    t0 = time.time()
+    with pytest.raises(DreidFehler, match="Timeout"):
+        lauf(tmp_path, config={"dreid": {**CFG["dreid"], "timeout_s": 1}})
+    assert time.time() - t0 < 30
+
+
+def test_hochrechnung_bricht_frueh_ab(attrappe, tmp_path):
+    attrappe.setenv("ATTRAPPE_VERZ", "0.15")
+    t0 = time.time()
+    with pytest.raises(DreidFehler, match="Hochrechnung"):
+        lauf(tmp_path, dauer=60.0, config={"dreid": {**CFG["dreid"], "timeout_s": 20}})   # 300 Bilder x 0,15 s = 45 s > 20 s
+    assert time.time() - t0 < 15
+
+
+def test_pngs_fehlen(attrappe, tmp_path):
+    attrappe.setenv("ATTRAPPE_MODUS", "fehlend")
+    with pytest.raises(DreidFehler, match="statt 10"):
+        lauf(tmp_path)
+
+
+def test_png_falsche_groesse(attrappe, tmp_path):
+    attrappe.setenv("ATTRAPPE_MODUS", "falsch")
+    with pytest.raises(DreidFehler, match="Groesse"):
+        lauf(tmp_path)
+
+
+def test_unbekannte_art(tmp_path):
+    with pytest.raises(DreidFehler):
+        dreid.rendere_bilder("xyz", SEGS, 2.0, None, {}, CFG, tmp_path)
+
+
+def test_config_standard_und_ungueltig():
+    assert dreid.dreid_config({}) == dreid.STANDARD
+    c = dreid.dreid_config({"dreid": {"samples": -3, "aufloesung": [1, 2], "render_fps": 10}})
+    assert c["samples"] == 12 and c["aufloesung"] == [720, 1280] and c["render_fps"] == 10
+
+
+def test_rms_kurve(tmp_path):
+    p = tmp_path / "v.wav"
+    ton = b"".join(struct.pack("<h", int(8000 * (1 if i % 40 < 20 else -1))) for i in range(24000))
+    with wave.open(str(p), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(24000)
+        w.writeframes(b"\x00\x00" * 24000 + ton)
+    k = dreid.rms_kurve(p)
+    assert len(k) == 120 and max(k[:55]) < 0.05 and min(k[70:110]) > 0.8
+    assert dreid.rms_kurve(tmp_path / "fehlt.wav") == [0.0]
+
+
+def test_reel_mit_dreid_besteht_pruefung(attrappe, tmp_path):
+    """Attrappe -> MP4 (1080x1920, 30 fps, AAC) besteht pruefe_ausgabe; Stimme ist die Murmel-Attrappe."""
+    ffmpeg_ok = reel.ffmpeg_exe()
+    assert ffmpeg_ok
+    attrappe.setattr(reel, "lade_stimme", reel.lade_stimme)
+    dreid._attrappe_stimme(reel)
+    try:
+        dreh = json.loads(FIXTUR.read_text(encoding="utf-8"))
+        cfg = {"dreid": {"render_fps": 15, "aufloesung": [72, 128], "samples": 1, "timeout_s": 120, "max_dauer": 35}}
+        video, cover, info = reel.erzeuge_reel(dreh, tmp_path, cfg, os.environ, name="t3d", dreid="figur")
+    finally:
+        attrappe.undo()
+    assert reel.pruefe_ausgabe(video, 35) == []
+    assert info["dreid"] == "figur" and info["render_engine"] == "ATTRAPPE" and info["bilder"] > 200
+    assert cover.is_file()
+
+
+def test_gl_engine_fehlt_rueckfall_auf_cycles(attrappe, tmp_path, caplog):
+    attrappe.setenv("ATTRAPPE_MODUS", "gl_fehlt")
+    attrappe.delenv("DREID_ENGINE", raising=False)
+    import logging
+    with caplog.at_level(logging.WARNING, logger="autopilot.dreid"):
+        ordner, info = dreid.rendere_bilder("figur", SEGS, 2.0, None, {"akzent": "#FF8A3D"}, CFG, tmp_path)
+    assert info["render_engine"] == "ATTRAPPE-CYCLES" and info["bilder"] == 10
+    assert any("Rueckfall auf CYCLES" in r.message for r in caplog.records)
+
+
+def test_cycles_fehler_ohne_rueckfall(attrappe, tmp_path):
+    attrappe.setenv("ATTRAPPE_MODUS", "rc")
+    attrappe.setenv("DREID_ENGINE", "CYCLES")
+    with pytest.raises(DreidFehler, match="rc 3"):
+        dreid.rendere_bilder("figur", SEGS, 2.0, None, {}, CFG, tmp_path)

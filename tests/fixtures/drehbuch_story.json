@@ -1,0 +1,122 @@
+{
+ "stil": "B",
+ "thema_id": "story-grocery-list",
+ "nische": "beziehung",
+ "hook": "You write a list. He says he will remember.",
+ "titel_hook": "He needs *no list*",
+ "szenen": [
+  {
+   "bildtext": "You write a list. He says he will remember.",
+   "sprechertext": "You write a list. He says he will remember."
+  },
+  {
+   "bildtext": "At the store, he walks in with great confidence.",
+   "sprechertext": "At the store, he walks in with great confidence."
+  },
+  {
+   "bildtext": "Forty minutes later, the cart holds chips, chips, and a birthday candle.",
+   "sprechertext": "Forty minutes later, the cart holds chips, chips, and a birthday candle."
+  },
+  {
+   "bildtext": "The cashier scans everything slowly. Nobody speaks.",
+   "sprechertext": "The cashier scans everything slowly. Nobody speaks."
+  },
+  {
+   "bildtext": "In the car, he calls it a very successful trip.",
+   "sprechertext": "In the car, he calls it a very successful trip."
+  },
+  {
+   "bildtext": "At home, he opens the fridge and asks where the milk is.",
+   "sprechertext": "At home, he opens the fridge and asks where the milk is."
+  },
+  {
+   "bildtext": "You hand him the list. Milk is first, underlined twice.",
+   "sprechertext": "You hand him the list. Milk is first, underlined twice."
+  },
+  {
+   "bildtext": "He says you should have reminded him. You did. Three times.",
+   "sprechertext": "He says you should have reminded him. You did. Three times."
+  }
+ ],
+ "outro": {
+  "bild": "Send this to your *list person*",
+  "sprech": "Send this to the one with the list."
+ },
+ "caption": "Every shopping trip has a plot twist, and it is usually the milk.",
+ "hashtags": [
+  "#relationships",
+  "#couplehumor",
+  "#relatable",
+  "#storytime",
+  "#dailylife"
+ ],
+ "story": {
+  "szenen": [
+   {
+    "set": "apartment",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "You write a list. He says he will remember."
+   },
+   {
+    "set": "supermarket",
+    "figuren": [
+     "partner"
+    ],
+    "satz": "At the store, he walks in with great confidence."
+   },
+   {
+    "set": "supermarket",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "Forty minutes later, the cart holds chips, chips, and a birthday candle."
+   },
+   {
+    "set": "checkout",
+    "figuren": [
+     "you",
+     "partner",
+     "cashier"
+    ],
+    "satz": "The cashier scans everything slowly. Nobody speaks."
+   },
+   {
+    "set": "car",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "In the car, he calls it a very successful trip."
+   },
+   {
+    "set": "kitchen",
+    "figuren": [
+     "partner"
+    ],
+    "satz": "At home, he opens the fridge and asks where the milk is."
+   },
+   {
+    "set": "kitchen",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "You hand him the list. Milk is first, underlined twice."
+   },
+   {
+    "set": "sofa",
+    "figuren": [
+     "you",
+     "partner"
+    ],
+    "satz": "He says you should have reminded him. You did. Three times."
+   }
+  ],
+  "anlass": "grocery-list",
+  "seed": 0
+ }
+}

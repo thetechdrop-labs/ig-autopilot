@@ -431,6 +431,7 @@ def _erzeuge(tmp_path, monkeypatch, zeilen, outro=None, art="reel", noten=None):
         return tmp_path / "v.mp4", tmp_path / "c.jpg", {"dauer": 30.0, "hintergrund": "blobs"}
     monkeypatch.setattr(texte, "erzeuge_drehbuch", fake)
     monkeypatch.setattr(erzeugen.reel, "erzeuge_reel", reel_fake)
+    monkeypatch.setattr(erzeugen.lernen, "waehle_remix", lambda *a, **k: None)   # kein Zufalls-Remix: Themenwahl deterministisch
     log = tmp_path / "p.jsonl"
     log.write_text("".join(json.dumps(z) + "\n" for z in zeilen))
     post = erzeugen.erzeuge_post(art, lade_config(), env={}, log_pfade=[log], outdir=tmp_path, stil="B")
