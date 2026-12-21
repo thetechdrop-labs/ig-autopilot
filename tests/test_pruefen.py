@@ -115,14 +115,14 @@ def test_harte_obergrenze_sieben():
     assert pruefen.pruefe_tagesgrenze("d", log + [{"datum": "d", "media_id": "x"}], grenze=99)
 
 
-# --- Breitentest: Tagesgrenze 16 nur mit test=True ---
+# --- Breitentest: Tagesgrenze 14, mit DREID_AN=ja 16, nur mit test=True ---
 def test_testgrenze_sechzehn_erlaubt_siebzehnte_gesperrt():
-    assert pruefen.TEST_TAGESGRENZE == 16 and pruefen.HARTE_TAGESGRENZE == 7
+    assert pruefen.TEST_TAGESGRENZE_DREID == 16 and pruefen.TEST_TAGESGRENZE == 14 and pruefen.HARTE_TAGESGRENZE == 7
     log = [{"datum": "d", "media_id": str(i)} for i in range(15)]
-    assert pruefen.pruefe_tagesgrenze("d", log, grenze=7, test=True) == []          # der 16. geht
+    assert pruefen.pruefe_tagesgrenze("d", log, grenze=7, test=True, dreid_an=True) == []          # der 16. geht
     log.append({"datum": "d", "media_id": "x"})
-    assert pruefen.pruefe_tagesgrenze("d", log, grenze=7, test=True)                # der 17. nicht
-    assert pruefen.pruefe_tagesgrenze("d", log[:15], grenze=7, weitere_nutzung=[16], test=True)  # origin-Sicht zaehlt
+    assert pruefen.pruefe_tagesgrenze("d", log, grenze=7, test=True, dreid_an=True)                # der 17. nicht
+    assert pruefen.pruefe_tagesgrenze("d", log[:15], grenze=7, weitere_nutzung=[16], test=True, dreid_an=True)  # origin-Sicht zaehlt
 
 
 def test_ohne_test_bleibt_sieben():
@@ -138,5 +138,5 @@ def test_pruefe_post_test_flag(tmp_path):
     d = "2026-12-18"
     voll = [{"datum": d, "media_id": str(i), "hook": f"h{i}"} for i in range(8)]
     assert any("Tagesgrenze 7" in x for x in pruefen.pruefe_post(p, cfg, tmp_path / "l.jsonl", d, voll))
-    assert pruefen.pruefe_post(p, cfg, tmp_path / "l.jsonl", d, voll, test=True) == []
-    assert any("Tagesgrenze 16" in x for x in pruefen.pruefe_post(p, cfg, tmp_path / "l.jsonl", d, voll * 2, test=True))
+    assert pruefen.pruefe_post(p, cfg, tmp_path / "l.jsonl", d, voll, test=True, dreid_an=True) == []
+    assert any("Tagesgrenze 16" in x for x in pruefen.pruefe_post(p, cfg, tmp_path / "l.jsonl", d, voll * 2, test=True, dreid_an=True))

@@ -70,3 +70,23 @@ def test_xvfb_nur_fuer_gl_engines():
     assert 'xvfb-run -a' in probe and '"CYCLES"' in probe and "drehbuch_story.json --art figur" in probe
     d = lade("dreid-probe.yml")
     assert d["on"] == {"push": {"branches": ["dreid-probe"]}} and d["permissions"] == {"contents": "read"}
+
+
+def test_blender_schritte_continue_on_error_und_lauf_laeuft_immer():
+    """Befund 1: Blender-Ausfall (apt, curl, sha256) darf den Lauf-Schritt nicht verhindern (run.py loggt DreidFehler, rc 0)."""
+    steps = lade("post.yml")["jobs"]["post"]["steps"]
+    blender = [s for s in steps if "Blender" in s.get("name", "")]
+    assert len(blender) == 2 and all(s.get("continue-on-error") is True for s in blender)
+    lauf = [s for s in steps if s.get("name") == "Lauf"][0]
+    assert "if" not in lauf and "continue-on-error" not in lauf   # Lauf-Fehler (rc 1) bleiben rot
+    assert steps.index(lauf) > max(steps.index(s) for s in blender)
+
+
+def test_post_slots_gleich_config_dreid_slots():
+    """Befund 4: die festen Slots in post.yml doppeln config.yaml `dreid.slots` (und liegen in `zusatz_slots`)."""
+    config = yaml.safe_load((WF.parents[1] / "config.yaml").read_text(encoding="utf-8"))
+    soll = sorted(config["dreid"]["slots"])
+    assert set(soll) <= set(config["breitentest"]["zusatz_slots"])
+    for s in [s for s in lade("post.yml")["jobs"]["post"]["steps"] if "Blender" in s.get("name", "")]:
+        slots = re.findall(r"client_payload\.slot == '(\d\d:\d\d)'", s["if"])
+        assert sorted(slots) == soll, s["name"]
