@@ -1260,11 +1260,135 @@ def _kuerzen_per_callback(dreh, kuerzen, ziel):
     return True
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None):
+class DreidRenderer(Renderer):
+    """3D-Reel (dreid.rendere_bilder): Blender-PNGs auf 1080x1920 skaliert (jedes Bild mehrfach bei 30 fps), darüber die Wort-Untertitel."""
+
+    def __init__(self, segmente, gesamt, ordner, render_fps, design=None, untertitel="gruppe", story=False):
+        self.hooktext = None
+        self.story = bool(story)   # Story-Arm: genau 1 Wort, gross, weiss mit dunkler Kontur, Bildmitte (statt Pille)
+        self.stil, self.segs, self.gesamt = "B", segmente, gesamt
+        self.untertitel = untertitel if untertitel in UNTERTITEL_VARIANTEN else "gruppe"
+        self.design = {**design_voll(design), "ink": DESIGN_STANDARD["ink"]}   # Untertitel-Pille ist hell: dunkle Schrift (glow-ink wäre weiß)
+        self.acc, self.ink, self.grau = (rgb(self.design[k]) for k in ("akzent", "ink", "grau"))
+        self.gruppen = []
+        for arten in (("intro",), ("inhalt",)):
+            if self.untertitel == "zeile":
+                woerter = []
+                for s in segmente:
+                    if s["art"] in arten:
+                        mk = markierte_woerter(s)
+                        woerter += [(w[0], w[1], w[2], _norm_wort(w[0]) in mk) for w in s["woerter"]]
+                self.gruppen += untertitel_gruppen_zeile(woerter)
+            else:
+                self.gruppen += untertitel_gruppen([w for s in segmente if s["art"] in arten for w in s["woerter"]],
+                                                   max_zeichen=SUB_MAX_ZEICHEN_INTRO if arten == ("intro",) else 17)
+        self.hg = self.blob = self.glow = None
+        self._cache = {}
+        self.sub_f = font("Inter", 84, 700)
+        self.pngs = sorted(Path(ordner).glob("f_*.png"))
+        if not self.pngs:
+            raise ReelFehler("3D: keine Bilder")
+        self.render_fps = render_fps
+        self._bild = (None, None)
+        self.story_woerter = story_woerter(segmente) if self.story else []
+
+    def _story_wort(self, t):
+        """Wort (bereinigt) zur Zeit t: das zuletzt begonnene, solange es nicht laenger als STORY_HALTEN her ist, sonst None."""
+        akt = None
+        for w in self.story_woerter:
+            if w[1] - 0.02 <= t:
+                akt = w
+            else:
+                break
+        if akt and t < max(akt[2], akt[1] + 0.25) + STORY_HALTEN:
+            return akt[0]
+
+    def _grund3d(self, idx):
+        if self._bild[0] != idx:
+            with Image.open(self.pngs[idx]) as im:
+                self._bild = (idx, im.convert("RGBA").resize((W, H), Image.LANCZOS))
+        return self._bild[1].copy()
+
+    def frame(self, t):
+        img = self._grund3d(min(int(t * self.render_fps + 1e-6), len(self.pngs) - 1))
+        if self.story:
+            wort = self._story_wort(t)
+            if wort:
+                key = ("story", wort)
+                if key not in self._cache:
+                    self._cache[key] = story_wort_bild(wort)
+                e = self._cache[key]
+                img.alpha_composite(e, ((W - e.width) // 2, int(STORY_Y - e.height / 2)))
+        else:
+            self._untertitel(img, t)
+        return img
+
+
+STORY_Y = 740          # Mitte des Story-Worts (39 % der Hoehe; Figuren stehen darunter, Instagram-UI bleibt frei)
+STORY_HALTEN = 0.35    # Sekunden, die ein Wort nach seinem Ende stehen bleibt (kurze Luecken ohne Flackern)
+STORY_BREITE = 940     # groesste Wortbreite (Rand 70 px)
+
+
+def story_woerter(segmente):
+    """[(Wort ohne Randzeichen, Start, Ende)] aller Segmente in Sprechreihenfolge, leere Woerter entfallen."""
+    out = []
+    for seg in segmente:
+        for w in seg.get("woerter") or []:
+            wort = str(w[0]).strip(".,;:!?\"“”()[]{}—–-…*")
+            if wort:
+                out.append((wort, float(w[1]), float(w[2])))
+    return sorted(out, key=lambda x: x[1])
+
+
+def story_wort_bild(wort, groesse=170):
+    """RGBA-Bild eines Worts: weiss, dunkle Kontur, Schatten; Schriftgroesse schrumpft, bis das Wort in STORY_BREITE passt."""
+    from PIL import ImageFilter
+    f = font("Inter", groesse, 800)
+    rand = max(8, groesse // 14)
+    while groesse > 60 and f.getlength(wort) + 2 * rand > STORY_BREITE:
+        groesse -= 6
+        rand = max(8, groesse // 14)
+        f = font("Inter", groesse, 800)
+    bw = int(f.getlength(wort)) + 2 * rand + 40
+    bh = int(groesse * 1.45) + 2 * rand + 40
+    img = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+    sch = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+    ImageDraw.Draw(sch).text((bw // 2, bh // 2 + 8), wort, font=f, fill=(0, 0, 0, 150), anchor="mm", stroke_width=rand, stroke_fill=(0, 0, 0, 150))
+    img.alpha_composite(sch.filter(ImageFilter.GaussianBlur(7)))
+    ImageDraw.Draw(img).text((bw // 2, bh // 2), wort, font=f, fill=(255, 255, 255, 255), anchor="mm", stroke_width=rand, stroke_fill=(24, 22, 32, 255))
+    return img
+
+
+def story_an_segmente(dreh, segs):
+    """3D-Story: set/figuren aus dreh["story"]["szenen"] an die Segmente (Zuordnung ueber den gesprochenen Satz, sonst der Reihe nach;
+    der Schluss behaelt die letzte Szene). Ohne story: nichts."""
+    sz = (dreh.get("story") or {}).get("szenen") if isinstance(dreh.get("story"), dict) else None
+    if not isinstance(sz, list) or not sz:
+        return segs
+    j, letzte = 0, None
+    for seg in segs:
+        if seg["art"] == "outro":
+            if letzte:
+                seg["set"], seg["figuren"] = letzte
+            continue
+        k = next((n for n in range(j, len(sz)) if texte.gleicher_satz(sz[n].get("satz"), seg["sprech"])), None)
+        if k is None:
+            k = min(j, len(sz) - 1)
+        seg["set"], seg["figuren"] = sz[k].get("set"), list(sz[k].get("figuren") or [])
+        letzte = (seg["set"], seg["figuren"])
+        j = k + 1
+    return segs
+
+
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None, dreid=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil.
     kuerzen: optionaler Rückruf kuerzen(ziel_woerter) -> gekürztes Drehbuch (LLM-Aufruf liegt in erzeugen.py, reel.py bleibt ohne LLM).
     Erste Synthese > max_dauer: Kürzen mit gleichem Tempo; Rückruf ohne Erfolg oder weiter zu lang: Tempo x KUERZUNG_TEMPO; dann ReelFehler."""
     max_dauer = MAX_DAUER_LANG if laenge == "lang" else MAX_DAUER
+    if dreid:   # 3D-Reel: Blender-Bilder (autopilot/dreid.py), Stimme/ffmpeg/Prüfung unverändert; kürzere Höchstdauer aus config.dreid
+        from . import dreid as dreid_modul
+        max_dauer = min(max_dauer, float(dreid_modul.dreid_config(config)["max_dauer"]))
+        design = {**(design or lade_designs(config).get("glow") or {}), "look": "glow"}
     stil = dreh["stil"]
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
@@ -1272,6 +1396,9 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     arbeit.mkdir(exist_ok=True)
     dreh.setdefault("serie", config.get("serie", "AI workflows, one tip at a time"))
     segs = segmente_aus(dreh)
+    if dreid == "figur":   # Story-Arm: weibliche ruhige Stimme aus config.dreid, Szenen (set/figuren) an die Segmente
+        config = {**config, "stimme": dreid_modul.dreid_config(config)["stimme"]}
+        story_an_segmente(dreh, segs)
     wav = None
     voice = lade_stimme(root, config)
     wav = arbeit / "voice.wav"
@@ -1288,6 +1415,8 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
             dreh["woerter_gekuerzt"] = _sprech_woerter(dreh)
             dreh["qualitaet_vor_kuerzung"] = True   # Gate-Note gehört zum alten Text
             segs = segmente_aus(dreh)
+            if dreid == "figur":
+                story_an_segmente(dreh, segs)
             gesamt = baue_stimme(segs, voice, wav, tempo=t0)
     if gesamt > max_dauer:
         # Notnagel: Relativ statt absolut, sonst fiele "normal" (0,87) auf 0,77 = "schnell"; das echte Tempo steht in info["tempo_wert"].
@@ -1299,12 +1428,21 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     dauer = max(gesamt, MIN_DAUER + 0.3)
     musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
     video = out / f"{name}.mp4"
-    rendere(Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext), dauer, wav, musik, video)
+    if dreid:
+        ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit)
+        renderer = DreidRenderer(segs, dauer, ordner, dreid_modul.dreid_config(config)["render_fps"], design, untertitel=untertitel or "gruppe", story=dreid == "figur")
+    else:
+        renderer = Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext)
+    rendere(renderer, dauer, wav, musik, video)
     cover = titelbild(video, out / f"{name}_cover.jpg")
     fehler = pruefe_ausgabe(video, max_dauer)
     if fehler:
         raise ReelFehler("; ".join(fehler))
     shutil.rmtree(arbeit, ignore_errors=True)
+    if dreid:
+        return video, cover, {"dauer": dauer, "hintergrund": "3d", "tempo_wert": t0, "woerter": dreh.get("woerter"),
+                              "woerter_gekuerzt": dreh.get("woerter_gekuerzt"), "dauer_erste_synthese": dreh.get("dauer_erste_synthese"),
+                              "dreid": dreid, **dinfo}
     return video, cover, {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf", "tempo_wert": t0,
                           "woerter": dreh.get("woerter"), "woerter_gekuerzt": dreh.get("woerter_gekuerzt"),
                           "dauer_erste_synthese": dreh.get("dauer_erste_synthese")}

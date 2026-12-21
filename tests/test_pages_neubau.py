@@ -157,6 +157,6 @@ def test_karussell_neuversuch_entfaellt_wenn_pages_tot(tmp_path, monkeypatch):
     assert rc == 1 and aufrufe == ["karussell"]   # kein Neuversuch, kein Reel-Fallback mit erneuter Wartezeit
 
 
-def test_post_yml_timeout_45():
+def test_post_yml_timeout_60():
     t = (ROOT / ".github" / "workflows" / "post.yml").read_text()
-    assert "timeout-minutes: 45" in t and "timeout-minutes: 30" not in t
+    assert "timeout-minutes: 60" in t and "timeout-minutes: 30" not in t

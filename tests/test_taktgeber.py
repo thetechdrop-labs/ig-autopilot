@@ -236,16 +236,18 @@ def test_slot_ohne_planzeile_wird_nicht_in_slots_am_gefuehrt(tmp_path):
     (tmp_path / "content" / "breitentest_plan.json").write_text(_json.dumps({"zeilen": plan}))
     assert "10:10" not in breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24", tmp_path)
     assert breitentest.ist_zusatz(cfg_, "10:10")
-    # fehlender Plan: Verhalten wie vor dem Umbau (alle 14 Slots)
-    assert len(breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24", tmp_path / "leer")) == 14
+    # fehlender Plan: Verhalten wie vor dem Umbau (alle Slots des Tages: 14 + 2 3D-Slots)
+    assert len(breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24", tmp_path / "leer")) == 16
 
 
-def test_kette_luckenlos_alle_14_slots_am_testtag():
+def test_kette_luckenlos_alle_slots_am_testtag():
     """Von 17.12. 23:11 bis 1.1.2027 02:10: jede Runde waehlt den naechsten Slot, die Kette kennt keine Luecke."""
     cfg_ = lade_config(overlay=False)
     erwartet = []
     for tag in range(18, 32):
-        erwartet += [f"2026-12-{tag}|{x}" for x in breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, f"2026-12-{tag}")]
+        # die Kette kennt den Plan nicht: die 3D-Slots kommen an allen Testtagen, an Tag 1-4 ohne Planzeile (run.py endet dann mit rc 0)
+        tag_slots = set(breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, f"2026-12-{tag}")) | set(breitentest.dreid_slots(cfg_))
+        erwartet += [f"2026-12-{tag}|{x}" for x in sorted(tag_slots)]
     erwartet.append("2027-01-01|02:10")
     gewaehlt, jetzt, zuletzt = [], td(17, 23, 11), "2026-12-17|23:10"
     for _ in erwartet:
@@ -254,7 +256,7 @@ def test_kette_luckenlos_alle_14_slots_am_testtag():
         zuletzt = _json.loads(s.calls[-1])["client_payload"]["zuletzt"]
         gewaehlt.append(zuletzt)
         jetzt = jetzt + timedelta(seconds=schlaf[0] if schlaf else 0) + timedelta(minutes=1)
-    assert gewaehlt == erwartet and len(erwartet) == 14 * 14 + 1
+    assert gewaehlt == erwartet and len(erwartet) == 14 * 16 + 1
 
 
 def test_wartender_lauf_ohne_schalter_kennt_zusatz_slot_nicht():

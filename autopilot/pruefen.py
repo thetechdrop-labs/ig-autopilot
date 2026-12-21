@@ -5,7 +5,7 @@ import struct
 from pathlib import Path
 
 HARTE_TAGESGRENZE = 7
-TEST_TAGESGRENZE = 14     # nur im Breitentest (run.py übergibt test=True), sonst gilt HARTE_TAGESGRENZE
+TEST_TAGESGRENZE = 16     # nur im Breitentest (run.py übergibt test=True), sonst gilt HARTE_TAGESGRENZE
 API_KONTINGENT_MAX = 25   # Rückfall für config api_kontingent_max (Meta erlaubt deutlich mehr)
 KARUSSELL_MASS = (1080, 1350)
 MAX_CAPTION = 2200
@@ -129,7 +129,7 @@ def pruefe_tagesgrenze(datum, eintraege, grenze=HARTE_TAGESGRENZE, weitere_nutzu
 
 
 def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=None, test=False):
-    """fremd_eintraege: Log aus origin; api_nutzung: quota_usage (int) oder None; test: Breitentest (Tagesgrenze 14)."""
+    """fremd_eintraege: Log aus origin; api_nutzung: quota_usage (int) oder None; test: Breitentest (Tagesgrenze 16)."""
     eintraege = lese_log(log_pfad) + list(fremd_eintraege)
     f = []
     if post.art == "karussell":

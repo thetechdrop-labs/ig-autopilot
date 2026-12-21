@@ -1,0 +1,138 @@
+[
+ {
+  "id": "grocery-list",
+  "anlass": "One of you writes a grocery list, the other shops without it."
+ },
+ {
+  "id": "five-minutes",
+  "anlass": "One of you says 'five more minutes' and means forty."
+ },
+ {
+  "id": "thermostat",
+  "anlass": "The thermostat is a silent daily negotiation."
+ },
+ {
+  "id": "dishwasher",
+  "anlass": "There is one correct way to load the dishwasher, and two opinions."
+ },
+ {
+  "id": "movie-night",
+  "anlass": "Choosing a movie takes longer than the movie."
+ },
+ {
+  "id": "parking",
+  "anlass": "A parking spot is found, the other one wanted the one closer to the door."
+ },
+ {
+  "id": "directions",
+  "anlass": "The navigation voice and the passenger give different directions."
+ },
+ {
+  "id": "leftovers",
+  "anlass": "A container of leftovers is labelled 'do not touch' by someone who forgot it."
+ },
+ {
+  "id": "blanket",
+  "anlass": "The blanket is shared fairly, which means one person has all of it."
+ },
+ {
+  "id": "alarm-clock",
+  "anlass": "Two alarms, one person wakes up, the other does not."
+ },
+ {
+  "id": "laundry",
+  "anlass": "The laundry basket is full, and both walk around it."
+ },
+ {
+  "id": "restaurant-order",
+  "anlass": "In a restaurant, one orders what the other wanted."
+ },
+ {
+  "id": "lost-keys",
+  "anlass": "The keys are lost, and they are in the hand that is pointing."
+ },
+ {
+  "id": "weekend-plan",
+  "anlass": "A weekend plan is made on Friday and cancelled by the couch."
+ },
+ {
+  "id": "charger",
+  "anlass": "There is exactly one phone charger and two phones at one percent."
+ },
+ {
+  "id": "fridge-light",
+  "anlass": "The fridge is opened four times with no new food inside."
+ },
+ {
+  "id": "shopping-cart",
+  "anlass": "The shopping cart pulls to the left, and so does the argument."
+ },
+ {
+  "id": "gift-idea",
+  "anlass": "A gift is hinted at for months and then misunderstood."
+ },
+ {
+  "id": "lateness",
+  "anlass": "One of you is always early, the other is always 'almost there'."
+ },
+ {
+  "id": "takeout",
+  "anlass": "Takeout is ordered, and the delivery person is blamed for the wait."
+ },
+ {
+  "id": "closet",
+  "anlass": "One closet, two people, a very precise border."
+ },
+ {
+  "id": "remote-control",
+  "anlass": "The remote control has vanished and both stare at the sofa."
+ },
+ {
+  "id": "cooking-show",
+  "anlass": "One of you watches a cooking show and then decides to cook."
+ },
+ {
+  "id": "roadtrip-snacks",
+  "anlass": "The road trip snacks are gone before the first exit."
+ },
+ {
+  "id": "plant",
+  "anlass": "A plant is bought together and watered by exactly one of you."
+ },
+ {
+  "id": "selfie",
+  "anlass": "A photo is taken fourteen times and the first one was fine."
+ },
+ {
+  "id": "quiet-evening",
+  "anlass": "A quiet evening is planned, and the neighbor starts drilling."
+ },
+ {
+  "id": "anniversary",
+  "anlass": "An anniversary is remembered by one, mentioned by the other."
+ },
+ {
+  "id": "furniture",
+  "anlass": "Assembling furniture with instructions nobody reads."
+ },
+ {
+  "id": "umbrella",
+  "anlass": "One umbrella, two people, one dry shoulder."
+ },
+ {
+  "id": "birthday-cake",
+  "anlass": "A birthday cake is hidden so well that nobody can find it."
+ },
+ {
+  "id": "snore",
+  "anlass": "One of you says you do not snore, with a recording as evidence."
+ },
+ {
+  "id": "pizza-slice",
+  "anlass": "The last slice of pizza is guarded by politeness."
+ },
+ {
+  "id": "tidying-up",
+  "anlass": "A big tidy-up is announced and ends with a new pile."
+ }
+]

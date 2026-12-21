@@ -15,7 +15,9 @@ CFG = lade_config(ROOT / "config.yaml", overlay=False)
 AN = {"BREITENTEST_AN": "ja"}
 AUS = [{}, {"BREITENTEST_AN": ""}, {"BREITENTEST_AN": "nein"}, {"BREITENTEST_AN": "JA"}, {"BREITENTEST_AN": "unsinn"}]
 PLAN_ALL = bt.lade_plan(ROOT)
-PLAN = [z for z in PLAN_ALL if z["tag"] <= 7]   # Tage 1-7: die urspruengliche Verteilung
+PLAN_2D = [z for z in PLAN_ALL if "dreid" not in z]   # die 196 Zeilen der 14 normalen Slots
+PLAN_3D = [z for z in PLAN_ALL if "dreid" in z]    # die angehaengten 20 3D-Zeilen (Tage 5-14)
+PLAN = [z for z in PLAN_2D if z["tag"] <= 7]   # Tage 1-7: die urspruengliche Verteilung
 NEUE = {"saeule", "trend", "remix"}
 
 
@@ -26,12 +28,13 @@ def utc(s):
 # --- Plan ---------------------------------------------------------------------------------------------------------
 
 def test_plan_gross_und_eindeutig():
-    assert len(PLAN) == 98 and len(PLAN_ALL) == 196
-    assert len({(z["tag"], z["slot"]) for z in PLAN_ALL}) == 196
-    assert len({bt.zeilen_id(z) for z in PLAN_ALL}) == 196
-    assert PLAN_ALL == sorted(PLAN_ALL, key=lambda z: (z["tag"], z["slot"]))
+    assert len(PLAN) == 98 and len(PLAN_2D) == 196 and len(PLAN_3D) == 20 and len(PLAN_ALL) == 216 <= bt.PLAN_ZEILEN == 224
+    assert len({(z["tag"], z["slot"]) for z in PLAN_ALL}) == 216
+    assert len({bt.zeilen_id(z) for z in PLAN_ALL}) == 216
+    assert PLAN_2D == sorted(PLAN_2D, key=lambda z: (z["tag"], z["slot"]))
+    assert PLAN_ALL == PLAN_2D + PLAN_3D               # die 3D-Zeilen sind nur angehaengt
     for t in range(1, 15):
-        assert [z["slot"] for z in PLAN_ALL if z["tag"] == t] == bt.slots_am(CFG, AN, f"2026-12-{17 + t}", ROOT)
+        assert sorted(z["slot"] for z in PLAN_ALL if z["tag"] == t) == bt.slots_am(CFG, AN, f"2026-12-{17 + t}", ROOT)
 
 
 def test_plan_verteilung_normal_und_wort():
@@ -84,7 +87,7 @@ def test_plan_cli(capsys):
     assert bt.main(["--plan"]) == 0
     zeilen = capsys.readouterr().out.splitlines()
     tabelle = [z for z in zeilen if z[:3].strip().isdigit()]
-    assert len(tabelle) == 196
+    assert len(tabelle) == 216
     text = "\n".join(zeilen)
     for stichwort in ("Zeitblock 00-06", "format normal", "stil normal", "hook_gruppe normal", "schluss normal", "Trial"):
         assert stichwort in text
@@ -135,6 +138,8 @@ def test_slots_am_im_test():
     s = bt.slots_am(CFG, AN, "2026-12-20")
     assert len(s) == 14 and s == sorted(s) and set(CFG["slots_utc"]) <= set(s)
     assert s[:3] == ["00:10", "02:10", "04:10"]
+    s = bt.slots_am(CFG, AN, "2026-12-22")                       # Tag 5: dazu die 3D-Slots
+    assert len(s) == 16 and s == sorted(s) and {"06:10", "18:10"} <= set(s)
 
 
 def test_ist_zusatz():
@@ -151,7 +156,7 @@ def test_takt_slots_zusatz_je_vorkommen():
     assert "00:10" in s("2026-12-18T00:12")          # 2 Min vorbei, Datum 18.12.
     assert "00:10" not in s("2027-01-01T00:12")
     assert "22:10" in s("2026-12-31T22:20") and "22:10" not in s("2026-12-31T23:30")
-    assert len(s("2026-12-20T12:00")) == 14 and s("2026-12-20T12:00") == sorted(s("2026-12-20T12:00"))
+    assert len(s("2026-12-20T12:00")) == 16 and s("2026-12-20T12:00") == sorted(s("2026-12-20T12:00"))
     assert s("2026-12-16T10:00") == CFG["slots_utc"]
     assert bt.takt_slots(CFG, AN, None) == CFG["slots_utc"]   # wirft nie
 
@@ -447,7 +452,7 @@ def test_plan_tag_4_bis_7_fuenf_aenderungen():
 
 def test_plan_tag_8_bis_14():
     for t in range(8, 15):
-        zt = [z for z in PLAN_ALL if z["tag"] == t]
+        zt = [z for z in PLAN_2D if z["tag"] == t]
         assert len(zt) == 14
         assert sum(1 for z in zt if z.get("trend")) == 2 and sum(1 for z in zt if z.get("remix")) == 1
         assert sum(1 for z in zt if z["trial"]) == 1
@@ -498,3 +503,137 @@ def test_plan_tag_15_ungueltig(tmp_path):
         {"tag": 15, "slot": "00:10"}]}), encoding="utf-8")
     assert bt.lade_plan(tmp_path) == []
     assert bt.zeilen_id({"tag": 15, "slot": "00:10"}) == ""
+
+
+# --- 3D-Reels: Planfeld dreid, Slots 06:10/18:10, Config-Block --------------------------------------------------
+
+PLAN_VOR_DREID = "cf994da"   # letzter Commit der Plandatei vor den 3D-Zeilen
+DREID_FELDER = {"tag", "slot", "format", "stil", "hook_gruppe", "hook_formel", "hook_art", "stimme", "untertitel", "beat",
+                "schluss", "trial", "wort", "design", "dreid"}
+
+
+def _plan_mit(tmp_path, zeilen):
+    (tmp_path / "content").mkdir(exist_ok=True)
+    (tmp_path / "content" / "breitentest_plan.json").write_text(json.dumps({"zeilen": zeilen}), encoding="utf-8")
+
+
+def _zeile(tag, slot, **kw):
+    return {"tag": tag, "slot": slot, "format": "R1", **kw}
+
+
+def test_dreid_config_block():
+    d = CFG["dreid"]
+    assert d == {"slots": ["06:10", "18:10"], "render_fps": 15, "aufloesung": [720, 1280], "samples": 12,
+                 "timeout_s": 1200, "max_dauer": 35}
+    assert bt.dreid_slots(CFG) == ["06:10", "18:10"]
+    assert set(bt.dreid_slots(CFG)) <= set(CFG["breitentest"]["zusatz_slots"])
+    assert all(s.endswith(":10") for s in CFG["breitentest"]["zusatz_slots"])    # Mac-Ausloeser laeuft auf :10
+    assert bt.ist_zusatz(CFG, "06:10") and bt.ist_zusatz(CFG, "18:10")
+    assert bt.dreid_slots({}) == [] and bt.dreid_slots(None) == []
+
+
+def test_dreid_config_defekt(capsys):
+    for kaputt in ("x", {"slots": "06:10"}, {"slots": ["25:99"]}, {"slots": [610]}, {}):
+        assert bt.dreid_slots({"dreid": kaputt}) == []
+    assert "::warning::" in capsys.readouterr().out
+
+
+def test_plan_dreid_zeilen_angehaengt():
+    assert len(PLAN_3D) == 20 and [z["tag"] for z in PLAN_3D] == [t for t in range(5, 15) for _ in (0, 1)]
+    for t in range(5, 15):
+        z6, z18 = [z for z in PLAN_3D if z["tag"] == t]
+        assert (z6["slot"], z18["slot"]) == ("06:10", "18:10")
+        erst = ("mg", "figur") if t % 2 == 1 else ("figur", "mg")     # Tag 5 (22.12.): 06:10 mg, 18:10 figur, dann abwechselnd
+        assert (z6["dreid"], z18["dreid"]) == erst
+    for z in PLAN_3D:
+        assert set(z) == DREID_FELDER and z["format"] == "R1" and z["design"] == "glow" and z["trial"] is False and z["wort"] is None
+        assert z["hook_formel"] in texte.HOOK_FORMELN and z["hook_art"] in texte.HOOK_ARTEN and z["schluss"] in texte.SCHLUSS_ARTEN
+        assert z["stimme"] in CFG["stimmen"] and z["untertitel"] in CFG["untertitel"] and z["beat"] in CFG["beats"]
+    assert Counter(z["dreid"] for z in PLAN_3D) == {"mg": 10, "figur": 10}
+    for t in (5, 6):
+        assert [bt.planzeile(CFG, AN, ROOT, f"2026-12-{17 + t}", s)["dreid"] for s in ("06:10", "18:10")] == \
+            (["mg", "figur"] if t == 5 else ["figur", "mg"])
+    assert not any(z["tag"] < 5 and z["slot"] in ("06:10", "18:10") for z in PLAN_ALL)
+
+
+def test_plan_zeilen_1_bis_197_bytegleich():
+    """Die ersten 197 Zeilen (Kopf + 196 Zeilen) sind unveraendert, der Rest sind nur angehaengte 3D-Zeilen und der Schluss."""
+    import subprocess
+    out = subprocess.run(["git", "-C", str(ROOT), "show", f"{PLAN_VOR_DREID}:content/breitentest_plan.json"],
+                         capture_output=True)
+    if out.returncode != 0:
+        pytest.skip("kein git")
+    alt = out.stdout.split(b"\n")
+    neu = (ROOT / "content" / "breitentest_plan.json").read_bytes().split(b"\n")
+    if len(alt) != 199 or alt[197] != b"]}":
+        pytest.skip("Stand der Plandatei unerwartet")
+    assert neu[:197] == alt[:197]
+    assert all(l.startswith(b',{"tag": ') and b'"dreid": ' in l for l in neu[197:-2]) and len(neu[197:-2]) == 20
+    assert neu[-2:] == [b"]}", b""]
+
+
+def test_ungueltiges_dreid_nur_diese_zeile_faellt_aus(tmp_path, capsys):
+    zeilen = [_zeile(5, "04:10"), _zeile(5, "06:10", dreid="mg"), _zeile(5, "18:10", dreid="hologramm")]
+    _plan_mit(tmp_path, zeilen)
+    plan = bt.lade_plan(tmp_path)
+    assert len(plan) == 3                                             # der Plan bleibt gueltig, die Zeile bleibt stehen
+    assert "dreid" not in plan[2] and plan[1]["dreid"] == "mg"
+    assert "::warning::" in capsys.readouterr().out
+    assert bt.slots_am(CFG, AN, "2026-12-22", tmp_path) == ["04:10", "06:10"]      # nur 18:10 wird uebersprungen
+    assert bt.planzeile(CFG, AN, tmp_path, "2026-12-22", "18:10") is None
+    assert bt.planzeile(CFG, AN, tmp_path, "2026-12-22", "06:10")["dreid"] == "mg"
+    assert bt.planzeile(CFG, AN, tmp_path, "2026-12-22", "04:10") is not None
+
+
+@pytest.mark.parametrize("wert", [None, "", "MG", "mg ", 3, True, ["mg"], {"a": 1}])
+def test_dreid_wert_ungueltig_wird_verworfen(tmp_path, wert):
+    _plan_mit(tmp_path, [_zeile(5, "04:10"), _zeile(5, "06:10", dreid=wert)])
+    plan = bt.lade_plan(tmp_path)
+    assert len(plan) == 2 and "dreid" not in plan[1]
+    assert bt.slots_am(CFG, AN, "2026-12-22", tmp_path) == ["04:10"]
+
+
+def test_3d_slot_ohne_dreid_wird_uebersprungen(tmp_path):
+    _plan_mit(tmp_path, [_zeile(5, "04:10"), _zeile(5, "06:10"), _zeile(5, "18:10", dreid="figur")])
+    assert bt.slots_am(CFG, AN, "2026-12-22", tmp_path) == ["04:10", "18:10"]
+    assert bt.planzeile(CFG, AN, tmp_path, "2026-12-22", "06:10") is None
+
+
+def test_dreid_feld_beeinflusst_normale_slots_nicht(tmp_path):
+    _plan_mit(tmp_path, [_zeile(5, "04:10", dreid="mg"), _zeile(5, "02:10")])
+    assert bt.slots_am(CFG, AN, "2026-12-22", tmp_path) == ["02:10", "04:10"]
+
+
+def test_3d_slot_nach_31_12_nicht_geplant():
+    assert bt.testtag(CFG, "2027-01-01") is None
+    assert bt.slots_am(CFG, AN, "2027-01-01", ROOT) == CFG["slots_utc"]
+    assert bt.planzeile(CFG, AN, ROOT, "2027-01-01", "06:10") is None and bt.planzeile(CFG, AN, ROOT, "2027-01-01", "18:10") is None
+    assert "06:10" not in bt.takt_slots(CFG, AN, utc("2026-12-31T18:20"))      # naechstes 06:10 waere der 1.1.
+    assert "06:10" not in bt.takt_slots(CFG, AN, utc("2026-12-31T07:30"))
+    assert "18:10" not in bt.takt_slots(CFG, AN, utc("2026-12-31T19:30"))      # naechstes 18:10 waere der 1.1.
+    assert "06:10" in bt.takt_slots(CFG, AN, utc("2026-12-31T06:20")) and "18:10" in bt.takt_slots(CFG, AN, utc("2026-12-31T18:20"))
+    assert bt.takt_slots(CFG, {}, utc("2026-12-31T06:20")) == CFG["slots_utc"]
+
+
+def test_zusatz_gesperrt_ignoriert_3d_fehler():
+    f = lambda slot, **kw: _post(slot, fehler="x", **kw)   # noqa: E731
+    drei_d = [f("06:10"), f("18:10"), f("04:10")]
+    assert bt.zusatz_gesperrt(CFG, drei_d, "2026-12-20") is False                  # nur 1 Slot zaehlt
+    assert bt.zusatz_gesperrt(CFG, drei_d + [f("00:10")], "2026-12-20") is False   # 2 echte Slots (04, 00)
+    assert bt.zusatz_gesperrt(CFG, drei_d + [f("00:10"), f("10:10")], "2026-12-20") is True    # 3 echte Slots
+    assert bt.zusatz_gesperrt(CFG, [f("00:10"), f("04:10"), f("22:10")], "2026-12-20") is True
+    assert bt.zusatz_gesperrt(CFG, [f("00:10"), f("04:10"), f("22:10", dreid="mg")], "2026-12-20") is False   # Logfeld dreid
+    assert bt.zusatz_gesperrt(CFG, [f("06:10"), f("18:10"), f("06:10", datum="2026-12-21")] * 3, "2026-12-20") is False
+
+
+def test_plan_erzeugen_ignoriert_dreid_slots(capsys):
+    import importlib.util
+    pfad = Path.home() / "Arbeit" / "ig-autopilot" / "welle2" / "plan_erzeugen.py"
+    if not pfad.exists():
+        pytest.skip("plan_erzeugen.py nicht vorhanden")
+    spec = importlib.util.spec_from_file_location("plan_erzeugen_p1", pfad)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    m.main([str(ROOT), "--stdout"])
+    zeilen = json.loads(capsys.readouterr().out)["zeilen"]
+    assert len(zeilen) == 98 and not any(z["slot"] in bt.dreid_slots(CFG) or "dreid" in z for z in zeilen)
