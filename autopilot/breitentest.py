@@ -126,16 +126,16 @@ def testtag(config, datum):
 
 def slots_am(config, env, datum, root=None):
     """Sortierte Slots des Tages: im Test slots_utc plus zusatz_slots, sonst slots_utc (7). Im Test nur Slots mit
-    Planzeile (Tag ohne Zeilen: leer); ein fehlender oder leerer Plan filtert nicht (Verhalten wie vor dem Umbau)."""
+    Planzeile (Tag ohne Zeilen: leer); ein fehlender oder leerer Plan filtert die 2D-Slots nicht (Verhalten wie vor dem Umbau), 3D-Slots fehlen dann."""
     basis = _basis(config)
     if not aktiv(config, env, datum):
         return basis
     slots = sorted(set(basis) | set(_block(config)["zusatz"]))
     plan = lade_plan(ROOT if root is None else root)
-    if not plan:
-        return slots
-    tag = testtag(config, datum)
     dreid = set(dreid_slots(config))   # 3D-Slot nur mit gueltigem `dreid` in der Zeile, sonst wird er uebersprungen
+    if not plan:   # fehlender/defekter Plan filtert die 2D-Slots nicht, ein 3D-Slot ohne Planzeile postet nie (kein Ersatzpost)
+        return [s for s in slots if s not in dreid]
+    tag = testtag(config, datum)
     return [s for s in slots if any(z["tag"] == tag and z["slot"] == s and (s not in dreid or z.get("dreid") in PLAN_DREID)
                                     for z in plan)]
 

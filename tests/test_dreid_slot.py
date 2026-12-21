@@ -221,3 +221,48 @@ def test_logfeld_remix_bleibt_media_id_des_gewinners(harness, monkeypatch):
         encoding="utf-8")
     r = harness.slot(tag=1, uhr="13:10", reels=Reel3D(), env=OHNE_WORT)
     assert r.log[0]["remix"] == "m-neu" and r.log[0]["trend"] is False
+
+
+# ---------- Prüferlauf 7: 3D-Slots nur mit ausdrücklichem Slot im Payload; ohne Plan nie ein 2D-Ersatzpost ----------
+@pytest.mark.parametrize("dreid_an", ["ja", "nein"])
+@pytest.mark.parametrize("uhr", ["06:10", "18:10"])
+def test_dispatch_ohne_slot_waehlt_nie_einen_3d_slot(harness, monkeypatch, dreid_an, uhr):
+    aufrufe = story_modul(monkeypatch)
+    reels = Reel3D("Blender nicht startbar (blender)")   # fehlt Blender, darf der Versuch gar nicht erst stattfinden
+    r = harness.slot(tag=5, uhr=uhr, reels=reels, min_spaeter=2, env={"SLOT": None, "DREID_AN": dreid_an, **OHNE_WORT})
+    assert r.rc == 0 and r.api.n == 0 and r.ig.reels == [] and reels.aufrufe == [] and aufrufe == [] and r.log == []
+
+
+def test_dispatch_ohne_slot_normaler_slot_unveraendert(harness, monkeypatch):
+    """Ohne Slot im Payload wählt 04:12 weiter den 04:10-Slot (2D-Zusatz-Slot) wie vor dem 3D-Bau."""
+    r = harness.slot(tag=5, uhr="04:10", reels=Reel3D(), min_spaeter=2, env={"SLOT": None, "DREID_AN": "ja", **OHNE_WORT})
+    assert r.rc == 0 and len(r.log) == 1 and r.log[0]["slot"] == "04:10" and r.log[0]["media_id"]
+
+
+def test_dispatch_mit_slot_06_10_versucht_3d_wie_bisher(harness, monkeypatch):
+    story_modul(monkeypatch)
+    reels = Reel3D("Blender nicht startbar (blender)")
+    r = ein_slot(harness, 5, "06:10", reels)
+    assert r.rc == 0 and len(reels.aufrufe) == 1 and len(r.log) == 1 and r.log[0]["slot"] == "06:10" and r.log[0]["dreid"]
+
+
+@pytest.mark.parametrize("uhr", ["06:10", "18:10"])
+@pytest.mark.parametrize("defekt", ["fehlt", "kaputt", "leer"])
+def test_3d_slot_ohne_plan_rc0_kein_post_kein_api_aufruf(harness, monkeypatch, uhr, defekt):
+    aufrufe = story_modul(monkeypatch)
+    plan = harness.root / "content" / "breitentest_plan.json"
+    if defekt == "fehlt":
+        plan.unlink()
+    else:
+        plan.write_text("{kaputt" if defekt == "kaputt" else '{"zeilen": []}', encoding="utf-8")
+    reels = Reel3D()
+    r = ein_slot(harness, 5, uhr, reels)
+    assert r.rc == 0 and r.api.n == 0 and r.ig.reels == [] and r.ig.veroeffentlicht == [] and reels.aufrufe == [] \
+        and aufrufe == [] and r.log == []
+
+
+def test_slots_am_ohne_plan_enthaelt_keine_3d_slots(harness):
+    config = yaml.safe_load((harness.root / "config.yaml").read_text())
+    (harness.root / "content" / "breitentest_plan.json").unlink()
+    s = breitentest.slots_am(config, {"BREITENTEST_AN": "ja"}, "2026-12-22", harness.root)
+    assert s and not set(s) & set(breitentest.dreid_slots(config)) and "08:10" in s and "04:10" in s
