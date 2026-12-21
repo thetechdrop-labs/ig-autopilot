@@ -1462,6 +1462,14 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         renderer = Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext, hg3d=hg3d)
     try:
         rendere(renderer, dauer, wav, musik, video)
+        if not dreid and getattr(renderer, "hg3d_fehler", None):
+            # Loop fiel mitten im Render aus: das Reel hätte einen Hintergrundwechsel mitten im Bild. Einfachste sichere Lösung:
+            # komplett neu mit normalem Hintergrund rendern (selten, kostet einen Renderlauf); Fehlertext bleibt für das Log.
+            log.warning("3D-Hintergrund fiel mitten im Render aus (%s): Reel wird mit normalem Hintergrund neu gerendert", renderer.hg3d_fehler)
+            hg3d_fehler = renderer.hg3d_fehler
+            renderer = Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext, hg3d=None)
+            renderer.hg3d_fehler = hg3d_fehler
+            rendere(renderer, dauer, wav, musik, video)
     finally:
         if not dreid and getattr(renderer, "hg3d", None) is not None:
             renderer.hg3d.schliessen()

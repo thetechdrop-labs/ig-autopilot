@@ -131,6 +131,30 @@ def test_vorratsdatei_hat_das_format_des_vertrags(tmp_path):
                                              root, VOR_TAG) is True
 
 
+def _neu(tmp_path, name):
+    (tmp_path / name).mkdir()
+    return tmp_path / name
+
+
+def test_vorratsfeld_hg3d_nur_mit_schalter_und_nach_hash(tmp_path):
+    from autopilot import hintergrund3d
+    root = projekt(_neu(tmp_path, "an"))
+    assert lauf(root, 3, FakeApi(), env={"HG3D_AN": "ja"}) == 3
+    namen = dateien(root)
+    assert len(namen) == 3
+    gesehen = set()
+    for n in namen:
+        v = vorrat(root, n[:-5])
+        erwartet = "3d" if hintergrund3d.ist_3d_hash("2026-12-17", v["thema"]["id"], v["drehbuch"].get("hook")) else "standard"
+        assert v["hg3d"] == erwartet
+        gesehen.add(erwartet)
+    assert gesehen == {"3d", "standard"}   # beide Hälften kommen vor (Hooks der Attrappe sind deterministisch)
+    aus = projekt(_neu(tmp_path, "aus"))
+    assert lauf(aus, 3, FakeApi()) == 3 and len(dateien(aus)) == 3 and all("hg3d" not in vorrat(aus, n[:-5]) for n in dateien(aus))
+    nein = projekt(_neu(tmp_path, "nein"))
+    assert lauf(nein, 1, FakeApi(), env={"HG3D_AN": "nein"}) == 3 and dateien(nein) and all("hg3d" not in vorrat(nein, n[:-5]) for n in dateien(nein))
+
+
 def test_ziel_begrenzt_auf_die_ersten_zeilen_und_leer_ist_exit_3(tmp_path):
     root = projekt(tmp_path)
     assert lauf(root, 3) == 3

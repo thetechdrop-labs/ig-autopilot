@@ -69,9 +69,10 @@ jobs:
         id: assets
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
+          # nur die Ziele von assets_laden.py (nie assets/hg3d: kommt aus git, ein alter Cache darf die Loops nicht überschreiben)
           path: |
-            assets
-            !assets/hg3d
+            assets/fonts
+            assets/kokoro
           key: assets-v2-${{ hashFiles('autopilot/assets_laden.py') }}
       - name: Assets laden (Schriften OFL, Kokoro-82M)
         run: python -m autopilot.assets_laden   # immer: idempotent, holt bei Cache-Treffer fehlende Dateien nach

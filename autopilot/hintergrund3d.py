@@ -25,6 +25,7 @@ STAERKE_HELL = 0.45
 BLUR_HELL = 2.5            # Radius in Pixeln der Quelle (vor dem Hochskalieren)
 PROBE_TIMEOUT_S = 20       # ffmpeg -i (Länge, Größe)
 BILD_TIMEOUT_S = 20        # ein Bild lesen (Start der Pipe eingeschlossen); darüber wird ffmpeg beendet
+ENDE_TIMEOUT_S = 2         # nach dem Ende der Pipe auf den Exit-Code von ffmpeg warten
 MAX_QUELLE = 2000          # Kantenlänge der Quelle höchstens (Schutz vor absurden Dateien)
 MAX_BILDER = 20000
 
@@ -144,9 +145,15 @@ class HG3D:
         self._pos = 0
 
     def _lies_bild(self):
-        """Das nächste Bild der Pipe als Bytes; bei Ende oder Fehler HG3DFehler. Hängt ffmpeg, beendet ein Zeitgeber den Prozess."""
+        """Das nächste Bild der Pipe als Bytes; None nur bei sauberem Ende (ffmpeg beendet mit Code 0). Abbruch von ffmpeg
+        (Code ungleich 0) oder Zeitüberschreitung (Zeitgeber beendet den Prozess) wird zu HG3DFehler, nie zu einem Loop-Ende."""
         p = self._p
-        zeitgeber = threading.Timer(BILD_TIMEOUT_S, p.kill)
+        abgelaufen = threading.Event()
+
+        def abbrechen():
+            abgelaufen.set()
+            p.kill()
+        zeitgeber = threading.Timer(BILD_TIMEOUT_S, abbrechen)
         zeitgeber.start()
         try:
             teile, rest = [], self.bytes_je_bild
@@ -159,6 +166,15 @@ class HG3D:
         finally:
             zeitgeber.cancel()
         if rest > 0:
+            if abgelaufen.is_set():
+                raise HG3DFehler("ffmpeg Zeitüberschreitung")
+            try:
+                rc = p.wait(timeout=ENDE_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                raise HG3DFehler("ffmpeg Zeitüberschreitung") from None
+            if rc != 0:
+                raise HG3DFehler("ffmpeg Abbruch")
             return None
         self._pos += 1
         return b"".join(teile)
@@ -176,7 +192,7 @@ class HG3D:
             return roh
         if self._pos == 0 or neu_versucht:   # nichts decodierbar (oder auch nach Neustart nicht)
             raise HG3DFehler("Loop nicht decodierbar")
-        self.n = max(1, self._pos)           # Kopf meldete mehr Bilder als da sind: tatsächliche Länge gilt
+        self.n = max(1, self._pos)           # nur nach sauberem Ende (Code 0): Kopf meldete mehr Bilder als da sind, tatsächliche Länge gilt
         self._oeffnen()
         return self._roh(i % self.n, True)
 
