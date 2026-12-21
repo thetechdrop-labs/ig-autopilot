@@ -796,7 +796,7 @@ class Renderer:
 
     def _layout_b(self, s):
         """Stil B (hell): Szenennummer und Bildtext als Block. Normalfall Nummer-Mitte y 560, Text-Mitte y 860 (Schrift = schrift_titel).
-        Hält zwischen Nummer-Unterkante und Text-Oberkante nicht B_ABSTAND px, wird die Textschrift in B_SCHRITT-Schritten bis B_SCHRIFT_MIN
+        Hält zwischen Nummer-Unterkante und Text-Oberkante nicht B_ABSTAND px, wird die Textschrift in B_SCHRIFT_STEP-Schritten bis B_SCHRIFT_MIN
         verkleinert; reicht das nicht, rückt der Block (Text bleibt unter der Nummer) nach oben, höchstens bis zur Oberkante y B_OBEN.
         Die Unterkante bleibt über der Untertitelzone (B_UNTEN); weitere Notstufen unter B_SCHRIFT_MIN nur, wenn der Block sonst nicht passt."""
         num = text_ebene(str(s["nr"]), font("Inter", 130, 700), 300, self.acc, None, self.acc)

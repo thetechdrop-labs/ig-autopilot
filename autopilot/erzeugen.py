@@ -617,7 +617,7 @@ def _erzeuge_post_dreid(config, root, env, log_pfade, outdir, client, verworfen,
         e = schreibe_testdrehbuch(plan, config, root, env, roh, vergeben=vorrat_themen(root, plan), client=client, verworfen=verworfen)
         dreh, thema = e["drehbuch"], e["thema"]
         thema_id, saeule = thema["id"], thema.get("saeule")
-        schluss, teil = waehle_schluss(alle)
+        teil = waehle_schluss(alle)[1]   # nur die Teilzahl der Serie; der Schlussanlass kommt aus tv
         schluss = tv["schluss"]
         dreh.pop("wort_schluss", None)
         if schluss == "serie":

@@ -311,7 +311,9 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
         if wunsch and wunsch not in slots and not breitentest.ist_zusatz(config, wunsch):
             log.error("::error::Unbekannter Slot %r (erlaubt: %s): kein Post", wunsch, ", ".join(slots))
             return 1
-        slot = wunsch or takt.letzter_faelliger_slot(slots, jetzt.strftime("%H:%M"))
+        # 3D-Slots nur mit ausdrücklichem Slot im Payload (post.yml lädt Blender nur dann): ohne Slot nie Kandidat
+        slot = wunsch or takt.letzter_faelliger_slot([s for s in slots if s not in breitentest.dreid_slots(config)],
+                                                     jetzt.strftime("%H:%M"))
         if slot is None or takt.verspaetung_min(slot, jetzt.strftime("%H:%M")) > takt.MAX_VERSPAETUNG_MIN:
             print(f"::notice::Externer Auslöser: kein Slot in den letzten {takt.MAX_VERSPAETUNG_MIN} Min "
                   f"({slot or jetzt.strftime('%H:%M')}), übersprungen", flush=True)

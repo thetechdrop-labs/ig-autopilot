@@ -236,8 +236,9 @@ def test_slot_ohne_planzeile_wird_nicht_in_slots_am_gefuehrt(tmp_path):
     (tmp_path / "content" / "breitentest_plan.json").write_text(_json.dumps({"zeilen": plan}))
     assert "10:10" not in breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24", tmp_path)
     assert breitentest.ist_zusatz(cfg_, "10:10")
-    # fehlender Plan: Verhalten wie vor dem Umbau (alle Slots des Tages: 14 + 2 3D-Slots)
-    assert len(breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24", tmp_path / "leer")) == 16
+    # fehlender Plan: Verhalten wie vor dem Umbau (alle 14 2D-Slots); 3D-Slots ohne Planzeile fallen weg (kein Ersatzpost)
+    leer = breitentest.slots_am(cfg_, {"BREITENTEST_AN": "ja"}, "2026-12-24", tmp_path / "leer")
+    assert len(leer) == 14 and not set(leer) & set(breitentest.dreid_slots(cfg_))
 
 
 def test_kette_luckenlos_alle_slots_am_testtag():
