@@ -9,6 +9,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -106,14 +107,35 @@ def png_groesse(pfad):
 
 
 def _stoppen(p):
+    """Beendet den ganzen Prozessbaum (Popen mit start_new_session): unter xvfb-run haengen Blender und Xvfb als Kinder am Wrapper."""
     try:
-        p.kill()
-    except OSError:
-        pass
+        try:
+            pgid = os.getpgid(p.pid)
+        except ProcessLookupError:
+            pgid = p.pid
+        if pgid == os.getpgrp():   # Sicherung: nie die eigene Gruppe toeten
+            raise OSError("eigene Prozessgruppe")
+        os.killpg(pgid, signal.SIGKILL)
+    except (OSError, AttributeError):
+        try:
+            p.kill()
+        except OSError:
+            pass
     try:
         p.wait(timeout=10)
     except Exception:
         pass
+
+
+def _log_ende(logpfad, zeilen=6, maxlen=400):
+    """Letzte Zeilen des Blender-Logs, gekuerzt; Home-Pfade (Benutzername) werden unkenntlich gemacht."""
+    try:
+        text = Path(logpfad).read_text(errors="replace")
+    except OSError:
+        return ""
+    ende = " | ".join(z.strip() for z in text.strip().splitlines()[-zeilen:] if z.strip())
+    ende = re.sub(r"(/Users|/home)/[^/\s]+", r"\1/~", ende)
+    return ende[-maxlen:]
 
 
 class EngineFehler(DreidFehler):
@@ -158,13 +180,14 @@ def _lauf(art, job, cfg, arbeit, ordner, frames, bw, bh, t0, engine):
     """Ein Blender-Lauf in `ordner`; Zeitlimit zaehlt ab t0 (Gesamtzeit inkl. Rueckfall). Rueckgabe: PNG-Liste."""
     jobpfad = arbeit / "dreid_job.json"
     jobpfad.write_text(json.dumps(job), encoding="utf-8")
-    cmd = [blender_bin(), "-b", "--factory-startup", "--python", str(SKRIPTE / f"{art}.py"), "--", str(jobpfad)]
+    cmd = [blender_bin(), "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(SKRIPTE / f"{art}.py"), "--", str(jobpfad)]
     if engine != "CYCLES" and _braucht_xvfb():
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x1024x24"] + cmd   # Linux ohne GPU: Mesa llvmpipe ueber virtuelles Display
     logpfad = arbeit / "dreid_blender.log"
     try:
         with open(logpfad, "wb") as lg:
-            p = subprocess.Popen(cmd, stdout=lg, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            p = subprocess.Popen(cmd, stdout=lg, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                 start_new_session=True)   # eigene Prozessgruppe: Timeout-Kill trifft auch xvfb-run-Kinder
     except OSError as e:
         raise DreidFehler(f"Blender nicht startbar ({cmd[0]}): {e}") from e
     geprueft = False
@@ -191,10 +214,7 @@ def _lauf(art, job, cfg, arbeit, ordner, frames, bw, bh, t0, engine):
                     _stoppen(p)
                     raise DreidFehler(f"Hochrechnung {hoch:.0f} s liegt ueber timeout_s {tl}")
     if rc != 0:
-        try:
-            ende = logpfad.read_text(errors="replace")[-400:]
-        except OSError:
-            ende = ""
+        ende = _log_ende(logpfad)
         fehler = EngineFehler if engine != "CYCLES" else DreidFehler
         raise fehler(f"Blender rc {rc}: {ende}")
     pngs = sorted(ordner.glob("f_*.png"))
@@ -215,7 +235,7 @@ def rendere_bilder(art, segs, dauer, wav, design, config, arbeit):
     arbeit = Path(arbeit)
     engine = waehle_engine(art, cfg)
     t0 = time.time()
-    versuche = [engine] + (["CYCLES"] if engine != "CYCLES" else [])
+    versuche = [engine] + (["CYCLES"] if engine != "CYCLES" and art != "figur" else [])   # figur: CYCLES zu langsam, kein Rueckfall
     for i, eng in enumerate(versuche):
         ordner = arbeit / f"dreid_bilder_{int(time.time() * 1000)}"   # frisch je Aufruf: keine Altbilder
         ordner.mkdir(parents=True, exist_ok=True)
@@ -225,10 +245,11 @@ def rendere_bilder(art, segs, dauer, wav, design, config, arbeit):
             break
         except EngineFehler as e:
             if i + 1 >= len(versuche):
+                if art == "figur" and eng != "CYCLES":   # CYCLES-Rueckfall waere ca. 3500 s gegen timeout_s 1200: gar nicht erst versuchen
+                    raise DreidFehler(f"3D-Engine {eng} fehlgeschlagen, kein CYCLES-Rueckfall fuer figur (zu langsam): {e}") from e
                 raise
             log.warning("3D-Engine %s nicht verfuegbar (%s): Rueckfall auf CYCLES", eng, str(e).replace("\n", " ")[-160:])
     render_s = time.time() - t0
-    engine = "CYCLES"
     try:
         engine = str(json.loads((ordner / "info.json").read_text(encoding="utf-8")).get("engine") or eng)
     except (OSError, ValueError):
