@@ -13,6 +13,7 @@ except ImportError:   # Import ausserhalb von Blender (Syntaxtest)
     bpy = None
 
 CYAN, VIOLETT = "#27D3FF", "#8B5CFF"
+WB_BELICHTUNG, WB_HINTERGRUND, WB_ANHEBUNG = 1.4, 0.012, 0.02   # Workbench-Look: Belichtung, Hintergrund (Anteil der Akzentfarbe, linear), Aufhellung dunkler Materialien (Laptop hebt sich ab)
 HEADLINE_HOEHE, HEADLINE_Z = 1.05, 2.15   # mg: Hoehe/Mitte der Headline (3 Zeilen duerfen die Laptop-Kante nicht beruehren)
 
 
@@ -229,6 +230,45 @@ def welt(sc, design):
     nt.links.new(vm.outputs["Value"], rp.inputs["Fac"])
     nt.links.new(rp.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs[0], o.inputs[0])
+
+
+def _knoten_farbe(m):
+    """Farbe des Materials aus dem Node-Baum (Emission: Color, Principled: Base Color); sonst None."""
+    if not m.use_nodes or m.node_tree is None:
+        return None
+    for n in m.node_tree.nodes:
+        if n.bl_idname == "ShaderNodeEmission":
+            return tuple(n.inputs["Color"].default_value)
+    for n in m.node_tree.nodes:
+        if n.bl_idname == "ShaderNodeBsdfPrincipled":
+            return tuple(n.inputs["Base Color"].default_value)
+    return None
+
+
+def workbench_look(sc, design):
+    """Nur Workbench-Zweig: Workbench ignoriert Node-Farben, Emission und den World-Node. Darum Studio-Licht, Farbe je Material
+    (diffuse_color aus dem Node-Baum), Hintergrund ueber world.color (dunkel, akzentgetoent). Aufruf nach dem Szenenaufbau."""
+    sh = sc.display.shading
+    sh.light = "STUDIO"
+    sh.studio_light = "studio.sl"
+    sh.color_type = "MATERIAL"
+    sh.show_specular_highlight = False
+    sh.show_cavity = False
+    sh.show_shadows = False
+    sh.show_object_outline = False
+    sh.use_studiolight_view_rotation = False
+    sc.display.render_aa = "8"
+    sc.view_settings.exposure = WB_BELICHTUNG
+    for m in bpy.data.materials:
+        c = _knoten_farbe(m)
+        if c is not None:
+            m.diffuse_color = (c[0] + WB_ANHEBUNG, c[1] + WB_ANHEBUNG, c[2] + WB_ANHEBUNG, 1.0)
+            m.metallic = 0.0
+            m.roughness = 0.6
+    acc = lin(design["akzent"])
+    w = sc.world or bpy.data.worlds.new("w")
+    sc.world = w
+    w.color = tuple(WB_HINTERGRUND * a for a in acc[:3])
 
 
 def compositor(sc):
@@ -459,6 +499,8 @@ def main():
     # Dreizeilige Headline: kleiner (hoehe_max 1.05) und hoeher (Mitte z 2.1), Unterkante ueber der Laptop-Oberkante (z ~1.3)
     texte = seg_texte(job, font, d, 2.9, HEADLINE_HOEHE, (0, 0.0, HEADLINE_Z), hook_extra=1.0)
     cursor_mat = None
+    if sc.render.engine == "BLENDER_WORKBENCH":
+        workbench_look(sc, d)
 
     def handler(szene, *_):
         t = szene.frame_current / job["fps"]
