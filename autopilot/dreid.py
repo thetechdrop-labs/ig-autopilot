@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 ARTEN = ("mg", "figur")
 SKRIPTE = Path(__file__).resolve().parent / "dreid_blender"
 STANDARD = {"slots": ["06:10", "18:10"], "render_fps": 15, "aufloesung": [720, 1280], "samples": 12, "timeout_s": 1200, "max_dauer": 35,
-            "engine": "WORKBENCH", "engine_mg": "EEVEE", "stimme": "af_nicole"}
+            "engine": "WORKBENCH", "engine_mg": "EEVEE", "stimme": "bf_emma"}
 ENGINES = ("WORKBENCH", "EEVEE", "CYCLES")
 PROBE_BILDER = 10        # nach so vielen Bildern wird die Gesamtzeit hochgerechnet
 RMS_HZ = 60
@@ -251,7 +251,8 @@ def _attrappe_stimme(reel):
     reel.lade_stimme = lambda root, config: reel.Stimme(Murmeln(), "attrappe", "en-us")
 
 
-def probe(drehbuch, art, aus, kokoro_dir=None, timeout_s=None):
+def probe(drehbuch, art, aus, kokoro_dir=None, timeout_s=None, speed=None, name=None):
+    """speed: nur Probe, Kokoro-Sprechgeschwindigkeit (z. B. 0.92); Standard ist das Reel-Tempo `normal`."""
     from . import reel
     from .konfig import lade_config
     aus = Path(aus)
@@ -270,13 +271,17 @@ def probe(drehbuch, art, aus, kokoro_dir=None, timeout_s=None):
         stimme = "Attrappe (Kokoro fehlt)"
         print("Hinweis: Kokoro nicht gefunden, Stimme ist eine leise Attrappe", file=sys.stderr)
     designs = reel.lade_designs(config)
+    tempo = None
+    if speed:
+        reel.TEMPOS["probe"] = round(1.0 / float(speed), 4)   # tempo = 1/speed (nur in diesem Prozess)
+        tempo = "probe"
     t0 = time.time()
-    video, cover, info = reel.erzeuge_reel(dreh, aus, config, os.environ, name=art, design=designs.get("glow"), dreid=art)
+    video, cover, info = reel.erzeuge_reel(dreh, aus, config, os.environ, name=name or art, design=designs.get("glow"), dreid=art, tempo=tempo)
     fehler = reel.pruefe_ausgabe(video, dreid_config(config)["max_dauer"])
     if fehler:
         raise SystemExit("pruefe_ausgabe: " + "; ".join(fehler))
     for i, anteil in enumerate((0.08, 0.45, 0.8), 1):
-        reel.titelbild(video, aus / f"{art}_still{i}.png", t=round(info["dauer"] * anteil, 2))
+        reel.titelbild(video, aus / f"{name or art}_still{i}.png", t=round(info["dauer"] * anteil, 2))
     zeile = (f"{art}: render_s={info['render_s']} bilder={info['bilder']} bilder_je_s={info['bilder'] / max(info['render_s'], 0.1):.2f} "
              f"engine={info['render_engine']} dauer={info['dauer']:.1f}s gesamt_s={time.time() - t0:.0f} stimme={stimme}\n")
     with open(aus / "zeiten.txt", "a", encoding="utf-8") as f:
@@ -292,9 +297,11 @@ def main(argv=None):
     ap.add_argument("--aus", default="probe", help="Ausgabeordner (Standard ./probe)")
     ap.add_argument("--kokoro-dir", default=None)
     ap.add_argument("--timeout-s", type=int, default=None, help="Probe: Render-Timeout statt config.dreid.timeout_s")
+    ap.add_argument("--speed", type=float, default=None, help="Probe: Sprechgeschwindigkeit (z. B. 0.92), Standard Reel-Tempo normal")
+    ap.add_argument("--name", default=None, help="Probe: Dateiname ohne Endung (Standard: Art)")
     a = ap.parse_args(argv)
     try:
-        probe(a.probe, a.art, a.aus, a.kokoro_dir, a.timeout_s)
+        probe(a.probe, a.art, a.aus, a.kokoro_dir, a.timeout_s, a.speed, a.name)
     except DreidFehler as e:
         print(f"DreidFehler: {e}", file=sys.stderr)
         return 1

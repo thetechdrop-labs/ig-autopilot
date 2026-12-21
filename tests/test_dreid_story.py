@@ -1,5 +1,6 @@
 """Story-Arm: Drehbuch (gefaelschter client, kein echter API-Aufruf), Zuordnung der Szenen, Untertitel-Woerter, Engine-Wahl."""
 import json
+import re
 import shutil
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -15,9 +16,9 @@ FIXTUR = json.loads((Path(__file__).parent / "fixtures" / "drehbuch_story.json")
 
 def modell_antwort():
     sz = FIXTUR["story"]["szenen"]
-    return {"titel": "He needs *no list*", "szenen": [dict(s) for s in sz], "outro_sprech": "Send this to the one with the list.",
-            "outro_bild": "Send this to your *list person*", "caption": "Every shopping trip has a plot twist.",
-            "hashtags": ["#relationships", "#couplehumor", "#relatable"]}
+    return {"titel": "Of course he *forgot*", "szenen": [dict(s) for s in sz], "outro_sprech": "Send this to someone who knows this boyfriend.",
+            "outro_bild": "Send this to your *sauce person*", "caption": "One sauce. One job. Of course.",
+            "hashtags": ["#relationships", "#boyfriend", "#couplehumor", "#relatable"]}
 
 
 class FakeClient:
@@ -40,9 +41,65 @@ def root(tmp_path):
     return tmp_path
 
 
+FREUND = re.compile(r"\b(he|him|his|boyfriend)\b", re.I)
+SATZANFANG = re.compile(r"(?:^|[.!?]\s+)['\"]?([A-Z][A-Za-z]*)")
+
+
+def grosse_woerter(text):
+    """Grossgeschriebene Woerter ausser Satzanfang und 'I' sowie Woerter mit Grossbuchstaben im Wortinneren (iPhone)."""
+    anfang = {m.start(1) for m in SATZANFANG.finditer(text)}
+    out = []
+    for m in re.finditer(r"[A-Za-z]+", text):
+        w = m.group(0)
+        if (m.start() not in anfang and w[0].isupper() and w != "I") or any(c.isupper() for c in w[1:]):
+            out.append(w)
+    return out
+
+
 def test_anlaesse_mindestens_30_ohne_marken():
     a = dreid_story.lade_anlaesse(ROOT)
     assert len(a) >= 30 and len({x["id"] for x in a}) == len(a)
+    assert [x["id"] for x in a if grosse_woerter(x["anlass"])] == []
+
+
+def test_anlaesse_alle_mit_freund_und_ohne_marken_regeln():
+    a = dreid_story.lade_anlaesse(ROOT)
+    assert [x["id"] for x in a if not FREUND.search(x["anlass"])] == []
+    assert [x["id"] for x in a if re.search(r"\d", x["anlass"])] == []
+
+
+def test_grosse_woerter_erkennt_marke_und_name():
+    assert grosse_woerter("He buys an iPhone at Amazon. Then he calls Tom.") == ["iPhone", "Amazon", "Tom"]
+    assert grosse_woerter("He says hi on Monday.") == ["Monday"]
+    assert grosse_woerter("He forgot. I did not. Of course.") == []
+
+
+def test_prompt_vorwurfsvoll_ich_form_formel():
+    system, user = dreid_story._prompt("He forgets the sauce.")
+    t = (system + user).lower()
+    for k in ("boyfriend", "first person", "reproachful", "sarcastic", "of course he", "own short sentence", "full stop", "punchline"):
+        assert k in t, k
+    assert "second person" not in t and "He forgets the sauce." in user
+
+
+def test_formel_fehlt_oder_nur_einmal(root):
+    d = modell_antwort()
+    for s in d["szenen"]:
+        s["satz"] = s["satz"].replace("Of course", "Naturally").replace("of course", "naturally")
+    assert any("Of course" in f for f in dreid_story.pruefe_story(d))
+    assert not any("Of course" in f for f in dreid_story.pruefe_story(modell_antwort()))
+
+
+def test_stimme_standard_emma():
+    assert dreid.dreid_config({})["stimme"] == "bf_emma"
+    assert dreid.dreid_config({"dreid": {"stimme": "af_nicole"}})["stimme"] == "af_nicole"
+
+
+def test_fixture_drehbuch_im_neuen_plot():
+    t = " ".join(s["satz"] for s in FIXTUR["story"]["szenen"])
+    assert t.lower().count("of course") >= 3 and FIXTUR["nische"] == "beziehung"
+    assert 60 <= len(t.split()) <= 110
+    assert dreid_story.pruefe_story(modell_antwort()) == []
 
 
 def test_ok_liefert_r1_felder_und_story(root):
@@ -63,7 +120,7 @@ def test_seed_waehlt_anlass(root):
     a = dreid_story.lade_anlaesse(root)
     assert dreid_story.schreibe_story(root, 5, client=c)["story"]["anlass"] == a[5 % len(a)]["id"]
     assert dreid_story.schreibe_story(root, 5 + len(a), client=FakeClient([modell_antwort()]))["story"]["anlass"] == a[5 % len(a)]["id"]
-    assert "Situation: " + a[5 % len(a)]["anlass"] in c.aufrufe[0]["messages"][0]["content"]
+    assert "boyfriend): " + a[5 % len(a)]["anlass"] in c.aufrufe[0]["messages"][0]["content"]
 
 
 def test_falsches_set_dreimal_dann_fehler(root):
@@ -80,7 +137,7 @@ def test_reparatur_beim_zweiten_versuch(root):
     schlecht["szenen"][1]["set"] = "garage"
     c = FakeClient([schlecht, modell_antwort()])
     d = dreid_story.schreibe_story(root, 0, client=c)
-    assert d["story"]["szenen"][1]["set"] == "supermarket"
+    assert d["story"]["szenen"][1]["set"] == "sofa"
     assert "garage" in c.aufrufe[1]["messages"][0]["content"]
 
 
@@ -131,9 +188,9 @@ def test_story_an_segmente_ueber_satz():
     dreh = json.loads(json.dumps(FIXTUR))
     segs = reel.segmente_aus(dreh)
     reel.story_an_segmente(dreh, segs)
-    assert [s["set"] for s in segs[:3]] == ["apartment", "supermarket", "supermarket"]
-    assert segs[3]["figuren"] == ["you", "partner", "cashier"]
-    assert segs[-1]["art"] == "outro" and segs[-1]["set"] == "sofa"
+    assert [s["set"] for s in segs[:3]] == ["sofa", "sofa", "apartment"]
+    assert segs[5]["figuren"] == ["you"] and segs[3]["figuren"] == ["you", "partner"]
+    assert segs[-1]["art"] == "outro" and segs[-1]["set"] == "bedroom"
     dreh2 = {k: v for k, v in dreh.items() if k != "story"}
     s2 = reel.segmente_aus(dreh2)
     reel.story_an_segmente(dreh2, s2)
