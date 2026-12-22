@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: [a02_04, e01_03, e03_04]
+        id: [e02]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -30,10 +30,12 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq sox ffmpeg
           pip install -q torch==2.16.0 torchaudio==2.11.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q qwen-tts==0.1.1 transformers==4.57.3 soundfile==0.13.1 faster-whisper==1.2.1 av==15.1.0
+          pip install -q qwen-tts==0.1.1 transformers==4.57.3 soundfile==0.13.1 faster-whisper==1.2.1 av==15.1.0 PyYAML==6.0.4 requests==2.34.2
           python -m unittest discover -s stimmprobe
       - name: Speak
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: python stimmprobe/sprechen.py ${{ matrix.id }}
+        run: |
+          python -m autopilot.stadt_stimme ${{ matrix.id }}
+          python -m autopilot.stadt_stimme ${{ matrix.id }}   # second call must find the finished voice
