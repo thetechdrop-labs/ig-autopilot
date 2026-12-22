@@ -222,3 +222,9 @@ stadt: {slots: {"14:10": A, "18:10": E, "23:10": B}, render_fps: 30, aufloesung:
 # (Slot-Parität mit täglichem Wechsel). Zuordnung Säule -> Motiv (code|licht|desk); jede andere Säule: desk. Logfeld `hintergrund`: standard | 3d_<motiv>
 hintergrund3d:
   motive: {coding: code, tools: code, claude: licht, prompt: licht, karriere: desk}
+
+# YouTube Shorts der Serie (python -m autopilot.youtube), nur mit Repo-Variable YOUTUBE_AN=ja und den Secrets YT_*.
+# categoryId 1 = Film & Animation. selfDeclaredMadeForKids: false = nicht speziell fuer Kinder gemacht.
+youtube:
+  selfDeclaredMadeForKids: false
+  categoryId: "1"
