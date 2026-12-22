@@ -5,6 +5,7 @@ Hoerprobe ohne Bild:
 Mit --stimmen ORDNER kommt die Sprache aus <ORDNER>/<id>_<szene 2-stellig>.wav (Schlusssatz: Nummer Szenenzahl+1)."""
 import argparse
 import hashlib
+import logging
 import re
 import shutil
 import subprocess
@@ -14,7 +15,10 @@ from pathlib import Path
 
 import numpy as np
 
-from . import reel
+from . import reel, stadt_story
+
+log = logging.getLogger(__name__)
+KLANG_ORDNER = Path(__file__).resolve().parents[1] / "assets" / "klang"
 
 SR_STIMME, SR_BETT = 24000, 44100
 # Faktor auf die Kokoro-Geschwindigkeit der Serie, gemessen gegen die Zielwerte (normal 3,4-3,7 W/s, Schluesselsatz <= 3,0)
@@ -30,6 +34,12 @@ BETT_ABSTAND_DB = 18.0   # Klangbett unter der Stimme, in den Sprechpausen
 DUCKEN = 0.7             # unter der Sprache rund 3 dB leiser
 VERSTUMMEN_MAX = 0.8
 VERSTUMMEN_ANZAHL = 2     # nur die staerksten Enthuellungen (laengste pause_vor, bei Gleichstand die spaetere)
+# Geraeusche: lautestes 50-ms-Fenster in dB unter dem Stimmpegel (unter der Sprache, in Sprechpausen)
+KLANG_DB = (10.0, 6.0)
+ATMO_DB = (20.0, 17.0)
+ATMO = ("wind", "wind_fenster", "grillen")
+KLANG_AUSBLENDE = 0.3
+KLANG_DECKEL = 0.98
 
 
 def hat_vortrag(folge):
@@ -242,6 +252,65 @@ def _fenster_rms(x, sr, s):
     return np.sqrt((x[:m * h].reshape(m, h) ** 2).mean(axis=1)) if m else np.array([0.0])
 
 
+def _lade_klang(name):
+    """assets/klang/<name>.wav -> float mono 44,1 kHz. Nur Namen der festen Liste (kein Pfad aus der Folge)."""
+    if not isinstance(name, str) or name not in stadt_story.KLAENGE:
+        raise ValueError("unbekannter Klang")
+    with wave.open(str(KLANG_ORDNER / f"{name}.wav"), "rb") as w:
+        kanaele = w.getnchannels()
+        if w.getframerate() != SR_BETT or w.getsampwidth() != 2 or kanaele not in (1, 2):
+            raise ValueError("Format nicht 44,1 kHz 16 bit")
+        a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
+    a = a.reshape(-1, kanaele).mean(axis=1)
+    if not len(a) or not a.any():
+        raise ValueError("leer")
+    return a
+
+
+def _klang_start(k, seg, laenge):
+    """Startzeit in Sekunden; laenge = Dauer des Geraeuschs."""
+    wann = str(k.get("wann"))
+    if wann == "ende":
+        return max(0.0, seg["start"] + seg["dauer"] - laenge)
+    if wann.startswith("wort:"):
+        wort = stadt_story._wort(wann[5:])
+        for w, t0, _ in seg.get("woerter") or []:
+            if stadt_story._wort(w) == wort:
+                return t0
+        log.warning("Klang %s: Wort ohne Zeit, liegt am Szenenanfang", k.get("klang"))
+    return seg["start"]
+
+
+def _klangspur(klaenge, segmente, n, aktiv_kurve, stimm_ref, stille):
+    """Stereo-Spur der gesetzten Geraeusche. `stille`: Sample-Anfaenge der verstummenden Fenster; ein Geraeusch von
+    davor endet dort, ausser es ist mit wann=ende gezielt an diese Stelle gesetzt."""
+    sr, fx = SR_BETT, np.zeros((n, 2))
+    for k in klaenge if isinstance(klaenge, list) else []:
+        try:
+            name, nr = k["klang"], k["szene"]
+            if not 1 <= nr <= len(segmente) or segmente[nr - 1].get("art") == "outro":
+                raise ValueError("Szene gibt es nicht")
+            a = _lade_klang(name)
+            i = int(_klang_start(k, segmente[nr - 1], len(a) / sr) * sr)
+        except (OSError, EOFError, wave.Error, ValueError, KeyError, TypeError) as e:
+            log.warning("Klang %r fehlt in der Mischung: %s: %s", k.get("klang") if isinstance(k, dict) else k,
+                        type(e).__name__, e)
+            continue
+        spitze = float(_fenster_rms(a, sr, 0.05).max()) if len(a) >= int(0.05 * sr) else float(np.sqrt(np.mean(a ** 2)))
+        ende = n
+        if k.get("wann") != "ende":
+            ende = min([s for s in stille if s > i], default=n)
+        stueck = a[:max(0, ende - i)].copy()
+        if len(stueck) < len(a) and len(stueck):   # abgeschnitten (Folgenende oder Verstummen): weich ausblenden
+            r = min(len(stueck), int((KLANG_AUSBLENDE if ende == n else 0.04) * sr))
+            stueck[-r:] *= np.linspace(1, 0, r)
+        unter, pause = ATMO_DB if name in ATMO else KLANG_DB
+        db = pause + (unter - pause) * aktiv_kurve[i:i + len(stueck)]
+        stueck *= stimm_ref / max(spitze, 1e-9) * 10 ** (-db / 20)
+        _lege_ton(fx, sr, i / sr, stueck)
+    return fx
+
+
 def klangbett(folge, segmente, dauer, stimme_wav, ziel):
     """Stereo-WAV genau `dauer` lang. Fester Zufallskeim je Folgen-ID; town verstummt kurz vor den zwei
     staerksten Enthuellungen (pause_vor >= 0.5)."""
@@ -261,17 +330,20 @@ def klangbett(folge, segmente, dauer, stimme_wav, ziel):
     spur *= soll / max(float(np.median(_fenster_rms(spur.mean(axis=1), sr, 0.1))), 1e-9)
 
     breit = np.convolve(aktiv.astype(float), np.ones(15) / 15, mode="same") if len(aktiv) >= 15 else aktiv.astype(float)
-    ducken = 1 - (1 - DUCKEN) * np.interp(np.arange(n) / sr, (np.arange(len(breit)) + 0.5) * 0.02, breit)
+    aktiv_kurve = np.interp(np.arange(n) / sr, (np.arange(len(breit)) + 0.5) * 0.02, breit)
+    ducken = 1 - (1 - DUCKEN) * aktiv_kurve
     spur *= ducken[:, None]
     spur *= np.minimum(1.0, 0.4 + 0.6 * np.arange(n) / (0.6 * sr))[:, None]   # weicher Einstieg, nie bei null
     spur *= np.minimum(1.0, 0.3 + 0.7 * (n - np.arange(n)) / (0.8 * sr))[:, None]
 
+    stille = []
     if not emma:
         stark = [(float(_vortrag(seg)["pause_vor"]), i) for i, seg in enumerate(segmente) if _enthuellung(_vortrag(seg))]
         for i in sorted(i for _, i in sorted(stark)[-VERSTUMMEN_ANZAHL:]):
             seg, v = segmente[i], _vortrag(segmente[i])
             ende = int(seg["start"] * sr)
             anfang = max(0, ende - int(min(float(v["pause_vor"]), VERSTUMMEN_MAX) * sr))
+            stille.append(anfang)
             huelle = np.zeros(ende - anfang)
             rampe = min(int(0.04 * sr), len(huelle))
             huelle[:rampe] = np.linspace(1, 0, rampe)
@@ -279,6 +351,12 @@ def klangbett(folge, segmente, dauer, stimme_wav, ziel):
             x = np.arange(int(1.8 * sr)) / sr
             schlag = (np.sin(2 * np.pi * 55 * x) + 0.5 * np.sin(2 * np.pi * 110 * x)) * np.exp(-x / 0.5) * np.minimum(1, x / 0.03)
             _lege_ton(spur, sr, seg["start"], schlag * soll * 3.0)
+    if folge.get("klaenge"):   # ohne Feld bleibt die Ausgabe bitgleich
+        fx = _klangspur(folge["klaenge"], segmente, n, aktiv_kurve, pegel * 0.8 * 0.7071, stille)
+        spitze_fx, spitze_bett = float(np.abs(fx).max(initial=0)), float(np.abs(spur).max(initial=0))
+        if np.abs(spur + fx).max(initial=0) > KLANG_DECKEL:   # Summe wuerde uebersteuern: nur die Geraeusche leiser
+            fx *= max(0.0, KLANG_DECKEL - spitze_bett) / max(spitze_fx, 1e-9)
+        spur += fx
     daten = (np.clip(spur, -1, 1) * 32767).astype(np.int16)
     _schreibe_wav(ziel, daten, sr, 2)
     return Path(ziel)
@@ -287,7 +365,7 @@ def klangbett(folge, segmente, dauer, stimme_wav, ziel):
 # ---------- Hoerprobe ----------
 def hoerprobe(folge_pfad, aus, config, root=reel.ROOT, stimmen=None):
     """Nur Ton, fertig gemischt und auf -14 LUFS normalisiert. Rueckgabe Dauer in Sekunden."""
-    from . import stadt_story, stadt_vorrat
+    from . import stadt_vorrat
     folge = stadt_story.lade_folge(folge_pfad)
     with tempfile.TemporaryDirectory() as tmp:
         arbeit = Path(tmp)

@@ -182,3 +182,86 @@ def test_bett_verstummt_nur_vor_den_zwei_staerksten(tmp_path, pausen, erwartet):
     stellen = stille_stuecke(a, sr)
     assert [bis for _, bis in stellen] == pytest.approx([segs[nr - 1]["start"] for nr in erwartet], abs=0.02)
     assert stadt_ton.VERSTUMMEN_ANZAHL == len(stellen) == 2
+
+
+# ---------- Geraeusche ----------
+def mit_klaengen(*klaenge, **vortrag):
+    f = folge(**vortrag)
+    f["klaenge"] = [{"szene": s, "klang": k, "wann": w} for s, k, w in klaenge]
+    return f
+
+
+def nur_klang(f, tmp_path):
+    """Differenz Bett mit/ohne Geraeusche (int16-Einheiten)."""
+    ohne = {k: v for k, v in f.items() if k != "klaenge"}
+    a, sr, segs, d = bett(f, tmp_path, "mit.wav")
+    b, _, _, _ = bett(ohne, tmp_path, "ohne.wav")
+    return a - b, sr, segs, d
+
+
+def test_ohne_klaenge_bitgleich_und_mit_klaengen_fest(tmp_path):
+    a = bett(folge(), tmp_path, "a.wav")[0]
+    assert np.array_equal(a, bett(mit_klaengen(), tmp_path, "l.wav")[0])
+    f = mit_klaengen((2, "tuer_zu", "anfang"))
+    b, c = bett(f, tmp_path, "b.wav")[0], bett(f, tmp_path, "c.wav")[0]
+    assert np.array_equal(b, c) and not np.array_equal(a, b) and len(a) == len(b)
+
+
+@pytest.mark.parametrize("wann", ["anfang", "ende", "wort"])
+def test_klang_liegt_an_der_stelle(tmp_path, wann):
+    wort = folge()["szenen"][2]["satz"].split()[1]
+    f = mit_klaengen((3, "tuer_zu", f"wort:{wort}" if wann == "wort" else wann))
+    x, sr, segs, _ = nur_klang(f, tmp_path)
+    hoerbar = np.flatnonzero(np.abs(x).max(axis=1) > 2)
+    seg = segs[2]
+    soll = {"anfang": seg["start"], "wort": seg["woerter"][1][1],
+            "ende": seg["start"] + seg["dauer"] - len(stadt_ton._lade_klang("tuer_zu")) / sr}[wann]
+    assert hoerbar[0] / sr == pytest.approx(soll, abs=0.05)
+
+
+def test_klang_pegel_unter_der_stimme(tmp_path):
+    x, sr, _, _ = nur_klang(mit_klaengen((3, "klopfen", "anfang")), tmp_path)
+    stimme, vsr = lies(tmp_path / "v.wav")
+    rms = stadt_ton._fenster_rms(stimme[:, 0] / 32768, vsr, 0.02)
+    ref = np.sqrt(np.mean(rms[rms > 0.01] ** 2)) * 0.8 * 0.7071 * 32767
+    abstand = 20 * np.log10(ref / stadt_ton._fenster_rms(x[:, 0], sr, 0.05).max())
+    assert 5.0 <= abstand <= 12.0
+
+
+@pytest.mark.parametrize("inhalt", [None, b"kein wav", b""])
+def test_klang_datei_fehlt_oder_kaputt(tmp_path, monkeypatch, caplog, inhalt):
+    if inhalt is not None:
+        (tmp_path / "tuer_zu.wav").write_bytes(inhalt)
+    monkeypatch.setattr(stadt_ton, "KLANG_ORDNER", tmp_path)
+    a = bett(folge(), tmp_path, "a.wav")[0]
+    b = bett(mit_klaengen((2, "tuer_zu", "anfang")), tmp_path, "b.wav")[0]
+    assert np.array_equal(a, b) and "tuer_zu" in caplog.text
+
+
+def test_klang_laenger_als_der_rest_wird_ausgeblendet(tmp_path):
+    n = len(folge()["szenen"])
+    x, sr, _, d = nur_klang(mit_klaengen((n, "schritte_laub", "anfang")), tmp_path)
+    assert len(x) == round(d * sr) and np.abs(x[-10:]).max() <= 2 and np.abs(x).max() > 100
+
+
+def test_zwei_laute_klaenge_uebersteuern_nicht(tmp_path, monkeypatch):
+    monkeypatch.setattr(stadt_ton, "KLANG_DB", (-30.0, -30.0))
+    a = bett(mit_klaengen((3, "klopfen", "anfang"), (3, "klopfen", "anfang")), tmp_path)[0]
+    assert np.abs(a).max() <= 0.981 * 32767
+
+
+def test_verstummen_bleibt_ausser_fuer_gezielt_gesetzte(tmp_path):
+    still = {"s3": {"pause_vor": 1.0}}
+    a, sr, segs, _ = bett(mit_klaengen((2, "schritte_laub", "anfang"), **still), tmp_path)
+    (von, bis), = stille_stuecke(a, sr)
+    assert bis == pytest.approx(segs[2]["start"], abs=0.02)
+    b = bett(mit_klaengen((2, "spannung", "ende"), **still), tmp_path, "c.wav")[0]
+    assert stille_stuecke(b, sr) == []
+
+
+def test_alle_klangdateien_ladbar():
+    for name in stadt_story.KLAENGE:
+        a = stadt_ton._lade_klang(name)
+        assert np.abs(a).max() < 0.99 and abs(a[-1]) < 0.001, name
+    assert {p.stem for p in stadt_ton.KLANG_ORDNER.glob("*.wav")} == set(stadt_story.KLAENGE)
+    assert set(stadt_ton.ATMO) <= set(stadt_story.KLAENGE)

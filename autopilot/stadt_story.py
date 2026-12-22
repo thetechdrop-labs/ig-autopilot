@@ -42,6 +42,17 @@ TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig
 TEMPI = ("langsam", "normal", "schnell")
 MAX_PAUSE_VOR = 1.0
 MAX_BETONT = 2
+# optionales Feld `klaenge` der Folge (nicht in den Szenen, sonst rendert der Treiber alle Bilder neu); Dateien: assets/klang/<name>.wav
+KLAENGE = {
+    "schritte_holz": "footsteps on a wooden floor", "schritte_kies": "footsteps on gravel",
+    "schritte_laub": "footsteps in dry leaves", "tuer_auf": "a door opens", "tuer_zu": "a door closes",
+    "tuer_knarren": "a door creaks", "klopfen": "knocking on a door", "schloss": "a key turns in a lock",
+    "schluessel": "keys jingle", "glocke": "a bell rings once", "wind": "wind in the trees",
+    "wind_fenster": "wind howls at a window", "grillen": "crickets at night", "bellen": "a small dog yaps",
+    "husten": "a cough", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
+    "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch"}
+MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
+_WANN_WORT = "wort:"
 _LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|de|co|tv|ly|me|app|gg)\b|\blink in (?:the |my )?bio\b", re.I)
 _FOLLOW = re.compile(r"\bfollow(?:\s+(?:me|us))?\s+for\b", re.I)
 _SATZENDE = re.compile(r"(?<=[.!?\u2026])[\"'\u201d\u2019)]*\s+")
@@ -216,6 +227,37 @@ def _pruefe_bogen(d):
     return f
 
 
+def _pruefe_klaenge(d):
+    if "klaenge" not in d:
+        return []
+    kl, sz = d["klaenge"], d.get("szenen")
+    if not isinstance(kl, list):
+        return ["klaenge: Liste erwartet"]
+    f = [f"klaenge: hoechstens {MAX_KLAENGE} je Folge"] if len(kl) > MAX_KLAENGE else []
+    sz, je = sz if isinstance(sz, list) else [], {}
+    for i, k in enumerate(kl, 1):
+        if not isinstance(k, dict) or set(k) != {"szene", "klang", "wann"}:
+            f.append(f"klaenge {i}: Objekt mit genau szene, klang, wann erwartet")
+            continue
+        nr, klang, wann = k["szene"], k["klang"], k["wann"]
+        if not (isinstance(klang, str) and klang in KLAENGE):
+            f.append(f"klaenge {i}: klang {klang!r} unbekannt")
+        if not (_int(nr) and 1 <= nr <= len(sz) and isinstance(sz[nr - 1], dict)):
+            f.append(f"klaenge {i}: szene {nr!r} gibt es nicht")
+            continue
+        je[nr] = je.get(nr, 0) + 1
+        if wann in ("anfang", "ende"):
+            continue
+        if not (isinstance(wann, str) and wann.startswith(_WANN_WORT)):
+            f.append(f"klaenge {i}: wann muss anfang, ende oder wort:<Wort> sein")
+            continue
+        wort = _wort(wann[len(_WANN_WORT):])
+        if not wort or wort not in {_wort(w) for w in str(sz[nr - 1].get("satz", "")).split()}:
+            f.append(f"klaenge {i}: wort steht nicht in szene {nr}")
+    f += [f"klaenge: hoechstens {MAX_KLAENGE_JE_SZENE} in szene {nr}" for nr, n in je.items() if n > MAX_KLAENGE_JE_SZENE]
+    return f
+
+
 def _pruefe(d, welt):
     if not isinstance(d, dict):
         return ["Folge ist kein Objekt"]
@@ -237,6 +279,7 @@ def _pruefe(d, welt):
     if d.get("stimme") is not None and not _text(d.get("stimme")):
         f.append("stimme: null oder Name erwartet")
     f += _pruefe_bogen(d)
+    f += _pruefe_klaenge(d)
 
     sz = d.get("szenen")
     saetze_alle = []
@@ -462,7 +505,15 @@ def folge_schema(welt, serie):
         "titel": {"type": "string", "description": f"max {MAX_WOERTER_TITEL} words"},
         "szenen": {"type": "array", "minItems": mn, "maxItems": mx, "items": szene},
         "caption": {"type": "string", "description": "1-2 short sentences, no hashtags, no links"},
-        "hashtags": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"}}}}
+        "hashtags": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"}},
+        "klaenge": {"type": "array", "maxItems": MAX_KLAENGE, "description": "optional sound effects, used sparingly",
+                    "items": {"type": "object", "additionalProperties": False, "required": ["szene", "klang", "wann"],
+                              "properties": {
+                                  "szene": {"type": "integer", "minimum": 1, "description": "scene number, first scene is 1"},
+                                  "klang": wahl(KLAENGE),
+                                  "wann": {"type": "string", "pattern": r"^(anfang|ende|wort:\S+)$",
+                                           "description": "anfang = scene starts, ende = sound ends with the scene, "
+                                                          "wort:<word> = at that word of the sentence"}}}}}}
 
 
 def _prompt(welt, plan, vorgaenger):
@@ -489,6 +540,9 @@ def _prompt(welt, plan, vorgaenger):
                "slow down and go quiet (fluestern or geheimnisvoll) on key sentences; a pause of 0.5 to 0.8 only two or three times, "
                "right before a turn or reveal; pause_vor of scene 1 is 0; betont holds at most two words of that sentence.")
     muster += " The twist must follow from the clues: a viewer who watches again can see each clue pointing to it. Nothing appears out of nowhere."
+    muster += (f" Add klaenge: 3 to 6 sound effects, only where the scene really shows or tells that sound, the first one "
+               f"in scene 1 or 2; at most {MAX_KLAENGE_JE_SZENE} per scene. Sounds: "
+               + "; ".join(f"{k} = {v}" for k, v in KLAENGE.items()) + ".")
     teile = ""
     if plan["teile"] > 1:
         teile = (f"This is part {plan['teil']} of {plan['teile']} of one story arc. It must be understandable on its own. "
@@ -540,7 +594,10 @@ def _baue_folge(d, plan, vorgaenger):
     folge = {k: plan[k] for k in ("id", "serie", "linie", "folge", "teil", "teile", "schluss")}
     folge.update(bogen=_bogenname(d, plan, vorgaenger), titel=d.get("titel"), stimme=None, szenen=sz,
                  caption=d.get("caption"), hashtags=d.get("hashtags"))
-    return {k: folge[k] for k in FELDER}
+    out = {k: folge[k] for k in FELDER}
+    if d.get("klaenge"):
+        out["klaenge"] = d["klaenge"]
+    return out
 
 
 def _client(client):
