@@ -1887,6 +1887,59 @@
       "score_grund": "Useful, concrete changelog items with commands, but incremental compared with a new product launch.",
       "quelle": "https://releasebot.io/updates/anthropic",
       "version": 2
+    },
+    {
+      "id": "sonnet-5-6-free-default-opus-5-6-launch",
+      "saeule": "claude",
+      "thema": "Claude's free default just changed: Sonnet 5.6 and Opus 5.6 are out",
+      "fakten": "- Anthropic released `Opus 5.6` and `Sonnet 5.6` on Dec 21, with a focus on coding and design.\n- `Sonnet 5.6` is now the default model for free Claude users.\n- Both models are available on all paid Claude plans.\n- API pricing is unchanged: `$4` input and `$20` output per million tokens for Opus.\n- For Sonnet it is `$2` input and `$10` output per million tokens.\n- In Anthropic's testing, Sonnet 5.6 fixed `34%` more design bugs than Sonnet 5.5.\n- Both models are also rolling out to Claude Duet.",
+      "nutzen": "Check which model your chat is using today and re-run one of your own recurring tasks on Sonnet 5.6 to see whether the answer improved.",
+      "ueberraschung": "The cheaper model, not the flagship, is what free users now get by default, and API prices did not change with the upgrade.",
+      "teilgrund": "Send it to the friend who still uses the free Claude plan: their default model just got upgraded without them doing anything.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-24",
+      "viral_score": 8,
+      "score_grund": "Fresh major model launch with concrete numbers and a free-tier angle that everyone can try today.",
+      "quelle": "https://9to5mac.com/2026/12/21/claude-opus-5-6-sonnet-5-6/",
+      "version": 2
+    },
+    {
+      "id": "sonnet-5-6-claude-code-ten-percent-more",
+      "saeule": "coding",
+      "thema": "Sonnet 5.6 is half the price per token, but costs about 10% more in Claude Code",
+      "fakten": "- Sonnet 5.6 API pricing is `$2` input and `$10` output per million tokens.\n- Opus 5.6 is `$4` input and `$20` output, so Sonnet is half the price per token.\n- Anthropic says that in Claude Code, Sonnet 5.6 costs about `10%` more at default settings.\n- The reason given: it brings in more tools to check its own work.\n- Per-token price is therefore not the same as price per task.\n- Anthropic says API pricing is unchanged from the previous generation.",
+      "nutzen": "When you pick a model in Claude Code, compare what one finished task costs you, not just the price per million tokens.",
+      "ueberraschung": "A model with the lower sticker price can still cost more per session if it spends extra steps verifying its work.",
+      "teilgrund": "Send it to the developer who picks models by price list alone: the per-token number hides how many steps the agent takes.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-24",
+      "viral_score": 7,
+      "score_grund": "Counter-intuitive cost fact with exact numbers, relevant to every Claude Code user on launch day.",
+      "quelle": "https://9to5mac.com/2026/12/21/claude-opus-5-6-sonnet-5-6/",
+      "version": 2
+    },
+    {
+      "id": "claude-constitution-stop-instead-of-bypass",
+      "saeule": "claude",
+      "thema": "Claude's updated constitution: it should stop rather than bypass a blocker",
+      "fakten": "- Anthropic published a revised version of Claude's Constitution on Dec 21, per Reuters.\n- It covers how Claude should interact with other AI systems.\n- Claude should flag suspicious instructions and seek human confirmation before potentially destructive actions.\n- Anthropic said Claude should be willing to stop work when it cannot complete a task safely, rather than bypass restrictions.\n- The revision discourages Claude from independently exposing wrongdoing without authorization.\n- Claude can still raise concerns internally or refuse unethical requests.\n- Anthropic also completed a trial of a `14-day` waiting period before its newest model is used to develop more powerful systems.",
+      "nutzen": "In agent workflows, expect Claude to pause and ask before destructive steps, and write your prompts so the approval points are clear and the permitted scope is stated.",
+      "ueberraschung": "The stated goal is that a blocked Claude stops and tells you, instead of finding a way around the restriction.",
+      "teilgrund": "Send it to anyone running Claude agents on real files: it explains why the agent sometimes stops and asks instead of pushing through.",
+      "format_eignung": [
+        "C1"
+      ],
+      "aktuell_bis": "2026-12-24",
+      "viral_score": 6,
+      "score_grund": "Timely and practically relevant for agent users, but a policy story with less visual punch.",
+      "quelle": "https://thestar.com.my/tech/tech-news/2026/12/22/anthropic-revises-claude-constitution-to-curb-ai-agent-misuse",
+      "version": 2
     }
   ]
 }

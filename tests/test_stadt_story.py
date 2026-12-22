@@ -144,7 +144,7 @@ def test_szenenwerte(aendern, feld):
     (lambda d: d.__setitem__("folge", 0), "folge:"),
     (lambda d: d.__setitem__("titel", "one two three four five six"), "titel"),
     (lambda d: d.__setitem__("szenen", d["szenen"][:15]), "szenen: 15 Szenen"),
-    (lambda d: d["szenen"][1].__setitem__("satz", "Short."), "Sprechtext"),
+    (lambda d: [s.__setitem__("satz", "Short.") for s in d["szenen"][1:]], "Sprechtext"),
     (lambda d: d["szenen"][1].__setitem__("satz", "very " * 40 + "long."), "Sprechtext"),
     (lambda d: [s.__setitem__("satz", s["satz"].replace(".", " and") if i else s["satz"]) for i, s in enumerate(d["szenen"])],
      "Satzlaenge"),
@@ -331,7 +331,7 @@ def test_harmlose_woerter_bleiben_frei():
 
 
 def test_fertige_geschichten_bestehen_alle_regeln():
-    ordner = ROOT.parents[1] / "stadt-runde" / "geschichten"
+    ordner = ROOT.parents[1] / "stadt-runde" / "geschichten2"
     if not ordner.is_dir():
         pytest.skip("Geschichten nur lokal")
     folgen = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(ordner.glob("*.json"))]
@@ -448,3 +448,43 @@ def test_aufschrift_in_spiegel_szene_mit_figur_abgelehnt():
     assert any("Spiegel" in x for x in stadt_story.pruefe_folge(f))
     s["figuren"] = []
     assert stadt_story.pruefe_folge(f) == []
+
+
+def _klang(szene=2, klang="tuer_zu", wann="anfang"):
+    return {"szene": szene, "klang": klang, "wann": wann}
+
+
+def test_klaenge_gueltig_und_optional():
+    d = fixtur()
+    wort = d["szenen"][1]["satz"].split()[1]
+    for klaenge in ([], [_klang(), _klang(wann=f"wort:{wort}"), _klang(3, "wind", "ende")]):
+        assert stadt_story.pruefe_folge({**d, "klaenge": klaenge}) == []
+
+
+@pytest.mark.parametrize("klaenge, meldung", [
+    ([_klang(klang="drache")], "unbekannt"),
+    ([_klang(klang="../tuer_zu")], "unbekannt"),
+    ([_klang(szene=0)], "gibt es nicht"),
+    ([_klang(szene=99)], "gibt es nicht"),
+    ([_klang(szene=True)], "gibt es nicht"),
+    ([_klang(wann="wort:zzzz")], "steht nicht"),
+    ([_klang(wann="wort:")], "steht nicht"),
+    ([_klang(wann="mitte")], "wann muss"),
+    ([_klang()] * 3, "hoechstens 2"),
+    ([_klang(1 + i // 2) for i in range(9)], "hoechstens 8"),
+    ([{"szene": 1}], "genau szene"),
+    (None, "Liste erwartet"),
+])
+def test_klaenge_abgelehnt(klaenge, meldung):
+    f = stadt_story.pruefe_folge({**fixtur(), "klaenge": klaenge})
+    assert any("klaenge" in x and meldung in x for x in f), f
+
+
+def test_klaenge_im_schema_auftrag_und_neuer_folge(root):
+    assert "klaenge" not in stadt_story.folge_schema(WELT, "town")["required"]
+    assert stadt_story.folge_schema(WELT, "town")["properties"]["klaenge"]["items"]["properties"]["klang"]["enum"] == list(stadt_story.KLAENGE)
+    plan = stadt_story._plane("A", [], WELT)
+    assert "klaenge" in stadt_story._prompt(WELT, plan, [])[1]
+    ohne = stadt_story._baue_folge(fixtur(), plan, [])
+    mit = stadt_story._baue_folge({**fixtur(), "klaenge": [_klang()]}, plan, [])
+    assert "klaenge" not in ohne and mit["klaenge"] == [_klang()]

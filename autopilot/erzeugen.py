@@ -58,6 +58,7 @@ class Post:
     render_engine: object = None  # 3D-Reel: Blender-Engine (CYCLES, BLENDER_EEVEE_NEXT ...)
     nische: object = None      # 3D-Reel figur: Nische aus dem Story-Drehbuch
     stadt: object = None       # Serie Barkington: Log-Felder (nische, serie, linie, folge, ...), sonst None
+    song: object = None        # Serie, Folge mit Song laut Plan: {"audio_id", "titel", "audio_volume", "datei": MP4 ohne Musik oder None}
     hintergrund: object = None         # Reel: "standard" | "3d_<motiv>" (bewegter Blender-Loop), Log-Feld `hintergrund`
     hintergrund_fehler: object = None  # Reel: Kurztext, wenn der Loop nicht nutzbar war (normaler Hintergrund), sonst None
 
@@ -700,7 +701,7 @@ def _erzeuge_post_dreid(config, root, env, log_pfade, outdir, client, verworfen,
 def _erzeuge_post_stadt(config, root, env, linie, eintraege, outdir):
     """Nächste Folge der Linie aus dem Vorrat (`stadt_vorrat.naechste_folge`, Import erst hier). Prüfsumme (`sha256` im Ergebnis
     oder in der Folge, Pflicht) und `reel.pruefe_ausgabe` mit config.stadt.max_dauer; jeder Fehler geht an den Aufrufer."""
-    from . import dreid, stadt_vorrat
+    from . import dreid, stadt_vorrat, trend_audio
     ziel = Path(outdir or Path(root) / "out" / "stadt")
     ziel.mkdir(parents=True, exist_ok=True)
     res = stadt_vorrat.naechste_folge(Path(root), env, linie, eintraege, ziel)
@@ -720,7 +721,17 @@ def _erzeuge_post_stadt(config, root, env, linie, eintraege, outdir):
     felder = {"nische": pruefen.SERIE_NISCHE, "serie": folge.get("serie"), "linie": folge.get("linie") or linie,
               "folge": folge.get("folge"), "folge_id": folge["id"], "bogen": folge.get("bogen"), "teil": folge.get("teil"),
               "ersatz": bool(res.get("ersatz")), "render_engine": res.get("render_engine") or folge.get("render_engine")}
-    return Post("reel", hook, texte.caption_text(folge), [mp4], cover=res.get("cover"),
+    song = trend_audio.waehle(config, env, folge)
+    if song:   # Song-Fassung: Bild kopiert, Ton ohne Musikteppich; geht etwas schief, datei=None (normale Fassung)
+        song["datei"] = None
+        try:
+            if res.get("ohne"):
+                datei = reel.ton_tauschen(mp4, res["ohne"], mp4.with_name(f"{mp4.stem}.song.mp4"))
+                if not reel.pruefe_ausgabe(datei, float(dreid.stadt_config(config)["max_dauer"])):
+                    song["datei"] = datei
+        except Exception as e:
+            print(f"::warning::Song-Fassung nicht gebaut ({type(e).__name__})", flush=True)
+    return Post("reel", hook, texte.caption_text(folge), [mp4], song=song, cover=res.get("cover"),
                 ai_generated=bool(config.get("ai_kennzeichnung", True)), format="stadt",
                 dauer=round(float(reel.ffprobe(mp4)["format"]["duration"]), 1), stadt=felder)
 

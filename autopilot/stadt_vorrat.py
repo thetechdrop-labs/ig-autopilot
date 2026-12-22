@@ -2,7 +2,7 @@
 
 Je Folge vier Dateien <id>.json/.mp4/.jpg/.sum (sum zuletzt, erst dann ist die Folge im Vorrat). Zugriff nur ueber `Gh`.
 Drehbuchtexte nie ins Lauf-Log und nie in Actions-Artefakte: Zwischenstaende der Workflow-Jobs liegen als arbeit-* im Entwurf.
-CLI: python -m autopilot.stadt_vorrat rendern|ablegen|stand|entsperren (Mac), fuellen|planen|bilder|bauen|messen (Workflow)."""
+CLI: python -m autopilot.stadt_vorrat rendern|ablegen|stand|entsperren (Mac), fuellen|offen|planen|bilder|bauen|messen (Workflow)."""
 import argparse
 import hashlib
 import json
@@ -20,6 +20,7 @@ import zipfile
 from pathlib import Path
 
 from . import dreid, pruefen, stadt_story
+from . import trend_audio
 from .konfig import ROOT, lade_config
 from .stadt_story import LINIEN, StadtFehler
 
@@ -32,9 +33,9 @@ ARBEIT = "arbeit-"                          # Zwischenstaende des Workflows, nur
 REIHE = ("A", "E", "B")                     # Sendereihenfolge eines Tages
 MIN_UNGEPOSTET = 3                          # je Linie, sonst wird nachgeschrieben
 MIN_FOLGEN, MIN_EINZEL = 6, 2               # darunter wird der Lauf rot
-MAX_TEILE = 10                              # Matrix-Teile (GitHub: hoechstens 256 je Matrix, 20 gleichzeitig)
-MAX_STUECK = 600                            # Bilder je Stueck: rund 1,7 GB, ein Release-Anhang darf keine 2 GiB haben
-MAX_STUECKE_JE_LAUF = 40                    # der Rest bleibt fuer den naechsten Lauf
+MAX_TEILE = 16                              # Matrix-Teile (GitHub: hoechstens 256 je Matrix, 20 gleichzeitig)
+MAX_STUECK = 300                            # Bilder je Stueck: bis 16 s je Bild bei 7200 s Zeitlimit; Release-Anhang unter 2 GiB
+MAX_STUECKE_JE_LAUF = 48                    # der Rest bleibt fuer den naechsten Lauf
 ENTWURF_VOLL = 800                          # Dateien; GitHub erlaubt 1000 je Release, danach naechster Entwurf
 MAX_FEHLER = 3                              # so oft nicht gerendert/gebaut: Folge gesperrt (Zaehler <id>.fehler)
 MIN_JE_LINIE = 2                            # darunter Warnung je Linie
@@ -347,7 +348,18 @@ def naechste_folge(root, env, linie, log_eintraege, zielordner, *, gh=None):
                 log.warning("Folge %s: Pruefsumme stimmt nicht, gilt als nicht im Vorrat", falsch[0])
                 del v.summen[falsch[0]]
         gh.lade([f"{fid}.jpg"], ziel)
-        return {"folge": folge, "mp4": ziel / f"{fid}.mp4", "cover": ziel / f"{fid}.jpg", "ersatz": ersatz,
+        ohne_ton = {}
+        name = f"{fid}.ohne.m4a"
+        if trend_audio.an(env) and s.get("ohne_sha256") and name in v.namen:
+            try:
+                gh.lade([name], ziel)
+                if _sha(ziel / name) == s["ohne_sha256"]:
+                    ohne_ton = {"ohne": ziel / name}
+                else:
+                    log.warning("Folge %s: Zusatztonspur mit falscher Pruefsumme", fid)
+            except Exception as e:
+                log.warning("Folge %s: Zusatztonspur nicht ladbar (%s)", fid, type(e).__name__)
+        return {**ohne_ton, "folge": folge, "mp4": ziel / f"{fid}.mp4", "cover": ziel / f"{fid}.jpg", "ersatz": ersatz,
                 "sha256": s["sha256"], "render_engine": s.get("render_engine")}
     except StadtFehler:
         raise
@@ -369,8 +381,19 @@ def _lokal_fertig(ordner, fid, folge, max_dauer):
     return alt.get("szenen") == folge["szenen"] and _sha(p["mp4"]) == s["sha256"]
 
 
-def _schreibe_satz(ordner, folge, mp4, cover, dauer, engine, render_s):
-    """Die vier Dateien nach `ordner`; sum zuletzt und in einem Schritt, ein Abbruch hinterlaesst nie eine fertige Folge."""
+def tonspur_ohne(folge, segmente, dauer, stimme_wav, arbeit, ziel):
+    """Stimme plus Geräusche ohne Musikteppich als m4a nach `ziel`; None bei jedem Fehler (dann ohne Song)."""
+    try:
+        from . import reel, stadt_ton
+        bett = stadt_ton.klangbett(folge, segmente, dauer, stimme_wav, Path(arbeit) / "klangbett_ohne.wav", teppich=False)
+        return reel.tonspur(dauer, stimme_wav, bett, ziel)
+    except Exception as e:
+        print(f"::warning::{folge.get('id')}: Tonspur ohne Musik fehlt ({type(e).__name__})", flush=True)
+        return None
+
+
+def _schreibe_satz(ordner, folge, mp4, cover, dauer, engine, render_s, ohne=None):
+    """Die vier Dateien (und ggf. <id>.ohne.m4a) nach `ordner`; sum zuletzt und in einem Schritt, ein Abbruch hinterlaesst nie eine fertige Folge."""
     ordner, fid = Path(ordner), folge["id"]
     ordner.mkdir(parents=True, exist_ok=True)
     (ordner / f"{fid}.sum").unlink(missing_ok=True)
@@ -379,6 +402,9 @@ def _schreibe_satz(ordner, folge, mp4, cover, dauer, engine, render_s):
     shutil.move(str(cover), ordner / f"{fid}.jpg")
     s = {"sha256": _sha(ordner / f"{fid}.mp4"), "dauer": round(float(dauer), 2), "bytes": (ordner / f"{fid}.mp4").stat().st_size,
          "render_engine": engine, "render_s": round(float(render_s), 1)}
+    if ohne and Path(ohne).is_file():   # Zusatztonspur: freiwillig, alte Sätze bleiben gültig
+        shutil.move(str(ohne), ordner / f"{fid}.ohne.m4a")
+        s["ohne_sha256"] = _sha(ordner / f"{fid}.ohne.m4a")
     tmp = ordner / f".{fid}.sum.tmp"
     tmp.write_text(json.dumps(s), encoding="utf-8")
     os.replace(tmp, ordner / f"{fid}.sum")
@@ -407,7 +433,7 @@ def rendern(root, folgen_ordner, aus, env=None):
             t0 = time.time()
             mp4, cover, info = reel.erzeuge_reel(stadt_story.als_drehbuch(folge), arbeit, config, env if env is not None else os.environ,
                                                  name=fid, root=root, dreid="stadt")
-            _schreibe_satz(aus, folge, mp4, cover, info["dauer"], info.get("render_engine"), time.time() - t0)
+            _schreibe_satz(aus, folge, mp4, cover, info["dauer"], info.get("render_engine"), time.time() - t0, info.get("ohne"))
             shutil.rmtree(arbeit, ignore_errors=True)
             neu.append(fid)
             print(f"{fid}: Dauer {info['dauer']:.1f} s, Renderzeit {time.time() - t0:.0f} s", flush=True)
@@ -418,6 +444,12 @@ def rendern(root, folgen_ordner, aus, env=None):
 
 
 def _hochladen(gh, ordner, fid):
+    ton = Path(ordner) / f"{fid}.ohne.m4a"
+    if (lies_sum(Path(ordner) / f"{fid}.sum") or {}).get("ohne_sha256") and ton.is_file():
+        try:
+            gh.hoch(ton)
+        except (StadtFehler, OSError) as e:
+            print(f"::warning::{fid}: Zusatztonspur nicht abgelegt ({type(e).__name__})", flush=True)
     for e in ENDUNGEN:
         gh.hoch(Path(ordner) / f"{fid}.{e}")
 
@@ -442,7 +474,8 @@ def ablegen(root, env, aus, *, gh=None):
                     if fern.get("szenen") != folge["szenen"]:
                         raise StadtFehler("im Entwurf liegt eine andere Folge unter dieser id")
                     s = lies_sum(Path(tmp) / f"{fid}.sum")
-                if s and s["sha256"] == lies_sum(aus / f"{fid}.sum")["sha256"] and all(f"{fid}.{e}" in namen for e in ENDUNGEN):
+                if s and s["sha256"] == lies_sum(aus / f"{fid}.sum")["sha256"] and all(f"{fid}.{e}" in namen for e in ENDUNGEN) and (
+                        f"{fid}.ohne.m4a" in namen or not lies_sum(aus / f"{fid}.sum").get("ohne_sha256")):
                     da.append(fid)
                     continue
             _hochladen(gh, aus, fid)
@@ -575,7 +608,7 @@ class _Abbruch(Exception):
     pass
 
 
-def stimme_festlegen(folge, config, env, arbeit, root=ROOT):
+def stimme_festlegen(folge, config, env, arbeit, root=ROOT, stimmen=None):
     """Laesst reel.erzeuge_reel bis unmittelbar vor Blender laufen. Rueckgabe {"segs", "dauer", "design"}, Ton in arbeit/voice.wav."""
     from . import reel
     arbeit, gefangen = Path(arbeit), {}
@@ -588,7 +621,8 @@ def stimme_festlegen(folge, config, env, arbeit, root=ROOT):
     alt = dreid.rendere_bilder
     dreid.rendere_bilder = fang
     try:
-        reel.erzeuge_reel(stadt_story.als_drehbuch(folge), arbeit / "reel", config, env, name=folge["id"], root=root, dreid="stadt")
+        reel.erzeuge_reel(stadt_story.als_drehbuch(folge), arbeit / "reel", config, env, name=folge["id"], root=root, dreid="stadt",
+                          **({"stimmen": stimmen} if stimmen else {}))
     except _Abbruch:
         pass
     finally:
@@ -614,6 +648,42 @@ def teile_auf(bilder, n=MAX_TEILE):
     return teile
 
 
+def _offene(v, raus, max_folgen):
+    """Die naechsten ungerenderten Folgen, reihum je Linie: die Auswahl von `zu_sprechen` und `planen`."""
+    rang = []
+    for r, linie in enumerate(REIHE):
+        tot = v.tote(raus)
+        offen = [i for i in v.ids if i[0] == linie.lower() and i not in raus and i not in tot]
+        rang += [(pos, r, i) for pos, i in enumerate(offen) if i not in v.summen]
+    return [i for _, _, i in sorted(rang)[:max_folgen]]
+
+
+def _hole_stimme(gh, namen, folge, arbeit):
+    """Ordner mit den WAVs aus stimme-<id>.zip, oder None: fehlt, nicht ladbar oder passt nicht zur Folge."""
+    from . import stadt_stimme
+    name = f"stimme-{folge['id']}.zip"
+    if name not in namen:
+        return None
+    try:
+        gh.lade([name], arbeit)
+    except StadtFehler:
+        return None
+    ziel = Path(arbeit) / "stimmen"
+    return ziel if stadt_stimme.entpacke(Path(arbeit) / name, folge, ziel) else None
+
+
+def zu_sprechen(root, env, log_eintraege, *, gh=None, max_folgen=MAX_JE_LAUF):
+    """ids der offenen Folgen ohne passende Stimme (Matrix des Jobs `stimme`)."""
+    gh = gh or Gh(root, env)
+    v = Vorrat(gh, _cfg(root)[1]["max_dauer"])
+    out = []
+    for fid in _offene(v, gepostet(log_eintraege), max_folgen):
+        with tempfile.TemporaryDirectory() as tmp:
+            if _hole_stimme(gh, v.namen, v.folgen[fid], tmp) is None:
+                out.append(fid)
+    return out
+
+
 def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
     """Fuer ungerenderte Folgen Stimme festlegen, als arbeit-<lauf>-<id>.zip ablegen. Rueckgabe (Matrix-Eintraege, Fehlertexte)."""
     root = Path(root)
@@ -623,19 +693,17 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
     for name in v.namen:
         if name.startswith(ARBEIT):   # Reste frueherer Laeufe (concurrency: kein zweiter Lauf aktiv)
             gh.weg(name)
-    raus = gepostet(log_eintraege)
-    rang = []
-    for r, linie in enumerate(REIHE):
-        tot = v.tote(raus)
-        offen = [i for i in v.ids if i[0] == linie.lower() and i not in raus and i not in tot]
-        rang += [(pos, r, i) for pos, i in enumerate(offen) if i not in v.summen]
     fehler, plaene, bilder, kaputt, stuecke = [], {}, {}, [], 0
     with tempfile.TemporaryDirectory() as tmp:
-        for _, _, fid in sorted(rang)[:max_folgen]:
+        for fid in _offene(v, gepostet(log_eintraege), max_folgen):
             arbeit = Path(tmp) / fid
             arbeit.mkdir()
+            stimmen = _hole_stimme(gh, v.namen, v.folgen[fid], arbeit)
+            if stimmen is None:   # nie Kokoro als Ersatz und kein Fehlerzaehler: der naechste Lauf spricht neu
+                fehler.append(f"{fid}: uebersprungen, Stimme fehlt oder passt nicht zur Folge")
+                continue
             try:
-                p = stimme_festlegen(v.folgen[fid], config, env, arbeit, root)
+                p = stimme_festlegen(v.folgen[fid], config, env, arbeit, root, stimmen=stimmen)
                 frames = max(1, int(round(p["dauer"] * int(cfg["render_fps"]))))
                 stuecke += math.ceil(frames / MAX_STUECK)
                 if stuecke > MAX_STUECKE_JE_LAUF:
@@ -714,7 +782,7 @@ def bilder(root, env, lauf, stuecke, *, gh=None):
 
 # ---------- Workflow Job 3: zusammensetzen, pruefen, ablegen ----------
 def _baue(gh, root, lauf, fid, namen, arbeit):
-    from . import reel
+    from . import reel, stadt_ton
     config, cfg = _cfg(root)
     plan = _hole_plan(gh, lauf, fid, arbeit)
     tars = [f"{ARBEIT}{lauf}-{fid}-{a}.tar" for a, _ in plan["stuecke"]]
@@ -741,13 +809,15 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     t0, dauer, folge = time.time(), plan["dauer"], plan["folge"]
     renderer = reel.StadtRenderer(plan["segs"], dauer, ordner, cfg["render_fps"], folge, plan["design"])
     mp4, cover = arbeit / "video.mp4", arbeit / "cover.jpg"
-    reel.rendere(renderer, dauer, arbeit / "voice.wav", reel.waehle_musik(root / "musik", 0, arbeit), mp4)
+    bett = stadt_ton.klangbett(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit / "klangbett.wav")
+    ohne = tonspur_ohne(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit, arbeit / "ohne.m4a")
+    reel.rendere(renderer, dauer, arbeit / "voice.wav", bett, mp4, bett_fertig=True)
     renderer.cover(cover)
     fehler = reel.pruefe_ausgabe(mp4, float(cfg["max_dauer"]))
     if fehler:
         raise StadtFehler("; ".join(fehler))
     satz = arbeit / "satz"
-    _schreibe_satz(satz, folge, mp4, cover, dauer, engine or cfg["engine"], time.time() - t0)
+    _schreibe_satz(satz, folge, mp4, cover, dauer, engine or cfg["engine"], time.time() - t0, ohne)
     _hochladen(gh, satz, fid)
 
 
@@ -835,7 +905,8 @@ def knappe_linien(v, raus):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m autopilot.stadt_vorrat")
-    ap.add_argument("befehl", choices=("rendern", "ablegen", "stand", "fuellen", "planen", "bilder", "bauen", "messen", "entsperren"))
+    ap.add_argument("befehl", choices=("rendern", "ablegen", "stand", "fuellen", "offen", "planen", "bilder", "bauen", "messen",
+                                       "entsperren"))
     ap.add_argument("--folge", help="entsperren: id der Folge")
     ap.add_argument("--folgen", help="rendern: Ordner mit den Folgen-JSON")
     ap.add_argument("--aus", help="rendern/ablegen: Ordner der fertigen Folgen; messen: Ausgabeordner")
@@ -871,6 +942,9 @@ def main(argv=None):
         if a.befehl == "fuellen":
             neu, fehler = fuellen(ROOT, env, eintraege())
             print(f"neu geschrieben: {', '.join(neu) or 'keine'}")
+        elif a.befehl == "offen":
+            ids, fehler = zu_sprechen(ROOT, env, eintraege(), max_folgen=int(env.get("STADT_MAX_FOLGEN") or MAX_JE_LAUF)), []
+            _ausgabe("folgen", json.dumps(ids, separators=(",", ":")))
         elif a.befehl == "planen":
             matrix, fehler = planen(ROOT, env, eintraege(), lauf, max_folgen=int(env.get("STADT_MAX_FOLGEN") or MAX_JE_LAUF))
             _ausgabe("teile", json.dumps(matrix, separators=(",", ":")))
@@ -891,7 +965,7 @@ def main(argv=None):
         # planen bleibt gruen, damit die fertigen Plaene gerendert werden (Warnung steht am Lauf)
         return 1 if fehler and a.befehl != "planen" else 0
     except StadtFehler as e:
-        print(f"::error::StadtFehler: {_ohne_text(e) if a.befehl in ('fuellen', 'planen', 'bilder', 'bauen') else e}")
+        print(f"::error::StadtFehler: {_ohne_text(e) if a.befehl in ('fuellen', 'offen', 'planen', 'bilder', 'bauen') else e}")
         return 1
 
 

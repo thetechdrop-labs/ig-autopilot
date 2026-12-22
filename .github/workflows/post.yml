@@ -117,6 +117,7 @@ jobs:
           STADT_AN: ${{ vars.STADT_AN }}   # Serie: fertige Folge aus Release-Entwurf (gh mit GITHUB_TOKEN, contents: write)
           DREID_ENGINE: WORKBENCH   # CI ohne GPU: EEVEE (mg) liegt auf llvmpipe weit ueber timeout_s (Probe-Lauf 50782044140: Hochrechnung 2257 s > 1200)
           HG3D_AN: ${{ vars.HG3D_AN }}
+          TREND_AUDIO_AN: ${{ vars.TREND_AUDIO_AN }}   # Serie: jede zweite Folge mit Song (config.yaml stadt.trend_audio)
           DREID_XVFB: "1"   # GL-Engine (Workbench/EEVEE) ohne GPU: dreid.py ruft Blender ueber xvfb-run (Mesa llvmpipe); CYCLES braucht es nicht
           BLENDER_BIN: ${{ github.workspace }}/blender/blender-4.5.18-linux-x64/blender
           ERZWINGEN: ${{ inputs.erzwingen || '' }}

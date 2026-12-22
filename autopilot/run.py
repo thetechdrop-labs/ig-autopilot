@@ -122,6 +122,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                     "schluss": getattr(post, "schluss", None)})
     if stadt:
         eintrag.update(post.stadt)
+        song = getattr(post, "song", None)
+        eintrag["musik"] = {"art": "eigen", **({"rueckfall": True} if song else {})}   # "trend" erst mit fertigem Container
     if art == "reel" and not stadt and not getattr(post, "dreid", None):   # bewegter 3D-Hintergrund: standard | 3d_<motiv>; Fehlertext nur, wenn der Loop ausfiel
         eintrag["hintergrund"] = getattr(post, "hintergrund", None) or "standard"
         if getattr(post, "hintergrund_fehler", None):
@@ -205,6 +207,20 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                           flush=True)
                     lernen.trial_merken(root, datum, e)
                     cid = None
+            song = getattr(post, "song", None) if stadt else None
+            if song and song.get("datei") and getattr(client, "kann_audio", False):
+                try:   # genau ein Versuch mit Song; jeder Fehler bis zum fertigen Container -> normale Fassung
+                    url = medien.publish_media([song["datei"]], datum, config, env, repo_dir=root, dry_run=False)[0]
+                    medien.warte_bis_oeffentlich([(url, ctype)], config, env, session=session, merker=status,
+                                                 sha=medien.LETZTE_SHA)
+                    cid = client.create_reel_container(url, post.caption, cover_url=urls[1] if post.cover else None,
+                                                       ai_generated=post.ai_generated, audio={**song, "video_volume": 100})
+                    client.wait_until_finished(cid, 300, 30)
+                    eintrag["musik"] = {"art": "trend", "id": song["audio_id"], "titel": song["titel"]}
+                except Exception as e:
+                    print(f"::warning::Post mit Song nicht möglich ({type(e).__name__}, code {getattr(e, 'code', None)}), "
+                          "normale Fassung", flush=True)
+                    cid = None
             if cid is None:
                 cid = normaler_reel()
         eintrag["container_id"] = cid
@@ -213,12 +229,17 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
             try:
                 eintrag["media_id"] = client.publish(cid)
             except InstagramError as e:
-                if isinstance(e, PublishUnklar) or not eintrag.get("trial"):
+                mit_song = (eintrag.get("musik") or {}).get("art") == "trend"
+                if isinstance(e, PublishUnklar) or not (eintrag.get("trial") or mit_song):
                     raise   # Ausgang unklar: nie ein zweiter Post
-                print(f"::warning::Trial Reel beim Veröffentlichen abgelehnt, normaler Post; Neuversuch in 7 Tagen: "
-                      f"{str(e)[:200]}", flush=True)
-                lernen.trial_merken(root, datum, e)
-                eintrag.pop("trial", None)
+                if mit_song:
+                    print(f"::warning::Post mit Song abgelehnt (code {e.code}), normale Fassung", flush=True)
+                    eintrag["musik"] = {"art": "eigen", "rueckfall": True}
+                else:
+                    print(f"::warning::Trial Reel beim Veröffentlichen abgelehnt, normaler Post; Neuversuch in 7 Tagen: "
+                          f"{str(e)[:200]}", flush=True)
+                    lernen.trial_merken(root, datum, e)
+                    eintrag.pop("trial", None)
                 cid = normaler_reel()
                 eintrag["container_id"] = cid
                 client.wait_until_finished(cid, 300, 30)

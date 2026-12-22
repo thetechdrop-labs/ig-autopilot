@@ -23,7 +23,7 @@ WELT_PFAD = "content/barkington.json"
 SERIEN = ("town", "emma")
 LINIEN = {"A": "town", "B": "town", "E": "emma"}
 SCHLUSS = ("part_next", "none")
-LAENGEN = {"town": {"woerter": (190, 220), "szenen": (16, 22), "ziel": "196-214 words in 17-21 scenes"},
+LAENGEN = {"town": {"woerter": (130, 210), "szenen": (16, 22), "ziel": "150-185 words in 17-21 scenes"},
            "emma": {"woerter": (65, 78), "szenen": (7, 12), "ziel": "68-75 words in 8-11 scenes"}}
 STADT_ANFANG = "In this town,"
 MAX_WOERTER_ERSTER_SATZ = 14
@@ -37,6 +37,22 @@ NISCHE = "barkington"
 FELDER = ("id", "serie", "linie", "folge", "bogen", "teil", "teile", "titel", "stimme", "szenen", "schluss", "caption", "hashtags")
 SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}
 MAX_AUFSCHRIFT = 24
+# optionaler Vortrag je Szene (Regie fuer stadt_ton)
+TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig", "genervt", "trocken", "dringend")
+TEMPI = ("langsam", "normal", "schnell")
+MAX_PAUSE_VOR = 1.0
+MAX_BETONT = 2
+# optionales Feld `klaenge` der Folge (nicht in den Szenen, sonst rendert der Treiber alle Bilder neu); Dateien: assets/klang/<name>.wav
+KLAENGE = {
+    "schritte_holz": "footsteps on a wooden floor", "schritte_kies": "footsteps on gravel",
+    "schritte_laub": "footsteps in dry leaves", "tuer_auf": "a door opens", "tuer_zu": "a door closes",
+    "tuer_knarren": "a door creaks", "klopfen": "knocking on a door", "schloss": "a key turns in a lock",
+    "schluessel": "keys jingle", "glocke": "a bell rings once", "wind": "wind in the trees",
+    "wind_fenster": "wind howls at a window", "grillen": "crickets at night", "bellen": "a small dog yaps",
+    "husten": "a cough", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
+    "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch"}
+MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
+_WANN_WORT = "wort:"
 _LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|de|co|tv|ly|me|app|gg)\b|\blink in (?:the |my )?bio\b", re.I)
 _FOLLOW = re.compile(r"\bfollow(?:\s+(?:me|us))?\s+for\b", re.I)
 _SATZENDE = re.compile(r"(?<=[.!?\u2026])[\"'\u201d\u2019)]*\s+")
@@ -113,6 +129,33 @@ def _verbotene(text, namen):
     return out
 
 
+def _wort(w):
+    return re.sub(r"^\W+|\W+$", "", w.replace("\u2019", "'").casefold())
+
+
+def _pruefe_vortrag(i, s):
+    v = s["vortrag"]
+    if not isinstance(v, dict) or set(v) - {"ton", "tempo", "pause_vor", "betont"}:
+        return [f"szene {i}: vortrag muss ein Objekt mit ton, tempo, pause_vor, betont sein"]
+    f = []
+    if "ton" in v and v["ton"] not in TOENE:
+        f.append(f"szene {i}: vortrag ton {v['ton']!r} nicht erlaubt ({', '.join(TOENE)})")
+    if "tempo" in v and v["tempo"] not in TEMPI:
+        f.append(f"szene {i}: vortrag tempo {v['tempo']!r} nicht erlaubt ({', '.join(TEMPI)})")
+    if "pause_vor" in v:
+        p = v["pause_vor"]
+        if isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p <= MAX_PAUSE_VOR:
+            f.append(f"szene {i}: vortrag pause_vor muss 0 bis {MAX_PAUSE_VOR} sein")
+        elif i == 1 and p != 0:
+            f.append(f"szene {i}: vortrag pause_vor muss in Szene 1 0 sein")
+    if "betont" in v:
+        b = v["betont"]
+        im_satz = {_wort(w) for w in str(s.get("satz", "")).split()}
+        if not isinstance(b, list) or len(b) > MAX_BETONT or not all(isinstance(w, str) and _wort(w) and _wort(w) in im_satz for w in b):
+            f.append(f"szene {i}: vortrag betont: hoechstens {MAX_BETONT} Woerter, die im Satz stehen")
+    return f
+
+
 def _pruefe_szene(i, s, welt):
     f = []
     if not isinstance(s, dict):
@@ -124,6 +167,8 @@ def _pruefe_szene(i, s, welt):
         if wert not in liste:
             f.append(f"szene {i}: {feld} {wert!r} nicht erlaubt ({', '.join(liste)})")
 
+    if "vortrag" in s:
+        f += _pruefe_vortrag(i, s)
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
         f.append(f"szene {i}: satz leer oder kein Text")
     if "set" in s:
@@ -182,6 +227,37 @@ def _pruefe_bogen(d):
     return f
 
 
+def _pruefe_klaenge(d):
+    if "klaenge" not in d:
+        return []
+    kl, sz = d["klaenge"], d.get("szenen")
+    if not isinstance(kl, list):
+        return ["klaenge: Liste erwartet"]
+    f = [f"klaenge: hoechstens {MAX_KLAENGE} je Folge"] if len(kl) > MAX_KLAENGE else []
+    sz, je = sz if isinstance(sz, list) else [], {}
+    for i, k in enumerate(kl, 1):
+        if not isinstance(k, dict) or set(k) != {"szene", "klang", "wann"}:
+            f.append(f"klaenge {i}: Objekt mit genau szene, klang, wann erwartet")
+            continue
+        nr, klang, wann = k["szene"], k["klang"], k["wann"]
+        if not (isinstance(klang, str) and klang in KLAENGE):
+            f.append(f"klaenge {i}: klang {klang!r} unbekannt")
+        if not (_int(nr) and 1 <= nr <= len(sz) and isinstance(sz[nr - 1], dict)):
+            f.append(f"klaenge {i}: szene {nr!r} gibt es nicht")
+            continue
+        je[nr] = je.get(nr, 0) + 1
+        if wann in ("anfang", "ende"):
+            continue
+        if not (isinstance(wann, str) and wann.startswith(_WANN_WORT)):
+            f.append(f"klaenge {i}: wann muss anfang, ende oder wort:<Wort> sein")
+            continue
+        wort = _wort(wann[len(_WANN_WORT):])
+        if not wort or wort not in {_wort(w) for w in str(sz[nr - 1].get("satz", "")).split()}:
+            f.append(f"klaenge {i}: wort steht nicht in szene {nr}")
+    f += [f"klaenge: hoechstens {MAX_KLAENGE_JE_SZENE} in szene {nr}" for nr, n in je.items() if n > MAX_KLAENGE_JE_SZENE]
+    return f
+
+
 def _pruefe(d, welt):
     if not isinstance(d, dict):
         return ["Folge ist kein Objekt"]
@@ -203,6 +279,7 @@ def _pruefe(d, welt):
     if d.get("stimme") is not None and not _text(d.get("stimme")):
         f.append("stimme: null oder Name erwartet")
     f += _pruefe_bogen(d)
+    f += _pruefe_klaenge(d)
 
     sz = d.get("szenen")
     saetze_alle = []
@@ -399,7 +476,15 @@ def folge_schema(welt, serie):
 
     figur = {"type": "object", "required": ["id", "ausdruck", "aktion", "platz"], "properties": {
         "id": wahl(ids), "ausdruck": wahl(werte["ausdruck"]), "aktion": wahl(werte["aktion"]), "platz": wahl(werte["platz"])}}
-    szene = {"type": "object", "required": list(SZENENFELDER), "properties": {
+    vortrag = {"type": "object", "additionalProperties": False, "required": ["ton", "tempo", "pause_vor", "betont"],
+               "description": "how the narrator speaks this scene", "properties": {
+                   "ton": wahl(TOENE), "tempo": wahl(TEMPI),
+                   "pause_vor": {"type": "number", "minimum": 0, "maximum": MAX_PAUSE_VOR,
+                                 "description": "seconds of silence before this scene; scene 1: 0; 0.5 or more only before a reveal"},
+                   "betont": {"type": "array", "maxItems": MAX_BETONT, "items": {"type": "string"},
+                              "description": "words copied from this sentence"}}}
+    szene = {"type": "object", "required": list(SZENENFELDER) + ["vortrag"], "properties": {
+        "vortrag": vortrag,
         "satz": {"type": "string", "description": "the 1-2 short sentences spoken over this scene"},
         "set": wahl(welt["orte"]), "zeit": wahl(werte["zeit"]),
         "figuren": {"type": "array", "maxItems": MAX_FIGUREN, "items": figur},
@@ -420,7 +505,15 @@ def folge_schema(welt, serie):
         "titel": {"type": "string", "description": f"max {MAX_WOERTER_TITEL} words"},
         "szenen": {"type": "array", "minItems": mn, "maxItems": mx, "items": szene},
         "caption": {"type": "string", "description": "1-2 short sentences, no hashtags, no links"},
-        "hashtags": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"}}}}
+        "hashtags": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"}},
+        "klaenge": {"type": "array", "maxItems": MAX_KLAENGE, "description": "optional sound effects, used sparingly",
+                    "items": {"type": "object", "additionalProperties": False, "required": ["szene", "klang", "wann"],
+                              "properties": {
+                                  "szene": {"type": "integer", "minimum": 1, "description": "scene number, first scene is 1"},
+                                  "klang": wahl(KLAENGE),
+                                  "wann": {"type": "string", "pattern": r"^(anfang|ende|wort:\S+)$",
+                                           "description": "anfang = scene starts, ende = sound ends with the scene, "
+                                                          "wort:<word> = at that word of the sentence"}}}}}}
 
 
 def _prompt(welt, plan, vorgaenger):
@@ -442,7 +535,14 @@ def _prompt(welt, plan, vorgaenger):
     else:
         muster = ("Pattern: a rule of the couple or the town, Max as the exception, 3 to 4 small clues, then a twist or an open question "
                   "in the very last sentence. Emma tells the story in the first person. The first sentence is a hook of at most ten words.")
+    muster += " The conflict is on the table in the second sentence at the latest."
+    muster += (" Direct the narration with vortrag in every scene so it sounds suspenseful: mostly normal tempo and pauses of 0.2 to 0.35; "
+               "slow down and go quiet (fluestern or geheimnisvoll) on key sentences; a pause of 0.5 to 0.8 only two or three times, "
+               "right before a turn or reveal; pause_vor of scene 1 is 0; betont holds at most two words of that sentence.")
     muster += " The twist must follow from the clues: a viewer who watches again can see each clue pointing to it. Nothing appears out of nowhere."
+    muster += (f" Add klaenge: 3 to 6 sound effects, only where the scene really shows or tells that sound, the first one "
+               f"in scene 1 or 2; at most {MAX_KLAENGE_JE_SZENE} per scene. Sounds: "
+               + "; ".join(f"{k} = {v}" for k, v in KLAENGE.items()) + ".")
     teile = ""
     if plan["teile"] > 1:
         teile = (f"This is part {plan['teil']} of {plan['teile']} of one story arc. It must be understandable on its own. "
@@ -489,10 +589,15 @@ def _baue_folge(d, plan, vorgaenger):
         for s in sz:
             if isinstance(s, dict) and s.get("aufschrift") in ({}, None):
                 s.pop("aufschrift", None)
+    glatt = lambda x: " ".join(x.split()) if isinstance(x, str) else x   # Zeilenumbrueche und Doppelleerzeichen des Modells
+    d = {**d, "titel": glatt(d.get("titel")), "caption": glatt(d.get("caption"))}
     folge = {k: plan[k] for k in ("id", "serie", "linie", "folge", "teil", "teile", "schluss")}
     folge.update(bogen=_bogenname(d, plan, vorgaenger), titel=d.get("titel"), stimme=None, szenen=sz,
                  caption=d.get("caption"), hashtags=d.get("hashtags"))
-    return {k: folge[k] for k in FELDER}
+    out = {k: folge[k] for k in FELDER}
+    if d.get("klaenge"):
+        out["klaenge"] = d["klaenge"]
+    return out
 
 
 def _client(client):
