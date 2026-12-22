@@ -1253,6 +1253,35 @@ def rendere(renderer, dauer, wav, musik, ziel, bett_fertig=False):
         raise ReelFehler("ffmpeg: " + err[-600:])
 
 
+def tonspur(dauer, wav, musik, ziel):
+    """Nur der Ton eines fertigen Klangbetts, gleiche Kette, Lautheit und Länge wie in `rendere` (AAC in m4a)."""
+    roh = messe_lautheit(dauer, wav, musik, bett_fertig=True)
+    vorstufe = _vorstufe(roh["input_i"]) if roh else ""
+    messwerte = messe_lautheit(dauer, wav, musik, vorstufe, bett_fertig=True) if roh else None
+    cmd = [ffmpeg_exe(), "-nostdin", "-y", "-v", "error"]
+    if wav:
+        cmd += ["-i", str(wav)]
+    cmd += ["-stream_loop", "-1", "-i", str(musik)]
+    fc = (_audio_graph(dauer, 0 if wav else None, 1 if wav else 0, bett_fertig=True)
+          + f";[a0]{vorstufe}{_loudnorm(messwerte)},aformat=sample_rates=44100:channel_layouts=stereo[a]")
+    cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{dauer:.2f}", "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
+            "-movflags", "+faststart", str(ziel)]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    if p.returncode != 0:
+        raise ReelFehler("ffmpeg: " + p.stderr[-600:])
+    return Path(ziel)
+
+
+def ton_tauschen(video, ton, ziel):
+    """`video` mit der Tonspur `ton`; das Bild wird nur kopiert."""
+    p = subprocess.run([ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-i", str(video), "-i", str(ton), "-map", "0:v:0",
+                        "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", str(ziel)],
+                       capture_output=True, text=True, timeout=120)
+    if p.returncode != 0:
+        raise ReelFehler("ffmpeg: " + p.stderr[-600:])
+    return Path(ziel)
+
+
 def titelbild(video, ziel, t=0.1):
     subprocess.run([ffmpeg_exe(), "-y", "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1", "-q:v", "2", str(ziel)],
                    check=True)
@@ -1593,11 +1622,15 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     fehler = pruefe_ausgabe(video, max_dauer)
     if fehler:
         raise ReelFehler("; ".join(fehler))
+    ohne = None
+    if folge:   # Zusatztonspur ohne Musikteppich (für Posts mit Song); ein Fehler kostet nur den Song
+        from . import stadt_vorrat
+        ohne = stadt_vorrat.tonspur_ohne(folge, segs, dauer, wav, arbeit, out / f"{name}.ohne.m4a")
     shutil.rmtree(arbeit, ignore_errors=True)
     if dreid:
         return video, cover, {"dauer": dauer, "hintergrund": "3d", "tempo_wert": t0, "woerter": dreh.get("woerter"),
                               "woerter_gekuerzt": dreh.get("woerter_gekuerzt"), "dauer_erste_synthese": dreh.get("dauer_erste_synthese"),
-                              "dreid": dreid, **dinfo}
+                              "dreid": dreid, **dinfo, **({"ohne": ohne} if ohne else {})}
     if hg3d_motiv:
         hg3d_fehler = getattr(renderer, "hg3d_fehler", None) or hg3d_fehler
     info = {"dauer": dauer, "hintergrund": "blobs" if stil == "B" else "verlauf", "tempo_wert": t0,

@@ -86,7 +86,7 @@ jobs:
         run: |
           git config user.name ig-autopilot
           git config user.email ig-autopilot@users.noreply.github.com
-          for f in log/konkurrenz.jsonl log/scout.jsonl log/scout-hashtags.jsonl log/muster.json log/muster-verlauf.jsonl log/kosten.jsonl; do
+          for f in log/konkurrenz.jsonl log/scout.jsonl log/scout-hashtags.jsonl log/muster.json log/muster-verlauf.jsonl log/kosten.jsonl log/audio_suche.json; do
             [ -e "$f" ] && git add "$f"
           done || true
           git diff --cached --quiet && exit 0

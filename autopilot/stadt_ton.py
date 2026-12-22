@@ -311,9 +311,9 @@ def _klangspur(klaenge, segmente, n, aktiv_kurve, stimm_ref, stille):
     return fx
 
 
-def klangbett(folge, segmente, dauer, stimme_wav, ziel):
+def klangbett(folge, segmente, dauer, stimme_wav, ziel, teppich=True):
     """Stereo-WAV genau `dauer` lang. Fester Zufallskeim je Folgen-ID; town verstummt kurz vor den zwei
-    staerksten Enthuellungen (pause_vor >= 0.5)."""
+    staerksten Enthuellungen (pause_vor >= 0.5). teppich=False: ohne Musikteppich, nur Geraeusche."""
     sr, n = SR_BETT, int(round(dauer * SR_BETT))
     rng = np.random.default_rng(int(hashlib.sha256(str(folge.get("id")).encode()).hexdigest()[:16], 16))
     emma = folge.get("serie") == "emma"
@@ -335,6 +335,8 @@ def klangbett(folge, segmente, dauer, stimme_wav, ziel):
     spur *= ducken[:, None]
     spur *= np.minimum(1.0, 0.4 + 0.6 * np.arange(n) / (0.6 * sr))[:, None]   # weicher Einstieg, nie bei null
     spur *= np.minimum(1.0, 0.3 + 0.7 * (n - np.arange(n)) / (0.8 * sr))[:, None]
+    if not teppich:
+        spur *= 0.0
 
     stille = []
     if not emma:

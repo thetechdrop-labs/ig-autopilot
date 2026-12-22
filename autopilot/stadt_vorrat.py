@@ -20,6 +20,7 @@ import zipfile
 from pathlib import Path
 
 from . import dreid, pruefen, stadt_story
+from . import trend_audio
 from .konfig import ROOT, lade_config
 from .stadt_story import LINIEN, StadtFehler
 
@@ -347,7 +348,18 @@ def naechste_folge(root, env, linie, log_eintraege, zielordner, *, gh=None):
                 log.warning("Folge %s: Pruefsumme stimmt nicht, gilt als nicht im Vorrat", falsch[0])
                 del v.summen[falsch[0]]
         gh.lade([f"{fid}.jpg"], ziel)
-        return {"folge": folge, "mp4": ziel / f"{fid}.mp4", "cover": ziel / f"{fid}.jpg", "ersatz": ersatz,
+        ohne_ton = {}
+        name = f"{fid}.ohne.m4a"
+        if trend_audio.an(env) and s.get("ohne_sha256") and name in v.namen:
+            try:
+                gh.lade([name], ziel)
+                if _sha(ziel / name) == s["ohne_sha256"]:
+                    ohne_ton = {"ohne": ziel / name}
+                else:
+                    log.warning("Folge %s: Zusatztonspur mit falscher Pruefsumme", fid)
+            except Exception as e:
+                log.warning("Folge %s: Zusatztonspur nicht ladbar (%s)", fid, type(e).__name__)
+        return {**ohne_ton, "folge": folge, "mp4": ziel / f"{fid}.mp4", "cover": ziel / f"{fid}.jpg", "ersatz": ersatz,
                 "sha256": s["sha256"], "render_engine": s.get("render_engine")}
     except StadtFehler:
         raise
@@ -369,8 +381,19 @@ def _lokal_fertig(ordner, fid, folge, max_dauer):
     return alt.get("szenen") == folge["szenen"] and _sha(p["mp4"]) == s["sha256"]
 
 
-def _schreibe_satz(ordner, folge, mp4, cover, dauer, engine, render_s):
-    """Die vier Dateien nach `ordner`; sum zuletzt und in einem Schritt, ein Abbruch hinterlaesst nie eine fertige Folge."""
+def tonspur_ohne(folge, segmente, dauer, stimme_wav, arbeit, ziel):
+    """Stimme plus Geräusche ohne Musikteppich als m4a nach `ziel`; None bei jedem Fehler (dann ohne Song)."""
+    try:
+        from . import reel, stadt_ton
+        bett = stadt_ton.klangbett(folge, segmente, dauer, stimme_wav, Path(arbeit) / "klangbett_ohne.wav", teppich=False)
+        return reel.tonspur(dauer, stimme_wav, bett, ziel)
+    except Exception as e:
+        print(f"::warning::{folge.get('id')}: Tonspur ohne Musik fehlt ({type(e).__name__})", flush=True)
+        return None
+
+
+def _schreibe_satz(ordner, folge, mp4, cover, dauer, engine, render_s, ohne=None):
+    """Die vier Dateien (und ggf. <id>.ohne.m4a) nach `ordner`; sum zuletzt und in einem Schritt, ein Abbruch hinterlaesst nie eine fertige Folge."""
     ordner, fid = Path(ordner), folge["id"]
     ordner.mkdir(parents=True, exist_ok=True)
     (ordner / f"{fid}.sum").unlink(missing_ok=True)
@@ -379,6 +402,9 @@ def _schreibe_satz(ordner, folge, mp4, cover, dauer, engine, render_s):
     shutil.move(str(cover), ordner / f"{fid}.jpg")
     s = {"sha256": _sha(ordner / f"{fid}.mp4"), "dauer": round(float(dauer), 2), "bytes": (ordner / f"{fid}.mp4").stat().st_size,
          "render_engine": engine, "render_s": round(float(render_s), 1)}
+    if ohne and Path(ohne).is_file():   # Zusatztonspur: freiwillig, alte Sätze bleiben gültig
+        shutil.move(str(ohne), ordner / f"{fid}.ohne.m4a")
+        s["ohne_sha256"] = _sha(ordner / f"{fid}.ohne.m4a")
     tmp = ordner / f".{fid}.sum.tmp"
     tmp.write_text(json.dumps(s), encoding="utf-8")
     os.replace(tmp, ordner / f"{fid}.sum")
@@ -407,7 +433,7 @@ def rendern(root, folgen_ordner, aus, env=None):
             t0 = time.time()
             mp4, cover, info = reel.erzeuge_reel(stadt_story.als_drehbuch(folge), arbeit, config, env if env is not None else os.environ,
                                                  name=fid, root=root, dreid="stadt")
-            _schreibe_satz(aus, folge, mp4, cover, info["dauer"], info.get("render_engine"), time.time() - t0)
+            _schreibe_satz(aus, folge, mp4, cover, info["dauer"], info.get("render_engine"), time.time() - t0, info.get("ohne"))
             shutil.rmtree(arbeit, ignore_errors=True)
             neu.append(fid)
             print(f"{fid}: Dauer {info['dauer']:.1f} s, Renderzeit {time.time() - t0:.0f} s", flush=True)
@@ -418,6 +444,12 @@ def rendern(root, folgen_ordner, aus, env=None):
 
 
 def _hochladen(gh, ordner, fid):
+    ton = Path(ordner) / f"{fid}.ohne.m4a"
+    if (lies_sum(Path(ordner) / f"{fid}.sum") or {}).get("ohne_sha256") and ton.is_file():
+        try:
+            gh.hoch(ton)
+        except (StadtFehler, OSError) as e:
+            print(f"::warning::{fid}: Zusatztonspur nicht abgelegt ({type(e).__name__})", flush=True)
     for e in ENDUNGEN:
         gh.hoch(Path(ordner) / f"{fid}.{e}")
 
@@ -442,7 +474,8 @@ def ablegen(root, env, aus, *, gh=None):
                     if fern.get("szenen") != folge["szenen"]:
                         raise StadtFehler("im Entwurf liegt eine andere Folge unter dieser id")
                     s = lies_sum(Path(tmp) / f"{fid}.sum")
-                if s and s["sha256"] == lies_sum(aus / f"{fid}.sum")["sha256"] and all(f"{fid}.{e}" in namen for e in ENDUNGEN):
+                if s and s["sha256"] == lies_sum(aus / f"{fid}.sum")["sha256"] and all(f"{fid}.{e}" in namen for e in ENDUNGEN) and (
+                        f"{fid}.ohne.m4a" in namen or not lies_sum(aus / f"{fid}.sum").get("ohne_sha256")):
                     da.append(fid)
                     continue
             _hochladen(gh, aus, fid)
@@ -743,13 +776,14 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     renderer = reel.StadtRenderer(plan["segs"], dauer, ordner, cfg["render_fps"], folge, plan["design"])
     mp4, cover = arbeit / "video.mp4", arbeit / "cover.jpg"
     bett = stadt_ton.klangbett(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit / "klangbett.wav")
+    ohne = tonspur_ohne(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit, arbeit / "ohne.m4a")
     reel.rendere(renderer, dauer, arbeit / "voice.wav", bett, mp4, bett_fertig=True)
     renderer.cover(cover)
     fehler = reel.pruefe_ausgabe(mp4, float(cfg["max_dauer"]))
     if fehler:
         raise StadtFehler("; ".join(fehler))
     satz = arbeit / "satz"
-    _schreibe_satz(satz, folge, mp4, cover, dauer, engine or cfg["engine"], time.time() - t0)
+    _schreibe_satz(satz, folge, mp4, cover, dauer, engine or cfg["engine"], time.time() - t0, ohne)
     _hochladen(gh, satz, fid)
 
 

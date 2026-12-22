@@ -120,6 +120,18 @@ class InstagramClient:
     def _post(self, path, data):
         return self._request("POST", f"{self._base}/{path}", data=data)
 
+    # --- Audio API (nur Facebook Login: graph.facebook.com) ---
+    @property
+    def kann_audio(self):
+        return self.host != HOST_IG
+
+    def ig_audio(self, audio_type, search_query=None):
+        """Ohne Suchwort: Trend-Sounds."""
+        p = {"audio_type": audio_type, "user_id": self.user_id}
+        if search_query:
+            p["search_query"] = search_query
+        return self._get("ig_audio", p)
+
     # --- Container ---
     def create_image_container(self, image_url, caption=None, is_carousel_item=False, alt_text=None):
         d = {"image_url": image_url}
@@ -138,7 +150,7 @@ class InstagramClient:
         return self._post(f"{self.user_id}/media", d)["id"]
 
     def create_reel_container(self, video_url, caption, share_to_feed=True, cover_url=None, ai_generated=False,
-                            trial=False):
+                            trial=False, audio=None):
         d = {"media_type": "REELS", "video_url": video_url, "caption": caption,
              "share_to_feed": "true" if share_to_feed else "false"}
         if cover_url:
@@ -147,6 +159,9 @@ class InstagramClient:
             d["is_ai_generated"] = "true"
         if trial:  # Trial Reel: nur an Nicht-Follower, Auto-Share nach Performance (Analyse R-C)
             d["trial_params"] = json.dumps({"graduation_strategy": "SS_PERFORMANCE"})
+        elif audio and self.kann_audio:   # Song aus der Bibliothek, nie bei Trial Reels
+            d["audio_configuration"] = json.dumps({"audio_id": audio["audio_id"], "audio_volume": audio["audio_volume"],
+                                                   "video_volume": audio.get("video_volume", 100)})
         return self._post(f"{self.user_id}/media", d)["id"]
 
     def wait_until_finished(self, container_id, timeout_s=300, poll_s=30):

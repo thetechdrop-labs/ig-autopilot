@@ -9,6 +9,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import trend_audio
 from .instagram import RETRY_CODES, InstagramClient
 from .konfig import ROOT, lade_config
 from .run import schreibe_log
@@ -208,6 +209,8 @@ def main(argv=None, root=ROOT, env=None, client=None, jetzt=None):
     roh = []
     zeilen, fehler = sammle(client, handles, datum, roh, limit=50 if scout else 25,
                            seiten=min(max(args.seiten, 1), 4) if scout else 1)
+    if not scout and not args.dry_run:   # Trend-Sounds der Audio API, nur lesend; wirft nie
+        trend_audio.lauf(client, root, datum)
     name = "scout" if scout else "konkurrenz"
     ziel = root / "out" / f"{name}.dry.jsonl" if args.dry_run else root / "log" / f"{name}.jsonl"
     for z in zeilen:
