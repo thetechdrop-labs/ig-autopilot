@@ -1,7 +1,7 @@
 name: konkurrenz
 on:
   schedule:
-    - cron: "30 3 * * 0"
+    - cron: "30 3 * * *"
   workflow_dispatch:
     inputs:
       handles:

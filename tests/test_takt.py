@@ -278,7 +278,7 @@ def test_cron_zeilen_passen_zu_slots_utc():
     import re
     yml = (ROOT / ".github" / "workflows" / "post.yml").read_text()
     cron = {f"{int(h):02d}:{int(m):02d}" for m, h in re.findall(r'- cron: "(\d+) (\d+) \* \* \*"', yml)}
-    assert cron == set(CFG_SLOTS) and len(CFG_SLOTS) == len(set(CFG_SLOTS))
+    assert cron == set(CFG_SLOTS) | {"18:10"} and len(CFG_SLOTS) == len(set(CFG_SLOTS))   # 18:10: Serie
 
 
 # --- Fix-Runde: Slot aus cron, Datum, Insights nur vor heute, Warnungen ---
@@ -780,7 +780,7 @@ def test_skript_pruefe_ohne_gh(tmp_path):
                 ("2026-12-31", "22:10"): 0, ("2026-12-31", "23:10"): 0, ("2027-01-01", "00:10"): 1,
                 ("2027-01-01", "22:10"): 1, ("2027-01-01", "02:10"): 0,
                 ("2026-12-22", "06:10"): 0, ("2026-12-22", "18:10"): 0, ("2026-12-31", "06:10"): 0, ("2026-12-31", "18:10"): 0,
-                ("2027-01-01", "06:10"): 1, ("2027-01-01", "18:10"): 1, ("2026-12-17", "18:10"): 1}
+                ("2027-01-01", "06:10"): 1, ("2027-01-01", "18:10"): 0, ("2026-12-17", "18:10"): 0}   # 18:10: Serie, dauerhaft
     for (d, s), rc in erwartet.items():
         r = subprocess.run([zsh, str(ROOT / "lokal" / "slot-ausloeser.sh"), "--pruefe", d, s], env=env,
                            capture_output=True, text=True)

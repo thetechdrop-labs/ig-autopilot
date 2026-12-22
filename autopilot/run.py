@@ -13,6 +13,8 @@ from .instagram import InstagramClient, InstagramError, PublishUnklar
 from .konfig import ROOT, lade_config
 
 log = logging.getLogger("autopilot")
+STADT_CRON = "10 18 * * *"   # post.yml: 18:10 hat nur für die Serie einen cron
+STADT_MAX_ZURUECK = 5   # so viele Folgen überspringt ein Slot höchstens, wenn die Post-Prüfung sie ablehnt
 
 
 def schreibe_log(pfad, eintrag):
@@ -69,9 +71,10 @@ def test_angaben(config, env, root, datum, jetzt, plan, posts, ins, testtag, vor
     return {"plan": plan, "wort_ok": wort_ok, "vorrat": vorrat, "felder": felder}
 
 
-def verarbeite(art, args, config, env, root, client, datum, session=None, slot=None, zeit=None, status=None, test=None):
+def verarbeite(art, args, config, env, root, client, datum, session=None, slot=None, zeit=None, status=None, test=None, stadt=None):
     """Ein Post. True bei Erfolg; `status["unklar"]` wird gesetzt, wenn der Ausgang offen ist (dann kein Neuversuch).
-    `test`: Breitentest-Angaben aus `test_angaben` (Planzeile, Vorrat, Wort), sonst None."""
+    `test`: Breitentest-Angaben aus `test_angaben` (Planzeile, Vorrat, Wort), sonst None.
+    `stadt`: Serien-Slot ({"linie", "eintraege"}), sonst None."""
     status = {} if status is None else status
     out = root / "out"
     log_pfad = out / "posts.dry.jsonl" if args.dry_run else root / "log" / "posts.jsonl"
@@ -81,6 +84,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         eintrag.update({"slot": slot, "zeit": zeit})
     if test:   # neue Schlüssel nur im Testfenster
         eintrag.update(test["felder"])
+    if stadt:
+        eintrag.update({"nische": pruefen.SERIE_NISCHE, "linie": stadt["linie"]})
     zeile = (test or {}).get("plan") or {}
     eintrag.update({"trend": bool(zeile.get("trend")), "remix": False})   # Planzeile; `remix` wird bei echtem Remix zur media_id des Gewinners
     if zeile.get("dreid"):   # auch Fehlerzeilen tragen `dreid` (zusatz_gesperrt, kein zweiter Versuch)
@@ -92,7 +97,8 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
             # Rotation nur aus dem echten Log: Dry-Run verschiebt sie nicht
             plan_kw = {"plan": test["plan"], "wort_ok": test["wort_ok"], "vorrat": test["vorrat"]} if test and test["plan"] else {}
             post = erzeugen.erzeuge_post(art, config, root=root, env=env, log_pfade=[check_log], stil=args.stil,
-                                         outdir=out / art, dry_run=bool(args.dry_run), **plan_kw)
+                                         outdir=out / art, dry_run=bool(args.dry_run), **plan_kw,
+                                         **({"stadt": stadt} if stadt else {}))
     except Exception as e:  # Drehbuch, Reel, ffmpeg usw.
         eintrag["fehler"] = f"Erzeugen fehlgeschlagen: {type(e).__name__}: {e}"[:500]
         if getattr(e, "verworfen", None):   # durchgefallene Themen sperren auch ohne Post (erzeugen.erzeuge_post)
@@ -114,7 +120,9 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                     "hook_formel": getattr(post, "hook_formel", None),
                     "verworfen": list(getattr(post, "verworfen", None) or []),
                     "schluss": getattr(post, "schluss", None)})
-    if art == "reel" and not getattr(post, "dreid", None):   # bewegter 3D-Hintergrund: standard | 3d_<motiv>; Fehlertext nur, wenn der Loop ausfiel
+    if stadt:
+        eintrag.update(post.stadt)
+    if art == "reel" and not stadt and not getattr(post, "dreid", None):   # bewegter 3D-Hintergrund: standard | 3d_<motiv>; Fehlertext nur, wenn der Loop ausfiel
         eintrag["hintergrund"] = getattr(post, "hintergrund", None) or "standard"
         if getattr(post, "hintergrund_fehler", None):
             eintrag["hintergrund_fehler"] = post.hintergrund_fehler
@@ -125,6 +133,11 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         eintrag["wort"] = getattr(post, "wort", None)
         if test["wort_ok"] and not eintrag["wort"]:
             eintrag["wort_grund"] = "kein_wort"   # erlaubt, aber der Wort-Eintrag fehlte: Reel ohne Aufruf
+    def notiere():
+        """log/posts.jsonl ist öffentlich: von einer nicht geposteten Serienfolge keine Texte."""
+        ohne = ("hook", "titel", "caption", "bogen") if stadt and not args.dry_run and not eintrag.get("media_id") else ()
+        schreibe_log(log_pfad, {**eintrag, **{k: None for k in ohne if k in eintrag}})
+
     fremd, api_nutzung, sicht_fehler = [], None, []
     if not args.dry_run:  # Tagesgrenze: auch frisches origin-Log und API-Quote
         try:
@@ -133,12 +146,24 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
         except Exception as e:
             sicht_fehler = [f"Tagesgrenze nicht prüfbar: {type(e).__name__}: {e}"[:300]]
     fehler = sicht_fehler or pruefen.pruefe_post(post, config, check_log, datum, fremd, api_nutzung,
-                                 **({"test": True, "dreid_an": env.get("DREID_AN") == "ja"} if test else {}))
+                                 **({"test": True, "dreid_an": env.get("DREID_AN") == "ja"} if test else {}),
+                                 **({"serie": post.stadt["folge_id"]} if stadt else {}))
+    if fehler and stadt and not sicht_fehler and not any(x.startswith(("API-Kontingent", "Tagesgrenze", "Folge ")) for x in fehler):
+        # liegt an dieser Folge: mit der nächsten weitermachen (stadt_vorrat lässt ihren ganzen Bogen aus)
+        fid = post.stadt["folge_id"]
+        zurueck = {e.get("folge_id") for e in stadt["eintraege"] if e.get("zurueckgestellt")}
+        if fid not in zurueck and len(zurueck) < STADT_MAX_ZURUECK:
+            arten = ", ".join(x.split(":")[0] for x in fehler)
+            print(f"::warning::Folge {fid} zurückgestellt, Post-Prüfung: {arten[:200]}", flush=True)
+            marke = {"nische": pruefen.SERIE_NISCHE, "folge_id": fid, "zurueckgestellt": True}
+            return verarbeite(art, args, config, env, root, client, datum, session, slot, zeit, status=status,
+                              stadt={**stadt, "eintraege": stadt["eintraege"] + [marke]})
     if fehler:
         eintrag["fehler"] = "; ".join(fehler)
-        schreibe_log(log_pfad, eintrag)
+        notiere()
         log.error("%s: Prüfung fehlgeschlagen: %s", art, eintrag["fehler"])
         return False
+    status["veroeffentlichen"] = True   # ab hier ist ein Fehler ein Upload-/Instagram-Fehler
     try:
         urls = medien.publish_media(post.medien + ([post.cover] if post.cover else []), datum, config, env,
                                     repo_dir=root, dry_run=args.dry_run)
@@ -162,7 +187,7 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
             cid = client.create_carousel_container(kinder, post.caption, ai_generated=post.ai_generated)
         else:
             cid = None
-            trial = (art == "reel" and str(env.get("TRIAL_AN", "")).lower() in ("1", "true", "ja", "an")
+            trial = (art == "reel" and not stadt and str(env.get("TRIAL_AN", "")).lower() in ("1", "true", "ja", "an")
                      and (not test or bool((test["plan"] or {}).get("trial")))   # im Test nur laut Plan
                      and not lernen.trial_gesperrt(root, datum)
                      and not lernen.trial_heute_schon(pruefen.lese_log(check_log), datum))
@@ -198,17 +223,52 @@ def verarbeite(art, args, config, env, root, client, datum, session=None, slot=N
                 eintrag["container_id"] = cid
                 client.wait_until_finished(cid, 300, 30)
                 eintrag["media_id"] = client.publish(cid)
-        schreibe_log(log_pfad, eintrag)
+        notiere()
         return True
     except (InstagramError, medien.MedienError) as e:
-        eintrag["fehler"] = str(e)
+        eintrag["fehler"] = f"Upload: {type(e).__name__}" if stadt else str(e)
         if isinstance(e, PublishUnklar):
             eintrag["unklar"] = True  # zählt zur Tagesgrenze
             if status is not None:
                 status["unklar"] = True
-        schreibe_log(log_pfad, eintrag)
-        log.error("%s: %s", art, e)
+        notiere()
+        log.error("%s: %s", art, eintrag["fehler"])
         return False
+
+
+def stadt_lauf(args, config, env, root, client, session, jetzt, extern):
+    """Slot-Lauf der Serie (STADT_AN=ja): Vorrang vor Breitentest, Karussell, Takt und Enddatum. Nur die Serien-Slots posten,
+    alle anderen enden mit rc 0 ohne Sprung zum Nachbarslot."""
+    slots = takt.stadt_slots(config, env)
+    uhr = jetzt.strftime("%H:%M")
+    if extern:
+        slot = (env.get("SLOT") or "").strip() or takt.letzter_faelliger_slot(list(slots), uhr)
+        grenze = takt.MAX_VERSPAETUNG_MIN
+    else:
+        slot = takt.slot_aus_cron(env.get("SCHEDULE")) if env.get("SCHEDULE") else None
+        grenze = takt.SCHEDULE_MAX_VERSPAETUNG_MIN
+    if slot not in slots:
+        print(f"::notice::Serie an: {str(slot or uhr)[:20]!r} ist kein Serien-Slot, kein Post", flush=True)
+        return 0
+    if takt.verspaetung_min(slot, uhr) > grenze:
+        print(f"::notice::Slot {slot}: mehr als {grenze} min entfernt ({uhr}), übersprungen", flush=True)
+        return 0
+    datum = takt.lauf_datum(slot, jetzt)
+    try:
+        eintraege = pruefen.lese_log(root / "log" / "posts.jsonl") + origin_log(root, env)
+    except Exception as e:   # ohne Log lieber kein Post als ein doppelter
+        log.error("Log nicht lesbar: %s: %s", type(e).__name__, e)
+        return 1
+    if any(e.get("datum") == datum and e.get("slot") == slot and (e.get("media_id") or e.get("unklar")) for e in eintraege):
+        log.info("::notice::Slot %s am %s schon bedient, kein weiterer Post", slot, datum)
+        return 0
+    status = {}
+    ok = verarbeite("reel", args, config, env, root, client, datum, session, slot, uhr, status=status,
+                    stadt={"linie": slots[slot], "eintraege": eintraege})
+    if not ok and not status.get("veroeffentlichen"):
+        print(f"::warning::Serien-Slot {slot}: kein Post (Grund im Log), kein Ersatz", flush=True)
+        return 0
+    return 0 if ok else 1
 
 
 def testzeile(args, config, env, root, jetzt):
@@ -301,6 +361,11 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
     ereignis = env.get("GITHUB_EVENT_NAME")
     extern = ereignis == "repository_dispatch"   # externer Cron-Dienst ruft die GitHub-API auf
     schedule = ereignis == "schedule" or extern   # workflow_dispatch und lokale Läufe übergehen die Slot-Prüfung
+    if schedule and env.get("STADT_AN") == "ja":
+        return stadt_lauf(args, config, env, root, client, session, jetzt, extern)
+    if ereignis == "schedule" and env.get("SCHEDULE") == STADT_CRON:   # dieser cron gehört allein der Serie
+        print("::notice::cron 18:10: STADT_AN nicht ja, übersprungen", flush=True)
+        return 0
     slots = config.get("slots_utc") or []
     if breitentest.aktiv(config, env, datum):   # Testtag: 14 Slots (aus: genau slots_utc, wie bisher)
         slots = breitentest.slots_am(config, env, datum, root)

@@ -7,6 +7,8 @@ from pathlib import Path
 HARTE_TAGESGRENZE = 7
 TEST_TAGESGRENZE = 14     # nur im Breitentest (run.py übergibt test=True), sonst gilt HARTE_TAGESGRENZE
 TEST_TAGESGRENZE_DREID = 16   # Breitentest mit DREID_AN=ja (2 zusätzliche 3D-Slots)
+SERIE_NISCHE = "barkington"
+SERIE_TAGESGRENZE = 3     # Serie: nur Serienposts zählen, alte Posts am Umschalttag blockieren nicht
 API_KONTINGENT_MAX = 25   # Rückfall für config api_kontingent_max (Meta erlaubt deutlich mehr)
 KARUSSELL_MASS = (1080, 1350)
 MAX_CAPTION = 2200
@@ -129,8 +131,21 @@ def pruefe_tagesgrenze(datum, eintraege, grenze=HARTE_TAGESGRENZE, weitere_nutzu
     return [f"Tagesgrenze {grenze} erreicht ({n} Posts am {datum})"] if n >= grenze else []
 
 
-def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=None, test=False, dreid_an=False):
-    """fremd_eintraege: Log aus origin; api_nutzung: quota_usage (int) oder None; test: Breitentest (Tagesgrenze 16)."""
+def pruefe_serie(folge_id, datum, lokal, fremd):
+    """Serienpost: Folge noch nicht raus (auch unklar zählt) und höchstens SERIE_TAGESGRENZE Serienposts am Tag."""
+    serie = [[e for e in liste if e.get("nische") == SERIE_NISCHE] for liste in (lokal, fremd)]
+    f = []
+    if any(e.get("folge_id") == folge_id and (e.get("media_id") or e.get("unklar")) for e in serie[0] + serie[1]):
+        f.append(f"Folge {folge_id} schon gepostet")
+    n = max(zaehle_posts(datum, x) for x in serie)
+    if n >= SERIE_TAGESGRENZE:
+        f.append(f"Tagesgrenze Serie {SERIE_TAGESGRENZE} erreicht ({n} Serienposts am {datum})")
+    return f
+
+
+def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=None, test=False, dreid_an=False, serie=None):
+    """fremd_eintraege: Log aus origin; api_nutzung: quota_usage (int) oder None; test: Breitentest (Tagesgrenze 16);
+    serie: folge_id eines Serienposts (statt Hook-Dublette und Tagesgrenze gilt pruefe_serie, Teile dürfen gleich beginnen)."""
     eintraege = lese_log(log_pfad) + list(fremd_eintraege)
     f = []
     if post.art == "karussell":
@@ -142,9 +157,12 @@ def pruefe_post(post, config, log_pfad, datum, fremd_eintraege=(), api_nutzung=N
     else:
         f.append(f"Unbekannte Art: {post.art}")
     f += pruefe_caption(post.caption, config.get("sperrwoerter", []), config.get("max_hashtags", 5))
-    f += pruefe_dublette(post.hook, eintraege)
-    f += pruefe_tagesgrenze(datum, lese_log(log_pfad), config.get("tagesgrenze", HARTE_TAGESGRENZE),
-                            [zaehle_posts(datum, list(fremd_eintraege))], test=test, dreid_an=dreid_an)
+    if serie:
+        f += pruefe_serie(serie, datum, lese_log(log_pfad), list(fremd_eintraege))
+    else:
+        f += pruefe_dublette(post.hook, eintraege)
+        f += pruefe_tagesgrenze(datum, lese_log(log_pfad), config.get("tagesgrenze", HARTE_TAGESGRENZE),
+                                [zaehle_posts(datum, list(fremd_eintraege))], test=test, dreid_an=dreid_an)
     # API-Kontingent (rollierende 24 h) hat eine eigene, großzügigere Grenze als die Tagesgrenze
     api_max = int(config.get("api_kontingent_max", API_KONTINGENT_MAX))
     if api_nutzung is not None and api_nutzung >= api_max:

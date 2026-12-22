@@ -44,6 +44,7 @@ jobs:
           TAKTGEBER_AN: ${{ vars.TAKTGEBER_AN }}
           ZULETZT: ${{ github.event.client_payload.zuletzt }}
           BREITENTEST_AN: ${{ vars.BREITENTEST_AN }}
+          STADT_AN: ${{ vars.STADT_AN }}
           WORT_AN: ${{ vars.WORT_AN }}
           VORPRODUKTION_ZIEL: ${{ vars.VORPRODUKTION_ZIEL }}
         run: python -m autopilot.taktgeber

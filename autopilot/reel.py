@@ -1359,7 +1359,7 @@ def story_woerter(segmente):
     return sorted(out, key=lambda x: x[1])
 
 
-def story_wort_bild(wort, groesse=170):
+def story_wort_bild(wort, groesse=170, farbe=(255, 255, 255, 255)):
     """RGBA-Bild eines Worts: weiss, dunkle Kontur, Schatten; Schriftgroesse schrumpft, bis das Wort in STORY_BREITE passt."""
     from PIL import ImageFilter
     f = font("Inter", groesse, 800)
@@ -1374,7 +1374,7 @@ def story_wort_bild(wort, groesse=170):
     sch = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
     ImageDraw.Draw(sch).text((bw // 2, bh // 2 + 8), wort, font=f, fill=(0, 0, 0, 150), anchor="mm", stroke_width=rand, stroke_fill=(0, 0, 0, 150))
     img.alpha_composite(sch.filter(ImageFilter.GaussianBlur(7)))
-    ImageDraw.Draw(img).text((bw // 2, bh // 2), wort, font=f, fill=(255, 255, 255, 255), anchor="mm", stroke_width=rand, stroke_fill=(24, 22, 32, 255))
+    ImageDraw.Draw(img).text((bw // 2, bh // 2), wort, font=f, fill=farbe, anchor="mm", stroke_width=rand, stroke_fill=(24, 22, 32, 255))
     return img
 
 
@@ -1399,22 +1399,117 @@ def story_an_segmente(dreh, segs):
     return segs
 
 
+# ---------- Serie Barkington (Art stadt) ----------
+STADT_GELB = (255, 218, 10, 255)
+STADT_WORT_Y = 560      # ein Wort, fett, gelb, im oberen Drittel
+STADT_KOPF_Y = 270      # Serienzeile, knapp unter dem oberen Sicherheitsrand (220)
+STADT_KARTE_S = 1.5     # Schlusskarte "Part N tomorrow" in den letzten Sekunden
+STADT_KARTE_Y = STADT_WORT_Y   # an der Stelle des Untertitels, darunter liegen die Gesichter
+STADT_KARTE_H = 90      # halbe Hoehe der Karte
+
+
+def naechster_teil(folge):
+    """Teilnummer fuer die Schlusskarte: nur bei schluss part_next und teil < teile, sonst None."""
+    teil, teile = folge.get("teil"), folge.get("teile")
+    if folge.get("schluss") == "part_next" and isinstance(teil, int) and isinstance(teile, int) and teil < teile:
+        return teil + 1
+    return None
+
+
+def stadt_segmente(folge, schlusssatz=""):
+    """Ein Segment je Szene (sprech = satz, szene = Szenen-Dict). Outro (szene None) bei gesprochenem Schlusssatz
+    (`outro.sprech` aus stadt_story.als_drehbuch) oder Schlusskarte."""
+    def seg(art, sprech, szene):
+        return {"bild": "", "sprech": sprech, "code": None, "liste": None, "art": art, "szene": szene}
+    segs = [seg("inhalt" if i else "intro", str(s.get("satz") or ""), s) for i, s in enumerate(folge.get("szenen") or [])]
+    if not segs:
+        raise ReelFehler("stadt: Folge ohne Szenen")
+    if schlusssatz or naechster_teil(folge):
+        segs.append(seg("outro", schlusssatz, None))
+    return segs
+
+
+def _zeilen(text, f, breite):
+    zeilen = []
+    for wort in str(text).split():
+        if zeilen and f.getlength(zeilen[-1] + " " + wort) <= breite:
+            zeilen[-1] += " " + wort
+        else:
+            zeilen.append(wort)
+    return zeilen
+
+
+class StadtRenderer(DreidRenderer):
+    """3D-Bilder mit gelbem Einzelwort, Serienzeile "BARKINGTON · EP n" und Schlusskarte."""
+
+    def __init__(self, segmente, gesamt, ordner, render_fps, folge, design=None):
+        super().__init__(segmente, gesamt, ordner, render_fps, design, story=True)
+        self.folge = folge
+        self.kopf = f"BARKINGTON · EP {folge.get('folge')}"
+        teil = naechster_teil(folge)
+        self.karte = f"Part {teil} tomorrow" if teil else None
+        # Karte und Untertitel teilen sich den Platz: die Karte wartet, bis der letzte Satz der Geschichte zu Ende ist
+        outro = next((s.get("start") for s in segmente if s["art"] == "outro"), None)
+        self.karte_ab = max(gesamt - STADT_KARTE_S, outro or 0)
+        if self.karte:   # der gesprochene Schlusssatz steht schon auf der Karte
+            self.story_woerter = story_woerter([s for s in segmente if s["art"] != "outro"])
+
+    def _setze(self, img, text, y, groesse, farbe=(255, 255, 255, 255)):
+        key = ("stadt", text, groesse, farbe)
+        if key not in self._cache:
+            self._cache[key] = story_wort_bild(text, groesse, farbe)
+        e = self._cache[key]
+        img.alpha_composite(e, ((W - e.width) // 2, int(y - e.height / 2)))
+
+    def frame(self, t):
+        img = self._grund3d(min(int(t * self.render_fps + 1e-6), len(self.pngs) - 1))
+        self._setze(img, self.kopf, STADT_KOPF_Y, 48)
+        karte = self.karte and t >= self.karte_ab
+        wort = None if karte else self._story_wort(t)
+        if wort:
+            self._setze(img, wort, STADT_WORT_Y, 132, STADT_GELB)
+        if karte:
+            ImageDraw.Draw(img, "RGBA").rounded_rectangle((90, STADT_KARTE_Y - STADT_KARTE_H, W - 90, STADT_KARTE_Y + STADT_KARTE_H), radius=48,
+                                                          fill=(24, 22, 32, 225))
+            self._setze(img, self.karte, STADT_KARTE_Y, 100)
+        return img
+
+    def cover(self, ziel):
+        """Titelbild: Bild aus der ersten Szene mit Folgennummer und Titel (im mittleren 3:4-Ausschnitt des Profils)."""
+        erste = self.segs[0]
+        t = erste["start"] + erste["dauer"] / 2
+        img = self._grund3d(min(int(t * self.render_fps), len(self.pngs) - 1))
+        self._setze(img, self.kopf, 420, 72)
+        for i, zeile in enumerate(_zeilen(self.folge.get("titel") or "", font("Inter", 140, 800), STORY_BREITE - 100)):
+            self._setze(img, zeile, 600 + i * 170, 140, STADT_GELB)
+        img.convert("RGB").save(ziel, "JPEG", quality=92)
+        return Path(ziel)
+
+
 def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None, dreid=None, hg3d_motiv=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil.
     kuerzen: optionaler Rückruf kuerzen(ziel_woerter) -> gekürztes Drehbuch (LLM-Aufruf liegt in erzeugen.py, reel.py bleibt ohne LLM).
     Erste Synthese > max_dauer: Kürzen mit gleichem Tempo; Rückruf ohne Erfolg oder weiter zu lang: Tempo x KUERZUNG_TEMPO; dann ReelFehler."""
     max_dauer = MAX_DAUER_LANG if laenge == "lang" else MAX_DAUER
+    folge = None
     if dreid:   # 3D-Reel: Blender-Bilder (autopilot/dreid.py), Stimme/ffmpeg/Prüfung unverändert; kürzere Höchstdauer aus config.dreid
         from . import dreid as dreid_modul
-        max_dauer = min(max_dauer, float(dreid_modul.dreid_config(config)["max_dauer"]))
+        if dreid == "stadt":   # Serie: eigene Höchstdauer (config.stadt, 80 s), MAX_DAUER bleibt für alle anderen
+            folge, scfg = dreh["stadt"], dreid_modul.stadt_config(config)
+            max_dauer = float(scfg["max_dauer"])
+        else:
+            max_dauer = min(max_dauer, float(dreid_modul.dreid_config(config)["max_dauer"]))
         design = {**(design or lade_designs(config).get("glow") or {}), "look": "glow"}
-    stil = dreh["stil"]
+    stil = dreh.get("stil") or "B" if folge else dreh["stil"]
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     arbeit = out / f"{name}_tmp"
     arbeit.mkdir(exist_ok=True)
     dreh.setdefault("serie", config.get("serie", "AI workflows, one tip at a time"))
-    segs = segmente_aus(dreh)
+    segs = stadt_segmente(folge, str((dreh.get("outro") or {}).get("sprech") or "")) if folge else segmente_aus(dreh)
+    if folge:
+        serie = "emma" if folge.get("serie") == "emma" else "town"
+        config = {**config, "stimme": folge.get("stimme") or scfg[f"stimme_{serie}"]}
     if dreid == "figur":   # Story-Arm: weibliche ruhige Stimme aus config.dreid, Szenen (set/figuren) an die Segmente
         config = {**config, "stimme": dreid_modul.dreid_config(config)["stimme"]}
         story_an_segmente(dreh, segs)
@@ -1422,6 +1517,9 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     voice = lade_stimme(root, config)
     wav = arbeit / "voice.wav"
     t0 = TEMPOS.get(tempo or "normal", TEMPOS["normal"])
+    if folge:   # Stimme und Tempo je Serie (town/emma); kein Kürzen: die Geschichte bleibt wörtlich
+        t0, kuerzen = round(1.0 / float(scfg[f"speed_{serie}"]), 4), None
+        dreh.setdefault("woerter", sum(len(s["sprech"].split()) for s in segs))
     gesamt = baue_stimme(segs, voice, wav, tempo=t0)   # Dauer und Untertitel-Zeiten kommen aus dem echten Audio
     # Log-Felder bleiben im Drehbuch (setdefault): ein Design-Rückfall ruft erzeuge_reel erneut mit dem gekürzten Drehbuch auf
     dreh.setdefault("woerter", _sprech_woerter(dreh))
@@ -1447,7 +1545,10 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     dauer = max(gesamt, MIN_DAUER + 0.3)
     musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
     video = out / f"{name}.mp4"
-    if dreid:
+    if folge:
+        ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit, folge=folge)
+        renderer = StadtRenderer(segs, dauer, ordner, scfg["render_fps"], folge, design)
+    elif dreid:
         ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit)
         renderer = DreidRenderer(segs, dauer, ordner, dreid_modul.dreid_config(config)["render_fps"], design, untertitel=untertitel or "gruppe", story=dreid == "figur")
     else:
@@ -1473,7 +1574,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     finally:
         if not dreid and getattr(renderer, "hg3d", None) is not None:
             renderer.hg3d.schliessen()
-    cover = titelbild(video, out / f"{name}_cover.jpg")
+    cover = renderer.cover(out / f"{name}_cover.jpg") if folge else titelbild(video, out / f"{name}_cover.jpg")
     fehler = pruefe_ausgabe(video, max_dauer)
     if fehler:
         raise ReelFehler("; ".join(fehler))

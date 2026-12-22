@@ -132,7 +132,10 @@ def anstossen(repo, token, env, jetzt, session=requests, root=ROOT, frei=None, m
 
 def lade_slots(config, env, jetzt):
     """Slots des Laufs: slots_utc plus die Zusatz-Slots des Breitentests (nur mit Schalter und im Fenster). Jede
-    Ausnahme (auch beim Import) ergibt slots_utc: die 7 Slots duerfen nie am Testcode scheitern."""
+    Ausnahme (auch beim Import) ergibt slots_utc: die 7 Slots duerfen nie am Testcode scheitern. STADT_AN=ja: nur die Serien-Slots."""
+    stadt = takt.stadt_slots(config, env)
+    if stadt:
+        return sorted(stadt)
     basis = sorted(config.get("slots_utc") or [])
     try:
         from . import breitentest

@@ -29,6 +29,18 @@ MAX_VERSPAETUNG_MIN = 50  # externer Auslöser: später als so viele Minuten nac
 SCHEDULE_MAX_VERSPAETUNG_MIN = 90  # schedule-Lauf: GitHub verzögert gern, aber nicht Stunden (sonst blockiert er den echten Slot)
 
 
+STADT_SLOTS = {"14:10": "A", "18:10": "E", "23:10": "B"}   # Slot -> Linie der Serie Barkington
+
+
+def stadt_slots(config, env):
+    """{slot: linie} der Serie, nur bei STADT_AN=ja (sonst {}); ohne gueltigen Block `stadt.slots` der Standard."""
+    if env.get("STADT_AN") != "ja":
+        return {}
+    block = config.get("stadt")
+    roh = block.get("slots") if isinstance(block, dict) else None
+    return dict(roh) if isinstance(roh, dict) and roh else dict(STADT_SLOTS)
+
+
 def verspaetung_min(slot, hhmm):
     """Minuten seit der Slot-Zeit (0..1439, über Mitternacht gerechnet); ein Slot in der Zukunft ergibt große Werte."""
     return (_minuten(hhmm) - _minuten(slot)) % 1440

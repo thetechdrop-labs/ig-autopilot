@@ -1,0 +1,561 @@
+"""Drehbuch-Modul der Serie Barkington: Folgen laden, streng pruefen, fuer den Renderer umwandeln, neue schreiben.
+
+pruefe_folge(folge) -> Fehlerliste (leer = ok); lade_folge(pfad) -> dict; als_drehbuch(folge) -> Drehbuch-dict fuer
+reel.erzeuge_reel(dreid="stadt"); schreibe_folge(root, linie, vorgaenger, *, client=None) -> Folge.
+Welt, Figuren, Orte, erlaubte Szenenwerte und Keime stehen nur in content/barkington.json. Jeder Fehler -> StadtFehler."""
+import json
+import logging
+import os
+import re
+import unicodedata
+from difflib import SequenceMatcher
+from pathlib import Path
+
+from . import pruefen, texte
+from .dreid import DreidFehler
+from .dreid_story import woerter
+from .konfig import lade_config
+
+log = logging.getLogger(__name__)
+
+ROOT = Path(__file__).resolve().parents[1]
+WELT_PFAD = "content/barkington.json"
+SERIEN = ("town", "emma")
+LINIEN = {"A": "town", "B": "town", "E": "emma"}
+SCHLUSS = ("part_next", "none")
+LAENGEN = {"town": {"woerter": (190, 220), "szenen": (16, 22), "ziel": "196-214 words in 17-21 scenes"},
+           "emma": {"woerter": (65, 78), "szenen": (7, 12), "ziel": "68-75 words in 8-11 scenes"}}
+STADT_ANFANG = "In this town,"
+MAX_WOERTER_ERSTER_SATZ = 14
+MAX_SATZ_SCHNITT = 11
+MAX_WOERTER_TITEL = 5
+MAX_FIGUREN = 4
+AEHNLICH_AB = 0.6   # Anteil gemeinsamer Kernwoerter zweier erster Saetze (Schnitt / Vereinigung)
+VERSUCHE = 3
+MAX_TOKENS = 8000
+NISCHE = "barkington"
+FELDER = ("id", "serie", "linie", "folge", "bogen", "teil", "teile", "titel", "stimme", "szenen", "schluss", "caption", "hashtags")
+SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}
+MAX_AUFSCHRIFT = 24
+_LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|de|co|tv|ly|me|app|gg)\b|\blink in (?:the |my )?bio\b", re.I)
+_FOLLOW = re.compile(r"\bfollow(?:\s+(?:me|us))?\s+for\b", re.I)
+_SATZENDE = re.compile(r"(?<=[.!?\u2026])[\"'\u201d\u2019)]*\s+")
+_FUELLWOERTER = {"a", "an", "the", "in", "this", "town", "on", "of", "to", "at", "is", "are", "and", "their", "its", "your", "my", "his", "her",
+                 "every", "you", "has", "one"}   # Geruest jeder Stadtregel, sagt nichts ueber den Inhalt
+# Wortstaemme mit Wortgrenzen ("skill", "bloom", die aufgezogene Uhr "wound" bleiben frei)
+_TABU = re.compile(r"\b(?:" + "|".join((
+    r"blood\w*|bleed\w*|gore|gory|wound(?:s|ed)|violen\w*|attack\w*|strangl\w*|tortur\w*|punch(?:es|ed|ing)?",   # Gewalt, Blut
+    r"kill(?:s|ed|er|ers|ing)?|murder\w*|die[sd]?|dying|dead|death\w*|corpses?|funerals?|graves?|graveyard",          # Tod
+    r"weapons?|guns?|gunshots?|rifles?|pistols?|bullets?|shoot(?:s|er|ing)?|knife|knives|swords?|stab(?:s|bed|bing)?|bombs?",
+    r"suicid\w*|self[- ]?harm\w*|(?:hurt|cut)(?:s|ting)? (?:my|your|him|her)self|hang(?:s|ed)? (?:my|your|him|her)self",
+    r"sex|sexy|sexual\w*|nude\w*|naked|porn\w*|erotic\w*|rap(?:e|ed|es|ist)|genital\w*|breasts?",                  # Sexuelles
+    r"drugs?|drugged|cocaine|heroin|meth|marijuana|cannabis|alcohol\w*|drunk\w*|beers?|wine|vodka|whiske?y|cigar\w*|vap(?:e|es|ing)|smok(?:es|ed|ing) weed",
+)) + r")\b", re.I)
+TITEL_GLEICH_AB, TEXT_GLEICH_AB = 0.85, 0.6
+_GRUENDE = ("ok", "jugendfrei", "marke", "wendung", "weltregel")
+_PRUEF_SCHEMA = {"type": "object", "required": ["ok", "grund"], "properties": {
+    "ok": {"type": "string", "enum": ["ja", "nein"]}, "grund": {"type": "string", "enum": list(_GRUENDE)}}}
+_ZAHLWORT = {2: "two", 3: "three", 4: "four", 5: "five"}
+
+
+class StadtFehler(DreidFehler):
+    """Folge nicht lesbar, ungueltig oder nicht erzeugbar."""
+
+
+def lade_welt(root=ROOT):
+    try:
+        w = json.loads((Path(root) / WELT_PFAD).read_text(encoding="utf-8"))
+        for k in ("weltregeln", "figuren", "orte", "werte", "ton", "verboten", "verbotene_namen", "bogen_teile", "keime"):
+            w[k]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise StadtFehler(f"{WELT_PFAD} nicht lesbar: {type(e).__name__}: {str(e)[:80]}") from e
+    return w
+
+
+def _saetze(text):
+    return [s for s in _SATZENDE.split(" ".join(str(text or "").split())) if woerter(s)]
+
+
+def _int(x):
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _text(x):
+    return isinstance(x, str) and bool(x.strip())
+
+
+def _lesbar(text):
+    """Wie der Zuschauer liest: gespiegeltes N als N, ohne das "~" fuer eingeritzt."""
+    return text.replace("\u0418", "N").replace("\u0438", "n").lstrip("~")
+
+
+def _aufschriften(szene):
+    a = szene.get("aufschrift") if isinstance(szene, dict) else None
+    return [v for v in a.values() if isinstance(v, str)] if isinstance(a, dict) else []
+
+
+def _flach(text):
+    """Kleinschrift ohne Akzente (Pok\u00e9mon -> pokemon)."""
+    t = unicodedata.normalize("NFKD", text.replace("\u2019", "'"))
+    return "".join(c for c in t if not unicodedata.combining(c)).lower()
+
+
+def _verbotene(text, namen):
+    t = _flach(text)
+    tags = re.findall(r"#(\w+)", t)
+    out = []
+    for n in namen:
+        teile = [re.escape(x) for x in _flach(n).split()]
+        eng = re.sub(r"\W", "", _flach(n))
+        if re.search(r"(?<![a-z0-9])" + r"[\s_-]*".join(teile) + r"(?:'?s)?(?![a-z0-9])", t) or \
+                (len(eng) >= 5 and any(eng in tag.replace("fantasy", "") for tag in tags)):   # im Hashtag auch als Wortteil
+            out.append(n)
+    return out
+
+
+def _pruefe_szene(i, s, welt):
+    f = []
+    if not isinstance(s, dict):
+        return [f"szene {i}: kein Objekt"]
+    f += [f"szene {i}: feld {k!r} fehlt" for k in SZENENFELDER if k not in s]
+    werte, figuren_ids = welt["werte"], list(welt["figuren"])
+
+    def erlaubt(feld, wert, liste):
+        if wert not in liste:
+            f.append(f"szene {i}: {feld} {wert!r} nicht erlaubt ({', '.join(liste)})")
+
+    if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
+        f.append(f"szene {i}: satz leer oder kein Text")
+    if "set" in s:
+        erlaubt("set", s["set"], list(welt["orte"]))
+    for k in ("zeit", "kamera"):
+        if k in s:
+            erlaubt(k, s[k], werte[k])
+    if "sprecher" in s and s["sprecher"] is not None:
+        erlaubt("sprecher", s["sprecher"], figuren_ids)
+    if "menge" in s and not isinstance(s["menge"], bool):
+        f.append(f"szene {i}: menge muss true oder false sein")
+    if "requisiten" in s:
+        if not isinstance(s["requisiten"], list):
+            f.append(f"szene {i}: requisiten muss eine Liste sein")
+        else:
+            for r in s["requisiten"]:
+                erlaubt("requisiten", r, werte["requisiten"])
+    if "aufschrift" in s:
+        a, req = s["aufschrift"], s.get("requisiten")
+        if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and len(v) <= MAX_AUFSCHRIFT for r, v in a.items()):
+            f.append(f"szene {i}: aufschrift muss {{requisit: text}} sein, Text 1 bis {MAX_AUFSCHRIFT} Zeichen")
+        elif not isinstance(req, list) or any(r not in req for r in a):
+            f.append(f"szene {i}: aufschrift nennt ein Requisit, das nicht in der Szene ist")
+        elif a and "mirror" in req and s.get("figuren"):   # der Renderer zeigt dann nur den Rahmen
+            f.append(f"szene {i}: aufschrift wird in einer Spiegel-Szene mit Figur nicht gezeichnet")
+    if "figuren" in s:
+        fg = s["figuren"]
+        if not isinstance(fg, list) or len(fg) > MAX_FIGUREN or not all(isinstance(x, dict) for x in fg):
+            f.append(f"szene {i}: figuren muss eine Liste aus 0 bis {MAX_FIGUREN} Objekten sein")
+        else:
+            for x in fg:
+                erlaubt("figuren id", x.get("id"), figuren_ids)
+                for k in ("ausdruck", "aktion", "platz"):
+                    erlaubt(f"figuren {k}", x.get(k), werte[k])
+            ids = [str(x.get("id")) for x in fg]
+            if len(set(ids)) != len(ids):
+                f.append(f"szene {i}: figuren doppelt")
+    return f
+
+
+def _pruefe_bogen(d):
+    f = []
+    teil, teile, bogen, schluss = (d.get(k) for k in ("teil", "teile", "bogen", "schluss"))
+    if not (_int(teil) and _int(teile) and 1 <= teil <= teile):
+        return ["teil/teile: ganze Zahlen mit 1 <= teil <= teile erwartet"]
+    if bogen is None and teile != 1:
+        f.append("bogen: ohne Bogen muss teile 1 sein")
+    elif bogen is not None and not _text(bogen):
+        f.append("bogen: Name oder null erwartet")
+    elif bogen is not None and teile < 2:
+        f.append("teile: ein Bogen hat mindestens 2 Teile, Einzelfolge hat bogen null")
+    if schluss not in SCHLUSS:
+        f.append(f"schluss {schluss!r} nicht erlaubt ({', '.join(SCHLUSS)})")
+    elif schluss == "part_next" and teil >= teile:
+        f.append("schluss: part_next nur, wenn teil < teile")
+    return f
+
+
+def _pruefe(d, welt):
+    if not isinstance(d, dict):
+        return ["Folge ist kein Objekt"]
+    f = [f"feld {k!r} fehlt" for k in FELDER if k not in d]
+    serie, linie = d.get("serie"), d.get("linie")
+    if serie not in SERIEN:
+        f.append(f"serie {serie!r} nicht erlaubt ({', '.join(SERIEN)})")
+    if not isinstance(linie, str) or linie not in LINIEN:
+        f.append(f"linie {linie!r} nicht erlaubt ({', '.join(LINIEN)})")
+    elif serie in SERIEN and LINIEN[linie] != serie:
+        f.append(f"linie {linie} passt nicht zur serie {serie}")
+    if not (isinstance(d.get("id"), str) and re.fullmatch(r"[abe]\d{2,}", d["id"])
+            and isinstance(linie, str) and d["id"][0] == linie.lower()):
+        f.append("id: Linienbuchstabe klein plus mindestens zweistellige Nummer erwartet (z. B. a01)")
+    if not (_int(d.get("folge")) and d["folge"] >= 1):
+        f.append("folge: ganze Zahl ab 1 erwartet")
+    if not (_text(d.get("titel")) and 1 <= woerter(d["titel"]) <= MAX_WOERTER_TITEL):
+        f.append(f"titel: 1 bis {MAX_WOERTER_TITEL} Woerter erwartet")
+    if d.get("stimme") is not None and not _text(d.get("stimme")):
+        f.append("stimme: null oder Name erwartet")
+    f += _pruefe_bogen(d)
+
+    sz = d.get("szenen")
+    saetze_alle = []
+    if not isinstance(sz, list) or not sz:
+        f.append("szenen: nicht leere Liste erwartet")
+        sz = []
+    else:
+        for i, s in enumerate(sz, 1):
+            f += _pruefe_szene(i, s, welt)
+        saetze_alle = [s["satz"] for s in sz if isinstance(s, dict) and isinstance(s.get("satz"), str)]
+        n = sum(woerter(t) for t in saetze_alle)
+        if serie in SERIEN:
+            (szmin, szmax), (wmin, wmax) = LAENGEN[serie]["szenen"], LAENGEN[serie]["woerter"]
+            if not szmin <= len(sz) <= szmax:
+                f.append(f"szenen: {len(sz)} Szenen, erwartet {szmin}-{szmax}")
+            if not wmin <= n <= wmax:
+                f.append(f"Sprechtext {n} Woerter, erwartet {wmin}-{wmax}")
+        einzeln = [s for t in saetze_alle for s in _saetze(t)]
+        if einzeln and n / len(einzeln) > MAX_SATZ_SCHNITT:
+            f.append(f"Satzlaenge im Schnitt {n / len(einzeln):.1f} Woerter, hoechstens {MAX_SATZ_SCHNITT}")
+        if serie == "town":
+            erster = (_saetze(sz[0].get("satz") if isinstance(sz[0], dict) else "") or [""])[0]
+            if not erster.startswith(STADT_ANFANG):
+                f.append(f"szene 1: satz muss mit {STADT_ANFANG!r} beginnen")
+            if woerter(erster) > MAX_WOERTER_ERSTER_SATZ:
+                f.append(f"szene 1: erster Satz ueber {MAX_WOERTER_ERSTER_SATZ} Woerter")
+
+    cap = d.get("caption")
+    if not _text(cap):
+        f.append("caption fehlt")
+    else:
+        if serie == "town" and not cap.startswith(STADT_ANFANG):
+            f.append(f"caption muss mit {STADT_ANFANG!r} beginnen")
+        if "#" in cap:
+            f.append("caption: Hashtags gehoeren in das Feld hashtags")
+    ht = d.get("hashtags")
+    if not (isinstance(ht, list) and 3 <= len(ht) <= 5 and all(isinstance(h, str) and re.fullmatch(r"#\w+", h) for h in ht)):
+        f.append("hashtags: 3 bis 5 Eintraege der Form #wort erwartet")
+        ht = [h for h in ht if isinstance(h, str)] if isinstance(ht, list) else []
+
+    sichtbar = [(k, d.get(k)) for k in ("titel", "caption", "bogen")] + [("hashtags", " ".join(ht))] + \
+               [(f"szene {i}: satz", s.get("satz")) for i, s in enumerate(sz, 1) if isinstance(s, dict)] + \
+               [(f"szene {i}: aufschrift", v) for i, s in enumerate(sz, 1) for v in _aufschriften(s)]
+    for wo, t in sichtbar:
+        if not isinstance(t, str):
+            continue
+        if not t.isprintable():   # Nullbreite, Zeilenumbruch, Steuerzeichen: umgehen sonst jede Wortpruefung
+            f.append(f"{wo}: nicht druckbares Zeichen")
+        t = _lesbar(t)
+        if any(c.isalpha() and not unicodedata.name(c, "").startswith("LATIN") for c in t):   # Doppelgaenger: sehen gleich aus, entgehen der Wortpruefung
+            f.append(f"{wo}: fremder Buchstabe")
+        f += [f"{wo}: verbotener Name/Marke {n!r}" for n in _verbotene(t, welt["verbotene_namen"])]
+        f += [f"{wo}: verbotener Inhalt {m.group(0)!r}" for m in _TABU.finditer(_flach(t))]
+        if _FOLLOW.search(t):
+            f.append(f"{wo}: 'follow for' verboten")
+        if _LINK.search(t):
+            f.append(f"{wo}: Link verboten")
+    return f
+
+
+def pruefe_folge(folge):
+    """Fehlerliste (leer = ok); Szenenfehler nennen Szene (ab 1) und Feld."""
+    try:
+        welt = lade_welt()
+    except StadtFehler as e:
+        return [str(e)]
+    return _pruefe(folge, welt)
+
+
+def lade_folge(pfad):
+    """Liest und prueft eine Folge; unlesbar oder ungueltig -> StadtFehler."""
+    name = Path(pfad).name
+    try:
+        folge = json.loads(Path(pfad).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise StadtFehler(f"Folge {name} nicht lesbar: {type(e).__name__}") from e
+    fehler = pruefe_folge(folge)
+    if fehler:
+        raise StadtFehler(f"Folge {name} ungueltig: " + "; ".join(fehler))
+    return folge
+
+
+def als_drehbuch(folge):
+    """Folge -> Drehbuch-dict (Form wie bei reel.segmente_aus) plus "stadt": folge. Hook ist der Satz von Szene 1:
+    das Intro spricht ihn, segmente_aus ueberspringt die gleichlautende Szene, so bleibt jeder Satz genau einmal."""
+    try:
+        sz = [" ".join(s["satz"].split()) for s in folge["szenen"]]
+        kopf = "Emma" if folge["serie"] == "emma" else "Barkington"
+        dreh = {
+            "stil": "B", "thema_id": f"stadt-{folge['id']}", "nische": NISCHE, "kategorie": "Barkington",
+            "serie": f"{kopf} \u00b7 Episode {folge['folge']}",
+            "hook": sz[0], "titel_hook": " ".join(folge["titel"].split()),
+            "szenen": [{"bildtext": s, "sprechertext": s} for s in sz],
+            "caption": folge["caption"], "hashtags": list(folge["hashtags"]), "stadt": folge,
+        }
+        if folge["schluss"] == "part_next":   # sonst kein Schlusssatz: nie "tomorrow" ohne fertigen naechsten Teil
+            nr = folge["teil"] + 1
+            dreh["outro"] = {"bild": f"Part *{nr}* tomorrow", "sprech": f"Part {_ZAHLWORT.get(nr, nr)} tomorrow."}
+        return dreh
+    except (KeyError, TypeError, AttributeError, IndexError) as e:
+        raise StadtFehler(f"Folge nicht umwandelbar: {type(e).__name__}: {str(e)[:60]}") from e
+
+
+def _erster_satz(folge):
+    try:
+        return _saetze(folge["szenen"][0]["satz"])[0]
+    except (KeyError, TypeError, IndexError):
+        return ""
+
+
+def _kern(satz):
+    return {w for w in re.findall(r"[a-z0-9']+", _flach(satz)) if w not in _FUELLWOERTER}
+
+
+def _aehnlich(a, b):
+    x, y = _kern(a), _kern(b)
+    if not x or not y:
+        return texte.gleicher_satz(a, b)
+    return len(x & y) / len(x | y) >= AEHNLICH_AB
+
+
+def _worte(folge):
+    return re.findall(r"[a-z0-9']+", _flach(" ".join(str(s.get("satz", "")) for s in folge.get("szenen") or []
+                                                      if isinstance(s, dict))))
+
+
+def _wiederholung(folge, vorgaenger):
+    """Fehlertexte, wenn Titel oder Gesamttext einer frueheren Folge (fast) gleichen."""
+    titel, worte = " ".join(re.findall(r"[a-z0-9]+", _flach(str(folge.get("titel"))))), _worte(folge)
+    for v in vorgaenger:
+        alt = " ".join(re.findall(r"[a-z0-9]+", _flach(str(v.get("titel") or ""))))
+        if alt and SequenceMatcher(None, titel, alt, autojunk=False).ratio() >= TITEL_GLEICH_AB:
+            return [f"Titel fast gleich wie in Folge {v.get('id')}"]
+        if SequenceMatcher(None, worte, _worte(v), autojunk=False).ratio() >= TEXT_GLEICH_AB:
+            return [f"Gesamttext fast gleich wie in Folge {v.get('id')}"]
+    return []
+
+
+def _urteil(cl, modell, welt, folge, plan, root, versuch):
+    """Zweiter Modell-Check nach der Code-Pruefung. Fehlertexte, leer nur bei genau ja/ok."""
+    system = ("You check one episode of an animated series for teenagers and adults. World rules:\n- "
+              + "\n- ".join(welt["weltregeln"]) + "\nAnswer ja with grund ok only if all hold: suitable for children "
+              "(jugendfrei), no real brands or characters from other works (marke), the twist can be understood (wendung), "
+              "nothing contradicts a world rule (weltregel). Otherwise answer nein and name the first failing grund. "
+              "Text on props and hashtags are visible to viewers and count too; a mirrored N is written \u0418, "
+              "a leading ~ means scratched in.")
+    text = "\n".join([str(folge["titel"]), str(folge["caption"]), " ".join(folge["hashtags"])] + [s["satz"] for s in folge["szenen"]]
+                     + [f"Text on a prop: {a}" for s in folge["szenen"] for a in _aufschriften(s)])
+    fruehere = "".join("\nEarlier part: " + " ".join(str(s.get("satz", "")) for s in v.get("szenen", []))
+                       for v in plan["bogen_teile"])
+    r = texte._anfrage(cl, modell, system, text + fruehere, "B", _PRUEF_SCHEMA, tool="pruefung", root=root,
+                       modul="stadt_story", max_tokens=200, kosten_extra={"versuch": versuch, "folge_id": plan["id"]})
+    d = r if isinstance(r, dict) else texte._json_aus_text(r)
+    ok, grund = d.get("ok"), d.get("grund")
+    if ok == "ja" and grund == "ok":
+        return []
+    return [f"Modell-Pruefung abgelehnt: {grund if grund in _GRUENDE else 'unlesbar'}"]
+
+
+def _plane(linie, vorgaenger, welt):
+    """Aus den frueheren Folgen: id, Folgennummer, Bogen, Teil und die Vorgaenger des Bogens (vor jedem API-Aufruf)."""
+    if linie not in LINIEN:
+        raise StadtFehler(f"linie {linie!r} nicht erlaubt ({', '.join(LINIEN)})")
+    if not isinstance(vorgaenger, list) or not all(isinstance(v, dict) for v in vorgaenger):
+        raise StadtFehler("vorgaenger: Liste von Folgen erwartet")
+    serie = LINIEN[linie]
+    nummer = lambda v: v["folge"] if _int(v.get("folge")) else 0
+    eigene = sorted((v for v in vorgaenger if v.get("linie") == linie), key=nummer)
+    letzte = eigene[-1] if eigene else None
+    ids = [int(m.group(1)) for v in eigene for m in [re.fullmatch(r"[abe](\d+)", str(v.get("id")))] if m]
+    plan = {"id": f"{linie.lower()}{max(ids, default=0) + 1:02d}", "serie": serie, "linie": linie,
+            "folge": max((nummer(v) for v in vorgaenger if v.get("serie") == serie), default=0) + 1,
+            "bogen": None, "teil": 1, "teile": 1, "bogen_teile": []}
+    teil, teile = (letzte or {}).get("teil"), (letzte or {}).get("teile")
+    if letzte and _int(teil) and _int(teile) and teil < teile:   # offener Bogen: naechster Teil
+        bogen = letzte.get("bogen")
+        fruehere = {v.get("teil"): v for v in eigene if v.get("bogen") == bogen}
+        fehlt = [n for n in range(1, teil + 1) if not _erster_satz(fruehere.get(n))]
+        if not _text(bogen) or fehlt:
+            raise StadtFehler(f"Teil {teil + 1} von Bogen {bogen!r}: Vorgaenger fehlt (Teil {', '.join(map(str, fehlt)) or '?'})")
+        plan.update(bogen=bogen, teil=teil + 1, teile=teile, bogen_teile=[fruehere[n] for n in range(1, teil + 1)])
+    elif not letzte or letzte.get("teile") == 1:   # nach einem Bogen folgt eine Einzelfolge (Ersatz im Vorrat)
+        plan["teile"] = int(welt["bogen_teile"].get(serie, 1))
+    plan["schluss"] = "part_next" if plan["teil"] < plan["teile"] else "none"
+    return plan
+
+
+def folge_schema(welt, serie):
+    werte = welt["werte"]
+    ids = list(welt["figuren"])
+
+    def wahl(liste):
+        return {"type": "string", "enum": list(liste)}
+
+    figur = {"type": "object", "required": ["id", "ausdruck", "aktion", "platz"], "properties": {
+        "id": wahl(ids), "ausdruck": wahl(werte["ausdruck"]), "aktion": wahl(werte["aktion"]), "platz": wahl(werte["platz"])}}
+    szene = {"type": "object", "required": list(SZENENFELDER), "properties": {
+        "satz": {"type": "string", "description": "the 1-2 short sentences spoken over this scene"},
+        "set": wahl(welt["orte"]), "zeit": wahl(werte["zeit"]),
+        "figuren": {"type": "array", "maxItems": MAX_FIGUREN, "items": figur},
+        "menge": {"type": "boolean", "description": "true adds background extras"},
+        "requisiten": {"type": "array", "items": wahl(werte["requisiten"])},
+        "aufschrift": {"type": "object", "additionalProperties": False,
+                       "properties": {r: {"type": "string", "maxLength": MAX_AUFSCHRIFT} for r in werte["requisiten"]},
+                       "description": "optional: exact text visible on a prop of this scene, whenever the sentence mentions something written"},
+        "kamera": wahl(werte["kamera"]),
+        "sprecher": {"type": ["string", "null"], "enum": ids + [None],
+                     "description": "whose mouth moves; null = narrator off screen"}}}
+    mn, mx = LAENGEN[serie]["szenen"]
+    return {"type": "object", "required": ["hinweise", "wendung", "bogen", "titel", "szenen", "caption", "hashtags"], "properties": {
+        "hinweise": {"type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "string"},
+                     "description": "plan first: the 3-4 small clues the story plants"},
+        "wendung": {"type": "string", "description": "plan second: the twist or open question, and which clues lead to it"},
+        "bogen": {"type": "string", "description": "short lowercase name of the story arc, e.g. one noun"},
+        "titel": {"type": "string", "description": f"max {MAX_WOERTER_TITEL} words"},
+        "szenen": {"type": "array", "minItems": mn, "maxItems": mx, "items": szene},
+        "caption": {"type": "string", "description": "1-2 short sentences, no hashtags, no links"},
+        "hashtags": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"type": "string"}}}}
+
+
+def _prompt(welt, plan, vorgaenger):
+    serie = plan["serie"]
+    system = (
+        "You write episodes of an animated short video series set in the town of Barkington.\n"
+        "World rules:\n- " + "\n- ".join(welt["weltregeln"]) + "\n"
+        "Characters:\n" + "".join(f"- {k}: {v['wesen']} {v['beziehung']}\n" for k, v in welt["figuren"].items()) +
+        "Places (set):\n" + "".join(f"- {k}: {v}\n" for k, v in welt["orte"].items()) +
+        f"Tone: {welt['ton'][serie]}\n"
+        "Never:\n- " + "\n- ".join(welt["verboten"]) + "\n"
+        "The text is read aloud by a speech engine: short sentences, full stops, no emoji, no numerals, no dashes, no brackets. "
+        "The average sentence has at most ten words. Every scene is one clear picture that shows what is said, cut every 2-4 seconds.")
+    if serie == "town":
+        muster = (f"Pattern: rule, exception, 3 to 4 small clues, then a twist or an open question in the very last sentence. "
+                  f"The first sentence states the rule, begins exactly with '{STADT_ANFANG}' and has at most {MAX_WOERTER_ERSTER_SATZ} words. "
+                  "Bruno tells the story in the first person and is the exception. "
+                  f"The caption also begins with '{STADT_ANFANG}'.")
+    else:
+        muster = ("Pattern: a rule of the couple or the town, Max as the exception, 3 to 4 small clues, then a twist or an open question "
+                  "in the very last sentence. Emma tells the story in the first person. The first sentence is a hook of at most ten words.")
+    muster += " The twist must follow from the clues: a viewer who watches again can see each clue pointing to it. Nothing appears out of nowhere."
+    teile = ""
+    if plan["teile"] > 1:
+        teile = (f"This is part {plan['teil']} of {plan['teile']} of one story arc. It must be understandable on its own. "
+                 + ("End on an open question that the next part answers." if plan["schluss"] == "part_next"
+                    else "This is the last part: resolve the arc with the final twist."))
+        if plan["bogen_teile"]:
+            teile += f"\nArc name: {plan['bogen']}. Earlier parts of this arc (continue them, never contradict them):\n"
+            teile += "".join(f"Part {v.get('teil')}: " + " ".join(str(s.get("satz", "")) for s in v.get("szenen", [])) + "\n"
+                             for v in plan["bogen_teile"])
+            teile += "Do not repeat the first sentence of an earlier part, open with a new one."
+    else:
+        teile = "This is a single episode with its own ending."
+    keime = welt["keime"][serie]
+    benutzt = sum(1 for v in vorgaenger if v.get("serie") == serie and v.get("teil") == 1)   # jeder Start verbraucht einen Keim
+    if plan["bogen_teile"]:
+        idee = ""
+    elif benutzt < len(keime):
+        idee = f"Starting idea (make it your own): {keime[benutzt]}\n"
+    else:
+        idee = ("Invent a brand new town rule that no earlier episode used. Do not reuse any of these titles or their ideas: "
+                + "; ".join(str(v.get("titel")) for v in vorgaenger if v.get("titel")) + "\n")
+    frueher = "".join(f"- {v.get('titel')}: {_erster_satz(v)}\n" for v in vorgaenger)
+    user = (f"Write episode {plan['folge']} of the {serie} series.\n{muster}\n{teile}\n{idee}"
+            + (f"Earlier episodes (title: first sentence). Use a different rule, title and opening:\n{frueher}" if frueher else "")
+            + f"Length: {LAENGEN[serie]['ziel']}. Titel max {MAX_WOERTER_TITEL} words. 3-5 hashtags. Call the tool with the complete episode.")
+    return system, user
+
+
+def _bogenname(d, plan, vorgaenger):
+    if plan["teile"] == 1:
+        return None
+    if plan["bogen"]:
+        return plan["bogen"]
+    name = re.sub(r"[^a-z0-9]+", "_", _flach(str(d.get("bogen") or d.get("titel") or ""))).strip("_")[:24] or "arc"
+    belegt = [v.get("bogen") for v in vorgaenger]
+    return name if name not in belegt else f"{name}_{plan['id']}"
+
+
+def _baue_folge(d, plan, vorgaenger):
+    """Modellausgabe -> Folge laut Vertrag; Nummern, Bogen und Schluss setzt der Code, nicht das Modell."""
+    sz = d.get("szenen")
+    if isinstance(sz, list):
+        sz = [{"menge": False, "requisiten": [], "sprecher": None, **s} if isinstance(s, dict) else s for s in sz]
+        for s in sz:
+            if isinstance(s, dict) and s.get("aufschrift") in ({}, None):
+                s.pop("aufschrift", None)
+    folge = {k: plan[k] for k in ("id", "serie", "linie", "folge", "teil", "teile", "schluss")}
+    folge.update(bogen=_bogenname(d, plan, vorgaenger), titel=d.get("titel"), stimme=None, szenen=sz,
+                 caption=d.get("caption"), hashtags=d.get("hashtags"))
+    return {k: folge[k] for k in FELDER}
+
+
+def _client(client):
+    if client is not None:
+        return client
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise StadtFehler("kein ANTHROPIC_API_KEY: Folge nicht erzeugt")
+    try:
+        import anthropic
+        return anthropic.Anthropic(api_key=key)
+    except Exception as e:
+        raise StadtFehler(f"anthropic-Client nicht erstellbar: {type(e).__name__}") from e
+
+
+def schreibe_folge(root, linie, vorgaenger, *, client=None):
+    """Neue Folge der Linie. `vorgaenger`: alle frueheren Folgen (mindestens die des offenen Bogens); daraus folgen
+    Nummer, Bogen und Teil. Hoechstens VERSUCHE Aufrufe, sonst StadtFehler mit dem letzten Grund."""
+    root = Path(root)
+    welt = lade_welt(root)
+    plan = _plane(linie, vorgaenger, welt)
+    try:
+        config = lade_config(root / "config.yaml") if (root / "config.yaml").is_file() else {}
+    except Exception:
+        config = {}
+    sperr, mh = config.get("sperrwoerter", []), config.get("max_hashtags", 5)
+    modelle = [config.get("modell_stark", "claude-sonnet-5-5"), config.get("modell", "claude-haiku-5-5")]
+    cl = _client(client)
+    system, user = _prompt(welt, plan, vorgaenger)
+    schema = folge_schema(welt, plan["serie"])
+    frage, grund = user, ""
+    for versuch in range(VERSUCHE):
+        modell = modelle[0] if versuch < VERSUCHE - 1 else modelle[1]
+        try:
+            roh = texte._anfrage(cl, modell, system, frage, "B", schema, tool="story", root=root, modul="stadt_story",
+                                 max_tokens=MAX_TOKENS, kosten_extra={"versuch": versuch + 1, "folge_id": plan["id"]})
+            d = roh if isinstance(roh, dict) else texte._json_aus_text(roh)
+            folge = _baue_folge(d, plan, vorgaenger)
+            probleme = _pruefe(folge, welt)
+            szenen = [s for s in folge["szenen"] or [] if isinstance(s, dict)]
+            tags = folge["hashtags"] if isinstance(folge["hashtags"], list) else []
+            for t in [folge["titel"], folge["caption"], " ".join(map(str, tags))] + [s.get("satz") for s in szenen] \
+                    + [a for s in szenen for a in _aufschriften(s)]:
+                if isinstance(t, str):
+                    t = _lesbar(t)
+                    probleme += [x for x in pruefen.pruefe_caption(t, sperr, mh) if "Hashtags" not in x]
+                    probleme += texte.kommentar_fehler([t])
+            erster = _erster_satz(folge)
+            doppelt = next((v for v in vorgaenger if erster and _aehnlich(erster, _erster_satz(v))), None)
+            if doppelt:
+                probleme.append(f"erster Satz fast gleich wie in Folge {doppelt.get('id')}: {_erster_satz(doppelt)!r}")
+            probleme += _wiederholung(folge, vorgaenger)
+            if not probleme:
+                probleme = _urteil(cl, modelle[1], welt, folge, plan, root, versuch + 1)
+        except Exception as e:
+            grund = f"{modell}: {type(e).__name__}: {str(e)[:120]}"
+            log.warning("Stadt-Versuch %d fehlgeschlagen: %s", versuch + 1, grund)
+            continue
+        if not probleme:
+            return folge
+        grund = "; ".join(probleme)[:400]
+        log.warning("Stadt-Pruefung (Versuch %d): %s", versuch + 1, grund)
+        frage = (user + "\n\nYour previous episode:\n" + json.dumps(d, ensure_ascii=False)
+                 + "\n\nIt had these problems, fix them and call the tool again with the complete episode:\n- "
+                 + "\n- ".join(probleme))
+    raise StadtFehler(f"Keine gueltige Folge {plan['id']} nach {VERSUCHE} Versuchen: {grund}")

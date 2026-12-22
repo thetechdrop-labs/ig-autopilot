@@ -1,0 +1,368 @@
+{
+ "id": "a01",
+ "serie": "town",
+ "linie": "A",
+ "folge": 1,
+ "bogen": "sock",
+ "teil": 1,
+ "teile": 3,
+ "titel": "The Bell Wears Socks",
+ "stimme": null,
+ "szenen": [
+  {
+   "satz": "In this town, all barns have a bell that rings when you lie.",
+   "set": "square",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": true,
+   "requisiten": [
+    "bell"
+   ],
+   "kamera": "wide",
+   "sprecher": null
+  },
+  {
+   "satz": "At breakfast, Mum asked if I slept well. I said yes.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null
+  },
+  {
+   "satz": "Our bell rang so loudly that my spoon fell down.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "bell"
+   ],
+   "kamera": "detail",
+   "sprecher": null
+  },
+  {
+   "satz": "Mum laughed. She said everyone fibs a little about sleep.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "close",
+   "sprecher": "mum"
+  },
+  {
+   "satz": "Then she said she loved me, and kissed my head.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "close",
+   "sprecher": null
+  },
+  {
+   "satz": "I waited for the bell. It stayed quiet. That was nice.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "bell"
+   ],
+   "kamera": "over_shoulder",
+   "sprecher": null
+  },
+  {
+   "satz": "Next, she said Dad was just away for work.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "photo"
+   ],
+   "kamera": "medium",
+   "sprecher": null
+  },
+  {
+   "satz": "The bell stayed quiet for that one too.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "bell"
+   ],
+   "kamera": "detail",
+   "sprecher": null
+  },
+  {
+   "satz": "So I asked when he was coming home.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "high",
+   "sprecher": null
+  },
+  {
+   "satz": "Soon, she said. I looked up. The bell was wearing a sock.",
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "bell"
+   ],
+   "kamera": "low",
+   "sprecher": null
+  },
+  {
+   "satz": "At school, I asked my teacher why a bell needs a sock.",
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "teacher",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null
+  },
+  {
+   "satz": "She said bells get cold. Then her own bell rang.",
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "teacher",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "bell"
+   ],
+   "kamera": "close",
+   "sprecher": null
+  },
+  {
+   "satz": "Walking home, I counted the windows of our house. There are five.",
+   "set": "house_front",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "tracking",
+   "sprecher": null
+  },
+  {
+   "satz": "Inside, I can only find four rooms with windows.",
+   "set": "bedroom",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null
+  },
+  {
+   "satz": "Tonight, while Mum was asleep, I took the sock off.",
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "bell"
+   ],
+   "kamera": "detail",
+   "sprecher": null
+  },
+  {
+   "satz": "Then I stood in the hall and said there is no fifth room.",
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "lantern"
+   ],
+   "kamera": "medium",
+   "sprecher": null
+  },
+  {
+   "satz": "The bell rang. Then something knocked inside the wall.",
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "door_closed"
+   ],
+   "kamera": "close",
+   "sprecher": null
+  },
+  {
+   "satz": "It said, go to bed, Bruno. It used Dad's voice.",
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "stranger",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "close",
+   "sprecher": null
+  },
+  {
+   "satz": "And this time, our bell did not make a sound.",
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "bell"
+   ],
+   "kamera": "detail",
+   "sprecher": null
+  }
+ ],
+ "schluss": "part_next",
+ "caption": "In this town, every bell knows when you lie. Ours just went quiet.",
+ "hashtags": [
+  "#barkington",
+  "#inthistown",
+  "#storytime",
+  "#animation"
+ ]
+}

@@ -1,0 +1,192 @@
+name: stadt-render
+# Vorrat der Serie Barkington: fehlende Folgen schreiben, in Teilen rendern, zusammensetzen, im Release-Entwurf ablegen.
+# Cron nur mit Repo-Variable STADT_AN=ja. Push auf stadt-probe misst nur Sekunden je Bild (feste Test-Szenen, kein Drehbuch).
+# Oeffentliches Repo: Drehbuecher, Ton und Bilder gehen nur durch den Entwurf, nie in Logs oder Actions-Artefakte.
+on:
+  schedule:
+    - cron: "40 3 * * *"   # abseits der Post-Slots
+  push:
+    branches: [stadt-probe]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stadt-render-${{ github.event_name }}   # zwei Vorrats-Laeufe nie gleichzeitig: keine doppelten Folgen
+  cancel-in-progress: false
+
+env:
+  BLENDER_VERSION: "4.5.18"
+  BLENDER_SHA256: "1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad"
+  BLENDER_BIN: ${{ github.workspace }}/blender/blender-4.5.18-linux-x64/blender
+
+jobs:
+  plan:
+    if: github.event_name == 'schedule' && vars.STADT_AN == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write   # Entwurf lesen/schreiben, log/kosten.jsonl sichern
+    outputs:
+      teile: ${{ steps.plan.outputs.teile }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Assets-Cache (Schriften, Kokoro-Modell)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: assets
+          key: assets-v2-${{ hashFiles('autopilot/assets_laden.py') }}
+      - run: python -m autopilot.assets_laden
+      - name: Fehlende Folgen schreiben
+        continue-on-error: true   # vorhandene Folgen werden trotzdem gerendert; knapper Vorrat macht den Lauf in `bauen` rot
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -m autopilot.stadt_vorrat fuellen
+      - name: Kosten sichern
+        if: always()
+        run: |
+          [ -e log/kosten.jsonl ] || exit 0
+          git config user.name ig-autopilot
+          git config user.email ig-autopilot@users.noreply.github.com
+          git add log/kosten.jsonl
+          git diff --cached --quiet && exit 0
+          git commit -m "stadt-render kosten $(date -u +%FT%TZ)"
+          for i in 1 2 3 4; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          echo "::error::Sichern der Kosten fehlgeschlagen"
+          exit 1
+      - name: Stimme festlegen und Bilder verteilen
+        id: plan
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m autopilot.stadt_vorrat planen
+
+  bilder:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.teile != '' && needs.plan.outputs.teile != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write   # Entwuerfe sind nur mit Schreibrecht sichtbar
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        teil: ${{ fromJSON(needs.plan.outputs.teile) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Blender-Cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: blender
+          key: blender-4.5.18-linux-x64
+      - name: Blender laden
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 libglu1-mesa xvfb libgl1-mesa-dri libglx-mesa0
+          mkdir -p blender-dl
+          f="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          if [ ! -x "$BLENDER_BIN" ]; then
+            curl -fsSL --retry 3 -o "blender-dl/$f" "https://download.blender.org/release/Blender4.5/$f"
+            echo "$BLENDER_SHA256  blender-dl/$f" | sha256sum -c -
+            mkdir -p blender
+            tar -xJf "blender-dl/$f" -C blender
+          fi
+          "$BLENDER_BIN" --version | head -1
+      - name: Bilder rendern
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STADT_STUECKE: ${{ matrix.teil.stuecke }}
+        run: python -m autopilot.stadt_vorrat bilder
+
+  bauen:
+    needs: [plan, bilder]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}   # auch wenn ein Matrix-Teil scheitert oder nichts zu rendern war
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Assets-Cache (Schriften, Kokoro-Modell)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: assets
+          key: assets-v2-${{ hashFiles('autopilot/assets_laden.py') }}
+      - run: python -m autopilot.assets_laden
+      - name: Zusammensetzen, pruefen, ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m autopilot.stadt_vorrat bauen
+
+  probe:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [0, 1]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Blender-Cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: blender
+          key: blender-4.5.18-linux-x64
+      - name: Blender laden
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 libglu1-mesa xvfb libgl1-mesa-dri libglx-mesa0
+          mkdir -p blender-dl
+          f="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          if [ ! -x "$BLENDER_BIN" ]; then
+            curl -fsSL --retry 3 -o "blender-dl/$f" "https://download.blender.org/release/Blender4.5/$f"
+            echo "$BLENDER_SHA256  blender-dl/$f" | sha256sum -c -
+            mkdir -p blender
+            tar -xJf "blender-dl/$f" -C blender
+          fi
+          "$BLENDER_BIN" --version | head -1
+      - name: Sekunden je Bild messen (2 x 40 Bilder, EEVEE und WORKBENCH)
+        run: python -m autopilot.stadt_vorrat messen --teil ${{ matrix.teil }} --aus probe
+      - name: Artefakt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stadt-probe-${{ matrix.teil }}
+          path: probe/zeiten-*.txt
+          if-no-files-found: warn

@@ -23,7 +23,7 @@ from .konfig import ROOT
 
 log = logging.getLogger(__name__)
 
-ARTEN = ("mg", "figur")
+ARTEN = ("mg", "figur", "stadt")
 SKRIPTE = Path(__file__).resolve().parent / "dreid_blender"
 STANDARD = {"slots": ["06:10", "18:10"], "render_fps": 15, "aufloesung": [720, 1280], "samples": 12, "timeout_s": 1200, "max_dauer": 35,
             "engine": "WORKBENCH", "engine_mg": "EEVEE", "stimme": "bf_emma"}
@@ -32,6 +32,12 @@ ENGINES = ("WORKBENCH", "EEVEE", "CYCLES")
 PROBE_BILDER = 10        # nach so vielen Bildern wird die Gesamtzeit hochgerechnet
 RMS_HZ = 60
 DESIGN_3D = {"akzent": "#FF8A3D", "ink": "#FFFFFF", "hintergrund": "#08080A"}
+
+
+# Serie Barkington (Art stadt): eigener Block `stadt` in config.yaml
+STADT_STANDARD = {"slots": {"14:10": "A", "18:10": "E", "23:10": "B"}, "render_fps": 30, "aufloesung": [720, 1280], "samples": 12,
+                  "engine": "EEVEE", "max_dauer": 80, "timeout_s": 7200, "stimme_town": "am_puck", "speed_town": 1.05,
+                  "stimme_emma": "bf_emma", "speed_emma": 0.92}
 
 
 class DreidFehler(Exception):
@@ -52,6 +58,25 @@ def dreid_config(config):
         elif k in ("engine", "engine_mg") and isinstance(v, str) and v.upper() in ENGINES:
             out[k] = v.upper()
         elif k == "stimme" and isinstance(v, str) and re.fullmatch(r"[a-z]{2}_[a-z]+", v):
+            out[k] = v
+    return out
+
+
+def stadt_config(config):
+    """Block `stadt` der Config mit Standardwerten; ungueltige Werte -> Standard."""
+    roh = (config or {}).get("stadt")
+    out = dict(STADT_STANDARD)
+    for k, v in (roh if isinstance(roh, dict) else {}).items():
+        if k in ("render_fps", "samples", "timeout_s", "max_dauer", "speed_town", "speed_emma"):
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                out[k] = v
+        elif k == "aufloesung" and isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, int) and 16 <= x <= 4096 for x in v):
+            out[k] = list(v)
+        elif k == "slots" and isinstance(v, dict):
+            out[k] = v
+        elif k == "engine" and isinstance(v, str) and v.upper() in ENGINES:
+            out[k] = v.upper()
+        elif k in ("stimme_town", "stimme_emma") and isinstance(v, str) and re.fullmatch(r"[a-z]{2}_[a-z]+", v):
             out[k] = v
     return out
 
@@ -143,7 +168,7 @@ class EngineFehler(DreidFehler):
     """Blender lief mit einer GL-Engine (WORKBENCH/EEVEE) nicht durch (rc != 0, z. B. kein GL-Kontext): Rueckfall auf CYCLES."""
 
 
-def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine):
+def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
     """Job-Dict fuer das Blender-Skript (Segmente mit Story-Feldern set/figuren/woerter, RMS-Kurve, Engine)."""
     fps, (bw, bh) = int(cfg["render_fps"]), cfg["aufloesung"]
     d = {**DESIGN_3D, **{k: v for k, v in (design or {}).items() if k in DESIGN_3D and isinstance(v, str)}}
@@ -157,7 +182,7 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine):
             except (TypeError, ValueError, IndexError):
                 pass
         return out
-    return {"art": art, "fps": fps, "aufloesung": [bw, bh], "samples": int(cfg["samples"]), "dauer": float(dauer),
+    job = {"art": art, "fps": fps, "aufloesung": [bw, bh], "samples": int(cfg["samples"]), "dauer": float(dauer),
             "frames": max(1, int(round(dauer * fps))), "ausgabe": str(ordner), "design": d,
             "font": str(fonts / "Inter.ttf"), "font_mono": str(fonts / "JetBrainsMono.ttf"),
             "segs": [{"art": s.get("art"), "bild": str(s.get("bild") or ""), "sprech": str(s.get("sprech") or ""),
@@ -167,6 +192,11 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine):
                       "woerter": wz(s),
                       "start": float(s.get("start", 0.0)), "dauer": float(s.get("dauer", 0.0))} for s in segs],
             "rms": rms_kurve(wav), "rms_hz": RMS_HZ, "engine": engine}
+    if art == "stadt":   # jedes seg mit Szenen-Dict (Outro: None, letzte Szene halten), Job mit serie/folge/titel
+        for j, s in zip(job["segs"], segs):
+            j["szene"] = s.get("szene")
+        job.update({k: (folge or {}).get(k) for k in ("serie", "folge", "titel")})
+    return job
 
 
 def _braucht_xvfb():
@@ -227,27 +257,27 @@ def _lauf(art, job, cfg, arbeit, ordner, frames, bw, bh, t0, engine):
     return pngs
 
 
-def rendere_bilder(art, segs, dauer, wav, design, config, arbeit):
+def rendere_bilder(art, segs, dauer, wav, design, config, arbeit, folge=None):
     if art not in ARTEN:
         raise DreidFehler(f"unbekannte 3D-Art: {art!r}")
-    cfg = dreid_config(config)
+    cfg = stadt_config(config) if art == "stadt" else dreid_config(config)
     (bw, bh) = cfg["aufloesung"]
     frames = max(1, int(round(dauer * int(cfg["render_fps"]))))
     arbeit = Path(arbeit)
     engine = waehle_engine(art, cfg)
     t0 = time.time()
-    versuche = [engine] + (["CYCLES"] if engine != "CYCLES" and art != "figur" else [])   # figur: CYCLES zu langsam, kein Rueckfall
+    versuche = [engine] + (["CYCLES"] if engine != "CYCLES" and art == "mg" else [])   # figur/stadt: CYCLES zu langsam, kein Rueckfall
     for i, eng in enumerate(versuche):
         ordner = arbeit / f"dreid_bilder_{int(time.time() * 1000)}"   # frisch je Aufruf: keine Altbilder
         ordner.mkdir(parents=True, exist_ok=True)
-        job = job_aus(art, segs, dauer, wav, design, cfg, ordner, eng)
+        job = job_aus(art, segs, dauer, wav, design, cfg, ordner, eng, folge)
         try:
             pngs = _lauf(art, job, cfg, arbeit, ordner, frames, bw, bh, t0, eng)
             break
         except EngineFehler as e:
             if i + 1 >= len(versuche):
-                if art == "figur" and eng != "CYCLES":   # CYCLES-Rueckfall waere ca. 3500 s gegen timeout_s 1200: gar nicht erst versuchen
-                    raise DreidFehler(f"3D-Engine {eng} fehlgeschlagen, kein CYCLES-Rueckfall fuer figur (zu langsam): {e}") from e
+                if art != "mg" and eng != "CYCLES":   # CYCLES-Rueckfall waere ca. 3500 s gegen timeout_s 1200: gar nicht erst versuchen
+                    raise DreidFehler(f"3D-Engine {eng} fehlgeschlagen, kein CYCLES-Rueckfall fuer {art} (zu langsam): {e}") from e
                 raise
             log.warning("3D-Engine %s nicht verfuegbar (%s): Rueckfall auf CYCLES", eng, str(e).replace("\n", " ")[-160:])
     render_s = time.time() - t0

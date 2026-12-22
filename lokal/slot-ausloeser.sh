@@ -13,6 +13,7 @@ set -u
 REPO="thetechdrop-labs/ig-autopilot"
 SLOTS=(02:10 08:10 11:10 14:10 17:10 20:10 23:10)
 TEST_SLOTS=(00:10 04:10 06:10 10:10 13:10 16:10 18:10 19:10 22:10)
+STADT_SLOTS=(18:10)   # Serie Barkington: taeglich ohne Enddatum (14:10/23:10 stehen in SLOTS); ohne STADT_AN=ja beendet post.yml ihn
 TEST_VON=2026-12-18
 TEST_BIS=2026-12-31
 GH=${SLOT_GH:-/opt/homebrew/bin/gh}
@@ -21,6 +22,7 @@ GH=${SLOT_GH:-/opt/homebrew/bin/gh}
 slot_gilt() {
   local datum=$1 slot=$2
   (( ${SLOTS[(Ie)$slot]} )) && return 0
+  (( ${STADT_SLOTS[(Ie)$slot]} )) && return 0
   (( ${TEST_SLOTS[(Ie)$slot]} )) && [[ "$datum" > "$TEST_VON" || "$datum" == "$TEST_VON" ]] \
     && [[ "$datum" < "$TEST_BIS" || "$datum" == "$TEST_BIS" ]] && return 0
   return 1

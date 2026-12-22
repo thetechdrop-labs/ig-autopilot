@@ -28,9 +28,9 @@ takt:
   runter_unter: 0.8
   min_posts_woche: 10
 
-# Konkurrenz-Auswertung (Business Discovery, wöchentlich -> log/konkurrenz.jsonl; Handles ohne @)
+# Konkurrenz-Auswertung (Business Discovery, täglich -> log/konkurrenz.jsonl; Handles ohne @)
 konkurrenz:
-  handles: [aiagently, mavgpt, godofprompt, aitrendz.xyz, theaisavvy, handlytech, techonfreak, tech_wizzdom, mpaige13]  # R8/R10 2026-12-07, Business/Creator-Status unbelegt
+  handles: [aiagently, mavgpt, godofprompt, aitrendz.xyz, theaisavvy, handlytech, techonfreak, tech_wizzdom, mpaige13, gyzomonn, dreamlandframes, whodatkabby, svetlana_bel_ai, theballrace]  # R8/R10 2026-12-07, Business/Creator-Status unbelegt
 
 # Karussell: genau 1 pro Tag im Slot `slot` (muss in slots_utc stehen), wenn `an`. Die Reels laufen dann auf den
 # übrigen Slots (Anzahl min(tagesziel, Slots - 1), insgesamt höchstens 7). Schedule-Läufe bestimmen die Art aus dem Slot;
@@ -211,6 +211,10 @@ breitentest:
 # 3D-Reels (Blender): zusätzliche Slots im Breitentest, nur mit Repo-Variable DREID_AN=ja; Planfeld `dreid` (mg|figur)
 # Weitere Schluessel (Standard in autopilot/dreid.py STANDARD; tests/test_breitentest.py pinnt den Block): engine WORKBENCH (Story-Arm figur (WORKBENCH 26 s, EEVEE 150 s, CYCLES ca. 3500 s fuer 33 s auf dem Mac, siehe probe/zeiten.txt); engine_mg EEVEE: Motion-Graphics-Arm (EEVEE 87 s, CYCLES 1434 s fuer 18 s); stimme bf_emma: Kokoro, weiblich, trocken und vorwurfsvoll (Story)
 dreid: {slots: ["06:10", "18:10"], render_fps: 15, aufloesung: [720, 1280], samples: 12, timeout_s: 1200, max_dauer: 35}
+
+# Serie Barkington, nur mit Repo-Variable STADT_AN=ja: 3 feste Slots (UTC -> Linie), alle anderen Slots posten dann nicht.
+# Folgen sind vorgerendert (autopilot/stadt_vorrat.py); max_dauer 80 gilt nur hier.
+stadt: {slots: {"14:10": A, "18:10": E, "23:10": B}, render_fps: 30, aufloesung: [720, 1280], engine: EEVEE, max_dauer: 80, timeout_s: 7200, stimme_town: am_puck, speed_town: 1.05, stimme_emma: bf_emma, speed_emma: 0.92}
 
 # Bewegter 3D-Hintergrund (vorgerenderte Blender-Loops assets/hg3d/<motiv>_<dunkel|hell>.mp4), nur mit Repo-Variable HG3D_AN=ja, für die Hälfte der Reels
 # (Slot-Parität mit täglichem Wechsel). Zuordnung Säule -> Motiv (code|licht|desk); jede andere Säule: desk. Logfeld `hintergrund`: standard | 3d_<motiv>

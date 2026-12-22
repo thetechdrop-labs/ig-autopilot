@@ -57,6 +57,7 @@ class Post:
     render_s: object = None    # 3D-Reel: Blender-Renderzeit in s
     render_engine: object = None  # 3D-Reel: Blender-Engine (CYCLES, BLENDER_EEVEE_NEXT ...)
     nische: object = None      # 3D-Reel figur: Nische aus dem Story-Drehbuch
+    stadt: object = None       # Serie Barkington: Log-Felder (nische, serie, linie, folge, ...), sonst None
     hintergrund: object = None         # Reel: "standard" | "3d_<motiv>" (bewegter Blender-Loop), Log-Feld `hintergrund`
     hintergrund_fehler: object = None  # Reel: Kurztext, wenn der Loop nicht nutzbar war (normaler Hintergrund), sonst None
 
@@ -392,11 +393,13 @@ def logge_drehbuch(dreh, art):
 
 
 def erzeuge_post(art, config, root=ROOT, env=None, log_pfade=(), stil=None, outdir=None, client=None, dry_run=False,
-                 plan=None, wort_ok=False, vorrat=None):
+                 plan=None, wort_ok=False, vorrat=None, stadt=None):
     """Reel oder Karussell: Thema + Varianten wählen, Drehbuch (Claude oder Beispiel), rendern.
     Durchgefallene Themen stehen in `post.verworfen`, bei einem Fehler in `exception.verworfen` (run.py loggt sie).
     Breitentest: `plan` (Planzeile) legt Format, Stil, Hook-Formel usw. fest, `vorrat` (Vorratseintrag, schon geprüft) liefert
     Thema und Drehbuch, sonst schreibt `schreibe_testdrehbuch` live; `wort_ok` erlaubt den Wort-Schluss."""
+    if stadt:   # Serie Barkington: fertige Folge aus dem Vorrat, nie ein LLM-Aufruf, kein Rückfall
+        return _erzeuge_post_stadt(config, root, env, stadt["linie"], stadt["eintraege"], outdir)
     verworfen = []
     try:
         test_kw = {"plan": plan, "wort_ok": wort_ok, "vorrat": vorrat} if plan else {}   # nur im Breitentest (Test-Attrappen kennen sie nicht)
@@ -691,6 +694,35 @@ def _erzeuge_post_dreid(config, root, env, log_pfade, outdir, client, verworfen,
                 qualitaet_vor_kuerzung=True if dreh.get("qualitaet_vor_kuerzung") else None, schluss=schluss, remix=remix_id,
                 quelle_drehbuch="live", wort=None, dreid=dart, render_s=info.get("render_s"),
                 render_engine=info.get("render_engine"), nische=dreh.get("nische"))
+
+
+# ---------- Serie Barkington: vorgerenderte Folge laden und prüfen (Schalter STADT_AN, run.py) ----------
+def _erzeuge_post_stadt(config, root, env, linie, eintraege, outdir):
+    """Nächste Folge der Linie aus dem Vorrat (`stadt_vorrat.naechste_folge`, Import erst hier). Prüfsumme (`sha256` im Ergebnis
+    oder in der Folge, Pflicht) und `reel.pruefe_ausgabe` mit config.stadt.max_dauer; jeder Fehler geht an den Aufrufer."""
+    from . import dreid, stadt_vorrat
+    ziel = Path(outdir or Path(root) / "out" / "stadt")
+    ziel.mkdir(parents=True, exist_ok=True)
+    res = stadt_vorrat.naechste_folge(Path(root), env, linie, eintraege, ziel)
+    folge, mp4 = res["folge"], Path(res["mp4"])
+    if not folge.get("id"):
+        raise ValueError("Folge ohne id")
+    soll = res.get("sha256") or folge.get("sha256")
+    if not soll:
+        raise ValueError("Prüfsumme fehlt (sha256)")
+    if not mp4.is_file() or hashlib.sha256(mp4.read_bytes()).hexdigest() != str(soll).lower():
+        raise ValueError("Prüfsumme des Videos stimmt nicht")
+    fehler = reel.pruefe_ausgabe(mp4, float(dreid.stadt_config(config)["max_dauer"]))
+    if fehler:
+        raise ValueError("; ".join(fehler))
+    saetze = reel.saetze(str(((folge.get("szenen") or [{}])[0]).get("satz") or ""))
+    hook = saetze[0] if saetze else str(folge.get("titel") or "")
+    felder = {"nische": pruefen.SERIE_NISCHE, "serie": folge.get("serie"), "linie": folge.get("linie") or linie,
+              "folge": folge.get("folge"), "folge_id": folge["id"], "bogen": folge.get("bogen"), "teil": folge.get("teil"),
+              "ersatz": bool(res.get("ersatz")), "render_engine": res.get("render_engine") or folge.get("render_engine")}
+    return Post("reel", hook, texte.caption_text(folge), [mp4], cover=res.get("cover"),
+                ai_generated=bool(config.get("ai_kennzeichnung", True)), format="stadt",
+                dauer=round(float(reel.ffprobe(mp4)["format"]["duration"]), 1), stadt=felder)
 
 
 # ---------- Breitentest: Planzeile, Vorrat, Wort-Reels ----------

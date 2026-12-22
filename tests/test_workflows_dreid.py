@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 WF = Path(__file__).resolve().parents[1] / ".github" / "workflows"
-CRONS = ["10 2 * * *", "10 8 * * *", "10 11 * * *", "10 14 * * *", "10 17 * * *", "10 20 * * *", "10 23 * * *"]
+CRONS = ["10 2 * * *", "10 8 * * *", "10 11 * * *", "10 14 * * *", "10 17 * * *", "10 18 * * *", "10 20 * * *", "10 23 * * *"]
 SHA = "1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad"
 
 
