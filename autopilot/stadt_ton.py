@@ -2,7 +2,8 @@
 
 Hoerprobe ohne Bild:
   python -m autopilot.stadt_ton FOLGE.json --aus probe.wav [--kokoro ORDNER] [--stimmen ORDNER]
-Mit --stimmen ORDNER kommt die Sprache aus <ORDNER>/<id>_<szene 2-stellig>.wav (Schlusssatz: Nummer Szenenzahl+1)."""
+Mit --stimmen ORDNER kommt die Sprache aus <ORDNER>/<id>_<szene 2-stellig>.wav (Schlusssatz: Nummer Szenenzahl+1,
+darf fehlen und bleibt dann stumm, der Text steht im Bild)."""
 import argparse
 import hashlib
 import logging
@@ -26,6 +27,9 @@ TEMPO_FAKTOR = {"town": {"langsam": 0.80, "normal": 0.92, "schnell": 1.02},
                 "emma": {"langsam": 0.92, "normal": 1.08, "schnell": 1.18}}
 TON_DB = {"neutral": 0.0, "geheimnisvoll": -1.5, "fluestern": -4.0, "aengstlich": -1.5, "froh": 0.0, "traurig": -2.0,
           "genervt": 0.0, "trocken": -0.5, "dringend": 1.5}
+# Fertige WAV-Stimme: Zielwoerter je Sekunde (Vorbilder 3,4-3,7); langsamere Szenen werden bei gleicher Tonhoehe gestrafft
+WAV_ZIEL_WPS = {"langsam": 2.9, "normal": 3.5, "schnell": 3.8}
+WAV_STRAFFUNG_MAX = 1.22
 ENTHUELLUNG_DB = -4.0
 ENTHUELLUNG_PAUSE = 0.5
 KOPFRAUM_DB = -1.5   # ganze Spur, damit "dringend" nicht uebersteuert
@@ -69,10 +73,24 @@ def wav_pfade(ordner, folge, segmente):
     if not ordner.is_dir():
         raise reel.ReelFehler(f"stimmen: Ordner {ordner.name!r} fehlt")
     pfade = {i: ordner / f"{fid}_{i + 1:02d}.wav" for i, s in enumerate(segmente) if reel.saetze(s["sprech"])}
-    fehlt = [p.name for p in pfade.values() if not p.is_file()]
+    fehlt = [p.name for i, p in pfade.items() if not p.is_file() and segmente[i].get("art") != "outro"]
     if fehlt:
         raise reel.ReelFehler("stimmen: Dateien fehlen: " + ", ".join(fehlt))
-    return pfade
+    return {i: p for i, p in pfade.items() if p.is_file()}
+
+
+def straffen(a, sr, woerter, tempo="normal"):
+    """Zu langsam gesprochene Aufnahme schneller machen, Tonhoehe bleibt; nie langsamer, hoechstens WAV_STRAFFUNG_MAX."""
+    if not woerter or not len(a):
+        return a
+    faktor = min(WAV_STRAFFUNG_MAX, WAV_ZIEL_WPS.get(tempo, WAV_ZIEL_WPS["normal"]) / (woerter / (len(a) / sr)))
+    if faktor < 1.02:
+        return a
+    p = subprocess.run([reel.ffmpeg_exe(), "-nostdin", "-v", "error", "-f", "s16le", "-ar", str(sr), "-ac", "1", "-i", "-",
+                        "-af", f"atempo={faktor:.4f}", "-f", "s16le", "-"], input=a.astype("<i2").tobytes(), capture_output=True, timeout=120)
+    if p.returncode != 0 or len(p.stdout) < 2:
+        raise reel.ReelFehler("stimmen: Straffen fehlgeschlagen")
+    return np.frombuffer(p.stdout[:len(p.stdout) // 2 * 2], np.int16).copy()
 
 
 def lade_wav(pfad):
@@ -146,10 +164,11 @@ def baue_stimme(segmente, voice, wav_pfad, folge, tempo=1.0, stimmen=None):
             t += reel.SZENEN_PAUSE if pause is None else float(pause)
         seg["start"], seg["woerter"] = t, []
         texte = reel.saetze(seg["sprech"])
-        if not texte:
+        if not texte or (stimmen and i not in geladen):
             t += reel.STUMME_SZENE
         elif stimmen:
-            a, abb = reel.kuerze_stille(geladen[i], sr, INNEN_PAUSE)
+            a, _ = reel.kuerze_stille(geladen[i], sr, INNEN_PAUSE)
+            a = straffen(a, sr, len(reel.sauber(seg["sprech"]).split()), v.get("tempo") or "normal")
             d = len(a) / sr
             seg["woerter"] = [(w, t + t0, t + t1) for w, t0, t1 in
                               wortzeiten_an_pausen(seg["sprech"], d, sprechpausen(a, sr))]

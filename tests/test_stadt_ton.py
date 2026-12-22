@@ -135,6 +135,29 @@ def test_wav_fehler(tmp_path, fall, text):
     assert not (tmp_path / "v.wav").exists()
 
 
+def test_wav_schlusssatz_ohne_datei_bleibt_stumm(tmp_path):
+    f = folge()
+    segs, _, k = bauen(f, tmp_path, stimmen=stimmen_ordner(tmp_path, f))
+    segs = [dict(s) for s in segs] + [{"art": "outro", "sprech": "Part two tomorrow."}]
+    ordner = tmp_path / "stimmen"
+    assert len(stadt_ton.wav_pfade(ordner, f, segs)) == len(f["szenen"])
+    stadt_ton.baue_stimme(segs, None, tmp_path / "o.wav", f, stimmen=ordner)
+    assert segs[-1]["woerter"] == [] and segs[-1]["dauer"] >= reel.STUMME_SZENE
+    segs[-1]["art"] = "szene"
+    with pytest.raises(reel.ReelFehler, match="fehlen"):
+        stadt_ton.wav_pfade(ordner, f, segs)
+
+
+@pytest.mark.parametrize("woerter, tempo, faktor", [(6, "normal", 3.5 / 3), (2, "normal", 1.22), (8, "normal", 1.0), (6, "langsam", 1.0), (0, "normal", 1.0)])
+def test_straffen(woerter, tempo, faktor):
+    sr = 24000
+    a = (8000 * np.sin(2 * np.pi * 220 * np.arange(2 * sr) / sr)).astype(np.int16)
+    b = stadt_ton.straffen(a, sr, woerter, tempo)
+    assert len(b) / len(a) == pytest.approx(1 / faktor, abs=0.02)
+    spektrum = np.abs(np.fft.rfft(b[:sr].astype(float)))
+    assert np.argmax(spektrum) == pytest.approx(220, abs=3)   # Tonhoehe bleibt
+
+
 def bett(f, tmp_path, name="b.wav", dauer=None):
     segs, d, _ = bauen(f, tmp_path)
     d = dauer or d
