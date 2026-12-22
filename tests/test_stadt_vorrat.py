@@ -1,18 +1,43 @@
 """Barkington-Vorrat: gh-Attrappe; Kokoro, Blender und gh sind gefaelscht, ffmpeg und erzeugen._erzeuge_post_stadt sind echt."""
 import copy
 import hashlib
+import io
 import json
 import subprocess
+import wave
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace as NS
 
+import numpy as np
 import pytest
 from PIL import Image
 
-from autopilot import dreid, erzeugen, reel, stadt_story, stadt_vorrat
+from autopilot import dreid, erzeugen, reel, stadt_stimme, stadt_story, stadt_vorrat
 from autopilot.konfig import ROOT, lade_config
 from autopilot.stadt_story import StadtFehler
 from .test_stadt_story import emma, fixtur
+
+
+def stimm_zip(f, **kw):
+    """stimme-<id>.zip wie von stadt_stimme: je Szene ein Sinuston (0,3 s je Wort); kw: summe, ohne, extra."""
+    fid = f["id"]
+    puffer = io.BytesIO()
+    with zipfile.ZipFile(puffer, "w") as z:
+        for i, s in enumerate(f["szenen"], 1):
+            if i not in kw.get("ohne", ()):
+                t = np.arange(int(24000 * 0.3 * len(s["satz"].split()))) / 24000
+                ton = io.BytesIO()
+                with wave.open(ton, "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+                    w.writeframes((8000 * np.sin(2 * np.pi * 170 * t)).astype("<i2").tobytes())
+                z.writestr(f"{fid}_{i:02d}.wav", ton.getvalue())
+        summe = kw.get("summe", stadt_stimme.pruefsumme(f))
+        if summe:
+            z.writestr("stimme.json", json.dumps({"pruefsumme": summe}))
+        for name in kw.get("extra", ()):
+            z.writestr(name, b"x")
+    return puffer.getvalue()
 
 
 class FakeGh:
@@ -41,6 +66,8 @@ class FakeGh:
         del self.d[name]
 
     def lege(self, f, ohne=(), sum_=None):
+        if "mp4" in ohne:   # offene Folge: passende Stimme liegt schon im Entwurf
+            self.d[f"stimme-{f['id']}.zip"] = stimm_zip(f)
         mp4 = b"mp4-" + f["id"].encode()
         dateien = {"json": json.dumps(f).encode(), "mp4": mp4, "jpg": b"jpg",
                    "sum": sum_ if sum_ is not None else json.dumps({"sha256": hashlib.sha256(mp4).hexdigest(), "dauer": 33.0,
@@ -286,13 +313,9 @@ def test_fuellen_fehlergrund_ohne_drehbuchtext(monkeypatch):
 
 # ---------- Workflow-Schritte: planen -> bilder -> bauen -> Slot ----------
 def test_fehlerfall_matrix_teil_scheitert_andere_folge_laeuft_bis_zum_post(tmp_path, monkeypatch):
-    import numpy as np
-
-    class Murmeln:
-        def create(self, text, voice=None, speed=1.0, lang=None):
-            t = np.arange(int(24000 * 0.1 * max(1, len(text.split())))) / 24000
-            return (0.1 * np.sin(2 * np.pi * 170 * t)).astype(np.float32), 24000
-    monkeypatch.setattr(reel, "lade_stimme", lambda root, config: reel.Stimme(Murmeln(), config["stimme"], "en-us"))
+    def kein_kokoro(*a, **k):
+        raise AssertionError("Kokoro geladen")
+    monkeypatch.setattr(reel, "lade_stimme", kein_kokoro)
     config = lade_config(ROOT / "config.yaml")
     config["stadt"] = {**config["stadt"], "render_fps": 2, "aufloesung": [72, 128]}
     monkeypatch.setattr(stadt_vorrat, "_cfg", lambda root: (config, dreid.stadt_config(config)))
@@ -316,7 +339,7 @@ def test_fehlerfall_matrix_teil_scheitert_andere_folge_laeuft_bis_zum_post(tmp_p
     fehler = [f for teil in matrix for f in stadt_vorrat.bilder(ROOT, {}, "7", teil["stuecke"], gh=gh)]
     assert len(fehler) == 1 and fehler[0].startswith("e01 Bilder 0-")
     fertig, fehler = stadt_vorrat.bauen(ROOT, {}, "7", gh=gh)
-    assert fertig == ["e02"] and len(fehler) == 1 and "e01" in fehler[0]
+    assert fertig == ["e02"] and len(fehler) == 1 and "e01" in fehler[0], fehler
     assert "e02.sum" in gh.d and not any(n in gh.d for n in ("e01.mp4", "e01.sum"))
     assert not any(n.startswith("arbeit-7-e02") for n in gh.d)
 
@@ -370,7 +393,7 @@ def test_workflow_ausloeser_rechte_concurrency_und_nichts_oeffentlich():
     assert on["schedule"][0]["cron"] not in post_crons
     assert d["permissions"] == {"contents": "read"} and d["concurrency"]["cancel-in-progress"] is False
     jobs = d["jobs"]
-    assert "vars.STADT_AN == 'ja'" in jobs["plan"]["if"] and jobs["bilder"]["strategy"]["fail-fast"] is False
+    assert "vars.STADT_AN == 'ja'" in jobs["schreiben"]["if"] and jobs["bilder"]["strategy"]["fail-fast"] is False
     assert jobs["probe"]["strategy"]["matrix"]["teil"] == [0, 1] and "permissions" not in jobs["probe"]
     hochladen = [n for n, j in jobs.items() for s in j["steps"] if "upload-artifact" in s.get("uses", "")]
     assert hochladen == ["probe"]
@@ -383,7 +406,7 @@ def fake_render(monkeypatch, gh, kaputt=()):
     """Echtes planen/bauen samt Fehlerzaehler; nur Stimme und Zusammensetzen sind ersetzt."""
     versuche = []
 
-    def stimme(folge, config, env, arbeit, root=None):
+    def stimme(folge, config, env, arbeit, root=None, stimmen=None):
         (Path(arbeit) / "voice.wav").write_bytes(b"w")
         return {"segs": [], "dauer": 1.0, "design": None}
 
@@ -393,6 +416,7 @@ def fake_render(monkeypatch, gh, kaputt=()):
             raise StadtFehler("Bildteile fehlen")
         g.lege(json.loads(g.d[f"{fid}.json"]))
     monkeypatch.setattr(stadt_vorrat, "stimme_festlegen", stimme)
+    monkeypatch.setattr(stadt_vorrat, "_hole_stimme", lambda gh, namen, folge, arbeit: arbeit)
     monkeypatch.setattr(stadt_vorrat, "_baue", baue)
 
     def lauf(log):
@@ -573,9 +597,10 @@ def test_kostenbremse(tmp_path, monkeypatch, capsys, inhalt, aufrufe):
 def eine_offene(monkeypatch, fehler):
     gh = FakeGh().lege(town("a01", 1), ohne=("mp4", "sum"))
 
-    def stimme(folge, config, env, arbeit, root=None):
+    def stimme(folge, config, env, arbeit, root=None, stimmen=None):
         raise fehler
     monkeypatch.setattr(stadt_vorrat, "stimme_festlegen", stimme)
+    monkeypatch.setattr(stadt_vorrat, "_hole_stimme", lambda gh, namen, folge, arbeit: arbeit)
     for _ in range(3):
         stadt_vorrat.planen(ROOT, {}, [], "1", gh=gh)
     return gh

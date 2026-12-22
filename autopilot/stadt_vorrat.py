@@ -2,7 +2,7 @@
 
 Je Folge vier Dateien <id>.json/.mp4/.jpg/.sum (sum zuletzt, erst dann ist die Folge im Vorrat). Zugriff nur ueber `Gh`.
 Drehbuchtexte nie ins Lauf-Log und nie in Actions-Artefakte: Zwischenstaende der Workflow-Jobs liegen als arbeit-* im Entwurf.
-CLI: python -m autopilot.stadt_vorrat rendern|ablegen|stand|entsperren (Mac), fuellen|planen|bilder|bauen|messen (Workflow)."""
+CLI: python -m autopilot.stadt_vorrat rendern|ablegen|stand|entsperren (Mac), fuellen|offen|planen|bilder|bauen|messen (Workflow)."""
 import argparse
 import hashlib
 import json
@@ -648,6 +648,42 @@ def teile_auf(bilder, n=MAX_TEILE):
     return teile
 
 
+def _offene(v, raus, max_folgen):
+    """Die naechsten ungerenderten Folgen, reihum je Linie: die Auswahl von `zu_sprechen` und `planen`."""
+    rang = []
+    for r, linie in enumerate(REIHE):
+        tot = v.tote(raus)
+        offen = [i for i in v.ids if i[0] == linie.lower() and i not in raus and i not in tot]
+        rang += [(pos, r, i) for pos, i in enumerate(offen) if i not in v.summen]
+    return [i for _, _, i in sorted(rang)[:max_folgen]]
+
+
+def _hole_stimme(gh, namen, folge, arbeit):
+    """Ordner mit den WAVs aus stimme-<id>.zip, oder None: fehlt, nicht ladbar oder passt nicht zur Folge."""
+    from . import stadt_stimme
+    name = f"stimme-{folge['id']}.zip"
+    if name not in namen:
+        return None
+    try:
+        gh.lade([name], arbeit)
+    except StadtFehler:
+        return None
+    ziel = Path(arbeit) / "stimmen"
+    return ziel if stadt_stimme.entpacke(Path(arbeit) / name, folge, ziel) else None
+
+
+def zu_sprechen(root, env, log_eintraege, *, gh=None, max_folgen=MAX_JE_LAUF):
+    """ids der offenen Folgen ohne passende Stimme (Matrix des Jobs `stimme`)."""
+    gh = gh or Gh(root, env)
+    v = Vorrat(gh, _cfg(root)[1]["max_dauer"])
+    out = []
+    for fid in _offene(v, gepostet(log_eintraege), max_folgen):
+        with tempfile.TemporaryDirectory() as tmp:
+            if _hole_stimme(gh, v.namen, v.folgen[fid], tmp) is None:
+                out.append(fid)
+    return out
+
+
 def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
     """Fuer ungerenderte Folgen Stimme festlegen, als arbeit-<lauf>-<id>.zip ablegen. Rueckgabe (Matrix-Eintraege, Fehlertexte)."""
     root = Path(root)
@@ -657,19 +693,17 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
     for name in v.namen:
         if name.startswith(ARBEIT):   # Reste frueherer Laeufe (concurrency: kein zweiter Lauf aktiv)
             gh.weg(name)
-    raus = gepostet(log_eintraege)
-    rang = []
-    for r, linie in enumerate(REIHE):
-        tot = v.tote(raus)
-        offen = [i for i in v.ids if i[0] == linie.lower() and i not in raus and i not in tot]
-        rang += [(pos, r, i) for pos, i in enumerate(offen) if i not in v.summen]
     fehler, plaene, bilder, kaputt, stuecke = [], {}, {}, [], 0
     with tempfile.TemporaryDirectory() as tmp:
-        for _, _, fid in sorted(rang)[:max_folgen]:
+        for fid in _offene(v, gepostet(log_eintraege), max_folgen):
             arbeit = Path(tmp) / fid
             arbeit.mkdir()
+            stimmen = _hole_stimme(gh, v.namen, v.folgen[fid], arbeit)
+            if stimmen is None:   # nie Kokoro als Ersatz und kein Fehlerzaehler: der naechste Lauf spricht neu
+                fehler.append(f"{fid}: uebersprungen, Stimme fehlt oder passt nicht zur Folge")
+                continue
             try:
-                p = stimme_festlegen(v.folgen[fid], config, env, arbeit, root)
+                p = stimme_festlegen(v.folgen[fid], config, env, arbeit, root, stimmen=stimmen)
                 frames = max(1, int(round(p["dauer"] * int(cfg["render_fps"]))))
                 stuecke += math.ceil(frames / MAX_STUECK)
                 if stuecke > MAX_STUECKE_JE_LAUF:
@@ -871,7 +905,8 @@ def knappe_linien(v, raus):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m autopilot.stadt_vorrat")
-    ap.add_argument("befehl", choices=("rendern", "ablegen", "stand", "fuellen", "planen", "bilder", "bauen", "messen", "entsperren"))
+    ap.add_argument("befehl", choices=("rendern", "ablegen", "stand", "fuellen", "offen", "planen", "bilder", "bauen", "messen",
+                                       "entsperren"))
     ap.add_argument("--folge", help="entsperren: id der Folge")
     ap.add_argument("--folgen", help="rendern: Ordner mit den Folgen-JSON")
     ap.add_argument("--aus", help="rendern/ablegen: Ordner der fertigen Folgen; messen: Ausgabeordner")
@@ -907,6 +942,9 @@ def main(argv=None):
         if a.befehl == "fuellen":
             neu, fehler = fuellen(ROOT, env, eintraege())
             print(f"neu geschrieben: {', '.join(neu) or 'keine'}")
+        elif a.befehl == "offen":
+            ids, fehler = zu_sprechen(ROOT, env, eintraege(), max_folgen=int(env.get("STADT_MAX_FOLGEN") or MAX_JE_LAUF)), []
+            _ausgabe("folgen", json.dumps(ids, separators=(",", ":")))
         elif a.befehl == "planen":
             matrix, fehler = planen(ROOT, env, eintraege(), lauf, max_folgen=int(env.get("STADT_MAX_FOLGEN") or MAX_JE_LAUF))
             _ausgabe("teile", json.dumps(matrix, separators=(",", ":")))
@@ -927,7 +965,7 @@ def main(argv=None):
         # planen bleibt gruen, damit die fertigen Plaene gerendert werden (Warnung steht am Lauf)
         return 1 if fehler and a.befehl != "planen" else 0
     except StadtFehler as e:
-        print(f"::error::StadtFehler: {_ohne_text(e) if a.befehl in ('fuellen', 'planen', 'bilder', 'bauen') else e}")
+        print(f"::error::StadtFehler: {_ohne_text(e) if a.befehl in ('fuellen', 'offen', 'planen', 'bilder', 'bauen') else e}")
         return 1
 
 
