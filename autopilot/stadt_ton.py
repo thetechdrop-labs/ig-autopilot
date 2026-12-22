@@ -1,0 +1,325 @@
+"""Ton der Serie Barkington (Art stadt): Vortrag je Szene, fremde Stimme aus WAV-Dateien, synthetisches Klangbett.
+
+Hoerprobe ohne Bild:
+  python -m autopilot.stadt_ton FOLGE.json --aus probe.wav [--kokoro ORDNER] [--stimmen ORDNER]
+Mit --stimmen ORDNER kommt die Sprache aus <ORDNER>/<id>_<szene 2-stellig>.wav (Schlusssatz: Nummer Szenenzahl+1)."""
+import argparse
+import hashlib
+import re
+import shutil
+import subprocess
+import tempfile
+import wave
+from pathlib import Path
+
+import numpy as np
+
+from . import reel
+
+SR_STIMME, SR_BETT = 24000, 44100
+# Faktor auf die Kokoro-Geschwindigkeit der Serie, gemessen gegen die Zielwerte (normal 3,4-3,7 W/s, Schluesselsatz <= 3,0)
+TEMPO_FAKTOR = {"town": {"langsam": 0.80, "normal": 0.92, "schnell": 1.02},
+                "emma": {"langsam": 0.92, "normal": 1.08, "schnell": 1.18}}
+TON_DB = {"neutral": 0.0, "geheimnisvoll": -1.5, "fluestern": -4.0, "aengstlich": -1.5, "froh": 0.0, "traurig": -2.0,
+          "genervt": 0.0, "trocken": -0.5, "dringend": 1.5}
+ENTHUELLUNG_DB = -4.0
+ENTHUELLUNG_PAUSE = 0.5
+KOPFRAUM_DB = -1.5   # ganze Spur, damit "dringend" nicht uebersteuert
+INNEN_PAUSE = 0.35
+BETT_ABSTAND_DB = 18.0   # Klangbett unter der Stimme, in den Sprechpausen
+DUCKEN = 0.7             # unter der Sprache rund 3 dB leiser
+VERSTUMMEN_MAX = 0.8
+VERSTUMMEN_ANZAHL = 2     # nur die staerksten Enthuellungen (laengste pause_vor, bei Gleichstand die spaetere)
+
+
+def hat_vortrag(folge):
+    return any(isinstance(s, dict) and s.get("vortrag") for s in folge.get("szenen") or [])
+
+
+def _vortrag(seg):
+    return ((seg.get("szene") or {}).get("vortrag")) or {}
+
+
+def _enthuellung(v):
+    return float(v.get("pause_vor") or 0) >= ENTHUELLUNG_PAUSE
+
+
+def gain_db(v):
+    db = TON_DB.get(v.get("ton") or "neutral", 0.0)
+    return min(db, ENTHUELLUNG_DB) if _enthuellung(v) else db
+
+
+# ---------- fertige Stimme aus WAV ----------
+def wav_pfade(ordner, folge, segmente):
+    """Je gesprochenem Segment eine Datei; fehlt eine, Fehler vor jeder Verarbeitung (nie halb gemischte Stimmen)."""
+    fid = str(folge.get("id"))
+    if not re.fullmatch(r"[abe]\d{2,}", fid):
+        raise reel.ReelFehler("stimmen: unzulaessige Folgen-ID")
+    ordner = Path(ordner)
+    if not ordner.is_dir():
+        raise reel.ReelFehler(f"stimmen: Ordner {ordner.name!r} fehlt")
+    pfade = {i: ordner / f"{fid}_{i + 1:02d}.wav" for i, s in enumerate(segmente) if reel.saetze(s["sprech"])}
+    fehlt = [p.name for p in pfade.values() if not p.is_file()]
+    if fehlt:
+        raise reel.ReelFehler("stimmen: Dateien fehlen: " + ", ".join(fehlt))
+    return pfade
+
+
+def lade_wav(pfad):
+    """Beliebige WAV -> int16 mono 24 kHz, Stille am Rand getrimmt."""
+    p = subprocess.run([reel.ffmpeg_exe(), "-nostdin", "-v", "error", "-i", str(pfad), "-ac", "1", "-ar", str(SR_STIMME),
+                        "-f", "s16le", "-"], capture_output=True, timeout=120)
+    if p.returncode != 0 or len(p.stdout) < 2:
+        raise reel.ReelFehler(f"stimmen: {Path(pfad).name} ist leer oder nicht lesbar")
+    a = np.frombuffer(p.stdout[:len(p.stdout) // 2 * 2], np.int16)
+    betrag = np.abs(a.astype(np.int32))
+    spitze = int(betrag.max())
+    if spitze < 400:
+        raise reel.ReelFehler(f"stimmen: {Path(pfad).name} enthaelt nur Stille")
+    idx = np.flatnonzero(betrag > min(400, spitze * 0.05))
+    return a[max(0, idx[0] - reel.STILLE_VOR): idx[-1] + reel.STILLE_NACH].copy()
+
+
+def sprechpausen(a, sr, min_s=0.12):
+    """[(von, bis)] in Sekunden: Pausen innerhalb der Aufnahme (Rand zaehlt nicht)."""
+    h = int(sr * 0.01)
+    n = len(a) // h
+    if n < 3:
+        return []
+    rms = np.sqrt((a[:n * h].astype(np.float64).reshape(n, h) ** 2).mean(axis=1))
+    still = rms < max(reel.STILLE_RMS, 0.05 * np.percentile(rms, 95))
+    d = np.diff(np.concatenate([[0], still.astype(int), [0]]))
+    return [(i * 0.01, j * 0.01) for i, j in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1))
+            if i > 0 and j < n and (j - i) * 0.01 >= min_s - 1e-9]
+
+
+def wortzeiten_an_pausen(text, dauer, pausen):
+    """reel.wortzeiten, aber Satzzeichen-Grenzen rasten an echten Sprechpausen ein (erst Satzenden, dann Kommas)."""
+    ws = reel.sauber(text).split()
+    grob = reel.wortzeiten(text, 0.0, dauer)
+    anker = {}   # Index des letzten Worts vor der Grenze -> Pause
+    frei = list(pausen)
+    toleranz = max(0.6, 0.2 * dauer)
+    for zeichen in (".!?", ",;:"):
+        for i, w in enumerate(ws[:-1]):
+            if w.rstrip("\"'\u201d\u2019)")[-1:] not in tuple(zeichen):
+                continue
+            unten = max([p[1] for j, p in anker.items() if j < i], default=0.0)
+            oben = min([p[0] for j, p in anker.items() if j > i], default=dauer)
+            passend = [p for p in frei if p[0] >= unten and p[1] <= oben and abs((p[0] + p[1]) / 2 - grob[i][2]) <= toleranz]
+            if passend:
+                anker[i] = min(passend, key=lambda p: abs((p[0] + p[1]) / 2 - grob[i][2]))
+                frei.remove(anker[i])
+    out, ab, t = [], 0, 0.0
+    for i in sorted(anker) + [len(ws) - 1]:
+        bis, weiter = anker.get(i, (dauer, dauer))
+        out += reel.wortzeiten(" ".join(ws[ab:i + 1]), t, bis - t)
+        ab, t = i + 1, weiter
+    return out
+
+
+# ---------- Sprechen ----------
+def baue_stimme(segmente, voice, wav_pfad, folge, tempo=1.0, stimmen=None):
+    """Wie reel.baue_stimme (setzt start/dauer/woerter, schreibt voice.wav), aber mit Vortrag je Szene oder fertigen WAVs."""
+    serie = "emma" if folge.get("serie") == "emma" else "town"
+    pfade = wav_pfade(stimmen, folge, segmente) if stimmen else None
+    geladen = {i: lade_wav(p) for i, p in pfade.items()} if stimmen else {}
+    stuecke, t, sr = [], reel.VORLAUF, SR_STIMME
+
+    def lege(a, ab, db):
+        stuecke.append((ab, np.clip(a.astype(np.float64) * 10 ** ((db + KOPFRAUM_DB) / 20), -32767, 32767).astype(np.int16)))
+
+    for i, seg in enumerate(segmente):
+        v = _vortrag(seg)
+        if i:
+            pause = v.get("pause_vor")
+            t += reel.SZENEN_PAUSE if pause is None else float(pause)
+        seg["start"], seg["woerter"] = t, []
+        texte = reel.saetze(seg["sprech"])
+        if not texte:
+            t += reel.STUMME_SZENE
+        elif stimmen:
+            a, abb = reel.kuerze_stille(geladen[i], sr, INNEN_PAUSE)
+            d = len(a) / sr
+            seg["woerter"] = [(w, t + t0, t + t1) for w, t0, t1 in
+                              wortzeiten_an_pausen(seg["sprech"], d, sprechpausen(a, sr))]
+            lege(a, t, gain_db(v))
+            t += d
+        else:
+            satz_tempo = tempo / TEMPO_FAKTOR[serie][v.get("tempo") or "normal"]
+            for k, s in enumerate(texte):
+                a, sr, wz = reel.synth_satz(voice, s, satz_tempo, max_innen=INNEN_PAUSE)
+                d = len(a) / sr
+                t += reel.SATZ_PAUSE if k else 0.0
+                seg["woerter"] += [(w, t + t0, t + t1) for w, t0, t1 in wz] if wz else reel.wortzeiten(s, t, d)
+                lege(a, t, gain_db(v))
+                t += d
+    t += reel.SZENEN_PAUSE
+    for seg, naechstes in zip(segmente, segmente[1:]):
+        seg["dauer"] = naechstes["start"] - seg["start"]
+    segmente[-1]["dauer"] = t - segmente[-1]["start"]
+    segmente[0]["dauer"] += segmente[0]["start"]
+    segmente[0]["start"] = 0.0
+    gesamt = np.zeros(int((t + reel.NACHLAUF) * sr), dtype=np.int16)
+    for ts, a in stuecke:
+        j = int(ts * sr)
+        a = a[:len(gesamt) - j]
+        gesamt[j:j + len(a)] = a
+    _schreibe_wav(wav_pfad, gesamt, sr)
+    return t + reel.NACHLAUF
+
+
+def _schreibe_wav(pfad, daten, sr, kanaele=1):
+    with wave.open(str(pfad), "wb") as w:
+        w.setnchannels(kanaele)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(daten.tobytes())
+
+
+# ---------- Klangbett ----------
+def _lege_ton(spur, sr, t, klang, links=1.0, rechts=1.0):
+    i = max(0, int(t * sr))
+    k = klang[:max(0, len(spur) - i)]
+    spur[i:i + len(k), 0] += k * links
+    spur[i:i + len(k), 1] += k * rechts
+
+
+def _spieluhr(f, sr, laenge=2.2, abkling=0.6):
+    x = np.arange(int(laenge * sr)) / sr
+    return (np.sin(2 * np.pi * f * x) + 0.3 * np.sin(2 * np.pi * f * 2.76 * x) * np.exp(-x / 0.15)) * np.exp(-x / abkling) * np.minimum(1, x / 0.004)
+
+
+def _zupfen(f, sr):
+    x = np.arange(int(0.6 * sr)) / sr
+    return sum(np.sin(2 * np.pi * f * n * x) * np.exp(-x * (7 + 6 * n)) / n for n in (1, 2, 3, 4)) * np.minimum(1, x / 0.003)
+
+
+def _teppich_town(n, sr, rng):
+    t = np.arange(n) / sr
+    spur = np.zeros((n, 2))
+    for k in (0, 1):   # zwei leicht verstimmte Kanaele
+        for f, amp in ((55.0, 0.5), (82.41, 0.35), (110.0, 0.4), (164.81, 0.25), (220.0, 0.18), (261.63, 0.10)):
+            ff = f * (1 + (0.0015 if k else -0.0015))
+            lfo = 0.8 + 0.2 * np.sin(2 * np.pi * rng.uniform(0.04, 0.11) * t + rng.uniform(0, 6.28))
+            spur[:, k] += amp * lfo * np.sin(2 * np.pi * ff * t + rng.uniform(0, 6.28))
+    anstieg = t / max(t[-1], 1e-9)
+    spannung = sum(np.sin(2 * np.pi * f * t) for f in (329.63, 349.23, 493.88)) * (0.75 + 0.25 * np.sin(2 * np.pi * 3.1 * t))
+    spur += (spannung * 0.09 * anstieg ** 1.5)[:, None]
+    schicht = np.clip((anstieg - 0.66) / 0.08, 0, 1)   # neue Schicht ab etwa zwei Dritteln
+    spur += (0.09 * schicht * (np.sin(2 * np.pi * 659.26 * t) + np.sin(2 * np.pi * 41.2 * t) * 2) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.5 * t)))[:, None]
+    leiter = (440.0, 493.88, 523.25, 587.33, 659.26, 698.46, 880.0)   # a-Moll
+    wann = 1.0
+    while wann < n / sr:
+        seite = rng.uniform(0.6, 1.0)
+        _lege_ton(spur, sr, wann, 0.55 * _spieluhr(float(rng.choice(leiter)), sr), seite, 1.6 - seite)
+        wann += rng.uniform(1.6, 3.8)
+    return spur
+
+
+def _teppich_emma(n, sr, rng):
+    t = np.arange(n) / sr
+    spur = np.repeat((0.09 * (np.sin(2 * np.pi * 130.81 * t) + np.sin(2 * np.pi * 196.0 * t)))[:, None], 2, axis=1)
+    leiter = (261.63, 293.66, 329.63, 392.0, 440.0, 523.25)
+    wann, schlag = 0.0, 0
+    while wann < n / sr:
+        if schlag % 4 == 0 or rng.random() > 0.35:
+            f = (130.81, 196.0)[(schlag // 4) % 2] if schlag % 4 == 0 else float(rng.choice(leiter))
+            seite = rng.uniform(0.7, 1.0)
+            _lege_ton(spur, sr, wann, _zupfen(f, sr), seite, 1.7 - seite)
+        wann += 0.36
+        schlag += 1
+    return spur
+
+
+def _db_rms(x):
+    return 20 * np.log10(np.sqrt(np.mean(np.square(x))) + 1e-12)
+
+
+def _fenster_rms(x, sr, s):
+    h = max(1, int(sr * s))
+    m = len(x) // h
+    return np.sqrt((x[:m * h].reshape(m, h) ** 2).mean(axis=1)) if m else np.array([0.0])
+
+
+def klangbett(folge, segmente, dauer, stimme_wav, ziel):
+    """Stereo-WAV genau `dauer` lang. Fester Zufallskeim je Folgen-ID; town verstummt kurz vor den zwei
+    staerksten Enthuellungen (pause_vor >= 0.5)."""
+    sr, n = SR_BETT, int(round(dauer * SR_BETT))
+    rng = np.random.default_rng(int(hashlib.sha256(str(folge.get("id")).encode()).hexdigest()[:16], 16))
+    emma = folge.get("serie") == "emma"
+    spur = (_teppich_emma if emma else _teppich_town)(n, sr, rng)
+
+    with wave.open(str(stimme_wav), "rb") as w:
+        vsr = w.getframerate()
+        stimme = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
+    rms = _fenster_rms(stimme, vsr, 0.02)
+    aktiv = rms > 0.01
+    pegel = np.sqrt(np.mean(rms[aktiv] ** 2)) if aktiv.any() else 0.1
+    # Mischung: Stimme x 0,8 und Mono auf Stereo (-3 dB); Bett so, dass sein mittlerer Pegel BETT_ABSTAND_DB darunter liegt
+    soll = pegel * 0.8 * 0.7071 * 10 ** (-BETT_ABSTAND_DB / 20)
+    spur *= soll / max(float(np.median(_fenster_rms(spur.mean(axis=1), sr, 0.1))), 1e-9)
+
+    breit = np.convolve(aktiv.astype(float), np.ones(15) / 15, mode="same") if len(aktiv) >= 15 else aktiv.astype(float)
+    ducken = 1 - (1 - DUCKEN) * np.interp(np.arange(n) / sr, (np.arange(len(breit)) + 0.5) * 0.02, breit)
+    spur *= ducken[:, None]
+    spur *= np.minimum(1.0, 0.4 + 0.6 * np.arange(n) / (0.6 * sr))[:, None]   # weicher Einstieg, nie bei null
+    spur *= np.minimum(1.0, 0.3 + 0.7 * (n - np.arange(n)) / (0.8 * sr))[:, None]
+
+    if not emma:
+        stark = [(float(_vortrag(seg)["pause_vor"]), i) for i, seg in enumerate(segmente) if _enthuellung(_vortrag(seg))]
+        for i in sorted(i for _, i in sorted(stark)[-VERSTUMMEN_ANZAHL:]):
+            seg, v = segmente[i], _vortrag(segmente[i])
+            ende = int(seg["start"] * sr)
+            anfang = max(0, ende - int(min(float(v["pause_vor"]), VERSTUMMEN_MAX) * sr))
+            huelle = np.zeros(ende - anfang)
+            rampe = min(int(0.04 * sr), len(huelle))
+            huelle[:rampe] = np.linspace(1, 0, rampe)
+            spur[anfang:ende] *= huelle[:, None][:len(spur[anfang:ende])]
+            x = np.arange(int(1.8 * sr)) / sr
+            schlag = (np.sin(2 * np.pi * 55 * x) + 0.5 * np.sin(2 * np.pi * 110 * x)) * np.exp(-x / 0.5) * np.minimum(1, x / 0.03)
+            _lege_ton(spur, sr, seg["start"], schlag * soll * 3.0)
+    daten = (np.clip(spur, -1, 1) * 32767).astype(np.int16)
+    _schreibe_wav(ziel, daten, sr, 2)
+    return Path(ziel)
+
+
+# ---------- Hoerprobe ----------
+def hoerprobe(folge_pfad, aus, config, root=reel.ROOT, stimmen=None):
+    """Nur Ton, fertig gemischt und auf -14 LUFS normalisiert. Rueckgabe Dauer in Sekunden."""
+    from . import stadt_story, stadt_vorrat
+    folge = stadt_story.lade_folge(folge_pfad)
+    with tempfile.TemporaryDirectory() as tmp:
+        arbeit = Path(tmp)
+        p = stadt_vorrat.stimme_festlegen(folge, config, {}, arbeit, root, stimmen=stimmen)
+        wav, dauer = arbeit / "voice.wav", p["dauer"]
+        bett = klangbett(folge, p["segs"], dauer, wav, arbeit / "bett.wav")
+        roh = reel.messe_lautheit(dauer, wav, bett, bett_fertig=True)
+        vor = reel._vorstufe(roh["input_i"]) if roh else ""
+        werte = reel.messe_lautheit(dauer, wav, bett, vor, bett_fertig=True) if roh else None
+        fc = (reel._audio_graph(dauer, 0, 1, bett_fertig=True)
+              + f";[a0]{vor}{reel._loudnorm(werte)},aformat=sample_rates=44100:channel_layouts=stereo[a]")
+        Path(aus).parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([reel.ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-i", str(wav), "-i", str(bett),
+                        "-filter_complex", fc, "-map", "[a]", "-t", f"{dauer:.2f}", str(aus)], check=True, timeout=300)
+        shutil.copy(wav, Path(aus).with_suffix(".stimme.wav"))
+    return dauer
+
+
+def main(argv=None):
+    from .konfig import lade_config
+    ap = argparse.ArgumentParser(description="Hoerprobe einer Barkington-Folge (nur Ton)")
+    ap.add_argument("folge")
+    ap.add_argument("--aus", required=True)
+    ap.add_argument("--kokoro", help="Ordner mit den Kokoro-Dateien")
+    ap.add_argument("--stimmen", help="Ordner mit <id>_<szene>.wav statt Kokoro")
+    a = ap.parse_args(argv)
+    config = lade_config(reel.ROOT / "config.yaml")
+    if a.kokoro:
+        config = {**config, "kokoro_dir": str(Path(a.kokoro).resolve())}
+    dauer = hoerprobe(a.folge, a.aus, config, stimmen=a.stimmen)
+    print(f"{a.aus}: {dauer:.1f} s")
+
+
+if __name__ == "__main__":
+    main()

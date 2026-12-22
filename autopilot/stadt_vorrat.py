@@ -32,9 +32,9 @@ ARBEIT = "arbeit-"                          # Zwischenstaende des Workflows, nur
 REIHE = ("A", "E", "B")                     # Sendereihenfolge eines Tages
 MIN_UNGEPOSTET = 3                          # je Linie, sonst wird nachgeschrieben
 MIN_FOLGEN, MIN_EINZEL = 6, 2               # darunter wird der Lauf rot
-MAX_TEILE = 10                              # Matrix-Teile (GitHub: hoechstens 256 je Matrix, 20 gleichzeitig)
-MAX_STUECK = 600                            # Bilder je Stueck: rund 1,7 GB, ein Release-Anhang darf keine 2 GiB haben
-MAX_STUECKE_JE_LAUF = 40                    # der Rest bleibt fuer den naechsten Lauf
+MAX_TEILE = 16                              # Matrix-Teile (GitHub: hoechstens 256 je Matrix, 20 gleichzeitig)
+MAX_STUECK = 300                            # Bilder je Stueck: bis 16 s je Bild bei 7200 s Zeitlimit; Release-Anhang unter 2 GiB
+MAX_STUECKE_JE_LAUF = 48                    # der Rest bleibt fuer den naechsten Lauf
 ENTWURF_VOLL = 800                          # Dateien; GitHub erlaubt 1000 je Release, danach naechster Entwurf
 MAX_FEHLER = 3                              # so oft nicht gerendert/gebaut: Folge gesperrt (Zaehler <id>.fehler)
 MIN_JE_LINIE = 2                            # darunter Warnung je Linie
@@ -575,7 +575,7 @@ class _Abbruch(Exception):
     pass
 
 
-def stimme_festlegen(folge, config, env, arbeit, root=ROOT):
+def stimme_festlegen(folge, config, env, arbeit, root=ROOT, stimmen=None):
     """Laesst reel.erzeuge_reel bis unmittelbar vor Blender laufen. Rueckgabe {"segs", "dauer", "design"}, Ton in arbeit/voice.wav."""
     from . import reel
     arbeit, gefangen = Path(arbeit), {}
@@ -588,7 +588,8 @@ def stimme_festlegen(folge, config, env, arbeit, root=ROOT):
     alt = dreid.rendere_bilder
     dreid.rendere_bilder = fang
     try:
-        reel.erzeuge_reel(stadt_story.als_drehbuch(folge), arbeit / "reel", config, env, name=folge["id"], root=root, dreid="stadt")
+        reel.erzeuge_reel(stadt_story.als_drehbuch(folge), arbeit / "reel", config, env, name=folge["id"], root=root, dreid="stadt",
+                          **({"stimmen": stimmen} if stimmen else {}))
     except _Abbruch:
         pass
     finally:
@@ -714,7 +715,7 @@ def bilder(root, env, lauf, stuecke, *, gh=None):
 
 # ---------- Workflow Job 3: zusammensetzen, pruefen, ablegen ----------
 def _baue(gh, root, lauf, fid, namen, arbeit):
-    from . import reel
+    from . import reel, stadt_ton
     config, cfg = _cfg(root)
     plan = _hole_plan(gh, lauf, fid, arbeit)
     tars = [f"{ARBEIT}{lauf}-{fid}-{a}.tar" for a, _ in plan["stuecke"]]
@@ -741,7 +742,8 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     t0, dauer, folge = time.time(), plan["dauer"], plan["folge"]
     renderer = reel.StadtRenderer(plan["segs"], dauer, ordner, cfg["render_fps"], folge, plan["design"])
     mp4, cover = arbeit / "video.mp4", arbeit / "cover.jpg"
-    reel.rendere(renderer, dauer, arbeit / "voice.wav", reel.waehle_musik(root / "musik", 0, arbeit), mp4)
+    bett = stadt_ton.klangbett(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit / "klangbett.wav")
+    reel.rendere(renderer, dauer, arbeit / "voice.wav", bett, mp4, bett_fertig=True)
     renderer.cover(cover)
     fehler = reel.pruefe_ausgabe(mp4, float(cfg["max_dauer"]))
     if fehler:

@@ -144,7 +144,7 @@ def test_szenenwerte(aendern, feld):
     (lambda d: d.__setitem__("folge", 0), "folge:"),
     (lambda d: d.__setitem__("titel", "one two three four five six"), "titel"),
     (lambda d: d.__setitem__("szenen", d["szenen"][:15]), "szenen: 15 Szenen"),
-    (lambda d: d["szenen"][1].__setitem__("satz", "Short."), "Sprechtext"),
+    (lambda d: [s.__setitem__("satz", "Short.") for s in d["szenen"][1:]], "Sprechtext"),
     (lambda d: d["szenen"][1].__setitem__("satz", "very " * 40 + "long."), "Sprechtext"),
     (lambda d: [s.__setitem__("satz", s["satz"].replace(".", " and") if i else s["satz"]) for i, s in enumerate(d["szenen"])],
      "Satzlaenge"),
@@ -331,7 +331,7 @@ def test_harmlose_woerter_bleiben_frei():
 
 
 def test_fertige_geschichten_bestehen_alle_regeln():
-    ordner = ROOT.parents[1] / "stadt-runde" / "geschichten"
+    ordner = ROOT.parents[1] / "stadt-runde" / "geschichten2"
     if not ordner.is_dir():
         pytest.skip("Geschichten nur lokal")
     folgen = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(ordner.glob("*.json"))]

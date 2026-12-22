@@ -312,7 +312,7 @@ def test_fehlerfall_matrix_teil_scheitert_andere_folge_laeuft_bis_zum_post(tmp_p
     gh.d["arbeit-alt-e09.zip"] = b"rest"
     matrix, fehler = stadt_vorrat.planen(ROOT, {}, [], "7", gh=gh)
     assert fehler == [] and dreid.rendere_bilder is original and gh.geloescht == ["arbeit-alt-e09.zip"]
-    assert 1 < len(matrix) <= 10 and "satz" not in json.dumps(matrix)
+    assert 1 < len(matrix) <= 16 and "satz" not in json.dumps(matrix)
     fehler = [f for teil in matrix for f in stadt_vorrat.bilder(ROOT, {}, "7", teil["stuecke"], gh=gh)]
     assert len(fehler) == 1 and fehler[0].startswith("e01 Bilder 0-")
     fertig, fehler = stadt_vorrat.bauen(ROOT, {}, "7", gh=gh)
@@ -332,12 +332,12 @@ def test_fehlerfall_matrix_teil_scheitert_andere_folge_laeuft_bis_zum_post(tmp_p
 def test_teile_auf_jedes_bild_genau_einmal():
     bilder = {"a01": 2400, "e01": 1050, "b01": 2300, "a02": 1}
     teile = stadt_vorrat.teile_auf(bilder)
-    assert len(teile) <= 10
+    assert len(teile) <= 16
     for fid, n in bilder.items():
         alle = sorted(x for t in teile for i, a, b in t if i == fid for x in range(a, b + 1))
         assert alle == list(range(n))
     assert stadt_vorrat.teile_auf({}) == []
-    assert len(stadt_vorrat.teile_auf({f"a{i:02d}": 100 for i in range(1, 13)})) == 10
+    assert len(stadt_vorrat.teile_auf({f"a{i:02d}": 100 for i in range(1, 21)})) == 16
 
 
 def test_bilder_stueck_unlesbar():
@@ -503,10 +503,12 @@ def test_warnung_je_linie():
 
 
 def test_sechs_folgen_stuecke_und_matrix_in_grenzen():
-    bilder = {f"a{i:02d}": 2400 for i in range(1, 7)}
+    bilder = {f"a{i:02d}": 2000 for i in range(1, 7)}
     teile = stadt_vorrat.teile_auf(bilder)
-    assert len(teile) <= stadt_vorrat.MAX_TEILE <= 256 and all(b - a + 1 <= 600 for t in teile for _, a, b in t)
-    assert sum(b - a + 1 for t in teile for _, a, b in t) == 14400
+    assert len(teile) <= stadt_vorrat.MAX_TEILE <= 256 and all(b - a + 1 <= 300 for t in teile for _, a, b in t)
+    for fid in bilder:
+        assert sorted(x for t in teile for i, a, b in t if i == fid for x in range(a, b + 1)) == list(range(2000))
+    assert 4 * -(-2400 // 300) + 2 * -(-2400 // 300) <= stadt_vorrat.MAX_STUECKE_JE_LAUF
 
 
 def test_planen_rest_bleibt_fuer_naechsten_lauf(monkeypatch):

@@ -328,7 +328,7 @@ def kuerze_stille(a, sr, max_s=None, rms_grenze=None):
     return np.concatenate(teile), abb
 
 
-def synth_satz(voice, text, tempo=1.0):
+def synth_satz(voice, text, tempo=1.0, max_innen=None):
     """(int16-Audio, Samplerate, Wortzeiten). Wortzeiten: [(wort, t0, t1)] relativ zum Satzstart (Phonem-Timings des
     Kokoro-Modells mit `duration`-Ausgang) oder None (Modell ohne Timings, leere Timings): dann wortzeiten()."""
     import numpy as np
@@ -346,7 +346,7 @@ def synth_satz(voice, text, tempo=1.0):
         von = max(0, idx[0] - STILLE_VOR)
         a = a[von: idx[-1] + STILLE_NACH]
     a_lang = len(a)
-    a, abb = kuerze_stille(a, sr)
+    a, abb = kuerze_stille(a, sr, max_innen)
     try:
         tok = getattr(voice.kokoro, "tokenizer", None)
         ph = (lambda w: tok.phonemize(w, voice.sprache)) if tok is not None and hasattr(tok, "phonemize") else None
@@ -1151,11 +1151,14 @@ LIMIT_LINEAR = 0.7   # Spitzenbegrenzer nach der Anhebung (= -3,1 dBFS), loudnor
 MAX_ANHEBUNG_DB = 24
 
 
-def _audio_graph(dauer, wav_idx, musik_idx):
+def _audio_graph(dauer, wav_idx, musik_idx, bett_fertig=False):
     """Audiozweig bis zum Label [a0] (Stimme + Musikbett, noch nicht normalisiert). wav_idx None = ohne Stimme."""
     musik_vol = 0.063   # -24 dB
-    fc = (f"[{musik_idx}:a]atrim=0:{dauer:.2f},asetpts=PTS-STARTPTS,afade=t=in:d=0.6,afade=t=out:st={dauer - 1.2:.2f}:d=1.2,"
-          f"volume={musik_vol},aformat=sample_rates=44100:channel_layouts=stereo[m];")
+    blende = f"afade=t=in:d=0.6,afade=t=out:st={dauer - 1.2:.2f}:d=1.2,volume={musik_vol},"
+    if bett_fertig:   # Klangbett der Serie stadt: Pegel und Blenden stecken schon in der Datei
+        blende = ""
+    fc = (f"[{musik_idx}:a]atrim=0:{dauer:.2f},asetpts=PTS-STARTPTS,{blende}"
+          f"aformat=sample_rates=44100:channel_layouts=stereo[m];")
     if wav_idx is not None:
         fc += (f"[{wav_idx}:a]volume=0.8,aformat=sample_rates=44100:channel_layouts=stereo,apad[s];"
                f"[s][m]amix=inputs=2:duration=longest:normalize=0[a0]")
@@ -1194,14 +1197,14 @@ def _messwerte_lesen(stderr):
     return w if all(math.isfinite(v) for v in w.values()) else None
 
 
-def messe_lautheit(dauer, wav, musik, vorstufe=""):
+def messe_lautheit(dauer, wav, musik, vorstufe="", bett_fertig=False):
     """Lauf 1 der zweistufigen Normalisierung: nur Audio (kein Video, daher Sekundenbruchteile), gleiche Filterkette wie der
     Endschritt. Rückgabe: Messwerte für loudnorm oder None (dann einstufig, siehe rendere)."""
     cmd = [ffmpeg_exe(), "-nostdin", "-hide_banner", "-y", "-v", "info"]
     if wav:
         cmd += ["-i", str(wav)]
     cmd += ["-stream_loop", "-1", "-i", str(musik)]
-    fc = _audio_graph(dauer, 0 if wav else None, 1 if wav else 0) + f";[a0]{vorstufe}{_loudnorm()}:print_format=json[a]"
+    fc = _audio_graph(dauer, 0 if wav else None, 1 if wav else 0, **({"bett_fertig": True} if bett_fertig else {})) + f";[a0]{vorstufe}{_loudnorm()}:print_format=json[a]"
     cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{dauer:.2f}", "-f", "null", "-"]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
@@ -1216,14 +1219,15 @@ def messe_lautheit(dauer, wav, musik, vorstufe=""):
     return w
 
 
-def rendere(renderer, dauer, wav, musik, ziel):
+def rendere(renderer, dauer, wav, musik, ziel, bett_fertig=False):
     """Video aus Einzelbildern (stdin) + Audio. Ton wird am Ende auf -14 LUFS / -1,5 dBTP normalisiert (loudnorm, für alle
     Varianten/Designs gleich): zweistufig mit Messlauf `messe_lautheit`, bei Fehlschlag einstufig."""
     stil = renderer.stil
     bg_args, bg_filter = hintergrund_eingabe(stil, dauer)
-    roh = messe_lautheit(dauer, wav, musik)
+    bett = {"bett_fertig": True} if bett_fertig else {}
+    roh = messe_lautheit(dauer, wav, musik, **bett)
     vorstufe = _vorstufe(roh["input_i"]) if roh else ""
-    messwerte = messe_lautheit(dauer, wav, musik, vorstufe) if roh else None
+    messwerte = messe_lautheit(dauer, wav, musik, vorstufe, **bett) if roh else None
     cmd = [ffmpeg_exe(), "-nostdin", "-y", "-v", "error", *bg_args,
            "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
     if wav:
@@ -1232,7 +1236,7 @@ def rendere(renderer, dauer, wav, musik, ziel):
     mi = 3 if wav else 2
     fc = (f"{bg_filter},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS}[bg];"
           f"[bg][1:v]overlay=shortest=1,format=yuv420p[v];"
-          + _audio_graph(dauer, 2 if wav else None, mi)
+          + _audio_graph(dauer, 2 if wav else None, mi, **bett)
           + f";[a0]{vorstufe}{_loudnorm(messwerte)},aformat=sample_rates=44100:channel_layouts=stereo[a]")
     cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dauer:.2f}", "-r", str(FPS),
             "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high",
@@ -1486,7 +1490,7 @@ class StadtRenderer(DreidRenderer):
         return Path(ziel)
 
 
-def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None, dreid=None, hg3d_motiv=None):
+def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None, dreid=None, hg3d_motiv=None, stimmen=None):
     """Drehbuch -> (video_pfad, cover_pfad, info). Stimme/Musik/Hintergrund nach Stil.
     kuerzen: optionaler Rückruf kuerzen(ziel_woerter) -> gekürztes Drehbuch (LLM-Aufruf liegt in erzeugen.py, reel.py bleibt ohne LLM).
     Erste Synthese > max_dauer: Kürzen mit gleichem Tempo; Rückruf ohne Erfolg oder weiter zu lang: Tempo x KUERZUNG_TEMPO; dann ReelFehler."""
@@ -1513,14 +1517,22 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     if dreid == "figur":   # Story-Arm: weibliche ruhige Stimme aus config.dreid, Szenen (set/figuren) an die Segmente
         config = {**config, "stimme": dreid_modul.dreid_config(config)["stimme"]}
         story_an_segmente(dreh, segs)
+    if stimmen and not folge:
+        raise ReelFehler("stimmen: nur fuer die Serie stadt")
     wav = None
-    voice = lade_stimme(root, config)
+    voice = None if stimmen else lade_stimme(root, config)
     wav = arbeit / "voice.wav"
     t0 = TEMPOS.get(tempo or "normal", TEMPOS["normal"])
     if folge:   # Stimme und Tempo je Serie (town/emma); kein Kürzen: die Geschichte bleibt wörtlich
         t0, kuerzen = round(1.0 / float(scfg[f"speed_{serie}"]), 4), None
         dreh.setdefault("woerter", sum(len(s["sprech"].split()) for s in segs))
-    gesamt = baue_stimme(segs, voice, wav, tempo=t0)   # Dauer und Untertitel-Zeiten kommen aus dem echten Audio
+    sprich = baue_stimme
+    if folge:
+        from . import stadt_ton
+        if stimmen or stadt_ton.hat_vortrag(folge):   # ohne Vortrag und ohne WAVs: Stimme wie bisher
+            def sprich(segs, voice, wav, tempo):
+                return stadt_ton.baue_stimme(segs, voice, wav, folge, tempo=tempo, stimmen=stimmen)
+    gesamt = sprich(segs, voice, wav, tempo=t0)   # Dauer und Untertitel-Zeiten kommen aus dem echten Audio
     # Log-Felder bleiben im Drehbuch (setdefault): ein Design-Rückfall ruft erzeuge_reel erneut mit dem gekürzten Drehbuch auf
     dreh.setdefault("woerter", _sprech_woerter(dreh))
     dreh.setdefault("dauer_erste_synthese", round(gesamt, 1))
@@ -1535,15 +1547,18 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
             if dreid == "figur":
                 story_an_segmente(dreh, segs)
             gesamt = baue_stimme(segs, voice, wav, tempo=t0)
-    if gesamt > max_dauer:
+    if gesamt > max_dauer and not stimmen:   # fertige Stimmen werden nie im Tempo veraendert
         # Notnagel: Relativ statt absolut, sonst fiele "normal" (0,87) auf 0,77 = "schnell"; das echte Tempo steht in info["tempo_wert"].
         t0 = round(t0 * KUERZUNG_TEMPO, 3)
         log.info("Zu lang (%.1fs), Notnagel: schnellere Stimme (tempo %.3f)", gesamt, t0)
-        gesamt = baue_stimme(segs, voice, wav, tempo=t0)
+        gesamt = sprich(segs, voice, wav, tempo=t0)
     if gesamt > max_dauer:
         raise ReelFehler(f"Reel {gesamt:.1f}s länger als {max_dauer:.0f}s")
     dauer = max(gesamt, MIN_DAUER + 0.3)
-    musik = waehle_musik(Path(root) / "musik", datum_index, arbeit)
+    if folge:
+        musik, bett = stadt_ton.klangbett(folge, segs, dauer, wav, arbeit / "klangbett.wav"), {"bett_fertig": True}
+    else:
+        musik, bett = waehle_musik(Path(root) / "musik", datum_index, arbeit), {}
     video = out / f"{name}.mp4"
     if folge:
         ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit, folge=folge)
@@ -1562,7 +1577,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
                 log.warning("3D-Hintergrund %s nicht nutzbar (%s): normaler Hintergrund", str(hg3d_motiv)[:20], hg3d_fehler)
         renderer = Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext, hg3d=hg3d)
     try:
-        rendere(renderer, dauer, wav, musik, video)
+        rendere(renderer, dauer, wav, musik, video, **bett)
         if not dreid and getattr(renderer, "hg3d_fehler", None):
             # Loop fiel mitten im Render aus: das Reel hätte einen Hintergrundwechsel mitten im Bild. Einfachste sichere Lösung:
             # komplett neu mit normalem Hintergrund rendern (selten, kostet einen Renderlauf); Fehlertext bleibt für das Log.
