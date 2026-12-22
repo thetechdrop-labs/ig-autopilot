@@ -1,0 +1,1 @@
+{"datum": "2026-12-22", "media_id": "18096475901242599", "post_datum": "2026-12-19", "format": "R2", "metrik": "watch_anteil", "wert": 1.656, "median": 0.15025, "faktor": 11.02, "klasse": "stark", "n": 27, "grund": "watch_anteil >= 2.5x Median", "thema": "t5-claude-code-rewind-menu", "hook_art": "zahl", "hook_formel": "before_after"}
