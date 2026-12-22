@@ -1,44 +1,39 @@
 name: stimm-probe
-# Voice test only: synthesizes a few demo lines, measures speed. No posting, no secrets, no story texts.
+# Speaks story episodes with Qwen3-TTS. Texts and audio live only in the DRAFT release "stadt-vorrat":
+# nothing goes into commits, logs or artifacts. contents: write is needed to read a draft.
 on:
   push:
     branches: [stimm-probe]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  probe:
+  stimme:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 90
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
-        modell: [qwen_custom, qwen_design, chatterbox]
+        id: [a01]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: ${{ matrix.modell == 'chatterbox' && '3.11' || '3.12' }}
+          python-version: '3.12'
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-qwen3tts-customvoice-small-en-v1
       - name: Install
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq sox ffmpeg
-          if [ "${{ matrix.modell }}" = chatterbox ]; then
-            pip install -q chatterbox-tts soundfile
-          else
-            pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-            pip install -q -U qwen-tts soundfile
-          fi
-          pip freeze | grep -iE "^(torch|qwen|chatterbox|transformers)" || true
-      - name: Synthesize
-        run: python stimmprobe/probe.py ${{ matrix.modell }} aus
-      - name: Transcribe for word check
-        if: always()
-        run: |
-          python -m venv w && w/bin/pip install -q faster-whisper
-          w/bin/python stimmprobe/hoeren.py aus
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: stimme-${{ matrix.modell }}
-          path: aus
+          pip install -q torch==2.16.0 torchaudio==2.11.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q qwen-tts==0.1.1 transformers==4.57.3 soundfile==0.13.1 faster-whisper==1.2.1 av==15.1.0
+          python -m unittest discover -s stimmprobe
+      - name: Speak
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python stimmprobe/sprechen.py ${{ matrix.id }}
