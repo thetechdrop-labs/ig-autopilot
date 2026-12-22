@@ -31,15 +31,16 @@ class Gh:
             assert "--clobber" in args
             self.files[Path(args[2]).name] = Path(args[2]).read_bytes()
         if args[0] == "download":
-            with zipfile.ZipFile(Path(args[args.index("--dir") + 1]) / "stimmauftrag.zip", "w") as z:
+            with zipfile.ZipFile(Path(args[args.index("--dir") + 1]) / args[args.index("--pattern") + 1], "w") as z:
                 z.writestr("a01.json", json.dumps(FOLGE))
+                z.writestr("a01_04.json", json.dumps({**FOLGE["szenen"][0], "serie": "town", "muss": "blue door"}))
         return 0, "", ""
 
 
-def lauf(gh, sprich, hoer=hoert(SATZ)):
+def lauf(gh, sprich, hoer=hoert(SATZ), fid="a01"):
     out = io.StringIO()
     with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        rc = s.lauf("a01", Path(d), gh, lambda: (sprich, hoer))
+        rc = s.lauf(fid, Path(d), gh, lambda: (sprich, hoer))
     return rc, out.getvalue()
 
 
@@ -103,6 +104,22 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(n), 6)
         z = zipfile.ZipFile(io.BytesIO(gh.files["stimme-a01.zip"]))
         self.assertEqual(json.loads(z.read("werte.json"))[0]["markierung"], "pruefen")
+
+    def test_redo_prefers_heard_words(self):
+        heard, seeds, gh = iter(["Mum opened the secret blew door."] * 5 + [SATZ]), [], Gh()
+        rc, log = lauf(gh, lambda *a: (seeds.append(a[3]), (ton(), s.SR))[1], lambda w: (next(heard), 0.0), "a01_04")
+        self.assertEqual((rc, len(seeds), min(seeds)), (0, 6, 1400))
+        self.assertEqual(list(gh.files), ["stimme-nach-a01_04.zip"])
+        self.assertNotIn("blue door", log)
+        z = zipfile.ZipFile(io.BytesIO(gh.files["stimme-nach-a01_04.zip"]))
+        self.assertEqual(sorted(z.namelist()), ["a01_04.wav", "werte.json"])
+        self.assertTrue(json.loads(z.read("werte.json"))["wort_erkannt"])
+
+    def test_redo_without_words_is_marked(self):
+        gh = Gh()
+        lauf(gh, lambda *a: (ton(), s.SR), hoert("no"), "a01_04")
+        w = json.loads(zipfile.ZipFile(io.BytesIO(gh.files["stimme-nach-a01_04.zip"])).read("werte.json"))
+        self.assertEqual((w["wort_erkannt"], w["markierung"]), (False, "pruefen"))
 
     def test_selection(self):
         k = lambda f, tempo, st, v=0.0: {"fehler": f, "wps": tempo, "streuung": st, "vorlauf": v}

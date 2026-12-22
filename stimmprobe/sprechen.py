@@ -11,6 +11,7 @@ import numpy as np
 SR = 24000
 TAG = "stadt-vorrat"
 AUFTRAG = "stimmauftrag.zip"
+NACHAUFTRAG = "stimmauftrag-nach.zip"      # single scenes to redo
 SPRECHER = {"town": "Aiden", "emma": "Serena"}
 GRUNDTON = {
     "town": "A storyteller building suspense, speaking to one listener in the dark, natural brisk pace.",
@@ -133,14 +134,18 @@ def waehle(fassungen, tempo):
                                          k["streuung"] > 7, -k["streuung"]))
 
 
-def szene(nr, serie, sz, sprich, hoer):
+def enthaelt(gehoert, muss):
+    return f" {' '.join(woerter(muss))} " in f" {' '.join(woerter(gehoert))} "
+
+
+def szene(nr, serie, sz, sprich, hoer, muss=None):
     """Best take of one scene, or None if the model gave no sound twice in a row."""
     satz, v = sz["satz"], sz["vortrag"]
     tempo, regie, alle = v.get("tempo", "normal"), anweisung(serie, v), []
 
     def fassung(n):
         for versuch in range(2):
-            keim = nr * 100 + n + versuch * 50
+            keim = nr * 100 + n + versuch * 50 + (1000 if muss else 0)   # a redo needs new seeds
             try:
                 roh, sr = sprich(satz, SPRECHER[serie], regie, keim)
                 if sr != SR:
@@ -150,7 +155,7 @@ def szene(nr, serie, sz, sprich, hoer):
                     raise ValueError("empty")
                 gehoert, vorlauf = hoer(x)
                 k = {"ton": x, "dauer": len(x) / SR, "wps": len(woerter(satz)) * SR / len(x),
-                     "streuung": streuung(x), "fehler": fehler(satz, gehoert), "vorlauf": vorlauf}
+                     "streuung": streuung(x), "fehler": fehler(satz, gehoert), "vorlauf": vorlauf, "gehoert": gehoert}
                 print(f"szene {nr} fassung {n}: {k['dauer']:.2f} s, {k['wps']:.2f} W/s, {k['streuung']:.1f} HT, "
                       f"fehler {k['fehler']}, vorlauf {vorlauf:.2f}", flush=True)
                 return k
@@ -158,15 +163,17 @@ def szene(nr, serie, sz, sprich, hoer):
                 print(f"szene {nr} fassung {n} versuch {versuch + 1}: {type(e).__name__}", flush=True)
 
     for n in range(6):
-        if n >= 3 and any(gueltig(k, tempo) for k in alle):
+        if not muss and n >= 3 and any(gueltig(k, tempo) for k in alle):
             break
         k = fassung(n)
         if k:
             alle.append(k)
         elif not alle:
             return None
-    best = waehle(alle, tempo)
-    best["markierung"] = "" if gueltig(best, tempo) else "pruefen"
+    mit = [k for k in alle if muss and enthaelt(k["gehoert"], muss)]     # wording first, then as usual
+    best = waehle(mit or alle, tempo)
+    best["wort_erkannt"] = bool(mit)
+    best["markierung"] = "" if gueltig(best, tempo) and (mit or not muss) else "pruefen"
     best["fassungen"] = len(alle)
     return best
 
@@ -186,16 +193,52 @@ def entwurf(gh):
         raise SystemExit(f"Release {TAG} ist kein Entwurf: Abbruch")
 
 
+def hole(gh, ordner, auftrag, name):
+    entwurf(gh)
+    if gh(["download", TAG, "--pattern", auftrag, "--dir", str(ordner), "--clobber"])[0] != 0:
+        raise SystemExit(f"{auftrag} nicht aus dem Entwurf ladbar")
+    with zipfile.ZipFile(ordner / auftrag) as z:
+        return json.loads(z.read(name))
+
+
+def lege_ab(gh, ordner, name, dateien):
+    paket = ordner / name
+    with zipfile.ZipFile(paket, "w") as z:
+        for d in dateien:
+            z.write(d, d.name)
+    entwurf(gh)
+    if gh(["upload", TAG, str(paket), "--clobber"])[0] != 0:
+        raise SystemExit(f"{name}: Hochladen in den Entwurf fehlgeschlagen")
+    entwurf(gh)
+
+
+def nach(sid, ordner, gh, lade_modelle):
+    """Redo one scene: six takes, the required words must be heard. Own ZIP, episode ZIPs stay."""
+    a = hole(gh, ordner, NACHAUFTRAG, f"{sid}.json")
+    sprich, hoer = lade_modelle()
+    k = szene(int(sid[-2:]), a["serie"], a, sprich, hoer, muss=a["muss"])
+    if k is None:
+        raise SystemExit(f"{sid} ohne Ton; kein ZIP")
+    datei = ordner / f"{sid}.wav"
+    schreibe_wav(datei, k["ton"])
+    (ordner / "werte.json").write_text(json.dumps({
+        "dauer": round(k["dauer"], 3), "woerter_pro_s": round(k["wps"], 2), "streuung": round(k["streuung"], 2),
+        "wortfehler": k["fehler"], "wort_erkannt": k["wort_erkannt"], "markierung": k["markierung"],
+        "fassungen": k["fassungen"], "gehoert": k["gehoert"]}, indent=1))    # text: draft only, never printed
+    lege_ab(gh, ordner, f"stimme-nach-{sid}.zip", [datei, ordner / "werte.json"])
+    print(f"{sid} fertig: {k['dauer']:.2f} s, {k['streuung']:.1f} HT, Wort erkannt {k['wort_erkannt']}; "
+          "Release ist weiter Entwurf", flush=True)
+    return 0
+
+
 def lauf(fid, ordner, gh, lade_modelle):
     start = time.time()
     try:
-        if not re.fullmatch(r"[a-z]\d\d", fid):
+        if not re.fullmatch(r"[a-z]\d\d(_\d\d)?", fid):
             raise SystemExit("ungueltige Folgen-ID")
-        entwurf(gh)
-        if gh(["download", TAG, "--pattern", AUFTRAG, "--dir", str(ordner), "--clobber"])[0] != 0:
-            raise SystemExit(f"{AUFTRAG} nicht aus dem Entwurf ladbar")
-        with zipfile.ZipFile(ordner / AUFTRAG) as z:
-            folge = json.loads(z.read(f"{fid}.json"))
+        if "_" in fid:
+            return nach(fid, ordner, gh, lade_modelle)
+        folge = hole(gh, ordner, AUFTRAG, f"{fid}.json")
         sprich, hoer = lade_modelle()
         werte, dateien, fehlt = [], [], []
         for nr, sz in enumerate(folge["szenen"], 1):
@@ -213,14 +256,7 @@ def lauf(fid, ordner, gh, lade_modelle):
         if fehlt or not werte:
             raise SystemExit(f"{fid} unvollstaendig, Szenen ohne Ton: {fehlt}; kein ZIP")
         (ordner / "werte.json").write_text(json.dumps(werte, indent=1))
-        paket = ordner / f"stimme-{fid}.zip"
-        with zipfile.ZipFile(paket, "w") as z:
-            for d in dateien + [ordner / "werte.json"]:
-                z.write(d, d.name)
-        entwurf(gh)
-        if gh(["upload", TAG, str(paket), "--clobber"])[0] != 0:
-            raise SystemExit(f"{fid}: Hochladen in den Entwurf fehlgeschlagen")
-        entwurf(gh)
+        lege_ab(gh, ordner, f"stimme-{fid}.zip", dateien + [ordner / "werte.json"])
         print(f"{fid} fertig: {len(werte)} Szenen, {sum(w['dauer'] for w in werte):.1f} s Ton, "
               f"{sum(w['markierung'] != '' for w in werte)} pruefen, {time.time() - start:.0f} s Rechenzeit; "
               f"Release ist weiter Entwurf", flush=True)
