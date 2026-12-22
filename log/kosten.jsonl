@@ -1599,3 +1599,5 @@
 {"datum": "2026-12-22", "modul": "gate", "input": 2092, "output": 417, "cache_read": 5988, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 2, "anfrage": 2, "note": 6.3}
 {"datum": "2026-12-22", "modul": "drehbuch", "input": 3243, "output": 4606, "cache_read": 6700, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3}
 {"datum": "2026-12-22", "modul": "gate", "input": 2106, "output": 409, "cache_read": 5988, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3, "note": 6.8}
+{"datum": "2026-12-22", "modul": "dreid_story", "input": 420, "output": 605, "cache_read": 0, "cache_write": 1471, "modell": "claude-sonnet-5-5", "versuch": 1, "anlass": "gaming-headset"}
+{"datum": "2026-12-22", "modul": "dreid_story", "input": 465, "output": 592, "cache_read": 1471, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 2, "anlass": "gaming-headset"}
