@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: [a01]
+        id: [a02, a03, a04, b01, b02, b03, b04, e01, e02, e03, e04]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
