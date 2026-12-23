@@ -1,0 +1,52 @@
+name: youtube
+on:
+  schedule:
+    # rund 75 Min nach den Serien-Slots 14:10, 18:10, 23:10 UTC (config.yaml stadt.slots)
+    - cron: "25 15 * * *"
+    - cron: "25 19 * * *"
+    - cron: "25 0 * * *"
+
+concurrency:
+  group: youtube
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # Release-Entwurf stadt-vorrat ist nur mit Schreibrecht sichtbar; Log committen
+
+# Schalter: gh variable set YOUTUBE_AN -b ja|nein -R thetechdrop-labs/ig-autopilot
+jobs:
+  youtube:
+    if: vars.YOUTUBE_AN == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref_name }}   # aktueller Stand, sonst fehlt das Log eines wartenden Laufs (doppelter Upload)
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YOUTUBE_AN: ${{ vars.YOUTUBE_AN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python -m autopilot.youtube
+      - name: Log sichern
+        if: ${{ always() && hashFiles('log/youtube.jsonl') != '' }}
+        run: |
+          git config user.name ig-autopilot
+          git config user.email ig-autopilot@users.noreply.github.com
+          git add log/youtube.jsonl
+          git diff --cached --quiet && exit 0
+          git commit -m "log youtube $(date -u +%F)"
+          for i in 1 2 3 4; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1
