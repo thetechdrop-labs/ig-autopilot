@@ -1940,6 +1940,42 @@
       "score_grund": "Timely and practically relevant for agent users, but a policy story with less visual punch.",
       "quelle": "https://thestar.com.my/tech/tech-news/2026/12/22/anthropic-revises-claude-constitution-to-curb-ai-agent-misuse",
       "version": 2
+    },
+    {
+      "id": "claude-3d-builds-prompt-with-real-sizes",
+      "saeule": "prompt",
+      "thema": "Two ready-made 3D Builds prompts: put real measurements in the request",
+      "fakten": "- Starter prompt for Claude: `Use 3D Builds to design a low bookshelf with two shelves that fits under my window, 48 inches wide and 28 inches tall.`\n- Second example: `Use 3D Builds to make a winged unicorn that walks and flaps its wings when I push it.`\n- The first prompt names a use, a place and exact sizes; the second names a behavior\n- In a chat you can also attach a `DXF` or `SVG` file and ask Claude to open it in a 3D Builds artifact\n- The result is a model with simulated physics, stress tests and build steps\n- You export it as `STL`, `3MF` or `STEP`\n- 3D Builds is a new artifact type, now in beta on Pro, Max and Ultra",
+      "nutzen": "Copy the bookshelf pattern: say what the object is for, where it goes and its exact dimensions, then swap in your own object and ask Claude for the export format your tools need.",
+      "ueberraschung": "The sample prompts are plain English with measurements and a behavior, not CAD jargon, and you can start from a flat DXF or SVG drawing you already have.",
+      "teilgrund": "Send it to anyone who keeps saying they would make their own shelf, stand or toy if they only knew CAD.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-25",
+      "viral_score": 6,
+      "score_grund": "Copy-paste prompt examples tied to a brand-new feature give a clear, saveable takeaway, though it overlaps with the launch news.",
+      "quelle": "https://news.sulat.com/2026/12/22/claude-3d-builds/",
+      "version": 2
+    },
+    {
+      "id": "claude-code-advisor-off-jan-5-env-var",
+      "saeule": "coding",
+      "thema": "Claude Code's /advisor turns off Jan 5: one env variable keeps it",
+      "fakten": "- Anthropic is turning off the experimental Claude Code advisor on `January 5, 2027` UTC\n- It covers the CLI, Claude Desktop and the VS Code integration on subscriptions and Console accounts\n- AWS and Google Cloud setups follow on `January 20`\n- The notice is a December 21 Claude changelog entry\n- To keep it: set `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` in your shell or IDE environment and restart Claude Code\n- On older AWS or Google Cloud builds you can switch it off yourself with `/advisor off` or `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`\n- The advisor tool in the Messages API stays active",
+      "nutzen": "Check whether you ever set an advisor model with /advisor. If so, decide before January 5: set the env variable to keep it, or move on without it.",
+      "ueberraschung": "The switch-off is not a hard removal: one environment variable plus a restart brings the feature back, for now.",
+      "teilgrund": "Send it to the teammate who set up an advisor model in their Claude Code config and will be confused when it stops working.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-25",
+      "viral_score": 6,
+      "score_grund": "A dated deadline with an exact workaround is practical and shareable for Claude Code users, but the audience is narrow.",
+      "quelle": "https://i10x.ai/news/claude-code-advisor-turns-off-january-2027-workaround",
+      "version": 2
     }
   ]
 }
