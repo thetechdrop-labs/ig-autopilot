@@ -62,7 +62,10 @@ def test_jede_zweite_folge_songs_reihum():
     assert trend_audio.waehle(SONGS, AN, folge(4))["audio_volume"] == 18
     assert trend_audio.waehle(SONGS, {}, folge(2)) is None
     assert trend_audio.waehle(SONGS, AN, folge(2, serie="emma")) is None
-    assert trend_audio.waehle(lade_config(ROOT / "config.yaml"), AN, folge(2)) is None
+    echt = lade_config(ROOT / "config.yaml")   # jeder eingetragene Song ist nutzbar
+    for serie, liste in echt["stadt"]["trend_audio"].items():
+        assert [trend_audio.waehle(echt, AN, folge(2 * n, serie=serie))["audio_id"] for n in range(1, len(liste) + 1)] == \
+            [x["id"] for x in liste]
 
 
 # ---------- Container ----------
