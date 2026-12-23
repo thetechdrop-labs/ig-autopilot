@@ -13,8 +13,9 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
-        id: [e02]
+        id: [a05, a06, a07, a08, b05, b06, b07, b08, e05, e06, e07, e08]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
