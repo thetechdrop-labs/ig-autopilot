@@ -33,9 +33,9 @@ ARBEIT = "arbeit-"                          # Zwischenstaende des Workflows, nur
 REIHE = ("A", "E", "B")                     # Sendereihenfolge eines Tages
 MIN_UNGEPOSTET = 3                          # je Linie, sonst wird nachgeschrieben
 MIN_FOLGEN, MIN_EINZEL = 6, 2               # darunter wird der Lauf rot
-MAX_TEILE = 16                              # Matrix-Teile (GitHub: hoechstens 256 je Matrix, 20 gleichzeitig)
-MAX_STUECK = 300                            # Bilder je Stueck: bis 16 s je Bild bei 7200 s Zeitlimit; Release-Anhang unter 2 GiB
-MAX_STUECKE_JE_LAUF = 48                    # der Rest bleibt fuer den naechsten Lauf
+MAX_TEILE = 90                              # Matrix-Teile (GitHub: hoechstens 256 je Matrix, 20 gleichzeitig)
+MAX_STUECK = 200                            # Bilder je Stueck: bis 16 s je Bild bei 7200 s Zeitlimit; Release-Anhang unter 2 GiB
+MAX_STUECKE_JE_LAUF = 200                    # der Rest bleibt fuer den naechsten Lauf
 ENTWURF_VOLL = 800                          # Dateien; GitHub erlaubt 1000 je Release, danach naechster Entwurf
 MAX_FEHLER = 3                              # so oft nicht gerendert/gebaut: Folge gesperrt (Zaehler <id>.fehler)
 MIN_JE_LINIE = 2                            # darunter Warnung je Linie
@@ -827,6 +827,8 @@ def bauen(root, env, lauf, *, gh=None):
     gh = gh or Gh(root, env)
     namen = gh.liste()
     plaene = [m.group(1) for n in namen for m in [re.fullmatch(rf"{ARBEIT}{re.escape(str(lauf))}-([abe]\d{{2,}})\.zip", n)] if m]
+    nur = (env or {}).get("STADT_NUR")   # Startlauf: ein Job je Folge
+    plaene = [f for f in plaene if not nur or f == nur]
     fertig, fehler, kaputt = [], [], []
     for fid in sorted(plaene, key=_nummer):
         with tempfile.TemporaryDirectory() as tmp:
