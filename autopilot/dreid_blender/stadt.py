@@ -127,6 +127,8 @@ def normalisiere(szene):
             warne(f"Requisit uebersprungen: {str(r)[:40]!r}")
     return {"set": _wahl(s.get("set"), SETS, "square", "set"), "zeit": _wahl(s.get("zeit"), ZEITEN, "tag", "zeit"),
             "figuren": figuren, "menge": s.get("menge") is True, "requisiten": req,
+            "starr": [i for i in s["starr"] if isinstance(i, str) and (i in da or i == "menge")] if isinstance(s.get("starr"), list) else [],
+            "blinzelt": next((i for i in da if i == s.get("blinzelt")), None),
             "aufschrift": _aufschrift(s.get("aufschrift"), req),
             "kamera": _wahl(s.get("kamera"), tuple(KAMERAS), "medium", "kamera"),
             "sprecher": next((i for i in da if i == s.get("sprecher")), None)}
@@ -566,7 +568,8 @@ def main():
             fig["sitzt"] = k == sitz
             fig["spiegel"] = spiegeln
             fig["nick_max"] = 0.2 if kam == "high" else 1.0
-            figuren.bewege(fig, t, f["ausdruck"], "idle" if spiegeln else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k)
+            figuren.bewege(fig, t, f["ausdruck"], "idle" if spiegeln else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
+                           starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"])
             if plan[k]["d"] > 1.0 and hoch[k] > 0.05 and kam != "detail":
                 col, w = podeste[nr]
                 nr += 1
@@ -584,7 +587,7 @@ def main():
             me["w"].location = (ox + mx, my, 0)
             me["w"].rotation_euler = (0, 0, kam_gier)
             for fig, ausdruck, num in me["leute"]:
-                figuren.bewege(fig, t, ausdruck, "idle", False, 0.0, num)
+                figuren.bewege(fig, t, ausdruck, "idle", False, 0.0, num, starr="menge" in s["starr"], blinzelt="menge" not in s["starr"])
         # Ausschnitt
         hoehe_bild, linse, kam_h, _, ziel_f, blende = KAMERAS[kam]
         us = [x * math.cos(kam_gier) + y * math.sin(kam_gier) for x, y, _ in lage]

@@ -425,3 +425,34 @@ def test_kamera_bleibt_im_raum():
                 g = stadt.gier_im_raum(gier, hoehe, 50, ziel_x)
                 x = stadt.kamera_ort((ziel_x, 0.0, 1.0), hoehe, 50, 0.5, g, 0.0)[0]
                 assert abs(x) <= stadt.WAND_X + 0.01 and abs(g) <= abs(gier) + 0.2
+
+
+def test_starr_nimmt_nur_figuren_im_bild_und_die_menge():
+    s = stadt.normalisiere({"figuren": [figur("max"), figur("mum")], "starr": ["menge", "max", "emma", [], 3], "blinzelt": "max"})
+    assert (s["starr"], s["blinzelt"]) == (["menge", "max"], "max")
+    for roh in ({}, {"starr": "max", "blinzelt": []}, {"starr": {}, "blinzelt": "max"}):
+        s = stadt.normalisiere(roh)
+        assert (s["starr"], s["blinzelt"]) == ([], None)
+
+
+def test_starre_figur_bewegt_sich_nicht_und_blinzelt_nur_auf_wunsch():
+    from types import SimpleNamespace as N
+
+    def teil():
+        return N(location=N(x=0.0, y=0.0, z=0.0), rotation_euler=None, scale=None, hide_render=False)
+
+    def haltung(t, **kw):
+        lid = teil()
+        f = {"koerper": teil(), "beine": [teil(), teil()], "arme": [(teil(), 1), (teil(), -1)], "kopf": teil(), "kopf_z": 1.06, "lt": t,
+             "p": {}, "augen": [(teil(), lid, [], 1)], "brauen": [(teil(), 1)], "mund": None, "ohren": [(teil(), (0, 0, 0), 1)],
+             "schwanz": teil(), "zunge": None}
+        stadt_figuren.bewege(f, t, "scared", "look_left", False, 0.0, 1, **kw)
+        k = f["koerper"]
+        return (k.location.z, k.rotation_euler, k.scale, f["kopf"].rotation_euler, f["kopf"].location.z, f["schwanz"].rotation_euler,
+                [a.rotation_euler for a, _ in f["arme"]], f["ohren"][0][0].rotation_euler), lid.rotation_euler
+    zeiten = [i / 30 for i in range(120)]
+    fest = [haltung(t, starr=True, blinzelt=False) for t in zeiten]
+    assert all(x == fest[0] for x in fest)
+    wach = [haltung(t, starr=True) for t in zeiten]
+    assert all(x[0] == fest[0][0] for x in wach) and len({x[1] for x in wach}) > 1
+    assert haltung(0.2)[0] != haltung(1.0)[0]
