@@ -285,6 +285,22 @@ def test_schlusskarte_am_platz_des_untertitels_nach_dem_letzten_satz(tmp_path, m
     assert img.getpixel((540, reel.STADT_KARTE_Y))[2] < 100 and img.getpixel((540, 700))[2] > 200   # Gesichter ab y 700 frei
 
 
+def test_emma_hat_eigene_serienzeile_auf_schild(tmp_path, monkeypatch):
+    for i in range(20):
+        Image.new("RGB", (72, 128), (90, 160, 220)).save(tmp_path / f"f_{i:05d}.png")
+    monkeypatch.setattr(reel, "story_woerter", lambda segs: [])
+    for serie, kopf in (("emma", "EMMA & MAX · EP 1"), ("town", "BARKINGTON · EP 1")):
+        f = {**folge(), "serie": serie}
+        segs = reel.stadt_segmente(f, "")
+        for i, s in enumerate(segs):
+            s.update(start=i * 3.0, dauer=3.0, woerter=[])
+        r = reel.StadtRenderer(segs, 10.0, tmp_path, 2, f)
+        assert r.kopf == kopf
+        rand = r.frame(1.0).convert("RGB").getpixel((290, reel.STADT_KOPF_Y))   # links neben dem Text, auf dem Schild
+        assert (rand[2] < 60) == (serie == "emma")
+        assert r.cover(tmp_path / f"{serie}.jpg").is_file()
+
+
 # ---------- Post-Pruefung und Upload ----------
 class Zwei(Vorrat):
     """Vorderste Folge a01 mit zu langer Caption, danach a03; beachtet die zurueckgestellten wie stadt_vorrat."""

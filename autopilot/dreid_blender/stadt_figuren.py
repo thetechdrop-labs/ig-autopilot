@@ -287,8 +287,12 @@ def baue_figur(name, wurzel=None, farbe=None):
                 schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), zunge=zunge, halstuch=halstuch, linie=linie)
 
 
-def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0):
-    """Ein Bild Animation: Blinzeln, Mimik, Mund nach Tonkurve, Kopf, Beine, Arme, Ohren und Schwanz."""
+def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True):
+    """Ein Bild Animation: Blinzeln, Mimik, Mund nach Tonkurve, Kopf, Beine, Arme, Ohren und Schwanz.
+    starr: Haltung eingefroren (feste Zeit), nur die Lider duerfen sich mit `blinzelt` noch bewegen."""
+    t_lid = t
+    if starr:
+        t = 0.7
     lid, neigung, hoch, mund, offen, auge_gr, ohr_haengt = MIMIK.get(ausdruck, MIMIK["neutral"])
     ph = t * 1.3 + nr * 1.9
     laeuft = aktion == "walk"
@@ -316,14 +320,14 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0):
     nick = min(nick, f.get("nick_max", 1.0))
     if f.get("spiegel"):
         gier, nick = 0.0, -0.1
-    weich = min(1.0, max(0.0, f.get("lt", 1.0) / 0.5))
+    weich = min(1.0, max(0.0, 1.0 if starr else f.get("lt", 1.0) / 0.5))
     weich = weich * weich * (3 - 2 * weich)
     f["kopf"].rotation_euler = (nick * weich + 0.03 * math.sin(ph * 0.9) + (0.05 * pegel * math.sin(t * 9) if spricht else 0.0),
                                 0.06 * math.sin(ph * 0.7) + (0.08 if ausdruck == "suspicious" else 0.0),
                                 gier * weich + 0.06 * math.sin(ph * 0.6 + 1))
     f["kopf"].location.z = f["kopf_z"] + 0.012 * math.sin(ph * 2)
-    p = (t + nr * 1.13 + 0.6) % 3.4
-    blinz = math.sin((p - 3.2) / 0.18 * math.pi) if 3.2 <= p <= 3.38 else 0.0
+    p = (t_lid + nr * 1.13 + 0.6) % 3.4
+    blinz = math.sin((p - 3.2) / 0.18 * math.pi) if 3.2 <= p <= 3.38 and blinzelt else 0.0
     basis = f["p"].get("lid")
     for g, l, glanz, sx in f["augen"]:
         if basis is None:

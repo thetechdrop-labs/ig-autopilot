@@ -1473,12 +1473,13 @@ def _zeilen(text, f, breite):
 
 
 class StadtRenderer(DreidRenderer):
-    """3D-Bilder mit gelbem Einzelwort, Serienzeile "BARKINGTON · EP n" und Schlusskarte."""
+    """3D-Bilder mit gelbem Einzelwort, Serienzeile "BARKINGTON · EP n" (Emma: "EMMA & MAX · EP n" auf dunklem Schild, eigene Zählung) und Schlusskarte."""
 
     def __init__(self, segmente, gesamt, ordner, render_fps, folge, design=None):
         super().__init__(segmente, gesamt, ordner, render_fps, design, story=True)
         self.folge = folge
-        self.kopf = f"BARKINGTON · EP {folge.get('folge')}"
+        self.emma = folge.get("serie") == "emma"
+        self.kopf = f"{'EMMA & MAX' if self.emma else 'BARKINGTON'} · EP {folge.get('folge')}"
         teil = naechster_teil(folge)
         self.karte = f"Part {teil} tomorrow" if teil else None
         # Karte und Untertitel teilen sich den Platz: die Karte wartet, bis der letzte Satz der Geschichte zu Ende ist
@@ -1494,9 +1495,18 @@ class StadtRenderer(DreidRenderer):
         e = self._cache[key]
         img.alpha_composite(e, ((W - e.width) // 2, int(y - e.height / 2)))
 
+    def _kopfzeile(self, img, y, groesse):
+        if self.emma:
+            if ("schild", groesse) not in self._cache:
+                e = story_wort_bild(self.kopf, groesse, (255, 255, 255, 255))
+                self._cache["schild", groesse] = e.width + groesse // 2, e.height + groesse // 6
+            b, h = self._cache["schild", groesse]
+            ImageDraw.Draw(img, "RGBA").rounded_rectangle(((W - b) // 2, y - h // 2, (W + b) // 2, y + h // 2), radius=h // 2, fill=(24, 22, 32, 255))
+        self._setze(img, self.kopf, y, groesse)
+
     def frame(self, t):
         img = self._grund3d(min(int(t * self.render_fps + 1e-6), len(self.pngs) - 1))
-        self._setze(img, self.kopf, STADT_KOPF_Y, 48)
+        self._kopfzeile(img, STADT_KOPF_Y, 48)
         karte = self.karte and t >= self.karte_ab
         wort = None if karte else self._story_wort(t)
         if wort:
@@ -1512,7 +1522,7 @@ class StadtRenderer(DreidRenderer):
         erste = self.segs[0]
         t = erste["start"] + erste["dauer"] / 2
         img = self._grund3d(min(int(t * self.render_fps), len(self.pngs) - 1))
-        self._setze(img, self.kopf, 420, 72)
+        self._kopfzeile(img, 420, 72)
         for i, zeile in enumerate(_zeilen(self.folge.get("titel") or "", font("Inter", 140, 800), STORY_BREITE - 100)):
             self._setze(img, zeile, 600 + i * 170, 140, STADT_GELB)
         img.convert("RGB").save(ziel, "JPEG", quality=92)
