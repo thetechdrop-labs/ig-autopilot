@@ -1976,6 +1976,42 @@
       "score_grund": "A dated deadline with an exact workaround is practical and shareable for Claude Code users, but the audience is narrow.",
       "quelle": "https://i10x.ai/news/claude-code-advisor-turns-off-january-2027-workaround",
       "version": 2
+    },
+    {
+      "id": "claude-projects-can-message-each-other-beta",
+      "saeule": "claude",
+      "thema": "Claude projects can now message each other: stop copy-pasting between them",
+      "fakten": "- Anthropic's changelog says one Claude project can now message your other projects.\n- It is in beta on `Pro`, `Max` and `Ultra` plans, in the Claude apps.\n- The first time a project messages another, Claude asks for permission.\n- You get two choices: `Allow once` or `Always allow`.\n- Messaging can be turned off for a single project in its settings.\n- The changelog says the feature may change during the beta.\n- It applies to the Individual account type only.",
+      "nutzen": "If you keep separate projects (say website and newsletter), you can let one ask the other a question instead of copying answers by hand, and you can switch it off for any private project.",
+      "ueberraschung": "The permission prompt appears on the first message between two projects, and `Always allow` is a standing yes for that pair, so pick it deliberately.",
+      "teilgrund": "Send it to the friend who runs three Claude projects and keeps pasting notes between them.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-26",
+      "viral_score": 7,
+      "score_grund": "Fresh official Claude feature that solves a copy-paste pain point many heavy users share, with a clear permission step to explain on screen.",
+      "quelle": "https://claude.com/changelog/projects-can-message-each-other",
+      "version": 2
+    },
+    {
+      "id": "ui-ux-pro-max-skill-design-system-generator-v2",
+      "saeule": "tools",
+      "thema": "ui-ux-pro-max-skill v2.0: an open-source AI skill that generates a design system",
+      "fakten": "- On Dec 24, 2026 the open-source repo `nextlevelbuilder/ui-ux-pro-max-skill` trended on GitHub.\n- It gained `1,249` stars in 24 hours and reached `168,765` stars.\n- It is written mainly in Python.\n- It is an AI skill that gives design intelligence for building UI/UX across several platforms and frameworks.\n- Version `v2.0` adds a flagship feature called `Design System Generator`.\n- The generator is described as an AI reasoning engine that analyzes project requirements.\n- It then produces a complete design system tailored to the project, the source says in seconds.",
+      "nutzen": "You can open the repo, read what the skill does, and try its design system generator on a small side project before deciding if it fits your workflow.",
+      "ueberraschung": "Stars measure attention, not quality: the source reports the growth and the feature list but no test of the output, so judge it on your own project.",
+      "teilgrund": "Send it to the developer friend who ships side projects but has no designer.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-26",
+      "viral_score": 6,
+      "score_grund": "Fast-growing open-source repo with a concrete new v2.0 feature and big star numbers fits the tool-list style that works for AI accounts.",
+      "quelle": "https://blockchain.news/news/open-source-ai-ui-ux-design-github-trending",
+      "version": 2
     }
   ]
 }
