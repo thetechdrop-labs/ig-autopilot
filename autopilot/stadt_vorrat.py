@@ -807,7 +807,7 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     if anzahl != plan["frames"]:
         raise StadtFehler(f"{anzahl} statt {plan['frames']} Bilder")
     t0, dauer, folge = time.time(), plan["dauer"], plan["folge"]
-    renderer = reel.StadtRenderer(plan["segs"], dauer, ordner, cfg["render_fps"], folge, plan["design"])
+    renderer = reel.StadtRenderer(plan["segs"], dauer, ordner, cfg["render_fps"], folge, plan["design"], tempo=cfg.get("tempo"))
     mp4, cover = arbeit / "video.mp4", arbeit / "cover.jpg"
     bett = stadt_ton.klangbett(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit / "klangbett.wav")
     ohne = tonspur_ohne(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit, arbeit / "ohne.m4a")

@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mg  # noqa: E402
+import stadt_sets as sets  # noqa: E402
 from mg import bpy, lin  # noqa: E402
 
 SETS = ("square", "street", "house_front", "hilltop", "forest_edge", "school", "bedroom", "kitchen", "cellar")
@@ -317,6 +318,349 @@ def tiefe(cp, ziel, punkt):
     return sum((p - c) * a for p, c, a in zip(punkt, cp, f)) / math.sqrt(sum(a * a for a in f))
 
 
+def stellung(s, i, lt, innen):
+    """Wo die Figuren von Szene i stehen (lt = Sekunden seit Szenenbeginn). Haengt nur an der Szene, nie an der Einstellung:
+    ein Schnitt bewegt keine Figur. lage = [x, y, gier], fi = Figur im Fokus, zu/hinten = Figur mit dem Ruecken zur Kamera."""
+    kam, figs = s["kamera"], s["figuren"]
+    spiegeln = "mirror" in s["requisiten"] and bool(figs)
+    fi = fokus_index(s)
+    hinten = None if spiegeln else von_hinten(s, i)
+    dg, dh = variante(i, kam)
+    kam_gier = 0.0 if spiegeln else (KAMERAS[kam][3] + dg) * (0.7 if innen else 1.0)
+    sitz = None if spiegeln or kam == "detail" else sitzer(s)
+    plan, zu = anordnung(s), None
+    if spiegeln:   # nur die Figur, frontal im Rahmen
+        plan = [{"u": 0.0, "d": 0.0, "hoch": 0.0}]
+        figs = [figs[fi]]
+        fi = 0
+    lage, hoch = [], []
+    for f, p in zip(figs, plan):
+        u, d = p["u"], p["d"]
+        gier = kam_gier - 0.12 * max(-1.0, min(1.0, u))
+        if f["aktion"] == "walk" and not spiegeln:
+            if len(figs) == 1:   # schraeg auf die Kamera zu
+                schraeg = 0.55 if f["platz"] != "rechts" else -0.55
+                weg = 0.55 * min(lt, 4.0) - 1.0
+                u, d = u + math.sin(schraeg) * weg, d - math.cos(schraeg) * weg
+                gier = kam_gier + schraeg
+            elif not p["hoch"]:   # nur in der Tiefe, die Nachbarn bleiben frei
+                d += 0.3 * (1.5 - min(lt, 3.0))
+        if f["aktion"] == "turn_away" and not spiegeln:
+            gier = math.pi + kam_gier - 0.3 * (1 if u <= 0 else -1)
+        x, y = welt_xy(u, d, kam_gier)
+        lage.append([x, y, gier])
+        hoch.append(p["hoch"])
+    if kam == "over_shoulder" and lage and not spiegeln:
+        if len(lage) == 1:   # allein: halbseitlich von vorn
+            lage[0][2] = kam_gier + 0.5
+        else:
+            if hinten == fi:   # Bruno hoert zu: Schaerfe auf die anderen
+                fi = next(k for k in range(len(lage)) if k != hinten)
+            zu = hinten if hinten is not None else next((k for k in range(len(lage)) if k != fi and k != sitz
+                                                        and figs[k]["aktion"] not in ("talk", "walk", "hold")), None)
+            if zu is not None and len(lage) == 2:   # Zuhoerer vorn, halb mit dem Ruecken zur Kamera
+                lage[zu][0], lage[zu][1] = welt_xy(plan[zu]["u"], plan[zu]["d"] - 0.7, kam_gier)
+                lage[zu][2] = math.pi + kam_gier + (0.6 if plan[zu]["u"] < 0 else -0.6)
+    elif hinten is not None:
+        lage[hinten][2] = math.pi + kam_gier - 0.4
+    for k, f in enumerate(figs):
+        if f["id"] == s["sprecher"] and not spiegeln:
+            lage[k][2] = blickfeld(lage[k][2], kam_gier, 0.7 if f["aktion"] == "walk" else 0.35)
+    return {"figs": figs, "plan": plan, "lage": lage, "hoch": hoch, "fi": fi, "hinten": hinten, "zu": zu if len(lage) == 2 else None,
+            "sitz": sitz, "spiegeln": spiegeln, "kam_gier": kam_gier, "dh": dh}
+
+
+def grundausschnitt(s, st, innen):
+    """Bildausschnitt der Szenenkamera: ziel, hoehe, linse, kam_h, ziel_f, blende, dh (Schilder und Detail-Motiv kommen in main dazu)."""
+    kam, figs, lage, hoch, fi, dh = s["kamera"], st["figs"], st["lage"], st["hoch"], st["fi"], st["dh"]
+    hoehe, linse, kam_h, _, ziel_f, blende = KAMERAS[kam]
+    if st["spiegeln"]:
+        g = GROESSE[figs[0]["id"]]
+        linse, kam_h, ziel_f, blende, dh = 55, 0.15, 0.62, None, 0.0
+        ziel, hoehe = [0.0, 0.0, 1.5 * g], 4.6 * max(1.0, 0.85 * g)
+    elif fi is not None and kam != "detail" and (len(lage) > 1 or kam in ("wide", "high", "tracking")):
+        kam_h += max(0.0, dh) * 0.5
+        dh = 0.0
+        z_, hoehe, ziel_f = rahmen(kam, figs, [(x, y, h) for (x, y, _), h in zip(lage, hoch)], st["kam_gier"], kam_h)
+        ziel = list(z_)
+    elif fi is not None:
+        fx, fy, _ = lage[fi]
+        g = GROESSE[figs[fi]["id"]]
+        ziel = [fx, fy, {"close": 1.56, "over_shoulder": 1.4}.get(kam, 1.22) * g + hoch[fi]]
+        if kam in ("close", "medium", "over_shoulder"):
+            hoehe *= max(0.85, g) if kam == "close" else max(1.0, 0.4 + 0.6 * g)
+        elif g > 1.0:
+            hoehe *= 0.5 + 0.5 * g
+        if hoch[fi]:
+            hoehe = max(hoehe, 4.6)
+    elif s["requisiten"]:
+        gross = s["requisiten"][0] in sets.GROSS
+        ziel = [0.0, 1.3 if gross else -0.4, 1.2 if gross else 0.45]
+        hoehe = min(hoehe, 5.6 if gross else 3.4)
+        if "cake" == s["requisiten"][0] and innen:
+            ziel[2] = 0.95
+    else:   # Landschaft
+        ziel = [0.0, 3.0, 1.6]
+        hoehe = max(hoehe, 7.6)
+        ziel_f, blende, kam_h = 0.62, None, max(kam_h, 1.2)
+    return {"ziel": ziel, "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": blende, "dh": dh}
+
+
+# ---------- Tempo: mehrere Einstellungen je Szene (nur mit job["tempo"]) ----------
+# Alles folgt allein aus dem Auftrag: jeder Rechner kommt fuer jedes Bild auf dieselbe Einstellung.
+TEMPO = {"max_s": 2.6, "erster_s": 1.4, "fahrt": 1.0, "ruhe": 1.0}
+MIN_S, OHNE_FIGUR_S = 0.8, 1.0                  # kuerzeste Einstellung; erste Einstellung ohne Figur
+RATE = 33.0                                      # angestrebte Schnitte je Minute
+KONTRAST = 1.3                                   # Bildhoehen zweier Nachbar-Einstellungen: mindestens dieser Faktor
+GIER_MAX = 0.8                                   # weiter herum steht die Kamera nie (Kulissen sind nach vorn gebaut)
+# Ausschnitt um eine Figur: (Hoehe, Anteil der Figurgroesse daran, Zielhoehe je Groesse, Linse, Kamerahoehe, Ziel im Bild, Blende, Name)
+AUSSCHNITTE = {"nah": (2.7, 1.0, 1.56, 75, 0.15, 0.62, 0.35, "close"), "halb": (3.8, 0.6, 1.3, 55, 0.5, 0.64, 0.75, "medium"),
+               "weit": (5.8, 0.55, 1.2, 38, 1.2, 0.66, None, "wide")}
+FAHRTEN = ("heran", "links", "zurueck", "rechts")
+
+
+def mindestens(d, max_s, erste_s=None):
+    """Noetige Einstellungen fuer d Sekunden."""
+    if d < 2 * MIN_S:
+        return 1
+    return max(math.ceil(d / (max_s - 0.04)), 2 if erste_s is not None and d > erste_s else 1)
+
+
+def anzahlen(dauern, max_s, erste_s):
+    """Einstellungen je Szene: das Noetige, dann bekommt immer die Szene mit den laengsten Einstellungen eine mehr, bis RATE erreicht ist."""
+    ns = [mindestens(d, max_s, None if i else erste_s) for i, d in enumerate(dauern)]
+    while 60 * (sum(ns) - 1) < RATE * sum(dauern):
+        d, k = max((d / n if d / (n + 1) >= 1.0 else 0.0, -k) for k, (d, n) in enumerate(zip(dauern, ns)))
+        if not d:
+            break
+        ns[-k] += 1
+    return ns
+
+
+def teile_szene(t0, t1, worte, max_s, erste_s=None, n=1):
+    """Schnittzeiten [t0, ..., t1]: jede Einstellung MIN_S bis max_s, moeglichst gleich lang und auf Wortanfaengen.
+    erste_s = Obergrenze der ersten Einstellung, n = gewuenschte Zahl. Unter 2 * MIN_S bleibt die Szene ganz."""
+    d, lang = t1 - t0, max_s - 0.04   # ein Bild Luft: Schnitte fallen aufs Bildraster
+    if d < 2 * MIN_S:
+        return [t0, t1]
+    hoechstens = int(d / MIN_S + 1e-9)
+    n = min(hoechstens, max(n, mindestens(d, max_s, erste_s)))
+    punkte = {round(t0 + k * 0.1, 3): 0.15 for k in range(1, int(d / 0.1) + 1)}   # ohne Wortanfang: Strafe
+    punkte.update({w: 0.0 for w in worte})
+    punkte = sorted((p, s) for p, s in punkte.items() if t0 + MIN_S - 1e-6 <= p <= t1 - MIN_S + 1e-6)
+    while n <= hoechstens:
+        ideal = d / n
+        stand = {t0: (0.0, [t0])}
+        for k in range(n):
+            neu = {}
+            for p, strafe in (punkte if k < n - 1 else [(t1, 0.0)]):
+                for vor, (kosten, weg) in stand.items():
+                    laenge = p - vor
+                    if laenge < MIN_S - 1e-6 or laenge > lang + 1e-6 or (k == 0 and erste_s is not None and n > 1 and laenge > erste_s + 1e-6):
+                        continue
+                    wert = kosten + ((laenge - ideal) / ideal) ** 2 + strafe
+                    if p not in neu or wert < neu[p][0] - 1e-12:
+                        neu[p] = (wert, weg + [p])
+            stand = neu
+        if t1 in stand:
+            return stand[t1][1]
+        n += 1
+    return [t0 + d * k / hoechstens for k in range(hoechstens)] + [t1]
+
+
+def gier_grenzen(hoehe, linse, ziel_x, innen):
+    """Erlaubtes Gieren der Kamera: im Raum zwischen den Seitenwaenden, draussen bis GIER_MAX."""
+    if not innen:
+        return -GIER_MAX, GIER_MAX
+    return tuple(gier_im_raum(g, hoehe, linse, ziel_x) for g in (-GIER_MAX, GIER_MAX))
+
+
+def handelnder(s, st):
+    """Figur fuer Nahaufnahmen: Sprecher, sonst wer etwas tut, sonst Bruno; nie eine, die der Kamera den Ruecken zeigt."""
+    vorn = [k for k, f in enumerate(st["figs"]) if k not in (st["hinten"], st["zu"]) and f["aktion"] != "turn_away"]
+    ids = [f["id"] for f in st["figs"]]
+    for k in vorn:
+        if ids[k] == s["sprecher"]:
+            return k
+    for aktion in ("talk", "hold", "walk"):
+        for k in vorn:
+            if st["figs"][k]["aktion"] == aktion:
+                return k
+    return next((k for k in vorn if ids[k] == "bruno"), vorn[0] if vorn else None)
+
+
+def figur_ausschnitt(art, st, k):
+    """AUSSCHNITTE um Figur k in Weltkoordinaten."""
+    hoehe, anteil, z, linse, kam_h, ziel_f, blende, _ = AUSSCHNITTE[art]
+    g, (x, y, _) = GROESSE[st["figs"][k]["id"]], st["lage"][k]
+    return {"ziel": [x, y, z * g + st["hoch"][k]], "hoehe": hoehe * max(0.85, 1 - anteil + anteil * g), "linse": linse, "kam_h": kam_h,
+            "ziel_f": ziel_f, "blende": blende, "dh": 0.0}
+
+
+def stoerung(st, k, a, gier):
+    """Wie weit fremde Koepfe in die Nahaufnahme von Figur k ragen (Anteil der Bildbreite); None, wenn einer das Gesicht verdeckt."""
+    cp = kamera_ort(a["ziel"], a["hoehe"], a["linse"], a["kam_h"], gier)
+    bild = []
+    for f, (x, y, _), h in zip(st["figs"], st["lage"], st["hoch"]):
+        g = GROESSE[f["id"]]
+        kopf = (x, y, h + KOPF_Z * g)
+        tief = tiefe(cp, a["ziel"], kopf)
+        if tief < 0.5:
+            return None
+        px, py = bildpunkt(cp, a["ziel"], a["linse"], a["ziel_f"], kopf)
+        bild.append((px * BREITE, py, GESICHT * g * a["linse"] / 36.0 / tief, tief))
+    x, y, r, tief = bild[k]
+    ragt = 0.0
+    for j, b in enumerate(bild):
+        if j != k:
+            if b[3] < tief and math.hypot(b[0] - x, b[1] - y) < 0.85 * (r + b[2]):
+                return None
+            ragt += max(0.0, min(BREITE, b[0] + b[2]) - max(0.0, b[0] - b[2])) / BREITE
+    return ragt
+
+
+def _grund_ruhig(s, i, e, lt, innen):
+    """Grundausschnitt ohne Spruenge: bei Gruppen zwischen Anfang und Ende der Einstellung gemittelt (rahmen rechnet in Stufen)."""
+    st = stellung(s, i, lt, innen)
+    if len(st["figs"]) < 2:
+        return grundausschnitt(s, st, innen)
+    von, bis = e["t0"] - s["t0"], e["t1"] - s["t0"]
+    a, b = (grundausschnitt(s, stellung(s, i, x, innen), innen) for x in (von, bis))
+    p = min(1.0, max(0.0, (lt - von) / max(bis - von, 1e-6)))
+    return {**a, "ziel": [u + (v - u) * p for u, v in zip(a["ziel"], b["ziel"])], "hoehe": max(a["hoehe"], b["hoehe"]),
+            "ziel_f": a["ziel_f"] + (b["ziel_f"] - a["ziel_f"]) * p}
+
+
+def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
+    """Je Einstellung (art, faktor, gier, fokus, h): Groessen im Wechsel; `vorher` = Bildhoehe der Einstellung davor (gleiches Set)."""
+    st = stellung(s, i, 0.0, innen)
+    n, seite = len(zeiten) - 1, 1 if i % 2 else -1
+    basis = grundausschnitt(s, st, innen)["hoehe"]
+    if s["aufschrift"] or st["spiegeln"] or (s["kamera"] == "detail" and s["requisiten"]) or not st["figs"]:
+        # Schild und Spiegel ganz im Bild: nur weiter weg, nie seitlich; sonst zwei Ausschnitte desselben Motivs
+        fest = bool(s["aufschrift"]) or st["spiegeln"]
+        eng, fern = (1.0, 1.4) if fest else (1.0, 1.6) if s["kamera"] == "detail" and s["requisiten"] else (0.68, 1.1)
+        h = [eng * basis, fern * basis]
+        k0 = 0 if n == 1 or film_anfang or vorher is None or max(h[0], vorher) / min(h[0], vorher) >= KONTRAST else 1   # einmal immer gross
+        return [("basis", (eng, fern)[(k0 + k) % 2], 0.0 if fest or not k else seite * (0.2 if k % 2 else -0.2), None, h[(k0 + k) % 2])
+                for k in range(n)]
+    fokus, mehrere = handelnder(s, st), len(st["figs"]) > 1
+    wahl = {"basis": basis}
+    if fokus is not None:
+        for art in ("nah", "halb") if mehrere else ("nah", "halb", "weit"):
+            wahl[art] = figur_ausschnitt(art, st, fokus)["hoehe"]
+    else:   # alle von hinten: naeher am Ruecken bringt nichts, also weiter weg
+        wahl["fern"] = basis * 1.45
+    out, benutzt = [], dict.fromkeys(wahl, 0)
+    folge = ("basis", "nah", "weit", "halb", "fern") if i % 2 else ("basis", "halb", "nah", "weit", "fern")
+
+    def gier_fuer(art, k):
+        """Winkel mit freiem Gesicht zu Anfang und Ende der Einstellung; None = Figur verdeckt."""
+        if art in ("basis", "fern"):
+            return 0.0 if not benutzt[art] else seite * (0.28 if benutzt[art] % 2 else -0.28)
+        blick = st["lage"][fokus][2] + {"look_left": -0.75, "look_right": 0.75}.get(st["figs"][fokus]["aktion"], 0.0)
+        moeglich = []
+        for rang, w in enumerate((seite * 0.34, -seite * 0.34, seite * 0.17, -seite * 0.17, 0.0)):
+            ragt = [0.0]
+            for z in (zeiten[k], zeiten[k + 1]):
+                sz = stellung(s, i, z - s["t0"], innen)
+                a = figur_ausschnitt(art, sz, fokus)
+                g = max(-GIER_MAX, min(GIER_MAX, st["kam_gier"] + w))
+                ragt += [stoerung(sz, fokus, a, g + r) for r in (-0.08, 0.0, 0.08)] if mehrere else []
+            if None not in ragt:
+                ab = abs((blick - st["kam_gier"] - w + math.pi) % math.tau - math.pi)
+                moeglich.append((max(0.0, ab - 0.45) + 0.02 * rang + max(ragt), w))
+        return min(moeglich)[1] if moeglich else None
+
+    for k in range(n):
+        erst = film_anfang and k == 0
+        rang = []
+        for art in sorted(wahl, key=folge.index):
+            h = wahl[art]
+            g = gier_fuer(art, k)
+            if g is None:
+                continue
+            kontrast = 1.0 if vorher is None else max(h, vorher) / min(h, vorher)
+            gruppe_fehlt = mehrere and k == n - 1 and art != "basis" and not benutzt["basis"]   # einmal alle im Bild
+            rang.append(((vorher is not None and kontrast < KONTRAST) if not (mehrere and n == 1) else False, gruppe_fehlt,
+                         h if erst and n > 1 else 0, benutzt[art], folge.index(art), art, g))
+        *_, art, g = min(rang)
+        benutzt[art] += 1
+        out.append(("basis" if art == "fern" else art, 1.45 if art == "fern" else 1.0, g, None if art in ("basis", "fern") else fokus, wahl[art]))
+        vorher = wahl[art]
+    if mehrere and not benutzt["basis"]:   # zu wenige Plaetze: die zweite Einstellung zeigt alle
+        k = min(1, n - 1)
+        out[k] = ("basis", 1.0, 0.0, None, basis)
+    return out
+
+
+def regie(job):
+    """(Szenen, Einstellungen). Ohne job["tempo"]: Szenen wie bisher und None. Einstellung = {szene, t0, t1, art, kamera, faktor,
+    gier, fokus, fahrt, hub, h}; lueckenlos ueber den ganzen Film, `szene: null` gehoert zur gehaltenen Szene."""
+    szenen = szenen_liste(job)
+    if not isinstance(job.get("tempo"), dict):
+        return szenen, None
+    tp = {**TEMPO, **{k: v for k, v in job["tempo"].items() if k in TEMPO}}
+    worte = sorted({round(float(w[1]), 4) for seg in job.get("segs") or [] for w in seg.get("woerter") or []})
+    erste_s = tp["erster_s"] if szenen[0]["figuren"] else min(tp["erster_s"], OHNE_FIGUR_S)
+    ns = anzahlen([s["t1"] - s["t0"] for s in szenen], tp["max_s"], erste_s)
+    out, vorher, davor = [], None, None
+    for i, s in enumerate(szenen):
+        zeiten = teile_szene(s["t0"], s["t1"], [w for w in worte if s["t0"] < w < s["t1"]], tp["max_s"], None if i else erste_s, ns[i])
+        if s["kamera"] == "over_shoulder" and len(s["figuren"]) != 2:   # ohne Gegenueber gibt es keine Schulter
+            s["kamera"] = "medium"
+        innen = s["set"] in sets.INNEN
+        if davor != (s["set"], s["zeit"]):
+            vorher = None   # neuer Ort: unterscheidet sich ohnehin
+        davor = (s["set"], s["zeit"])
+        for k, (art, faktor, gier, fokus, h) in enumerate(_auswahl(s, i, zeiten, innen, vorher, i == 0)):
+            t0, t1 = zeiten[k], zeiten[k + 1]
+            fahrt = FAHRTEN[len(out) % 4]
+            gruppe = len(s["figuren"]) > 1 and s["kamera"] != "detail"
+            eng = art == "basis" and (bool(s["aufschrift"]) or gruppe or ("mirror" in s["requisiten"] and bool(s["figuren"])))   # nie naeher als basis
+            if eng and fahrt in ("links", "rechts"):
+                fahrt = "heran" if fahrt == "links" else "zurueck"
+            out.append({"szene": i, "t0": t0, "t1": t1, "art": art, "kamera": AUSSCHNITTE[art][7] if art in AUSSCHNITTE else s["kamera"],
+                        "faktor": faktor, "gier": gier, "fokus": fokus, "fahrt": fahrt, "eng": eng,
+                        "hub": min(0.12, 0.05 * tp["fahrt"] * (t1 - t0)), "h": h})
+            vorher = h
+    return szenen, out
+
+
+def kamera_bild(e, s, st, basis, t, innen):
+    """Kamera der Einstellung e zur Zeit t: wie `basis`, dazu gier. Die Fahrt laeuft gleichmaessig ueber die ganze Einstellung."""
+    a = dict(basis) if e["fokus"] is None else figur_ausschnitt(e["art"], st, e["fokus"])
+    p = 2 * min(1.0, max(0.0, (t - e["t0"]) / max(e["t1"] - e["t0"], 1e-6))) - 1   # -1 bis 1
+    hub, seite, gross = e["hub"], 0.0, 0.0
+    unten, oben = gier_grenzen(a["hoehe"] * e["faktor"] * (1 + 2 * hub), a["linse"], a["ziel"][0], innen)
+    fahrt = e["fahrt"]
+    if fahrt in ("links", "rechts") and oben - unten < 2 * hub:   # zwischen den Waenden kein Platz fuer einen Bogen
+        fahrt = "heran" if fahrt == "links" else "zurueck"
+    if fahrt in ("links", "rechts"):
+        seite = hub * p * (1 if fahrt == "rechts" else -1)
+        unten, oben = unten + hub, oben - hub
+    else:
+        gross = hub * (-p if fahrt == "heran" else p) + (hub if e["eng"] else 0.0)
+    a["gier"] = min(oben, max(unten, st["kam_gier"] + e["gier"])) + seite
+    a["hoehe"] *= e["faktor"] * (1 + gross)
+    return a
+
+
+def schild_hoehe(a, gier, punkte):
+    """Kleinste Bildhoehe ab a["hoehe"], bei der alle Punkte im Bild liegen; stufenlos, damit die Fahrt nicht ruckt."""
+    def passt(h):
+        cp = kamera_ort(a["ziel"], h, a["linse"], a["kam_h"], gier)
+        return all(0.04 <= x <= 0.96 and 0.04 <= y <= 0.96
+                   for x, y in (bildpunkt(cp, a["ziel"], a["linse"], a["ziel_f"], p) for p in punkte))
+    unten = oben = a["hoehe"]
+    while not passt(oben) and oben < 18 * a["hoehe"]:
+        unten, oben = oben, oben * 1.25
+    for _ in range(24 if oben > unten else 0):
+        m = (unten + oben) / 2
+        unten, oben = (unten, m) if passt(m) else (m, oben)
+    return oben
+
+
 # ---------- Blender ----------
 HIMMEL = {   # Horizont, Mitte, Zenit, Umgebungslicht (Farbe, Staerke), Sonne (Farbe, Energie, Neigung, Gieren), Aufheller, Belichtung Workbench
     "tag": ("#CFEBFA", "#8CC8F2", "#4E93DC", ("#C9D6F0", 0.75), ("#FFF0D6", 3.1, 48, -32), ("#D6E4FF", 0.7), 1.25),
@@ -403,7 +747,8 @@ def main():
     wb = sc.render.engine == "BLENDER_WORKBENCH"
     fps = job["fps"]
     rms = mg.Rms(job.get("rms"), job.get("rms_hz", 60))
-    szenen = szenen_liste(job)
+    szenen, einst = regie(job)
+    ruhe = float({**TEMPO, **job["tempo"]}["ruhe"]) if einst else 1.0
     welt, rampe, umgebung = _welt(sc)
 
     def sonne(name, winkel, schatten):
@@ -507,55 +852,18 @@ def main():
         for c in alle:
             c.hide_render = True
         ws["col"].hide_render = False
-        stand["pegel"] = stand["pegel"] * 0.35 + min(1.0, rms(t) * 1.15) * 0.65
+        innen = s["set"] in sets.INNEN
+        e = None
+        if einst:   # Mundoeffnung nur aus der Zeit: an der Naht zweier Rechner springt nichts
+            e = einst[index_bei(einst, t)]
+            stand["pegel"] = sum(0.65 * 0.35 ** k * min(1.0, rms(max(0.0, t - k / fps)) * 1.15) for k in range(6))
+        else:
+            stand["pegel"] = stand["pegel"] * 0.35 + min(1.0, rms(t) * 1.15) * 0.65
         kam = s["kamera"]
-        figs = s["figuren"]
-        spiegeln = "mirror" in s["requisiten"] and bool(figs)
-        fi = fokus_index(s)
-        hinten = None if spiegeln else von_hinten(s, i)
-        dg, dh = variante(i, kam)
-        kam_gier = 0.0 if spiegeln else (KAMERAS[kam][3] + dg) * (0.7 if s["set"] in sets.INNEN else 1.0)
+        st = stellung(s, i, lt, innen)
+        figs, plan, lage, hoch, sitz, spiegeln, kam_gier = (st[k] for k in ("figs", "plan", "lage", "hoch", "sitz", "spiegeln", "kam_gier"))
         if not wb and s["set"]:
             sc.eevee.taa_render_samples = min(32, samples + 4) if kam == "detail" else samples   # Raster in der Unschaerfe
-        sitz = None if spiegeln or kam == "detail" else sitzer(s)
-        plan = anordnung(s)
-        if spiegeln:   # nur die Figur, frontal im Rahmen
-            plan = [{"u": 0.0, "d": 0.0, "hoch": 0.0}]
-            figs = [figs[fi]]
-            fi = 0
-        lage, hoch = [], []
-        for k, (f, p) in enumerate(zip(figs, plan)):
-            u, d = p["u"], p["d"]
-            gier = kam_gier - 0.12 * max(-1.0, min(1.0, u))
-            if f["aktion"] == "walk" and not spiegeln:
-                if len(figs) == 1:   # schraeg auf die Kamera zu
-                    schraeg = 0.55 if f["platz"] != "rechts" else -0.55
-                    weg = 0.55 * min(lt, 4.0) - 1.0
-                    u, d = u + math.sin(schraeg) * weg, d - math.cos(schraeg) * weg
-                    gier = kam_gier + schraeg
-                elif not p["hoch"]:   # nur in der Tiefe, die Nachbarn bleiben frei
-                    d += 0.3 * (1.5 - min(lt, 3.0))
-            if f["aktion"] == "turn_away" and not spiegeln:
-                gier = math.pi + kam_gier - 0.3 * (1 if u <= 0 else -1)
-            x, y = welt_xy(u, d, kam_gier)
-            lage.append([x, y, gier])
-            hoch.append(p["hoch"])
-        if kam == "over_shoulder" and lage and not spiegeln:
-            if len(lage) == 1:   # allein: halbseitlich von vorn
-                lage[0][2] = kam_gier + 0.5
-            else:
-                if hinten == fi:   # Bruno hoert zu: Schaerfe auf die anderen
-                    fi = next(k for k in range(len(lage)) if k != hinten)
-                zu = hinten if hinten is not None else next((k for k in range(len(lage)) if k != fi and k != sitz
-                                                            and figs[k]["aktion"] not in ("talk", "walk", "hold")), None)
-                if zu is not None and len(lage) == 2:   # Zuhoerer vorn, halb mit dem Ruecken zur Kamera
-                    lage[zu][0], lage[zu][1] = welt_xy(plan[zu]["u"], plan[zu]["d"] - 0.7, kam_gier)
-                    lage[zu][2] = math.pi + kam_gier + (0.6 if plan[zu]["u"] < 0 else -0.6)
-        elif hinten is not None:
-            lage[hinten][2] = math.pi + kam_gier - 0.4
-        for k, f in enumerate(figs):
-            if f["id"] == s["sprecher"] and not spiegeln:
-                lage[k][2] = blickfeld(lage[k][2], kam_gier, 0.7 if f["aktion"] == "walk" else 0.35)
         nr = 0
         for k, (f, (x, y, gier)) in enumerate(zip(figs, lage)):
             fig = leute[f["id"]]
@@ -569,7 +877,7 @@ def main():
             fig["spiegel"] = spiegeln
             fig["nick_max"] = 0.2 if kam == "high" else 1.0
             figuren.bewege(fig, t, f["ausdruck"], "idle" if spiegeln else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
-                           starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"])
+                           starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe)
             if plan[k]["d"] > 1.0 and hoch[k] > 0.05 and kam != "detail":
                 col, w = podeste[nr]
                 nr += 1
@@ -587,39 +895,11 @@ def main():
             me["w"].location = (ox + mx, my, 0)
             me["w"].rotation_euler = (0, 0, kam_gier)
             for fig, ausdruck, num in me["leute"]:
-                figuren.bewege(fig, t, ausdruck, "idle", False, 0.0, num, starr="menge" in s["starr"], blinzelt="menge" not in s["starr"])
+                figuren.bewege(fig, t, ausdruck, "idle", False, 0.0, num, starr="menge" in s["starr"], blinzelt="menge" not in s["starr"], ruhe=ruhe)
         # Ausschnitt
-        hoehe_bild, linse, kam_h, _, ziel_f, blende = KAMERAS[kam]
         us = [x * math.cos(kam_gier) + y * math.sin(kam_gier) for x, y, _ in lage]
-        if spiegeln:
-            g = leute[figs[0]["id"]]["gr"]
-            linse, kam_h, ziel_f, blende, dh = 55, 0.15, 0.62, None, 0.0
-            ziel, hoehe_bild = [0.0, 0.0, 1.5 * g], 4.6 * max(1.0, 0.85 * g)
-        elif fi is not None and kam != "detail" and (len(lage) > 1 or kam in ("wide", "high", "tracking")):
-            kam_h += max(0.0, dh) * 0.5
-            dh = 0.0
-            z_, hoehe_bild, ziel_f = rahmen(kam, figs, [(x, y, h) for (x, y, _), h in zip(lage, hoch)], kam_gier, kam_h)
-            ziel = list(z_)
-        elif fi is not None:
-            fx, fy, _ = lage[fi]
-            g = leute[figs[fi]["id"]]["gr"]
-            ziel = [fx, fy, {"close": 1.56, "over_shoulder": 1.4}.get(kam, 1.22) * g + hoch[fi]]
-            if kam in ("close", "medium", "over_shoulder"):
-                hoehe_bild *= max(0.85, g) if kam == "close" else max(1.0, 0.4 + 0.6 * g)
-            elif g > 1.0:
-                hoehe_bild *= 0.5 + 0.5 * g
-            if hoch[fi]:
-                hoehe_bild = max(hoehe_bild, 4.6)
-        elif s["requisiten"]:
-            gross = s["requisiten"][0] in sets.GROSS
-            ziel = [0.0, 1.3 if gross else -0.4, 1.2 if gross else 0.45]
-            hoehe_bild = min(hoehe_bild, 5.6 if gross else 3.4)
-            if "cake" == s["requisiten"][0] and s["set"] in sets.INNEN:
-                ziel[2] = 0.95
-        else:   # Landschaft
-            ziel = [0.0, 3.0, 1.6]
-            hoehe_bild = max(hoehe_bild, 7.6)
-            ziel_f, blende, kam_h = 0.62, None, max(kam_h, 1.2)
+        grund = _grund_ruhig(s, i, e, lt, innen) if e else grundausschnitt(s, st, innen)
+        ziel, hoehe_bild, linse, kam_h, ziel_f, blende, dh = (grund[k] for k in ("ziel", "hoehe", "linse", "kam_h", "ziel_f", "blende", "dh"))
         # Requisiten
         haelt = next((k for k, f in enumerate(figs) if f["aktion"] == "hold"), None)
         detail = kam == "detail" and s["requisiten"]
@@ -705,15 +985,24 @@ def main():
             ziel = list(motiv)
             if s["requisiten"][0] in sets.GROSS:
                 hoehe_bild = 2.8 if s["set"] == "house_front" and s["requisiten"][0].startswith("door_") else 4.6
-        g_ = kam_gier + 0.022 * math.sin(t * 0.8)
         kam_h += dh * min(1.0, hoehe_bild / 4.5)
-        vz = Vector((ox + ziel[0] + (0.05 * math.sin(t * 0.6)), ziel[1], ziel[2]))
-        if schilder:   # beschriftete Requisiten immer ganz im Bild
+        licht_ziel = Vector((ox + ziel[0], ziel[1], ziel[2]))
+        if e:   # Einstellung statt Szenenkamera: gleichmaessige Fahrt, kein Schwanken
+            grund = {"ziel": ziel, "hoehe": hoehe_bild, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": blende}
+            if schilder:
+                grund["hoehe"] = schild_hoehe({**grund, "ziel": tuple(licht_ziel)}, kam_gier, [p for q in schilder for p in q])
+            bild = kamera_bild(e, s, st, grund, t, innen)
+            ziel, hoehe_bild, linse, kam_h, ziel_f, blende, g_ = (bild[k] for k in ("ziel", "hoehe", "linse", "kam_h", "ziel_f", "blende", "gier"))
+            vz, anteil = Vector((ox + ziel[0], ziel[1], ziel[2])), 0.5
+        else:
+            g_ = kam_gier + 0.022 * math.sin(t * 0.8)
+            vz = Vector((ox + ziel[0] + (0.05 * math.sin(t * 0.6)), ziel[1], ziel[2]))
+            licht_ziel = vz
+        if schilder and not e:   # beschriftete Requisiten immer ganz im Bild
             hoehe_bild = passe_schild((vz.x, vz.y, vz.z), hoehe_bild, ziel_f, linse, kam_h, g_, [p for e in schilder for p in e])
-        if s["set"] in sets.INNEN:
+        if s["set"] in sets.INNEN and not e:
             g_ = gier_im_raum(g_, hoehe_bild, linse, vz.x - ox)
-        cp = Vector(kamera_ort((vz.x, vz.y, vz.z), hoehe_bild, linse, kam_h + 0.03 * math.sin(t * 0.7), g_, anteil))
-        z = vz.z
+        cp = Vector(kamera_ort((vz.x, vz.y, vz.z), hoehe_bild, linse, kam_h + (0.0 if e else 0.03 * math.sin(t * 0.7)), g_, anteil))
         cam.location = cp
         cam.rotation_euler = (vz - cp).to_track_quat("-Z", "Y").to_euler()
         cd.lens, cd.shift_y = linse, ziel_f - 0.5
@@ -725,8 +1014,8 @@ def main():
             if schilder:   # Schaerfe auf dem ersten Schild
                 cd.dof.focus_distance = max(0.5, tiefe(tuple(cp), tuple(vz), schilder[0][0]))
                 cd.dof.aperture_fstop = max(blende, 0.8 if kam == "detail" else 1.4)
-        ao.location = (vz.x - 1.3, ziel[1] - 2.2, z + 1.2)
-        ao.rotation_euler = (vz - Vector(ao.location)).to_track_quat("-Z", "Y").to_euler()
+        ao.location = (licht_ziel.x - 1.3, licht_ziel.y - 2.2, licht_ziel.z + 1.2)   # am Schnitt springt das Licht nicht mit
+        ao.rotation_euler = (licht_ziel - Vector(ao.location)).to_track_quat("-Z", "Y").to_euler()
 
     bpy.app.handlers.frame_change_pre.append(handler)
     mg.rendere(job)
@@ -737,7 +1026,6 @@ if bpy is not None:
 
     import figur
     import stadt_figuren as figuren
-    import stadt_sets as sets
 
 if bpy is not None and __name__ == "__main__":
     main()
