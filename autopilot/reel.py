@@ -1518,14 +1518,16 @@ def stadt_tonwert(bild):
 class StadtRenderer(DreidRenderer):
     """3D-Bilder mit Zoom und Tonwerten je Szene, gelbem Einzelwort, Serienzeile (`stadt_kopfzeile`, Emma auf dunklem Schild) und Schlusskarte."""
 
-    def __init__(self, segmente, gesamt, ordner, render_fps, folge, design=None):
+    def __init__(self, segmente, gesamt, ordner, render_fps, folge, design=None, tempo=None):
+        """tempo (config.stadt.tempo): Schnitte und Fahrt stecken schon in den Bildern, hier dann weder Zoom noch Bildsprung."""
         super().__init__(segmente, gesamt, ordner, render_fps, design, story=True)
+        self.ruhig = bool(tempo)
         self.folge = folge
         self.emma = folge.get("serie") == "emma"
         self.kopf = stadt_kopfzeile(folge)
         self.morgen_ab = gesamt - STADT_KARTE_S
         self._ton, self._bild_ok = {}, True
-        self.sprung = [self._sprungzeit(s) for s in segmente]
+        self.sprung = [None if self.ruhig else self._sprungzeit(s) for s in segmente]
         teil = naechster_teil(folge)
         self.karte = f"Part {teil} tomorrow" if teil else None
         # Karte und Untertitel teilen sich den Platz: die Karte wartet, bis der letzte Satz der Geschichte zu Ende ist
@@ -1592,7 +1594,7 @@ class StadtRenderer(DreidRenderer):
             with Image.open(self.pngs[mitte]) as m:
                 self._ton[i] = stadt_tonwert(m.convert("RGB").resize((90, 160))) * 3
         p = min(1.0, max(0.0, (t - seg["start"]) / max(seg["dauer"], 0.1)))
-        z = 1 + (STADT_ZOOM_VOLL if self._voll(szene) else STADT_ZOOM) * (1 - p if i % 2 else p)
+        z = 1.0 if self.ruhig else 1 + (STADT_ZOOM_VOLL if self._voll(szene) else STADT_ZOOM) * (1 - p if i % 2 else p)
         if self.sprung[i] is not None and t >= self.sprung[i]:
             z += STADT_SPRUNG
         b, h = im.width / z, im.height / z
@@ -1670,6 +1672,13 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         if stimmen or stadt_ton.hat_vortrag(folge):   # ohne Vortrag und ohne WAVs: Stimme wie bisher
             def sprich(segs, voice, wav, tempo):
                 return stadt_ton.baue_stimme(segs, voice, wav, folge, tempo=tempo, stimmen=stimmen)
+        if scfg.get("tempo"):   # schneller und mit kurzen Pausen; Zeiten stimmen danach fuer Untertitel, Mund, Schnitte und Geraeusche
+            from . import stadt_stimme
+            langsam = sprich
+
+            def sprich(segs, voice, wav, tempo):
+                langsam(segs, voice, wav, tempo=tempo)
+                return stadt_stimme.raffe(segs, wav, scfg["tempo"]["stimme"], scfg["tempo"]["pause_max_s"])
     gesamt = sprich(segs, voice, wav, tempo=t0)   # Dauer und Untertitel-Zeiten kommen aus dem echten Audio
     # Log-Felder bleiben im Drehbuch (setdefault): ein Design-Rückfall ruft erzeuge_reel erneut mit dem gekürzten Drehbuch auf
     dreh.setdefault("woerter", _sprech_woerter(dreh))
@@ -1700,7 +1709,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
     video = out / f"{name}.mp4"
     if folge:
         ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit, folge=folge)
-        renderer = StadtRenderer(segs, dauer, ordner, scfg["render_fps"], folge, design)
+        renderer = StadtRenderer(segs, dauer, ordner, scfg["render_fps"], folge, design, tempo=scfg.get("tempo"))
     elif dreid:
         ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit)
         renderer = DreidRenderer(segs, dauer, ordner, dreid_modul.dreid_config(config)["render_fps"], design, untertitel=untertitel or "gruppe", story=dreid == "figur")
