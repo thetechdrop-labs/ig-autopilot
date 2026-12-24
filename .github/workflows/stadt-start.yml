@@ -45,8 +45,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          STADT_MAX_FOLGEN: "12"
-          STADT_NEU: "b01 a02 b02 a03 b03"   # fertige Folgen im neuen Bildstil neu rendern
+          STADT_MAX_FOLGEN: "17"
+          STADT_NEU: "a04 b04 e02 e03 e04 a05 b05 a06 b06 a07 b07 a08 b08 e05 e06 e07 e08"   # fertige Folgen im neuen Bildstil neu rendern
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
