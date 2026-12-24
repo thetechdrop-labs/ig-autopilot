@@ -545,6 +545,18 @@ def test_planen_rest_bleibt_fuer_naechsten_lauf(monkeypatch):
     assert fehler == [] and sorted(n for n in gh.d if n.startswith("arbeit-")) == ["arbeit-1-e01.zip", "arbeit-1-e02.zip"]
 
 
+def test_stadt_neu_rendert_genau_die_genannten_fertigen_folgen(monkeypatch):
+    gh = FakeGh().lege(e("e01", 1)).lege(e("e02", 2)).lege(e("e03", 3)).lege(e("e04", 4), ohne=("mp4", "sum"))
+    fake_render(monkeypatch, gh)
+    v = stadt_vorrat.Vorrat(gh, 80)
+    assert stadt_vorrat._offene(v, {"e03"}, 9, "e02 e01 e02 e03 x99") == ["e02", "e01"]
+    assert stadt_vorrat._offene(v, {"e03"}, 9, " ") == ["e04"]
+    vorher = {n: b for n, b in gh.d.items()}
+    _, fehler = stadt_vorrat.planen(ROOT, {"STADT_NEU": "e02"}, [], "1", gh=gh)
+    assert fehler == [] and [n for n in gh.d if n.startswith("arbeit-")] == ["arbeit-1-e02.zip"]
+    assert all(gh.d[n] == b for n, b in vorher.items())   # bis zum neuen Satz bleibt die alte Folge postbar
+
+
 def fake_gh_dienst(monkeypatch, entwuerfe):
     """`gh release` mit mehreren Entwuerfen: {tag: {name: bytes}}."""
     def lauf(cmd, **kw):

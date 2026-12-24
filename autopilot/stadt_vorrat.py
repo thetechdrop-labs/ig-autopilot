@@ -648,8 +648,11 @@ def teile_auf(bilder, n=MAX_TEILE):
     return teile
 
 
-def _offene(v, raus, max_folgen):
-    """Die naechsten ungerenderten Folgen, reihum je Linie: die Auswahl von `zu_sprechen` und `planen`."""
+def _offene(v, raus, max_folgen, neu=""):
+    """Die naechsten ungerenderten Folgen, reihum je Linie: die Auswahl von `zu_sprechen` und `planen`.
+    `neu` (Variable STADT_NEU, ids mit Leerzeichen): genau diese Folgen neu rendern, auch fertige, nie schon gepostete."""
+    if neu.split():
+        return [i for i in dict.fromkeys(neu.split()) if i in v.ids and i in v.folgen and i not in raus][:max_folgen]
     rang = []
     for r, linie in enumerate(REIHE):
         tot = v.tote(raus)
@@ -695,7 +698,7 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
             gh.weg(name)
     fehler, plaene, bilder, kaputt, stuecke = [], {}, {}, [], 0
     with tempfile.TemporaryDirectory() as tmp:
-        for fid in _offene(v, gepostet(log_eintraege), max_folgen):
+        for fid in _offene(v, gepostet(log_eintraege), max_folgen, (env or {}).get("STADT_NEU") or ""):
             arbeit = Path(tmp) / fid
             arbeit.mkdir()
             stimmen = _hole_stimme(gh, v.namen, v.folgen[fid], arbeit)
