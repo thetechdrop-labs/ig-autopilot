@@ -2,6 +2,9 @@ name: insights
 on:
   schedule:
     - cron: "0 5 * * *"
+    - cron: "0 11 * * *"
+    - cron: "30 16 * * *"
+    - cron: "30 20 * * *"
   repository_dispatch:
     types: [insights]
   workflow_dispatch:

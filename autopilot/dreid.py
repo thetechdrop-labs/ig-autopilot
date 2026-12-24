@@ -38,6 +38,9 @@ DESIGN_3D = {"akzent": "#FF8A3D", "ink": "#FFFFFF", "hintergrund": "#08080A"}
 STADT_STANDARD = {"slots": {"14:10": "A", "18:10": "E", "23:10": "B"}, "render_fps": 30, "aufloesung": [720, 1280], "samples": 12,
                   "engine": "EEVEE", "max_dauer": 80, "timeout_s": 7200, "stimme_town": "am_puck", "speed_town": 1.05,
                   "stimme_emma": "bf_emma", "speed_emma": 0.92}
+# Unterblock `tempo` (Schnitte, Fahrt, Sprechtempo): Standard, kleinster und groesster Wert. Ohne den Block bleibt alles wie vorher.
+TEMPO_GRENZEN = {"max_s": (2.6, 1.7, 10.0), "erster_s": (1.4, 0.8, 10.0), "fahrt": (1.0, 0.0, 2.0), "ruhe": (1.8, 0.0, 3.0),
+                 "stimme": (1.2, 1.0, 1.2), "pause_max_s": (0.35, 0.1, 2.0)}
 
 
 class DreidFehler(Exception):
@@ -62,6 +65,18 @@ def dreid_config(config):
     return out
 
 
+def tempo_werte(roh):
+    """Unterblock `tempo` mit Standardwerten, ausserhalb der Grenzen gekappt; None, wenn er fehlt oder kein Objekt ist."""
+    if not isinstance(roh, dict):
+        return None
+    out = {}
+    for k, (standard, unten, oben) in TEMPO_GRENZEN.items():
+        v = roh.get(k)
+        gut = isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
+        out[k] = float(min(oben, max(unten, v))) if gut else standard
+    return out
+
+
 def stadt_config(config):
     """Block `stadt` der Config mit Standardwerten; ungueltige Werte -> Standard."""
     roh = (config or {}).get("stadt")
@@ -78,6 +93,8 @@ def stadt_config(config):
             out[k] = v.upper()
         elif k in ("stimme_town", "stimme_emma") and isinstance(v, str) and re.fullmatch(r"[a-z]{2}_[a-z]+", v):
             out[k] = v
+        elif k == "tempo" and tempo_werte(v):
+            out[k] = tempo_werte(v)
     return out
 
 
@@ -196,6 +213,8 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
         for j, s in zip(job["segs"], segs):
             j["szene"] = s.get("szene")
         job.update({k: (folge or {}).get(k) for k in ("serie", "folge", "titel")})
+        if cfg.get("tempo"):   # Schnitte und Fahrt plant stadt.regie allein aus diesem Auftrag
+            job["tempo"] = {k: cfg["tempo"][k] for k in ("max_s", "erster_s", "fahrt", "ruhe")}
     return job
 
 

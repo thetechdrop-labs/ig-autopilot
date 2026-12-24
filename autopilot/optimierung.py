@@ -73,14 +73,40 @@ def kennzahl_fuer(o, art):
     return (o.get("kennzahl_reel") if art == "reel" else None) or o["kennzahl"]
 
 
+REIF_TAGE = 2  # Serienposts werden ab 20 h gemessen; ausgewertet wird wie bisher erst ab 2 Kalendertagen
+
+
+def _reif(e):
+    try:
+        return (date.fromisoformat(e["datum"]) - date.fromisoformat(e["post_datum"])).days >= REIF_TAGE
+    except (KeyError, ValueError, TypeError):
+        return True   # Alter unbekannt: zählt wie bisher
+
+
+def _ohne_zahlen(e):
+    m = e.get("metriken")
+    return not (isinstance(m, dict) and any(_zahl(v) for v in m.values()))
+
+
+def letzter_stand(eintraege):
+    """{media_id: letzte reife Media-Messung}; die Datei ist chronologisch. Frühmessungen zählen nicht, eine Messung
+    ohne jede Zahl verdrängt keine mit Zahlen."""
+    out = {}
+    for e in eintraege:
+        if not isinstance(e, dict) or e.get("typ", "media") != "media" or not e.get("media_id") or not _reif(e):
+            continue
+        alt = out.get(e["media_id"])
+        if alt is None or not _ohne_zahlen(e) or _ohne_zahlen(alt):
+            out[e["media_id"]] = e
+    return out
+
+
 def letzte_je_media(eintraege, kennzahl="views", datum=None, min_alter=MIN_ALTER_TAGE):
-    """Neuester Insights-Eintrag je media_id. Zeilen ohne Zahl für die Kennzahl zählen nicht; mit `datum` nur
+    """Neuester Insights-Eintrag je media_id (`letzter_stand`). Zeilen ohne Zahl für die Kennzahl zählen nicht; mit `datum` nur
     Posts, die dann mindestens MIN_ALTER_TAGE alt sind (post_datum aus dem Post-Log)."""
     heute = date.fromisoformat(datum) if datum else None
-    neu = {}
+    brauchbar = []
     for e in eintraege:
-        if e.get("typ", "media") != "media" or not e.get("media_id"):
-            continue
         if kennzahl_wert(e, kennzahl) is None:
             continue
         if heute is not None:
@@ -89,8 +115,8 @@ def letzte_je_media(eintraege, kennzahl="views", datum=None, min_alter=MIN_ALTER
                     continue
             except (KeyError, ValueError, TypeError):
                 continue
-        neu[e["media_id"]] = e  # Datei ist chronologisch: später überschreibt
-    return list(neu.values())
+        brauchbar.append(e)
+    return list(letzter_stand(brauchbar).values())
 
 
 def von_art(eintraege, art):

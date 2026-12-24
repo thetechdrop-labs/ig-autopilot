@@ -34,7 +34,9 @@ def test_youtube_ohne_aufruf_und_mit_regelsatz():
     text = youtube.beschreibung(erzeugen.stadt_caption(f()))
     assert "Follow" not in text and "Part 2 tomorrow" in text
     assert youtube.titel(f()) == "In this town, nobody whistles"
-    lang = youtube.titel(f(szenen=[{"satz": "In this town, " + "word " * 30 + "end."}]))
+    ueberlang = [{"satz": "In this town, " + "word " * 30 + "end."}]
+    assert youtube.titel(f(szenen=ueberlang)) == "In this town\u2026 T"
+    lang = youtube.titel(f(szenen=ueberlang, titel="x" * 40))   # Titel zu lang fuer die Kurzform: gekuerzter Regelsatz
     assert len(lang) <= 100 and lang.endswith("word\u2026")
     assert youtube.titel(f(szenen=[])) == "T | Barkington \u00b7 Episode 1"
     assert youtube.titel(f(serie="emma")) == "T | Emma \u00b7 Episode 1"

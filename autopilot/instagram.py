@@ -268,6 +268,17 @@ class InstagramClient:
         data = body.get("data") or []
         return self._value(data[0]) if data else None
 
+    def media_skip_rate(self, media_id):
+        """reels_skip_rate als eigener Abruf (Reels). None bei Fehler; das Log nennt weder URL noch Token."""
+        if self._zusatz_aus:
+            return None
+        try:
+            data = self._get(f"{media_id}/insights", {"metric": "reels_skip_rate"}).get("data") or []
+        except InstagramError as e:
+            log.warning("Skip-Rate nicht abrufbar (HTTP %s, Code %s)", e.status, e.code)
+            return None
+        return self._value(data[0]) if data else None
+
     def media_permalink(self, media_id):
         """Permalink des Mediums oder None bei Fehler (Auth-/Sperrcodes werden neu ausgelöst)."""
         try:

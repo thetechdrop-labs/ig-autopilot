@@ -287,23 +287,24 @@ def baue_figur(name, wurzel=None, farbe=None):
                 schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), zunge=zunge, halstuch=halstuch, linie=linie)
 
 
-def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True):
+def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0):
     """Ein Bild Animation: Blinzeln, Mimik, Mund nach Tonkurve, Kopf, Beine, Arme, Ohren und Schwanz.
-    starr: Haltung eingefroren (feste Zeit), nur die Lider duerfen sich mit `blinzelt` noch bewegen."""
+    starr: Haltung eingefroren (feste Zeit), nur die Lider duerfen sich mit `blinzelt` noch bewegen.
+    ruhe: Faktor auf die Ruhebewegung (Atmen, Gewicht, Arme, Kopf, Ohren); 1 = wie immer."""
     t_lid = t
     if starr:
-        t = 0.7
+        t, ruhe = 0.7, 1.0
     lid, neigung, hoch, mund, offen, auge_gr, ohr_haengt = MIMIK.get(ausdruck, MIMIK["neutral"])
     ph = t * 1.3 + nr * 1.9
     laeuft = aktion == "walk"
     schritt = math.sin(t * 8.0 + nr)
     f["koerper"].location.z = (0.07 * abs(schritt)) if laeuft else 0.0
-    f["koerper"].rotation_euler = (0.0, 0.05 * schritt if laeuft else 0.012 * math.sin(ph), 0.0)
-    f["koerper"].scale = (1.0, 1.0, 1.0 + 0.014 * math.sin(t * 2.1 + nr))
+    f["koerper"].rotation_euler = (0.0, 0.05 * schritt if laeuft else 0.012 * ruhe * math.sin(ph), 0.0)
+    f["koerper"].scale = (1.0, 1.0, 1.0 + 0.014 * ruhe * math.sin(t * 2.1 + nr))
     for i, b in enumerate(f["beine"]):
         b.rotation_euler = (-1.45 if f.get("sitzt") else (0.75 if i else -0.75) * schritt if laeuft else 0.0, 0, 0)
     for a, sx in f["arme"]:
-        rx, ry = 0.05 * math.sin(ph * 1.4 + sx), sx * -0.03 * math.sin(ph)
+        rx, ry = 0.05 * ruhe * math.sin(ph * 1.4 + sx), sx * -0.03 * ruhe * math.sin(ph)
         if laeuft:
             rx = 0.6 * schritt * sx
         if aktion == "hold" and sx > 0:
@@ -322,10 +323,10 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         gier, nick = 0.0, -0.1
     weich = min(1.0, max(0.0, 1.0 if starr else f.get("lt", 1.0) / 0.5))
     weich = weich * weich * (3 - 2 * weich)
-    f["kopf"].rotation_euler = (nick * weich + 0.03 * math.sin(ph * 0.9) + (0.05 * pegel * math.sin(t * 9) if spricht else 0.0),
-                                0.06 * math.sin(ph * 0.7) + (0.08 if ausdruck == "suspicious" else 0.0),
-                                gier * weich + 0.06 * math.sin(ph * 0.6 + 1))
-    f["kopf"].location.z = f["kopf_z"] + 0.012 * math.sin(ph * 2)
+    f["kopf"].rotation_euler = (nick * weich + 0.03 * ruhe * math.sin(ph * 0.9) + (0.05 * pegel * math.sin(t * 9) if spricht else 0.0),
+                                0.06 * ruhe * math.sin(ph * 0.7) + (0.08 if ausdruck == "suspicious" else 0.0),
+                                gier * weich + 0.06 * ruhe * math.sin(ph * 0.6 + 1))
+    f["kopf"].location.z = f["kopf_z"] + 0.012 * ruhe * math.sin(ph * 2)
     p = (t_lid + nr * 1.13 + 0.6) % 3.4
     blinz = math.sin((p - 3.2) / 0.18 * math.pi) if 3.2 <= p <= 3.38 and blinzelt else 0.0
     basis = f["p"].get("lid")
@@ -360,9 +361,9 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         o_.hide_render = bool(f.get("spiegel"))
     for o_ in f.get("linie") or []:
         o_.hide_render = not f.get("spiegel")
-    for o, ruhe, sx in f["ohren"]:
-        schwung = 0.05 * math.sin(ph * 1.7 - 0.8) + (0.22 * math.sin(t * 16.0 + nr - 1.2) if laeuft else 0.0)
-        o.rotation_euler = (ruhe[0] + (0.14 * math.sin(t * 8 + nr - 1.0) if laeuft else 0.0), ruhe[1] - sx * schwung + sx * ohr_haengt, ruhe[2])
+    for o, sitz, sx in f["ohren"]:
+        schwung = 0.05 * ruhe * math.sin(ph * 1.7 - 0.8) + (0.22 * math.sin(t * 16.0 + nr - 1.2) if laeuft else 0.0)
+        o.rotation_euler = (sitz[0] + (0.14 * math.sin(t * 8 + nr - 1.0) if laeuft else 0.0), sitz[1] - sx * schwung + sx * ohr_haengt, sitz[2])
     if f["schwanz"]:
         tempo, weite = {"happy": (11.0, 0.55), "sad": (1.5, 0.08), "scared": (18.0, 0.07), "suspicious": (2.5, 0.15)}.get(ausdruck, (4.0, 0.25))
         f["schwanz"].rotation_euler = (-0.7 if ausdruck in ("sad", "scared") else 0.0, 0, weite * math.sin(t * tempo + nr))

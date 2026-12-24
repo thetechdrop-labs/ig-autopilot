@@ -122,9 +122,18 @@ def _regelsatz(folge):
     return satz if len(satz) <= 100 else satz[:99].rsplit(" ", 1)[0].rstrip(" ,;:") + "\u2026"
 
 
+TITEL_KURZ = 40   # so viel zeigt der Shorts-Feed sicher; kurze Titel lagen auch bei den Vorbildern vorn
+
+
 def titel(folge):
-    if _regelsatz(folge):
-        return _regelsatz(folge)
+    """Hauptserie: der Regelsatz, wenn er kurz ist, sonst "In this town\u2026 <Titel>"; Emma: Titel mit Episode."""
+    regel = _regelsatz(folge)
+    if len(regel) > TITEL_KURZ and regel.lower().startswith("in this town"):
+        kurz = "In this town\u2026 " + " ".join(_ohne_klammern(folge.get("titel")).split())
+        if len("In this town\u2026 ") < len(kurz) <= TITEL_KURZ:
+            return kurz
+    if regel:
+        return regel
     name = "Emma" if folge.get("serie") == "emma" else "Barkington"
     ende = f" | {name} \u00b7 Episode {int(folge['folge'])}"
     kopf = " ".join(_ohne_klammern(folge.get("titel")).split())
@@ -303,7 +312,8 @@ def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.slee
                                         "categoryId": str(cfg.get("categoryId") or "1"),
                                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
                             "status": {"privacyStatus": "public",
-                                       "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True}}
+                                       "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True,
+                                       "containsSyntheticMedia": True}}   # Bilder und Stimme sind erzeugt
                     vid = lade_hoch(session, token, meta, mp4,
                                     lambda: _schreibe(root, fid, fehler="unklar", zeit=stempel), sleep)
                 _schreibe(root, fid, video_id=vid, zeit=stempel)

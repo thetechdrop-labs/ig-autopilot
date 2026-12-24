@@ -10,6 +10,8 @@ import statistics
 from datetime import date, timedelta
 from pathlib import Path
 
+from . import optimierung
+
 OUTLIER = 3.0
 STARK = 5.0
 MIN_N = 10        # Posts je Format fuer eine belastbare Median-Basis
@@ -55,10 +57,7 @@ def finde_outlier(eintraege, heute, min_n=MIN_N, fenster=FENSTER, posts=None, fa
     """Outlier je Format. Ein Post je media_id (letzter Eintrag), nur datum < heute.
     sends_reach/saves_reach ab Faktor 3, views/watch_anteil ab `faktor_neu` (Standard 2,5); Feld `grund` nennt die Schwelle."""
     hf = {p["media_id"]: p.get("hook_formel") for p in (posts or []) if p.get("media_id")}
-    je_post = {}
-    for e in eintraege:
-        if e.get("typ") == "media" and e.get("media_id") and str(e.get("datum", "")) < heute:
-            je_post[e["media_id"]] = e
+    je_post = optimierung.letzter_stand(e for e in eintraege if isinstance(e, dict) and str(e.get("datum", "")) < heute)
     gruppen = {}
     for e in je_post.values():
         gruppen.setdefault(e.get("format") or "unbekannt", []).append(e)
