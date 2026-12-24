@@ -112,7 +112,19 @@ def _ohne_klammern(text):
     return str(text or "").replace("<", "").replace(">", "")
 
 
+def _regelsatz(folge):
+    """Erster Satz der Hauptserie ("In this town, ...") als Titel, hoechstens 100 Zeichen; '' ohne Satz oder bei Emma."""
+    szenen = folge.get("szenen") or [{}]
+    if folge.get("serie") == "emma" or not isinstance(szenen[0], dict):
+        return ""
+    teile = re.split(r"(?<=[.!?\u2026])\s+", " ".join(_ohne_klammern(szenen[0].get("satz")).split()))
+    satz = teile[0].rstrip(".")
+    return satz if len(satz) <= 100 else satz[:99].rsplit(" ", 1)[0].rstrip(" ,;:") + "\u2026"
+
+
 def titel(folge):
+    if _regelsatz(folge):
+        return _regelsatz(folge)
     name = "Emma" if folge.get("serie") == "emma" else "Barkington"
     ende = f" | {name} \u00b7 Episode {int(folge['folge'])}"
     kopf = " ".join(_ohne_klammern(folge.get("titel")).split())

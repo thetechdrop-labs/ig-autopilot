@@ -104,7 +104,8 @@ def test_aus_cron_1810_endet_ohne_api_und_ohne_sprung(harness, monkeypatch, wert
 def test_an_postet_folge_mit_logfeldern_ohne_llm_und_ohne_trial(harness, monkeypatch):
     v = Vorrat(monkeypatch, ersatz=True, f=folge(render_engine="BLENDER_EEVEE_NEXT"))
     r = los(harness, env={"TRIAL_AN": "ja"})
-    assert r.rc == 0 and r.ig.reels == [{"caption": "Bruno got a striped scarf.\n\n#barkington", "trial": False}]
+    assert r.rc == 0 and r.ig.reels == [{"caption": "Bruno got a striped scarf.\n\nPart 1 of 3. Part 2 tomorrow, same time. "
+                                              "Follow @brunobarkington to see it.\n\n#barkington", "trial": False}]
     assert r.api.n == 0 and r.reels.drehs == [] and v.aufrufe[0]["linie"] == "A"
     e = r.log[-1]
     soll = {"nische": "barkington", "serie": "town", "linie": "A", "folge": 1, "folge_id": "a01", "bogen": "collar", "teil": 1,
@@ -289,8 +290,8 @@ def test_emma_hat_eigene_serienzeile_auf_schild(tmp_path, monkeypatch):
     for i in range(20):
         Image.new("RGB", (72, 128), (90, 160, 220)).save(tmp_path / f"f_{i:05d}.png")
     monkeypatch.setattr(reel, "story_woerter", lambda segs: [])
-    for serie, kopf in (("emma", "EMMA & MAX · EP 1"), ("town", "BARKINGTON · EP 1")):
-        f = {**folge(), "serie": serie}
+    for serie, kopf in (("emma", "EMMA & MAX · EP 1"), ("town", "BARKINGTON")):
+        f = {**folge(), "serie": serie, "teile": 1}
         segs = reel.stadt_segmente(f, "")
         for i, s in enumerate(segs):
             s.update(start=i * 3.0, dauer=3.0, woerter=[])

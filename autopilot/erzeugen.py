@@ -698,6 +698,30 @@ def _erzeuge_post_dreid(config, root, env, log_pfade, outdir, client, verworfen,
 
 
 # ---------- Serie Barkington: vorgerenderte Folge laden und prüfen (Schalter STADT_AN, run.py) ----------
+def stadt_fortsetzung(folge):
+    """Satz zur Fortsetzung fuer die Bildunterschrift; "tomorrow" bei Mehrteilern nur, wenn der naechste Teil folgt (`reel.naechster_teil`)."""
+    teil, teile = folge.get("teil"), folge.get("teile")
+    if folge.get("serie") == "emma" or not (isinstance(teil, int) and isinstance(teile, int) and 1 <= teil <= teile and teile > 1):
+        return "New story tomorrow."
+    out = [f"Part {teil} of {teile}."]
+    if teil == 2:
+        out.append("Part 1 is on the profile.")
+    elif teil > 2:
+        out.append(f"Parts 1 {'and' if teil == 3 else 'to'} {teil - 1} are on the profile.")
+    naechster = reel.naechster_teil(folge)
+    if naechster:
+        out.append(f"Part {naechster} tomorrow, same time.")
+        if teil == 1:
+            out.append("Follow @brunobarkington to see it.")
+    return " ".join(out)
+
+
+def stadt_caption(folge):
+    """Bildunterschrift der Serie: Text, Satz zur Fortsetzung, Hashtags. Ueber 2200 Zeichen: ohne den Zusatz."""
+    mit = texte.caption_text({**folge, "caption": folge["caption"].strip() + "\n\n" + stadt_fortsetzung(folge)})
+    return mit if len(mit) <= 2200 else texte.caption_text(folge)
+
+
 def _erzeuge_post_stadt(config, root, env, linie, eintraege, outdir):
     """Nächste Folge der Linie aus dem Vorrat (`stadt_vorrat.naechste_folge`, Import erst hier). Prüfsumme (`sha256` im Ergebnis
     oder in der Folge, Pflicht) und `reel.pruefe_ausgabe` mit config.stadt.max_dauer; jeder Fehler geht an den Aufrufer."""
@@ -731,7 +755,7 @@ def _erzeuge_post_stadt(config, root, env, linie, eintraege, outdir):
                     song["datei"] = datei
         except Exception as e:
             print(f"::warning::Song-Fassung nicht gebaut ({type(e).__name__})", flush=True)
-    return Post("reel", hook, texte.caption_text(folge), [mp4], song=song, cover=res.get("cover"),
+    return Post("reel", hook, stadt_caption(folge), [mp4], song=song, cover=res.get("cover"),
                 ai_generated=bool(config.get("ai_kennzeichnung", True)), format="stadt",
                 dauer=round(float(reel.ffprobe(mp4)["format"]["duration"]), 1), stadt=felder)
 

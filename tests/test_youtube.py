@@ -145,7 +145,7 @@ def test_erfolg_und_metadaten(root, capsys):
     assert lauf(root, s) == 0
     assert s.koerper == [VIDEO]
     snippet, status = s.meta[0]["snippet"], s.meta[0]["status"]
-    assert snippet["title"] == "The Ladder Loan | Barkington \u00b7 Episode 4"
+    assert snippet["title"] == "GEHEIMSATZ"   # erster Satz der Folge; im Log steht er nie
     assert snippet["categoryId"] == "1" and snippet["defaultLanguage"] == snippet["defaultAudioLanguage"] == "en"
     assert status == {"privacyStatus": "public", "selfDeclaredMadeForKids": False}
     d = snippet["description"]
