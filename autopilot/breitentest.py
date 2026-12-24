@@ -13,7 +13,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import takt
+from . import optimierung, takt
 from .konfig import ROOT
 
 PLAN_PFAD = "content/breitentest_plan.json"
@@ -283,15 +283,12 @@ def _reach(e):
 
 def wort_abbruch(config, posts, insights):
     """True, wenn mindestens abbruch_min_reels (8) Wort-Reels Reach haben und ihr Median kleiner ist als abbruch_anteil
-    (50 %) des Medians der uebrigen Test-Reels derselben Tage. Ohne Trial; je media_id zaehlt die letzte Insights-Zeile."""
+    (50 %) des Medians der uebrigen Test-Reels derselben Tage. Ohne Trial; je media_id zaehlt die letzte reife Insights-Zeile."""
     try:
         b = _block(config)
         if not b:
             return False
-        letzte = {}
-        for e in insights or []:
-            if isinstance(e, dict) and e.get("typ", "media") == "media" and e.get("media_id"):
-                letzte[e["media_id"]] = e
+        letzte = optimierung.letzter_stand(insights or [])
         wort, rest = [], []
         for p in posts or []:
             if not isinstance(p, dict) or p.get("testtag") is None or p.get("trial") or (p.get("art") or "reel") != "reel":
