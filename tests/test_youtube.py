@@ -147,7 +147,7 @@ def test_erfolg_und_metadaten(root, capsys):
     snippet, status = s.meta[0]["snippet"], s.meta[0]["status"]
     assert snippet["title"] == "GEHEIMSATZ"   # erster Satz der Folge; im Log steht er nie
     assert snippet["categoryId"] == "1" and snippet["defaultLanguage"] == snippet["defaultAudioLanguage"] == "en"
-    assert status == {"privacyStatus": "public", "selfDeclaredMadeForKids": False}
+    assert status == {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}
     d = snippet["description"]
     assert "nobody returns a ladder." in d and "#barkington #animation #shorts" in d
     assert "Follow" not in d and "Comment" not in d and "<" not in d and ">" not in d
@@ -445,3 +445,12 @@ def test_upload_ueber_echten_socket(tmp_path, monkeypatch):
         faden.join()
     assert [(r, te) for r, te, _ in gesehen] == [(None, None), ("bytes */102400", None), ("bytes 300-102399/102400", None)]
     assert gesehen[0][2] == daten and gesehen[2][2] == daten[300:]
+
+
+def test_langer_regelsatz_wird_zum_kurzen_titel():
+    lang = "In this town, every house has one door you never open."
+    f = {"serie": "town", "folge": 7, "titel": "Our Door Was Open", "szenen": [{"satz": lang}]}
+    assert youtube.titel(f) == "In this town\u2026 Our Door Was Open"
+    assert youtube.titel({**f, "szenen": [{"satz": "In this town, nobody howls after dark."}]}) == "In this town, nobody howls after dark"
+    assert youtube.titel({**f, "titel": "x" * 40}) == lang.rstrip(".")
+    assert youtube.titel({**f, "titel": None}) == lang.rstrip(".")
