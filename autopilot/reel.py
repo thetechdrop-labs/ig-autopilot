@@ -13,7 +13,7 @@ import subprocess
 import wave
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 from . import beat, breitentest, pruefen, texte
 from .konfig import ROOT
@@ -1439,6 +1439,14 @@ STADT_KOPF_Y = 270      # Serienzeile, knapp unter dem oberen Sicherheitsrand (2
 STADT_KARTE_S = 1.5     # Schlusskarte "Part N tomorrow" in den letzten Sekunden
 STADT_KARTE_Y = STADT_WORT_Y   # an der Stelle des Untertitels, darunter liegen die Gesichter
 STADT_KARTE_H = 90      # halbe Hoehe der Karte
+STADT_MORGEN_Y = 1330   # stille Schlusszeile "New story tomorrow": unter den Gesichtern, der Untertitel laeuft oben weiter
+STADT_ZOOM = 0.08       # langsamer Zoom je Szene, abwechselnd hinein und heraus
+STADT_ZOOM_VOLL = 0.045   # bei mehr als 2 Figuren oder Aufschriften: Raender knapp, weniger Zoom
+STADT_SPRUNG = 0.13     # zusaetzlicher Bildsprung in langen Szenen mit hoechstens einer Figur (wirkt wie ein Schnitt)
+STADT_SPRUNG_AB_S = 3.0   # erst ab dieser Szenenlaenge
+STADT_ANKER = (0.5, 0.6)  # Punkt, der beim Zoom stehen bleibt (Gesichter liegen zwischen 0,34 und 0,66 der Hoehe)
+STADT_HELL_ZIEL = 116     # mittlere Helligkeit, an die dunkle Szenen zu 60 % herangefuehrt werden
+STADT_SATT = 1.14
 
 
 def naechster_teil(folge):
@@ -1472,14 +1480,52 @@ def _zeilen(text, f, breite):
     return zeilen
 
 
+def stadt_kopfzeile(folge):
+    """Serienzeile: Emma mit eigener Zaehlung, Mehrteiler "<BOGEN> · PART n OF m", Einzelfolgen nur der Ortsname."""
+    if folge.get("serie") == "emma":
+        return f"EMMA & MAX · EP {folge.get('folge')}"
+    teil, teile = folge.get("teil"), folge.get("teile")
+    if isinstance(teil, int) and isinstance(teile, int) and 1 <= teil <= teile and teile > 1:
+        bogen = re.sub(r"[^A-Z0-9 ]+", " ", str(folge.get("bogen") or "").upper()).strip()
+        return f"{bogen if 0 < len(bogen) <= 14 else 'BARKINGTON'} · PART {teil} OF {teile}"
+    return "BARKINGTON"
+
+
+def stadt_tonwert(bild):
+    """Tonwertkurve (256 Werte) fuer eine Szene: etwas mehr Kontrast, dunkle Szenen Richtung STADT_HELL_ZIEL, helle bleiben gleich hell."""
+    hist = bild.convert("L").histogram()
+    n = sum(hist) or 1
+    mittel = sum(i * h for i, h in enumerate(hist)) / n
+    ziel = mittel + 0.6 * max(0.0, STADT_HELL_ZIEL - mittel)
+
+    def kurve(g):
+        out = []
+        for i in range(256):
+            v = (i / 255) ** g
+            out.append(255 * (0.75 * v + 0.25 * v * v * (3 - 2 * v)))
+        return out
+    unten, oben = 0.4, 1.3   # Gamma: kleiner = heller; unten begrenzt, sonst rauschen schwarze Flaechen
+    for _ in range(14):
+        g = (unten + oben) / 2
+        k = kurve(g)
+        if sum(k[i] * h for i, h in enumerate(hist)) / n > ziel:
+            unten = g
+        else:
+            oben = g
+    return [int(round(x)) for x in kurve((unten + oben) / 2)]
+
+
 class StadtRenderer(DreidRenderer):
-    """3D-Bilder mit gelbem Einzelwort, Serienzeile "BARKINGTON · EP n" (Emma: "EMMA & MAX · EP n" auf dunklem Schild, eigene Zählung) und Schlusskarte."""
+    """3D-Bilder mit Zoom und Tonwerten je Szene, gelbem Einzelwort, Serienzeile (`stadt_kopfzeile`, Emma auf dunklem Schild) und Schlusskarte."""
 
     def __init__(self, segmente, gesamt, ordner, render_fps, folge, design=None):
         super().__init__(segmente, gesamt, ordner, render_fps, design, story=True)
         self.folge = folge
         self.emma = folge.get("serie") == "emma"
-        self.kopf = f"{'EMMA & MAX' if self.emma else 'BARKINGTON'} · EP {folge.get('folge')}"
+        self.kopf = stadt_kopfzeile(folge)
+        self.morgen_ab = gesamt - STADT_KARTE_S
+        self._ton, self._bild_ok = {}, True
+        self.sprung = [self._sprungzeit(s) for s in segmente]
         teil = naechster_teil(folge)
         self.karte = f"Part {teil} tomorrow" if teil else None
         # Karte und Untertitel teilen sich den Platz: die Karte wartet, bis der letzte Satz der Geschichte zu Ende ist
@@ -1504,8 +1550,58 @@ class StadtRenderer(DreidRenderer):
             ImageDraw.Draw(img, "RGBA").rounded_rectangle(((W - b) // 2, y - h // 2, (W + b) // 2, y + h // 2), radius=h // 2, fill=(24, 22, 32, 255))
         self._setze(img, self.kopf, y, groesse)
 
+    @staticmethod
+    def _voll(szene):
+        """Knapper Bildrand: mehr als zwei Figuren oder eine Aufschrift, die ganz lesbar bleiben muss."""
+        return len(szene.get("figuren") or []) > 2 or bool(szene.get("aufschrift"))
+
+    def _sprungzeit(self, seg):
+        """Zeitpunkt des Bildsprungs: Wortanfang nahe der Szenenmitte, sonst None (kurz, mehrere Figuren, Aufschrift)."""
+        szene, dauer = seg.get("szene") or {}, seg.get("dauer") or 0
+        if not szene or dauer < STADT_SPRUNG_AB_S or len(szene.get("figuren") or []) != 1 or self._voll(szene):
+            return None
+        mitte = seg["start"] + dauer / 2
+        zeiten = [w[1] for w in seg.get("woerter") or [] if abs(w[1] - mitte) <= dauer / 4]
+        return min(zeiten, key=lambda z: abs(z - mitte)) if zeiten else mitte
+
+    def _szene(self, t):
+        for i in range(len(self.segs) - 1, 0, -1):
+            if self.segs[i].get("start", 0) <= t + 1e-6:
+                return i
+        return 0
+
+    def _grundbild(self, t):
+        """Bild zur Zeit t mit Zoom und Tonwerten der Szene; jeder Fehler: unveraendertes Bild bis zum Ende des Videos."""
+        idx = min(int(t * self.render_fps + 1e-6), len(self.pngs) - 1)
+        if self._bild_ok:
+            try:
+                return self._szenenbild(t, idx)
+            except Exception as e:
+                self._bild_ok = False
+                log.warning("Stadt: Zoom und Tonwerte aus (%s)", type(e).__name__)
+        return self._grund3d(idx)
+
+    def _szenenbild(self, t, idx):
+        i = self._szene(t)
+        seg = self.segs[i]
+        szene = seg.get("szene") or {}
+        with Image.open(self.pngs[idx]) as roh:
+            im = roh.convert("RGB")
+        if i not in self._ton:
+            mitte = min(int((seg["start"] + seg["dauer"] / 2) * self.render_fps), len(self.pngs) - 1)
+            with Image.open(self.pngs[mitte]) as m:
+                self._ton[i] = stadt_tonwert(m.convert("RGB").resize((90, 160))) * 3
+        p = min(1.0, max(0.0, (t - seg["start"]) / max(seg["dauer"], 0.1)))
+        z = 1 + (STADT_ZOOM_VOLL if self._voll(szene) else STADT_ZOOM) * (1 - p if i % 2 else p)
+        if self.sprung[i] is not None and t >= self.sprung[i]:
+            z += STADT_SPRUNG
+        b, h = im.width / z, im.height / z
+        x, y = (im.width - b) * STADT_ANKER[0], (im.height - h) * STADT_ANKER[1]
+        im = im.resize((W, H), Image.BICUBIC, box=(x, y, x + b, y + h))
+        return ImageEnhance.Color(im.point(self._ton[i])).enhance(STADT_SATT).convert("RGBA")
+
     def frame(self, t):
-        img = self._grund3d(min(int(t * self.render_fps + 1e-6), len(self.pngs) - 1))
+        img = self._grundbild(t)
         self._kopfzeile(img, STADT_KOPF_Y, 48)
         karte = self.karte and t >= self.karte_ab
         wort = None if karte else self._story_wort(t)
@@ -1515,14 +1611,17 @@ class StadtRenderer(DreidRenderer):
             ImageDraw.Draw(img, "RGBA").rounded_rectangle((90, STADT_KARTE_Y - STADT_KARTE_H, W - 90, STADT_KARTE_Y + STADT_KARTE_H), radius=48,
                                                           fill=(24, 22, 32, 225))
             self._setze(img, self.karte, STADT_KARTE_Y, 100)
+        elif not self.karte and t >= self.morgen_ab:
+            ImageDraw.Draw(img, "RGBA").rounded_rectangle((170, STADT_MORGEN_Y - 58, W - 170, STADT_MORGEN_Y + 58), radius=40, fill=(24, 22, 32, 225))
+            self._setze(img, "New story tomorrow", STADT_MORGEN_Y, 66)
         return img
 
     def cover(self, ziel):
         """Titelbild: Bild aus der ersten Szene mit Folgennummer und Titel (im mittleren 3:4-Ausschnitt des Profils)."""
         erste = self.segs[0]
         t = erste["start"] + erste["dauer"] / 2
-        img = self._grund3d(min(int(t * self.render_fps), len(self.pngs) - 1))
-        self._kopfzeile(img, 420, 72)
+        img = self._grundbild(t)
+        self._kopfzeile(img, 420, 60 if len(self.kopf) > 16 else 72)
         for i, zeile in enumerate(_zeilen(self.folge.get("titel") or "", font("Inter", 140, 800), STORY_BREITE - 100)):
             self._setze(img, zeile, 600 + i * 170, 140, STADT_GELB)
         img.convert("RGB").save(ziel, "JPEG", quality=92)

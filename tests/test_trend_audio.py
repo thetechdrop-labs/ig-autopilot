@@ -57,15 +57,15 @@ def test_konkurrenz_workflow_sichert_die_datei():
 
 # ---------- Auswahl ----------
 def test_jede_zweite_folge_songs_reihum():
-    wahl = [(trend_audio.waehle(SONGS, AN, folge(nr)) or {}).get("audio_id") for nr in range(1, 7)]
+    wahl = [(trend_audio.waehle(SONGS, AN, folge(id=i)) or {}).get("audio_id") for i in ("a01", "b01", "b02", "a02", "a03", "b03")]
     assert wahl == [None, "111", None, "222", None, "111"]
-    assert trend_audio.waehle(SONGS, AN, folge(4))["audio_volume"] == 18
-    assert trend_audio.waehle(SONGS, {}, folge(2)) is None
-    assert trend_audio.waehle(SONGS, AN, folge(2, serie="emma")) is None
+    assert trend_audio.waehle(SONGS, AN, folge(id="a02"))["audio_volume"] == 18
+    assert trend_audio.waehle(SONGS, {}, folge(id="a02")) is None
+    assert trend_audio.waehle(SONGS, AN, folge(id="e02", serie="emma")) is None
     echt = lade_config(ROOT / "config.yaml")   # jeder eingetragene Song ist nutzbar
     for serie, liste in echt["stadt"]["trend_audio"].items():
-        assert [trend_audio.waehle(echt, AN, folge(2 * n, serie=serie))["audio_id"] for n in range(1, len(liste) + 1)] == \
-            [x["id"] for x in liste]
+        assert [trend_audio.waehle(echt, AN, folge(id=i, serie=serie))["audio_id"]
+                for i in (("b01", "a02", "b03") if serie == "town" else ("e02",))] == [x["id"] for x in liste]
 
 
 # ---------- Container ----------
@@ -86,7 +86,7 @@ def test_container_parameter():
 # ---------- Posten im Slot ----------
 def aufbau(harness, monkeypatch, *, ablehnen=None, ohne=True, nr=2, env=AN, kann=True):
     """Serien-Slot mit Song-Config; `ablehnen`: "anlegen" | "fertig" | "publish" | "unklar"."""
-    v = Vorrat(monkeypatch, f=folge(nr))
+    v = Vorrat(monkeypatch, f=folge(nr, fid="a01" if nr % 2 else "b01"))
     alt = v.naechste
 
     def naechste(*a, **k):
