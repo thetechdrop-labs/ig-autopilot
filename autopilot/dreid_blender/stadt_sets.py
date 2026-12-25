@@ -106,6 +106,15 @@ def halbkugel(pos, achsen, farbe, eltern=None, rot=None):
     return _obj(_mesh(("h", farbe), f, farbe), pos, rot, achsen, eltern)
 
 
+def lachkugel(pos, achsen, farbe, form, eltern=None):
+    """Kugel, deren Hoehe form(x, z) umformt; eigenes Mesh, damit gleichfarbige Kugeln rund bleiben."""
+    def f(bm):
+        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
+        for v in bm.verts:
+            v.co.z = form(v.co.x, v.co.z)
+    return _obj(_mesh(("lach", farbe), f, farbe), pos, None, achsen, eltern)
+
+
 def kasten(pos, groesse, farbe, bevel=0.05, eltern=None, rot=None):
     g = tuple(round(x, 3) for x in groesse)
 
