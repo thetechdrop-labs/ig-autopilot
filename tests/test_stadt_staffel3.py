@@ -288,3 +288,24 @@ def test_emma_wird_geschrieben(root):
 def test_except_im_zweiten_satz_zaehlt_mit():
     vor = [alt("A", 1, 1, erster="In this town, everyone hums. Except me.")]
     assert "must not use the word 'except'" in prompt("A", vor)[1]
+
+
+def detail(**neu):
+    s = {"satz": "It said Rosa.", "set": "cellar", "figuren": [], "requisiten": ["photo", "collar"],
+         "aufschrift": {"collar": "ROSA"}, "kamera": "detail"}
+    return {**fixtur(), "szenen": [fixtur()["szenen"][0], {**s, **neu}]}
+
+
+@pytest.mark.parametrize("neu, fehler", [
+    ({}, True),
+    ({"requisiten": ["collar", "photo"]}, True),
+    ({"requisiten": ["collar"]}, False),
+    ({"aufschrift": {}}, True),
+    ({"requisiten": ["door_open", "key"], "aufschrift": {}}, False),
+    ({"kamera": "medium"}, False),
+    ({"figuren": [{"id": "bruno"}]}, False),
+    ({"requisiten": None}, False),
+    ({"requisiten": []}, False),
+])
+def test_detail_ohne_figuren_nur_ein_requisit(neu, fehler):
+    assert any("nur ein Requisit" in x for x in stadt_story._neu_fehler(detail(**neu))) is fehler

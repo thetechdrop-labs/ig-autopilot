@@ -38,6 +38,7 @@ MAX_GEDAECHTNIS, MAX_GEDAECHTNIS_ZEICHEN = 8, 2500
 KAMERA_ANFANG = ("close", "medium", "low")   # Szene 1 neuer Folgen
 NISCHE = "barkington"
 FELDER = ("id", "serie", "linie", "folge", "bogen", "teil", "teile", "titel", "stimme", "szenen", "schluss", "caption", "hashtags")
+GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROSS (dort nur mit Blender ladbar)
 SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}
 MAX_AUFSCHRIFT = 24
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
@@ -498,6 +499,13 @@ def _neu_fehler(folge):
     s = sz[0] if isinstance(sz, list) and sz and isinstance(sz[0], dict) else {}
     if not (s.get("figuren") and s.get("kamera") in KAMERA_ANFANG):
         f.append("szene 1: mindestens eine Figur im Bild und kamera close, medium oder low (nie detail)")
+    for i, x in enumerate(sz if isinstance(sz, list) else [], 1):
+        if not isinstance(x, dict) or x.get("figuren") or x.get("kamera") != "detail":
+            continue
+        req = x.get("requisiten")
+        if isinstance(req, list) and len(req) > 1 and req[0] not in GROSSE_REQUISITEN:
+            # das erste Requisit steht vorn auf dem Sockel und verdeckt jedes weitere
+            f.append(f"szene {i}: bei kamera detail ohne Figuren nur ein Requisit, jedes weitere ist verdeckt")
     cap = folge.get("caption")
     if isinstance(cap, str):
         if not _FRAGE_AM_ENDE.search(cap):
@@ -655,6 +663,7 @@ def _prompt(welt, plan, vorgaenger):
                   "in the very last sentence. Emma tells the story in the first person. The first sentence is a hook of at most ten words. "
                   "Scene 1 shows at least one character, with camera close, medium or low, never detail.")
     muster += " The conflict is on the table in the second sentence at the latest."
+    muster += " A detail shot without characters shows exactly one prop, the one the sentence is about."
     muster += (" Direct the narration with vortrag in every scene so it sounds suspenseful: mostly normal tempo and pauses of 0.2 to 0.35; "
                "slow down and go quiet (fluestern or geheimnisvoll) on key sentences; a pause of 0.5 to 0.8 only two or three times, "
                "right before a turn or reveal; pause_vor of scene 1 is 0; betont holds at most two words of that sentence.")
