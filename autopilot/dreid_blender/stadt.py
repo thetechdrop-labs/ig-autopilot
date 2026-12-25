@@ -726,10 +726,10 @@ HIMMEL = {   # Horizont, Mitte, Zenit, Umgebungslicht (Farbe, Staerke), Sonne (F
 NEBEL = {
     (False, "tag"): ("#E6EBEE", 0.5, 5.0, 0.94, 0.07),
     (False, "abend"): ("#D6C4CB", 0.5, 5.0, 0.92, 0.07),
-    (False, "nacht"): ("#8F9AB8", 0.5, 5.0, 0.90, 0.06),
+    (False, "nacht"): ("#5F6C94", 0.5, 5.0, 0.90, 0.06),
     (True, "tag"): ("#E6EBEE", 0.3, 3.5, 0.58, 0.06),
     (True, "abend"): ("#D6C4CB", 0.3, 3.5, 0.55, 0.05),
-    (True, "nacht"): ("#8F9AB8", 0.3, 3.5, 0.55, 0.05),
+    (True, "nacht"): ("#7482A8", 0.3, 3.5, 0.55, 0.05),
 }
 
 
