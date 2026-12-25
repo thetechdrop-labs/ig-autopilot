@@ -1,0 +1,56 @@
+name: stadt-bildprobe
+# Probebilder fuer das Szenenfeld `wetter`. Ablage: .github/workflows/stadt-bildprobe.yml, probe/bildprobe.py, probe/szenen.json.
+# Kein Secret, kein Release, kein Entwurf.
+on:
+  push:
+    branches: [stadt-bildprobe]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stadt-bildprobe
+  cancel-in-progress: true
+
+env:
+  BLENDER_VERSION: "4.5.18"
+  BLENDER_SHA256: "1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad"
+  BLENDER_BIN: ${{ github.workspace }}/blender/blender-4.5.18-linux-x64/blender
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Blender-Cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: blender
+          key: blender-4.5.18-linux-x64
+      - name: Blender laden
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 libglu1-mesa xvfb libgl1-mesa-dri libglx-mesa0
+          mkdir -p blender-dl
+          f="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          if [ ! -x "$BLENDER_BIN" ]; then
+            curl -fsSL --retry 3 -o "blender-dl/$f" "https://download.blender.org/release/Blender4.5/$f"
+            echo "$BLENDER_SHA256  blender-dl/$f" | sha256sum -c -
+            mkdir -p blender
+            tar -xJf "blender-dl/$f" -C blender
+          fi
+          "$BLENDER_BIN" --version | head -1
+      - name: Probebilder rendern
+        run: python3 probe/bildprobe.py --blender "$BLENDER_BIN" --aus probe-aus
+      - name: Bilder und Zeiten
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stadt-bildprobe
+          path: |
+            probe-aus/bilder
+            probe-aus/roh/*.log
+          retention-days: 7

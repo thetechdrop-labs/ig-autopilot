@@ -26,6 +26,8 @@ ZEITFARBEN = {
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
+# wetter "fenster": die Scheiben ("@fenster") milchig weiss statt blau bzw. warm, (Farbe, Glut) je tag/abend/nacht
+MILCHGLAS = (("#EEF2F3", 0.25), ("#EDE6EC", 0.6), ("#E3EAF8", 0.9))
 
 
 def mat(farbe, rau=0.85):
@@ -39,8 +41,8 @@ def mat(farbe, rau=0.85):
     return _ZMAT[farbe]
 
 
-def _stelle_mat(name, nr):
-    hexf, glut = ZEITFARBEN[name][nr]
+def _stelle_mat(name, nr, milch=False):
+    hexf, glut = (MILCHGLAS if milch and name == "@fenster" else ZEITFARBEN[name])[nr]
     m = _ZMAT[name]
     p = m.node_tree.nodes.get("Principled BSDF")
     p.inputs["Base Color"].default_value = lin(hexf)
@@ -53,6 +55,12 @@ def _stelle_mat(name, nr):
 def stelle_zeit(zeit):
     for name in _ZMAT:
         _stelle_mat(name, ZEIT_NR[zeit])
+
+
+def milchfenster(zeit):
+    """Nach stelle_zeit: nur die Scheiben ueberschreiben (wetter "fenster")."""
+    if "@fenster" in _ZMAT:
+        _stelle_mat("@fenster", ZEIT_NR[zeit], True)
 
 
 # ---------- Grundformen (Mesh-Cache) ----------
