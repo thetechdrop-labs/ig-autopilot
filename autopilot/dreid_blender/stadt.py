@@ -1025,10 +1025,38 @@ def licht_werte(zeit, optik):
             "kante": kante * (KANTE_FREI if licht == "ohne_linking" else 1.0) if licht else 0.0}
 
 
-def glut_watt(watt, ort, figuren):
-    """Leistung einer Lichtquelle (x, y), begrenzt durch die naechste Figur. figuren = [(x, y, Groesse)], Koerper rund 0.4 m tief."""
-    frei = min((max(math.hypot(x - ort[0], y - ort[1]) - 0.4 * g, 0.2) for x, y, g in figuren), default=None)
-    return watt if frei is None else min(watt, LATERNE_NAH * frei * frei)
+def licht_sitz(requisit):
+    """Sitz des Lichts im System der Requisite."""
+    return 0.0, -0.1 if requisit == "lantern" else 0.0, LICHTQUELLEN[requisit][1]
+
+
+def licht_ort(requisit, ort, dreh, skala):
+    """Licht in Weltkoordinaten; die Requisite steht auf `ort`, um `dreh` gegiert und mit `skala` = (x, y, z) skaliert."""
+    _, y, z = licht_sitz(requisit)
+    return ort[0] - y * skala[1] * math.sin(dreh), ort[1] + y * skala[1] * math.cos(dreh), ort[2] + z * skala[2]
+
+
+def glut_watt(watt, ort, figuren, licht=None):
+    """Leistung einer Lichtquelle, begrenzt durch die naechste Figur. figuren = [(x, y, Groesse[, Hoehe ueber dem Boden])].
+    `ort` = (x, y) der Requisite gegen den Koerper (rund 0.4 m tief); mit `licht` = (x, y, z) zaehlt auch der Abstand zum grossen Kopf."""
+    frei = [math.hypot(x - ort[0], y - ort[1]) - 0.4 * g for x, y, g, *_ in figuren]
+    if licht:
+        frei += [math.dist(licht, (x, y, (h[0] if h else 0.0) + KOPF_Z * g)) - GESICHT * g for x, y, g, *h in figuren]
+    return watt if not frei else min(watt, LATERNE_NAH * max(min(frei), 0.2) ** 2)
+
+
+# ---------- Nahaufnahmen ohne die Podest-Figur ----------
+def auf_podest(st, k):
+    """Steht Figur k in der erhoehten hinteren Reihe?"""
+    return st["plan"][k]["d"] > 1.0 and st["hoch"][k] > 0.05
+
+
+def ohne_podest(s, st, e):
+    """Figuren (Index), die in Einstellung e samt Podest fehlen: in der Nahaufnahme einer anderen (e["fokus"]) ragt die erhoehte
+    Figur angeschnitten von oben ins Bild. Nie die Figur der Einstellung und nie, wer spricht; weite Einstellungen zeigen alle."""
+    if not e or e.get("fokus") is None:
+        return set()
+    return {k for k, f in enumerate(st["figs"]) if k != e["fokus"] and f["id"] != s["sprecher"] and auf_podest(st, k)}
 
 
 def kante_an(energie, s):
@@ -1388,14 +1416,14 @@ def main():
             if not _kante_binden(ko, empfaenger):
                 warne("Light Linking nicht verfuegbar, Kantenlicht ohne Linking und schwaecher")
                 optik = {**optik, "licht": "ohne_linking"}
-        for requisit, (name, z, anteil) in LICHTQUELLEN.items():
+        for requisit, (name, _, anteil) in LICHTQUELLEN.items():
             if requisit not in dinge or nur_kante:
                 continue
             ld = bpy.data.lights.new(name, "POINT")   # in der Sammlung der Requisite: an und aus mit ihr, nicht mit dem Set
             ld.color, ld.shadow_soft_size, ld.use_shadow = lin("#FFB060")[:3], 0.05, True   # klein: weniger Rauschen im Schatten
             lo = bpy.data.objects.new(name, ld)
             dinge[requisit]["col"].objects.link(lo)
-            lo.parent, lo.location = dinge[requisit]["w"], (0, -0.1 if requisit == "lantern" else 0, z)
+            lo.parent, lo.location = dinge[requisit]["w"], licht_sitz(requisit)
             glut[requisit] = (ld, anteil)
     samples = sc.eevee.taa_render_samples
     stand = {"zeit": None, "set": None, "milch": False, "pegel": 0.0}
@@ -1470,9 +1498,10 @@ def main():
         sichtbar = not rahmen_e.get("leer")   # Nahaufnahme der Glocke: ohne die Figuren davor
         sockel.scale = (1, 1, 1)
         _handlung_stellen(extra, s, i, t, ox, sockel_col, sockel, sichtbar)
+        weg = ohne_podest(s, st, e)
         for k, (f, (x, y, gier)) in enumerate(zip(figs, lage)):
             fig = leute[f["id"]]
-            fig["col"].hide_render = not sichtbar
+            fig["col"].hide_render = not sichtbar or k in weg
             fig["tat"], fig["band"] = figur_tat(s, f, st, k, t), f["id"] in s.get("traegt", ())
             fig["laterne"] = bool(s.get("alle_laternen"))
             g = fig["gr"]
@@ -1485,10 +1514,10 @@ def main():
             fig["nick_max"] = 0.2 if kam == "high" else 1.0
             figuren.bewege(fig, t, f["ausdruck"], "idle" if spiegeln or f.get("schaut") else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
                            starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe)
-            if plan[k]["d"] > 1.0 and hoch[k] > 0.05 and kam != "detail":
+            if auf_podest(st, k) and kam != "detail":
                 col, w = podeste[nr]
                 nr += 1
-                col.hide_render = not sichtbar
+                col.hide_render = not sichtbar or k in weg
                 w.location, w.rotation_euler = (ox + x, y, 0), (0, 0, kam_gier)
                 w.scale = (1.7 * HALB[f["id"]] * g, 1.0, hoch[k])
         if spiegeln:
@@ -1563,6 +1592,8 @@ def main():
                 d["w"].rotation_euler = (0, 0, kam_gier if text else gier)
                 if text:
                     d["w"].scale = (1.35, 1.35, 1.35)
+                if haelt in weg:   # ohne ihre Figur schwebt die Requisite nicht im Bild
+                    d["col"].hide_render = True
             elif s["set"] == "house_front" and r.startswith("door_"):   # in die Haustuer setzen
                 ort = (-0.43, 2.9, 0.24)
                 d["w"].scale = (0.56, 0.6, 0.56)
@@ -1603,7 +1634,9 @@ def main():
             gestellt.append((r, (ox + ort[0], ort[1], ort[2] + 0.3)))
             if r in glut:
                 ld, teil = glut[r]
-                ld.energy = glut_watt(stand["laterne"] * teil, ort, [(x, y, leute[f["id"]]["gr"]) for f, (x, y, _) in zip(figs, lage)] if sichtbar else [])
+                ld.energy = glut_watt(stand["laterne"] * teil, ort,
+                                      [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
+                                      licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
             if text:
                 schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2]))
         # Kamera
