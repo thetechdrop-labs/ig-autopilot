@@ -33,13 +33,17 @@ def emma():
     szenen[2]["satz"] = "Now every single one of them faces the wall."
     szenen[3]["satz"] = "Max says that plants just like the view."
     return {"id": "e01", "serie": "emma", "linie": "E", "folge": 1, "bogen": None, "teil": 1, "teile": 1, "titel": "He Watered Nothing",
-            "stimme": None, "szenen": szenen, "schluss": "none", "caption": "Ask him about the plants. Go on.",
+            "stimme": None, "szenen": szenen, "schluss": "none", "caption": "Would you ask him about the plants?",
             "hashtags": ["#barkington", "#boyfriend", "#storytime"]}
 
 
 def antwort(folge=None, **neu):
-    """Modellausgabe: nur die Felder, die das Modell liefert."""
-    f = folge or fixtur()
+    """Modellausgabe: nur die Felder, die das Modell liefert. Szene 1 und Bildunterschrift nach den Regeln fuer neue Folgen."""
+    f = copy.deepcopy(folge or fixtur())
+    if not f["szenen"][0]["figuren"]:
+        f["szenen"][0].update(kamera="medium", figuren=[{"id": "bruno", "ausdruck": "neutral", "aktion": "idle", "platz": "mitte"}])
+    if not f["caption"].endswith("?"):
+        f["caption"] += " Would you ring it?"
     d = {k: f[k] for k in ("titel", "szenen", "caption", "hashtags")}
     d.update(bogen="sock", hinweise=["a", "b", "c"], wendung="x")
     d.update(neu)
@@ -233,6 +237,8 @@ def test_teil_2_bekommt_vorgaenger_und_titel(root):
 
 
 def test_letzter_teil_und_danach_einzelfolge(root):
+    welt = {k: v for k, v in WELT.items() if k != "einzelfolge_nach_boegen"}   # ohne die Zahl: nach jedem Bogen
+    (root / "content" / "barkington.json").write_text(json.dumps(welt), encoding="utf-8")
     a1 = fixtur()
     a2 = andere_folge(id="a02", folge=3, teil=2)
     neu = neuer_text(andere_folge("In this town, a quiet bell means somebody is missing.", titel="Nobody Answers"))
