@@ -46,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STADT_MAX_FOLGEN: "3"
-          STADT_NEU: "b08"   # the wanted blink is now really shown
+          STADT_NEU: "e03 e06 b07"   # new look and blink; two of them with sleeping characters
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
