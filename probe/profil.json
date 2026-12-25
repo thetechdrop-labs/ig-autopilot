@@ -1,0 +1,5 @@
+[
+{"name": "profil_a", "set": "hilltop", "ohne_set": true, "zeit": "tag", "ausdruck": "happy", "kopf": {"neigung": 17, "gier": 12}, "mund": [0.115, 0.045, 0.095], "lachmund": true},
+{"name": "profil_b", "set": "street", "zeit": "nacht", "ausdruck": "neutral", "kopf": {"neigung": -15, "gier": -14, "nick": -3}, "mund": [0.062, 0.04, 0.05], "augen": 1.07, "brauen": [0.04, 0.09], "seitenlicht": {"farbe": "#FFB060", "watt": 60, "ort": [-1.5, -0.8, 0.25]}, "lachmund": true},
+{"name": "profil_c", "set": "hilltop", "ohne_set": true, "zeit": "tag", "ausdruck": "happy", "kopf": {"neigung": 17, "gier": 12}, "mund": [0.115, 0.045, 0.095], "stoff": true, "lachmund": true}
+]
