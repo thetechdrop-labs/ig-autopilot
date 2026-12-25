@@ -86,9 +86,12 @@ def main():
     ap.add_argument("--schritt", type=int, default=6)
     ap.add_argument("--teile", type=int, default=3)
     ap.add_argument("--ohne", type=int, nargs="*", default=[], help="unveraenderte Szenen (Nummer ab 1), Bilder aus dem fertigen Film")
+    ap.add_argument("--optik", action="store_true", help="Schalter stadt.optik im Auftrag einschalten")
     a = ap.parse_args()
     folge, zeiten = (json.loads(Path(p).read_text(encoding="utf-8")) for p in (a.drehbuch, a.zeiten))
     job = baue_job(folge, zeiten, a.stimme, lade_config())
+    if a.optik:   # nur im Probeauftrag, config.yaml bleibt aus
+        job["optik"] = {"tonwert": True, "licht": True, "nah": True}
     von, bis = bildbereich(a.von_s, a.bis_s, job["fps"])
     text = json.dumps(oeffentlich(job, a.ohne), ensure_ascii=False)
     luecken = [list(szenenbilder(zeiten[n - 1], job["fps"])) for n in a.ohne]

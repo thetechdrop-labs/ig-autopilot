@@ -13,6 +13,8 @@ if bpy is not None:
 
 AKT = {"col": None, "wurzel": None, "lichter": None}
 _MESH, _ZMAT = {}, {}
+# config.stadt.optik, von stadt.main je Lauf gesetzt: rund = feinere Grundformen (Nr. 3), glas = Laternenglas laesst ihr Licht durch (Nr. 2)
+OPTIK = {"rund": False, "glas": False}
 
 # Materialien, die von der Tageszeit abhaengen: (Farbe, Glut) je tag/abend/nacht
 ZEITFARBEN = {
@@ -76,7 +78,7 @@ def _obj(me, pos, rot=None, skala=None, eltern=None, name="o"):
     return o
 
 
-def _mesh(key, fuellen, farbe, glatt=True, rau=0.85):
+def _mesh(key, fuellen, farbe, glatt=True, rau=0.85, scharf=None):
     if key not in _MESH:
         bm = bmesh.new()
         fuellen(bm)
@@ -85,6 +87,8 @@ def _mesh(key, fuellen, farbe, glatt=True, rau=0.85):
         bm.free()
         if glatt:
             me.shade_smooth()
+        if scharf:
+            me.set_sharp_from_angle(angle=math.radians(scharf))
         me.materials.append(mat(farbe, rau))
         _MESH[key] = me
     return _MESH[key]
@@ -95,6 +99,8 @@ def leer(pos, eltern=None, rot=None, skala=None):
 
 
 def kugel(pos, achsen, farbe, eltern=None, rot=None, seg=24, rau=0.85):
+    if OPTIK["rund"] and seg == 24:
+        seg = 40
     me = _mesh(("k", farbe, seg, rau), lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2, radius=1.0), farbe, rau=rau)
     return _obj(me, pos, rot, achsen, eltern)
 
@@ -127,8 +133,11 @@ def kasten(pos, groesse, farbe, bevel=0.05, eltern=None, rot=None):
 
 def kegel(pos, r, h, farbe, r2=None, eltern=None, rot=None, seg=20):
     q = round((r if r2 is None else r2) / r, 3)
+    if OPTIK["rund"] and seg == 20:
+        seg = 32
+    glatt = OPTIK["rund"] and seg >= 12   # runder Mantel, Deckelkante bleibt scharf
     me = _mesh(("c", q, seg, farbe), lambda bm: bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=1.0, radius2=q, depth=1.0),
-               farbe, glatt=False)
+               farbe, glatt=glatt, scharf=35 if glatt else None)
     return _obj(me, pos, rot, (r, r, h), eltern)
 
 
@@ -673,7 +682,9 @@ def req_letter():
 
 def req_lantern():
     kegel((0, 0, 0.04), 0.17, 0.08, "#39404F")
-    kugel((0, 0, 0.27), (0.13, 0.13, 0.19), "@laterne")
+    glas = kugel((0, 0, 0.27), (0.13, 0.13, 0.19), "@laterne")
+    if OPTIK["glas"]:
+        glas.visible_shadow = False   # sonst verschattet das Glas das eigene Punktlicht
     for x in (-0.14, 0.14):
         kasten((x, 0, 0.27), (0.025, 0.025, 0.42), "#39404F", 0.0)
     kegel((0, 0, 0.51), 0.19, 0.1, "#39404F", 0.05)
@@ -712,7 +723,7 @@ def req_cake():
     kegel((0, 0, 0.17), 0.3, 0.26, "#F59AC0", seg=32)
     kegel((0, 0, 0.38), 0.21, 0.18, "#FFF2DC", seg=32)
     for i in range(10):
-        kugel((0.29 * math.cos(i * 0.628), 0.29 * math.sin(i * 0.628), 0.31), (0.05, 0.05, 0.05), "#E5483B", seg=8)
+        kugel((0.29 * math.cos(i * 0.628), 0.29 * math.sin(i * 0.628), 0.31), (0.05, 0.05, 0.05), "#E5483B", seg=20 if OPTIK["rund"] else 8)
     for i in range(7):   # halb abgebrannte Kerzen mit Wachstropfen
         x, y = (0.0, 0.0) if i == 6 else (0.135 * math.cos(i * 1.047), 0.135 * math.sin(i * 1.047))
         h = (0.09, 0.13, 0.07, 0.11, 0.08, 0.12, 0.1)[i]

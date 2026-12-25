@@ -2,13 +2,13 @@ name: stadt-bildton
 # Bildprobe: rendert probe/job.json nach probe/plan.json (Bildbereich, Schrittweite, Zahl der Teile). Kein Secret, kein Release.
 on:
   push:
-    branches: [stadt-bildton]
+    branches: [stadt-bildton, stadt-optik]
 
 permissions:
   contents: read
 
 concurrency:
-  group: stadt-bildton
+  group: ${{ github.ref_name }}
   cancel-in-progress: true
 
 env:

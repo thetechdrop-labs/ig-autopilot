@@ -30,6 +30,7 @@ def bildliste(ordner, frames):
 
 def renderer(a, folge, zeiten):
     cfg = dreid.stadt_config(lade_config())
+    auftrag = json.loads((HIER / "job.json").read_text(encoding="utf-8"))
     fps, dauer = int(cfg["render_fps"]), bildton_job.wav_dauer(a.stimme)
     liste = bildliste(a.bilder, max(1, int(round(dauer * fps))))
 
@@ -42,7 +43,7 @@ def renderer(a, folge, zeiten):
             finally:
                 Path.glob = glob
             self.pngs = liste
-    return Probe(bildton_job.segmente(folge, zeiten), dauer, a.bilder, fps, folge, tempo=cfg.get("tempo")), fps
+    return Probe(bildton_job.segmente(folge, zeiten), dauer, a.bilder, fps, folge, {"stadt_nach_zeit": True} if auftrag.get("optik", {}).get("tonwert") else None, tempo=cfg.get("tempo")), fps
 
 
 def ton_filter(von, bis, fps):
