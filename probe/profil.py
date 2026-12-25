@@ -33,12 +33,36 @@ def posen(fig, b):
         fig["kopf"].rotation_euler = tuple(math.radians(kopf.get(k, 0)) for k in ("nick", "neigung", "gier"))
     if b.get("mund"):
         fig["mund"][1].scale = tuple(b["mund"])
+    if b.get("lachmund"):
+        lachmund(fig)
     if b.get("augen"):
         for g, *_ in fig["augen"]:
             g.scale = (b["augen"],) * 3
     for (braue, _), heben in zip(fig["brauen"], b.get("brauen") or []):
         braue.location.z += heben
         braue.location.y += 1.3 * heben   # die Stirn weicht oben zurueck
+
+
+def lach_form(x, z):
+    """Hoehe eines Punkts der Einheitskugel im lachenden Mund: oben fast gerade, Mundwinkel hochgezogen."""
+    return (0.08 * z if z > 0 else z) + 0.4 * x * x
+
+
+def lachmund(fig):
+    """Offener Mund ohne die Mundlinie darueber (sie saehe darin wie Zaehne aus). Die Form entsteht einmal je Lauf."""
+    linien, offen = fig["mund"]
+    for teile in linien.values():
+        for o in teile:
+            o.hide_render = True
+    if fig.get("lachmund"):
+        return
+    fig["lachmund"] = True
+    hoehle = max(offen.children, key=lambda o: o.scale[0])
+    for v in hoehle.data.vertices:
+        v.co.z = lach_form(v.co.x, v.co.z)
+    hoehle.data.update()
+    offen.location.z += 0.035
+    offen.location.y -= 0.012
 
 
 def kreis_rahmen(punkte, linse=LINSE, rand=RAND, sensor=36.0):

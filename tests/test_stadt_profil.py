@@ -27,7 +27,9 @@ BILDER = json.loads((WURZEL / "probe" / "profil.json").read_text(encoding="utf-8
 
 def figur():
     teil = lambda: NS(scale=(1, 1, 1), location=NS(y=-0.5, z=0.87), rotation_euler=(0.1, 0.2, 0.3))
-    return {"kopf": teil(), "mund": ({}, teil()), "augen": [(teil(), None, None, -1), (teil(), None, None, 1)],
+    mund = teil()
+    mund.children = [NS(scale=(1, 1, 1), data=NS(vertices=[], update=lambda: None))]
+    return {"kopf": teil(), "mund": ({}, mund), "augen": [(teil(), None, None, -1), (teil(), None, None, 1)],
             "brauen": [(teil(), -1), (teil(), 1)]}
 
 
@@ -52,10 +54,21 @@ def test_ohne_felder_bleibt_die_figur_wie_von_bewege():
     f, unberuehrt = figur(), figur()
     profil.posen(f, {"name": "x"})
     assert werte(f) == werte(unberuehrt)
-    profil.posen(f, BILDER[1])
+    profil.posen(f, {k: v for k, v in BILDER[1].items() if k != "lachmund"})
     assert f["kopf"].rotation_euler == pytest.approx([math.radians(x) for x in (-3, -15, -14)])
-    assert f["mund"][1].scale == (0.05, 0.04, 0.038) and f["augen"][0][0].scale == (1.07,) * 3
+    assert f["mund"][1].scale == tuple(BILDER[1]['mund']) and f["augen"][0][0].scale == (1.07,) * 3
     assert [b.location.z for b, _ in f["brauen"]] == pytest.approx([0.91, 0.96])
+
+
+def test_lachmund_ohne_mundlinie_und_nur_einmal_verformt():
+    linie, zunge = NS(hide_render=False), NS(scale=(0.7, 0.6, 0.4))
+    ecke, unten = NS(co=NS(x=1.0, z=0.0)), NS(co=NS(x=0.0, z=-1.0))
+    hoehle = NS(scale=(1, 1, 1), data=NS(vertices=[ecke, unten], update=lambda: None))
+    fig = {"mund": ({1: [linie]}, NS(children=[zunge, hoehle], location=NS(y=-0.6, z=0.17)))}
+    profil.lachmund(fig)
+    profil.lachmund(fig)
+    assert linie.hide_render and ecke.co.z == pytest.approx(0.4) and unten.co.z == -1.0
+    assert fig["mund"][1].location.z == pytest.approx(0.205) and profil.lach_form(0.0, 1.0) < 0.1
 
 
 def test_alle_punkte_im_runden_ausschnitt():
