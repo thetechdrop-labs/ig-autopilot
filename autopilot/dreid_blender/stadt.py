@@ -370,7 +370,7 @@ def stellung(s, i, lt, innen):
             "sitz": sitz, "spiegeln": spiegeln, "kam_gier": kam_gier, "dh": dh}
 
 
-TUER_X, TUER_Y = (1.15, 1.3, 1.45, 1.6), 1.3
+TUER_X, TUER_Y = (0.6, 0.85, 1.15, 1.3, 1.45, 1.6), 1.3   # so nah wie moeglich, damit die Tuer im Hochformat zu sehen ist
 BLATT, ANGEL, RAHMEN = 1.18, 0.59, 0.77   # Tuerblatt, Abstand der Angel von der Mitte, halbe Rahmenbreite
 TUER_LUFT = 0.78   # Anteil der Kopfbreite, der frei bleiben muss (in der Tiefe sind die Figuren schmaler)
 
@@ -407,10 +407,11 @@ def tuer_platz(s, i, innen):
     offen, sofa = "door_open" in s["requisiten"], "sofa" in s["requisiten"]
     y = 1.6 if sofa else TUER_Y
     if not s["figuren"]:
-        return (TUER_X[0], y, -1) if offen and sofa else (0.0, y, 1)
+        return (1.15, y, -1) if offen and sofa else (0.0, y, 1)
     beschriftet = any(r.startswith("door_") for r in s["aufschrift"])   # Schrift nie spiegeln
     sx = -1 if offen and not beschriftet else 1
-    plaetze = [(x, y, sx) for x in TUER_X] + [(-x, y, 1) for x in TUER_X]   # links schwenkt das Blatt ungespiegelt nach aussen
+    xs = TUER_X[2:] if offen and sofa else TUER_X   # das Blatt schwenkt sonst in die Sofalehne
+    plaetze = [(x, y, sx) for x in xs] + [(-x, y, 1) for x in xs]   # links schwenkt das Blatt ungespiegelt nach aussen
     return next((p for p in plaetze if tuer_luft(s, i, innen, *p, offen) >= 0), plaetze[0])
 
 
