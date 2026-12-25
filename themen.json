@@ -2012,6 +2012,24 @@
       "score_grund": "Fast-growing open-source repo with a concrete new v2.0 feature and big star numbers fits the tool-list style that works for AI accounts.",
       "quelle": "https://blockchain.news/news/open-source-ai-ui-ux-design-github-trending",
       "version": 2
+    },
+    {
+      "id": "claude-56-json-schema-guarantee-null-fix",
+      "saeule": "claude",
+      "thema": "Claude 5.6 no longer guarantees your JSON schema: check the stop reason, allow null",
+      "fakten": "- Claude Opus 5.6 and Sonnet 5.6 no longer promise JSON that matches your schema.\n- A failed response gets its own stop reason, `schema_enforcement_failed`, and you are billed for it.\n- Per the infographic in the source: Claude 5.5 and earlier always fit your schema; 5.6 either fits or says it failed.\n- In the author's test, models filled a missing value with a made-up one in 136 of 144 answers when the schema was enforced.\n- With null allowed in the schema, they never did.\n- Fix order: look at the stop reason first, then the JSON.\n- Remove schema keywords that are not standard JSON Schema, such as `nullable`.",
+      "nutzen": "If your app asks Claude for JSON, add a stop-reason check before parsing, and let optional fields accept null so the model has an honest way to say 'no value' before you switch to 5.6.",
+      "ueberraschung": "The schema itself is the cheapest anti-hallucination tool: in the author's test, allowing null stopped the made-up values entirely.",
+      "teilgrund": "Send it to the developer friend whose app parses Claude's JSON and is about to move to the new model.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-27",
+      "viral_score": 7,
+      "score_grund": "A breaking change on a model everyone is switching to, with a concrete two-step fix and a surprising test result.",
+      "quelle": "https://news.sulat.com/2026/12/23/claude-structured-outputs/",
+      "version": 2
     }
   ]
 }
