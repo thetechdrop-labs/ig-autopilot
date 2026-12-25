@@ -430,14 +430,61 @@ def test_jeder_klatscht_zweimal_in_einer_halben_sekunde_und_nicht_im_gleichen_ta
     assert len(muster) >= 3
 
 
-def test_pfoten_treffen_sich_vor_dem_bauch():
-    for name in ("teacher", "shopkeeper", "pup_a"):
+@pytest.mark.parametrize("name", [n for n in stadt.FIGUREN if n != "stranger"])
+def test_pfoten_treffen_sich_sichtbar_vor_dem_koerper(name):
+    """Jede Figur, jede Phase: vor Bauch und Schnauze, unter dem Kinn; Treffen in der Mitte, dazwischen weiter als der Bauch."""
+    dick, r = stadt_figuren.STECKBRIEF[name].get("dick", 1.0), stadt_figuren.PFOTE[0] * stadt_figuren.KLATSCH_PFOTE
+    weiten = []
+    for k in range(5, 60):
         f = _geruest(name)
-        dt = next(k / 100 for k in range(5, 60) if stadt_figuren.klatsch_offen(k / 100, 0) == 0.0)
-        stadt_figuren._handeln({**f, "augen": [], "mund": None}, {"klatschen": (dt, 0, 1.0, False)})
+        stadt_figuren._handeln({**f, "augen": [], "mund": None}, {"klatschen": (k / 100, 0, 1.0, False)})
+        f["koerper"].location = (0, 0, 0)
         links, rechts = (ort(p) for p in f["pfoten"])
-        assert math.dist(links, rechts) == pytest.approx(2 * stadt_figuren.PFOTE[0], abs=0.02)
-        assert 0.6 < links[2] < 1.0 and links[1] < -0.34 * f["p"].get("dick", 1.0) - 0.1
+        weiten.append(math.dist(links, rechts))
+        assert links[1] < -0.34 * dick - 0.15 and 0.9 < links[2] < 1.06 and rechts[0] == pytest.approx(-links[0], abs=0.02)
+        assert weiten[-1] > 2 * r - 0.03   # nie ineinander
+    assert min(weiten) == pytest.approx(2 * r, abs=0.03) and max(weiten) / 2 > 0.4 * dick + r
+
+
+def test_niemand_verdeckt_die_klatschenden_pfoten(monkeypatch):
+    """Beide Erwachsenen und die drei Statisten vorn: alle Pfoten im Bild, kein Kopf davor."""
+    job = film([("loud chimes and then we all cheer for the whole town", KLATSCHEN)])
+    t0 = job["segs"][0]["szene"]["handlungen"][1]["t0"]
+    pfoten, davor = [], []
+
+    def je(nr, cam, da):
+        cp = tuple(cam.location)
+        for c in da:
+            koepfe = [o for o in c.dinge if isinstance(o.data, tuple) and o.data[0] == "k" and o.scale[1] == 0.54]
+            haende = [o for o in c.dinge if isinstance(o.data, tuple) and o.data[0] == "k" and o.parent in arme and not o.rotation_euler[1]]
+            davor.extend((nr, id(k), matrix(k)) for k in koepfe)
+            pfoten.extend((nr, id(h), ort(h), cp) for h in haende)
+    arme = set()
+    echt = stadt_figuren.baue_figur
+
+    def bau(*a, **k):
+        f = echt(*a, **k)
+        arme.update(a_ for a_, _ in f["arme"])
+        return f
+    monkeypatch.setattr(stadt_figuren, "baue_figur", bau)
+    buehne({**job, "von": math.ceil(t0 * FPS), "bis": math.ceil(t0 * FPS) + 17}, lambda *a: monkeypatch.setattr(*a, raising=False), je)
+    geprueft = 0
+    for nr, _, p, cp in pfoten:
+        if p[1] > 0.0:   # hintere Reihe
+            continue
+        geprueft += 1
+        ziel, _, linse, _, ziel_f, _ = stadt.AUSSCHNITT["klatschen"]
+        x, y = stadt.bildpunkt(cp, ziel, linse, ziel_f, p)
+        assert 0.03 < x < 0.97 and 0.34 < y < 0.95, (nr, p, x, y)
+        for n2, _, m in davor:
+            d = math.dist((m[0][3], m[1][3], m[2][3]), cp)
+            if n2 != nr or d > math.dist(p, cp) - 0.2:
+                continue
+            anteil = d / math.dist(p, cp)
+            punkt = [c + (q - c) * anteil for c, q in zip(cp, p)]
+            r = math.sqrt(m[0][0] ** 2 + m[1][0] ** 2 + m[2][0] ** 2)
+            assert math.dist(punkt, (m[0][3], m[1][3], m[2][3])) > 0.8 * r, (nr, p)
+    assert geprueft == 18 * 10
 
 
 def test_menge_klatscht_nur_ohne_wer_und_erst_ab_dem_wort(monkeypatch):
@@ -446,7 +493,7 @@ def test_menge_klatscht_nur_ohne_wer_und_erst_ab_dem_wort(monkeypatch):
     t0 = film([(satz, KLATSCHEN)])["segs"][0]["szene"]["handlungen"][1]["t0"]
     alle, eine = (bilder(monkeypatch, film([(satz, s)])) for s in (KLATSCHEN, ohne))
     for nr in alle:
-        assert (alle[nr][1]["menge_square"] == eine[nr][1]["menge_square"]) == (nr / FPS <= t0), nr
+        assert (alle[nr][1]["menge_square"] == eine[nr][1]["menge_square"]) == (nr / FPS <= t0 - stadt_figuren.HEBEN), nr
         assert alle[nr][1]["fig_teacher"] == eine[nr][1]["fig_teacher"]
 
 
@@ -462,44 +509,77 @@ def test_klatschen_ohne_pfoten_und_arme():
         stadt_figuren._handeln({**f, "augen": [], "mund": None, **weg}, {"klatschen": (0.2, 1, 1.0, False)})
 
 
-def _stuetz(a, b, c):
-    return szene(fig(a, "walk"), fig(b, "walk", "links"), fig(c, "walk", "rechts"), set="house_front", kamera="tracking",
-                 handlungen=[{"art": "stuetzen", "wer": a, "wort": "carry"}])
+def _trag(a, b, c):
+    return film([("three friends carry one of them all the way home", szene(
+        fig(a, "walk"), fig(b, "walk", "links"), fig(c, "walk", "rechts"), set="house_front", kamera="tracking",
+        handlungen=[{"art": "tragen", "wer": a, "wort": "carry"}]))])
 
 
-@pytest.mark.parametrize("namen", [("mayor", "pup_a", "pup_b"), ("bruno", "pup_a", "mum"), ("pup_a", "mayor", "bruno"), ("shopkeeper", "teacher", "emma")])
-def test_stuetzen_pfoten_auf_den_schultern_fuesse_auf_dem_boden(namen):
-    job = film([("three friends carry one of them all the way home", _stuetz(*namen))])
-    s = stadt.regie(job)[0][0]
-    for k in range(0, job["frames"], 3):
-        t, figs = k / FPS, [_geruest(n) for n in namen]
-        st_ = stadt.stellung(s, 0, t - s["t0"], False)
-        for n, (f, (x, y, gier)) in enumerate(zip(figs, st_["lage"])):
-            g = stadt.GROESSE[namen[n]]
-            f["wurzel"].location, f["wurzel"].rotation_euler, f["wurzel"].scale = (x, y, st_["hoch"][n]), (0, 0, gier), (g, g, g)
-            stadt_figuren._handeln({**f, "augen": [], "mund": None}, stadt.figur_tat(s, s["figuren"][n], st_, n, t))
-            kreis = [i * math.tau / 24 for i in range(24)]
-            tief = min(ort(b, (a * math.cos(v) * math.cos(w), fy + b_ * math.cos(v) * math.sin(w), fz + c * math.sin(v)))[2]
-                       for b in f["beine"] for (fy, fz), (a, b_, c) in stadt_figuren.FUSS for w in kreis for v in kreis)
-            assert -0.001 < tief < 0.02
-        for q, helfer in ((0, 1), (1, 2)):
-            soll = ort(figs[helfer]["koerper"], stadt_figuren.schulter(namen[0], namen[helfer], -1 if q else 1))
-            assert math.dist(ort(figs[0]["pfoten"][q]), soll) < 0.03, (namen, k)
+def _punkte(o):
+    """Oberflaechenpunkte einer Kugel."""
+    w = [i * math.tau / 12 for i in range(12)]
+    return [ort(o, (math.cos(a) * math.sin(b), math.sin(a) * math.sin(b), math.cos(b))) for a in w for b in w[:7]]
 
 
-def test_gestuetzter_sackt_durch_und_die_gruppe_geht_langsam_zur_tuer():
-    assert stadt_figuren.sacken(-1.0) == pytest.approx(0.3) and stadt_figuren.sacken(0.25) == pytest.approx(1.0)
-    s = stadt.regie(film([("three friends carry one of them all the way home", _stuetz("mayor", "pup_a", "pup_b"))]))[0][0]
+@pytest.mark.parametrize("namen", [("mayor", "pup_a", "pup_b"), ("mayor", "pup_b", "bruno"), ("bruno", "pup_a", "pup_b")])
+def test_tragen_pfoten_an_der_stange_fuesse_am_boden_nichts_steckt_ineinander(monkeypatch, namen):
+    job, figs = _trag(*namen), {}
+    echt = stadt_figuren.baue_figur
+
+    def bau(name, *a, **k):
+        figs[name] = echt(name, *a, **k)
+        return figs[name]
+    monkeypatch.setattr(stadt_figuren, "baue_figur", bau)
+    g, hub = stadt.GROESSE[namen[0]], []
+
+    def je(nr, cam, da):
+        kugeln = {c.name[4:]: [o for o in c.dinge if isinstance(o.data, tuple) and o.data[0] == "k"] for c in da if c.name.startswith("fig_")}
+        wurzel = next(c for c in da if c.name == "trage").dinge[0]
+        ab = matrix(wurzel)
+
+        def auf(p):   # Welt -> Trage, Meter
+            d = [a - z[3] for a, z in zip(p, ab)]
+            return [sum(ab[i][j] * d[i] for i in range(3)) / g for j in range(3)]
+        kopf = {n: [o for o in kugeln[n] if o.parent is figs[n]["kopf"]] for n in namen}
+        for n in namen[1:]:
+            for p in figs[n]["pfoten"]:
+                _, y, z = auf(ort(p))
+                assert math.hypot(y + g * stadt_sets.STANGE_Y, z) < 0.04, (nr, n)
+            assert max(auf(p)[2] for o in kopf[n] for p in _punkte(o)) < -g * stadt_sets.STANGE_R, (nr, n)   # Kopf unter den Stangen
+            assert -0.002 < min(p[2] for o in kugeln[n] if o.parent in figs[n]["beine"] for p in _punkte(o)) < 0.03
+        rumpf = [o for o in kugeln[namen[0]] if o.parent is figs[namen[0]]["koerper"]]
+        assert min(auf(p)[2] for o in rumpf for p in _punkte(o)) > 0.0, nr   # Rumpf auf dem Brett
+        assert min(auf(p)[2] for o in kopf[namen[0]] for p in _punkte(o)) > -g * 0.03, nr
+        nase = [a - b for a, b in zip(ort(figs[namen[0]]["kopf"], (0, -1, 0)), ort(figs[namen[0]]["kopf"]))]
+        assert nase[1] < -0.6 * g and ort(figs[namen[0]]["kopf"], (0, 0, 1))[0] > ort(figs[namen[0]]["kopf"])[0]   # Gesicht zur Kamera, liegt
+        hub.append(ort(figs[namen[2]]["kopf"])[2])
+    buehne({**job, "schritt": 4}, lambda *a: monkeypatch.setattr(*a, raising=False), je)
+    assert max(hub) - min(hub) > 0.08 * stadt.GROESSE[namen[2]]   # der Ruck
+
+
+def test_tragen_und_klatschen_hinterlassen_nichts_in_der_naechsten_szene(monkeypatch):
+    """Jeder Rechner rendert nur ein Stueck: das Bild danach darf nicht vom Bild davor abhaengen."""
+    trag = szene(fig("mayor", "walk"), fig("pup_a", "walk", "links"), fig("pup_b", "walk", "rechts"), set="house_front", kamera="tracking",
+                 handlungen=[{"art": "tragen", "wer": "mayor", "wort": "carry"}])
+    ruhig = szene(fig("mayor"), fig("pup_b", platz="rechts"), set="house_front")
+    job = film([("three friends carry one of them home", trag), ("then they all rest", ruhig), ("loud chimes and then we all cheer", KLATSCHEN),
+                ("then it is quiet", {k: v for k, v in KLATSCHEN.items() if k != "handlungen"})])
+    alle = bilder(monkeypatch, job, schritt=3)
+    for nr in list(alle)[::5] + [max(alle)]:
+        assert bilder(monkeypatch, job, von=nr, bis=nr)[nr] == alle[nr], nr
+
+
+def test_trage_kommt_der_tuer_naeher_und_liegt_ab_dem_ersten_bild_drauf():
+    s = stadt.regie(_trag("mayor", "pup_a", "pup_b"))[0][0]
     d = s["t1"] - s["t0"]
     wege = [stadt.stellung(s, 0, d * p, False)["lage"] for p in (0.0, 0.5, 1.0)]
-    tuer = (-0.43, 2.9)
-    abst = [math.dist(w[0][:2], tuer) for w in wege]
+    abst = [math.dist(w[0][:2], (-0.43, 2.9)) for w in wege]
     assert abst[0] > abst[1] > abst[2] and 0.2 < math.dist(wege[0][0][:2], wege[2][0][:2]) / d < 0.8
-    assert all(math.dist(w[0][:2], w[k][:2]) == pytest.approx(math.dist(wege[0][0][:2], wege[0][k][:2])) for w in wege for k in (1, 2))
+    assert stadt_figuren.trag_ruck(-1.0) == 0.0 and stadt_figuren.trag_ruck(0.17) > 0.9 and stadt_figuren.trag_ruck(1.0) == 0.0
 
 
-@pytest.mark.parametrize("s", [szene(fig("mayor"), handlungen=[{"art": "stuetzen", "wort": "bell", "wer": "mayor"}]),
-                               szene(fig("mayor"), fig(), fig("mum"), handlungen=[{"art": "stuetzen", "wort": "bell"}]),
+@pytest.mark.parametrize("s", [szene(fig("mayor"), handlungen=[{"art": "tragen", "wort": "bell", "wer": "mayor"}]),
+                               szene(fig("mayor"), fig(), fig("mum"), handlungen=[{"art": "tragen", "wort": "bell"}]),
                                szene(handlungen=[{"art": "klatschen", "wort": "bell"}]),
                                szene(fig(), handlungen=[{"art": "klatschen", "wort": "clap"}]),
                                szene(fig(), leerer_tisch=True)])

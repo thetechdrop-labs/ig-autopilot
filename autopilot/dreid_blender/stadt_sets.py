@@ -599,6 +599,20 @@ def schulplatz(x, y, leer_=False):
         kasten((x + 0.2, y - 0.04, 0.68), (0.3, 0.22, 0.05), "#5BA8D9" if x < 0 else "#E5483B", 0.02)
 
 
+BRETT, BRETT_D, STANGE_Y, STANGE_R = (1.22, 0.34), 0.05, 0.39, 0.035   # Trage: halbe Laenge und Breite des Bretts, Dicke; Stangen
+
+
+def trage():
+    """Holztrage: Brett auf zwei Stangen, Kissen am Kopfende (rechts). Masse des Getragenen, Ursprung in der Mitte der Stangen."""
+    (lang, breit), d = BRETT, BRETT_D
+    kasten((0, 0, 0), (2 * lang, 2 * breit, d), "#C98F55", 0.01)
+    for sy in (-1, 1):
+        kegel((0, sy * STANGE_Y, 0), STANGE_R, 2 * lang + 0.3, "#7A4E2C", rot=(0, math.pi / 2, 0), seg=14)
+    for x in (-0.95, 0.0, 0.95):
+        kasten((x, 0, -d / 2 - 0.008), (0.09, 2 * STANGE_Y, 0.03), "#8A5A36", 0.0)
+    kugel((0.42, 0.0, 0.09), (0.36, 0.33, 0.1), "#F4EFE6")
+
+
 def set_cellar():
     _raum("#7F7B8C", "#6E655F", "#716D7F")
     r = random.Random(31)

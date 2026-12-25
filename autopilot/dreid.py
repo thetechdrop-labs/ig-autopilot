@@ -187,7 +187,7 @@ class EngineFehler(DreidFehler):
 
 # Handlungen (Serie stadt): (Sekunden Vorlauf vor dem Wort, Dauer ohne `bis`; None = bis Szenenende)
 HANDLUNG_ZEIT = {"laeuten": (0.1, None), "husten": (0.05, 1.15), "sinken": (0.1, 0.55), "kratzen": (0.1, 1.0), "schreiben": (0.1, 0.8),
-                 "anlegen": (0.1, 0.5), "klatschen": (0.15, None), "stuetzen": (0.1, None)}
+                 "anlegen": (0.1, 0.5), "klatschen": (0.15, None), "tragen": (0.1, None)}
 REIHE_VORLAUF = 0.15   # Schnitt auf die Halsbandreihe vor ihrem Namen
 
 
@@ -217,10 +217,10 @@ def loese_handlungen(szene, woerter, start, ende):
         art, wer = h.get("art"), h.get("wer")
         if art not in HANDLUNG_ZEIT:
             raise DreidFehler(f"handlung: unbekannte Art {art!r}")
-        if (wer is not None or art in ("husten", "sinken", "anlegen", "stuetzen")) and wer not in da:
+        if (wer is not None or art in ("husten", "sinken", "anlegen", "tragen")) and wer not in da:
             raise DreidFehler(f"handlung {art}: {wer!r} steht nicht in der Szene")
-        if art == "stuetzen" and len(da) != 3:
-            raise DreidFehler("handlung stuetzen: braucht genau zwei Helfer neben der gestuetzten Figur")
+        if art == "tragen" and len(da) != 3:
+            raise DreidFehler("handlung tragen: braucht genau zwei Helfer neben der getragenen Figur")
         if art == "klatschen" and not da and szene.get("menge") is not True:
             raise DreidFehler("handlung klatschen: niemand in der Szene")
         vor, dauer = HANDLUNG_ZEIT[art]
