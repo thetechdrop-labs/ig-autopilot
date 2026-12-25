@@ -1447,6 +1447,8 @@ STADT_SPRUNG_AB_S = 3.0   # erst ab dieser Szenenlaenge
 STADT_ANKER = (0.5, 0.6)  # Punkt, der beim Zoom stehen bleibt (Gesichter liegen zwischen 0,34 und 0,66 der Hoehe)
 STADT_HELL_ZIEL = 116     # mittlere Helligkeit, an die dunkle Szenen zu 60 % herangefuehrt werden
 STADT_SATT = 1.14
+# config.stadt.optik.tonwert: (Helligkeitsziel, Anteil der Heranfuehrung, Saettigung) je szene["zeit"]
+STADT_NACH_ZEIT = {"tag": (116, 0.6, 1.10), "abend": (100, 0.45, 1.08), "nacht": (84, 0.4, 1.04)}
 
 
 def naechster_teil(folge):
@@ -1491,12 +1493,19 @@ def stadt_kopfzeile(folge):
     return "BARKINGTON"
 
 
-def stadt_tonwert(bild):
-    """Tonwertkurve (256 Werte) fuer eine Szene: etwas mehr Kontrast, dunkle Szenen Richtung STADT_HELL_ZIEL, helle bleiben gleich hell."""
+def stadt_look(zeit, nach_zeit):
+    """(Helligkeitsziel, Anteil, Saettigung). Ohne Schalter fuer jede Szene wie bisher, mit Schalter je Tageszeit (unbekannt = tag)."""
+    if not nach_zeit:
+        return STADT_HELL_ZIEL, 0.6, STADT_SATT
+    return STADT_NACH_ZEIT.get(zeit if isinstance(zeit, str) else None, STADT_NACH_ZEIT["tag"])
+
+
+def stadt_tonwert(bild, hell=STADT_HELL_ZIEL, anteil=0.6):
+    """Tonwertkurve (256 Werte) fuer eine Szene: etwas mehr Kontrast, dunkle Szenen Richtung `hell`, helle bleiben gleich hell."""
     hist = bild.convert("L").histogram()
     n = sum(hist) or 1
     mittel = sum(i * h for i, h in enumerate(hist)) / n
-    ziel = mittel + 0.6 * max(0.0, STADT_HELL_ZIEL - mittel)
+    ziel = mittel + anteil * max(0.0, hell - mittel)
 
     def kurve(g):
         out = []
@@ -1522,6 +1531,7 @@ class StadtRenderer(DreidRenderer):
         """tempo (config.stadt.tempo): Schnitte und Fahrt stecken schon in den Bildern, hier dann weder Zoom noch Bildsprung."""
         super().__init__(segmente, gesamt, ordner, render_fps, design, story=True)
         self.ruhig = bool(tempo)
+        self.nach_zeit = bool((design or {}).get("stadt_nach_zeit"))   # im design, damit er mit dem Plan des Vorrats wandert
         self.folge = folge
         self.emma = folge.get("serie") == "emma"
         self.kopf = stadt_kopfzeile(folge)
@@ -1589,10 +1599,12 @@ class StadtRenderer(DreidRenderer):
         szene = seg.get("szene") or {}
         with Image.open(self.pngs[idx]) as roh:
             im = roh.convert("RGB")
+        zeit = next((s["szene"].get("zeit") for s in reversed(self.segs[:i + 1]) if s.get("szene")), None)   # Outro: letzte Szene
+        hell, anteil, satt = stadt_look(zeit, self.nach_zeit)
         if i not in self._ton:
             mitte = min(int((seg["start"] + seg["dauer"] / 2) * self.render_fps), len(self.pngs) - 1)
             with Image.open(self.pngs[mitte]) as m:
-                self._ton[i] = stadt_tonwert(m.convert("RGB").resize((90, 160))) * 3
+                self._ton[i] = stadt_tonwert(m.convert("RGB").resize((90, 160)), hell, anteil) * 3
         p = min(1.0, max(0.0, (t - seg["start"]) / max(seg["dauer"], 0.1)))
         z = 1.0 if self.ruhig else 1 + (STADT_ZOOM_VOLL if self._voll(szene) else STADT_ZOOM) * (1 - p if i % 2 else p)
         if self.sprung[i] is not None and t >= self.sprung[i]:
@@ -1600,7 +1612,7 @@ class StadtRenderer(DreidRenderer):
         b, h = im.width / z, im.height / z
         x, y = (im.width - b) * STADT_ANKER[0], (im.height - h) * STADT_ANKER[1]
         im = im.resize((W, H), Image.BICUBIC, box=(x, y, x + b, y + h))
-        return ImageEnhance.Color(im.point(self._ton[i])).enhance(STADT_SATT).convert("RGBA")
+        return ImageEnhance.Color(im.point(self._ton[i])).enhance(satt).convert("RGBA")
 
     def frame(self, t):
         img = self._grundbild(t)
@@ -1708,7 +1720,11 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         musik, bett = waehle_musik(Path(root) / "musik", datum_index, arbeit), {}
     video = out / f"{name}.mp4"
     if folge:
-        ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit, folge=folge)
+        auftrag = design_voll(design)
+        if (scfg.get("optik") or {}).get("tonwert"):
+            auftrag["stadt_nach_zeit"] = True
+            design = {**(design or {}), "stadt_nach_zeit": True}
+        ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, auftrag, config, arbeit, folge=folge)
         renderer = StadtRenderer(segs, dauer, ordner, scfg["render_fps"], folge, design, tempo=scfg.get("tempo"))
     elif dreid:
         ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit)

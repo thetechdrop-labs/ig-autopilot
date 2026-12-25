@@ -721,6 +721,14 @@ HIMMEL = {   # Horizont, Mitte, Zenit, Umgebungslicht (Farbe, Staerke), Sonne (F
 }
 
 
+# config.stadt.optik, Nr. 2: Kantenlicht (Farbe, Sonnenstaerke), Gesichtslicht bisher und mit Schatten, Handlaterne in Watt
+KANTE = {"tag": ("#FFF3DC", 1.0), "abend": ("#FFB08A", 2.0), "nacht": ("#9DB8FF", 2.4)}
+KANTE_FREI = 0.4   # Faktor ohne Light Linking
+LICHT_VORN = {"tag": 0.0, "abend": 14.0, "nacht": 30.0}
+LICHT_VORN_WEICH = {"tag": 0.0, "abend": 8.0, "nacht": 14.0}
+LATERNE_W = {"tag": 8.0, "abend": 25.0, "nacht": 50.0}
+
+
 # Nebel (wetter "nebel"), Stellwerte je (innen, zeit): Farbe, Beginn (m hinter dem fernsten Vordergrund-Objekt),
 # Tiefe (m vom Beginn bis zur vollen Dichte), Dichte dort und am Himmel (0-1), Schleier ueber allem davor (0-1)
 NEBEL = {
@@ -746,6 +754,37 @@ def nebel_punkte(figuren, dinge, motiv, ziel):
     if motiv:
         return [motiv]
     return figuren + [p for r, p in dinge if not (figuren and r.startswith("door_"))] or [ziel]
+
+
+def licht_werte(zeit, optik):
+    """Lichtstaerken je Tageszeit (unbekannt = tag). optik["licht"] (config.stadt.optik, Nr. 2): True oder "ohne_linking"
+    (Kantenlicht ohne Light Linking, schwaecher). "nur_kante" (nur Bildprobe): alles andere bleibt wie bisher."""
+    zeit = zeit if zeit in HIMMEL else "tag"
+    licht = (optik or {}).get("licht")
+    voll = bool(licht) and not optik.get("nur_kante")
+    farbe, kante = KANTE[zeit]
+    return {"gesicht": (LICHT_VORN_WEICH if voll else LICHT_VORN)[zeit], "gesicht_schatten": voll,
+            "aufheller": 0.2 if voll and zeit == "nacht" else HIMMEL[zeit][5][1],
+            "laterne": LATERNE_W[zeit] if voll else 0.0, "kante_farbe": farbe,
+            "kante": kante * (KANTE_FREI if licht == "ohne_linking" else 1.0) if licht else 0.0}
+
+
+def kante_an(energie, s):
+    """Ohne Empfaenger (keine Figur, keine Requisite, keine Menge) aus: eine leere Gruppe darf nicht alles beleuchten."""
+    return energie if s["figuren"] or s["requisiten"] or s["menge"] else 0.0
+
+
+def _kante_binden(o, gruppen):
+    """Light Linking: das Kantenlicht trifft nur diese Sammlungen. False, wenn Blender das nicht kann."""
+    empf = bpy.data.collections.new("kante_empfang")
+    for g in gruppen:
+        for ding in list(g.objects):
+            empf.objects.link(ding)
+    try:
+        o.light_linking.receiver_collection = empf
+    except (AttributeError, TypeError):
+        return False
+    return True
 
 
 def _nebel_bauen(welt, himmel_mix):
@@ -893,6 +932,9 @@ def main():
     sc.collection.objects.link(cam)
     sc.camera = cam
 
+    optik = job.get("optik") if isinstance(job.get("optik"), dict) else {}
+    nur_kante = bool(optik.get("nur_kante"))
+    sets.OPTIK = {"rund": bool(optik.get("nah")), "glas": bool(optik.get("licht")) and not nur_kante}   # vor dem ersten Mesh
     welten, leute, dinge, mengen = {}, {}, {}, {}
     for s in szenen:
         n = s["set"]
@@ -936,6 +978,20 @@ def main():
                 schriften[(r, text)] = col
     alle = [x["col"] for g in (welten, leute, dinge, mengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
     alle += [c for c, _ in podeste] + list(schriften.values())
+    kd = ko = ld = None
+    if optik.get("licht") and not wb:
+        kd, ko = sonne("kante", 5, False)
+        if optik["licht"] != "ohne_linking":
+            empfaenger = [x["col"] for g in (leute, dinge, mengen) for x in g.values()] + list(schriften.values())
+            if not _kante_binden(ko, empfaenger):
+                warne("Light Linking nicht verfuegbar, Kantenlicht ohne Linking und schwaecher")
+                optik = {**optik, "licht": "ohne_linking"}
+        if "lantern" in dinge and not nur_kante:   # in der Sammlung der Requisite: an und aus mit ihr, nicht mit dem Set
+            ld = bpy.data.lights.new("laterne", "POINT")
+            ld.color, ld.shadow_soft_size, ld.use_shadow = lin("#FFB060")[:3], 0.12, True
+            lo = bpy.data.objects.new("laterne", ld)
+            dinge["lantern"]["col"].objects.link(lo)
+            lo.parent, lo.location = dinge["lantern"]["w"], (0, 0, 0.27)
     samples = sc.eevee.taa_render_samples
     stand = {"zeit": None, "set": None, "milch": False, "pegel": 0.0}
     nebel = None
@@ -966,7 +1022,15 @@ def main():
             umgebung.inputs["Strength"].default_value = 0.3
         for d, e, ist_innen in welten[welt_set]["lichter"]:
             d.energy = e * ({"tag": 0.4, "abend": 0.75, "nacht": 0.85} if ist_innen else {"tag": 0.0, "abend": 0.6, "nacht": 1.3})[zeit]
-        ad.energy = {"tag": 0.0, "abend": 14.0, "nacht": 30.0}[zeit]
+        lw = licht_werte(zeit, optik)
+        ad.energy, fd.energy = lw["gesicht"], lw["aufheller"]
+        if lw["gesicht_schatten"]:
+            ad.use_shadow = True
+        if kd:
+            kd.color = lin(lw["kante_farbe"])[:3]
+        if ld:
+            ld.energy = lw["laterne"]
+        stand["kante"] = lw["kante"]
         if wb:
             sc.view_settings.exposure = bel
 
@@ -994,6 +1058,9 @@ def main():
         figs, plan, lage, hoch, sitz, spiegeln, kam_gier = (st[k] for k in ("figs", "plan", "lage", "hoch", "sitz", "spiegeln", "kam_gier"))
         if not wb and s["set"]:
             sc.eevee.taa_render_samples = min(32, samples + 4) if kam == "detail" else samples   # Raster in der Unschaerfe
+        if kd:
+            kd.energy = kante_an(stand["kante"], s)
+            ko.rotation_euler = (math.radians(-62), 0, kam_gier - math.radians(35))   # von hinten rechts
         nr = 0
         for k, (f, (x, y, gier)) in enumerate(zip(figs, lage)):
             fig = leute[f["id"]]
@@ -1145,9 +1212,12 @@ def main():
         cam.rotation_euler = (vz - cp).to_track_quat("-Z", "Y").to_euler()
         cd.lens, cd.shift_y = linse, ziel_f - 0.5
         cd.dof.use_dof = blende is not None
+        versatz = 0.4
+        if optik.get("nah") and kam == "detail" and not (e and e["fokus"] is not None) and blende is not None:
+            versatz, blende = 0.05, 1.2   # Nr. 3: Beweisstuecke scharf
         if blende is not None:
             # Schaerfe auf die Augenebene, etwas vor der Motivmitte
-            cd.dof.focus_distance = max(0.5, (vz - cp).length - 0.4)
+            cd.dof.focus_distance = max(0.5, (vz - cp).length - versatz)
             cd.dof.aperture_fstop = blende
             if schilder:   # Schaerfe auf dem ersten Schild
                 cd.dof.focus_distance = max(0.5, tiefe(tuple(cp), tuple(vz), schilder[0][0]))

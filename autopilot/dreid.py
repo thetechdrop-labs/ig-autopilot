@@ -77,6 +77,13 @@ def tempo_werte(roh):
     return out
 
 
+def optik_werte(roh):
+    """Unterblock `optik`: nur eingeschaltete Schalter (true; licht auch "ohne_linking"). Leer = alles wie bisher."""
+    if not isinstance(roh, dict):
+        return {}
+    return {k: roh[k] for k in ("tonwert", "licht", "nah") if roh.get(k) is True or (k == "licht" and roh.get(k) == "ohne_linking")}
+
+
 def stadt_config(config):
     """Block `stadt` der Config mit Standardwerten; ungueltige Werte -> Standard."""
     roh = (config or {}).get("stadt")
@@ -95,6 +102,8 @@ def stadt_config(config):
             out[k] = v
         elif k == "tempo" and tempo_werte(v):
             out[k] = tempo_werte(v)
+        elif k == "optik" and optik_werte(v):
+            out[k] = optik_werte(v)
     return out
 
 
@@ -215,6 +224,8 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
         job.update({k: (folge or {}).get(k) for k in ("serie", "folge", "titel")})
         if cfg.get("tempo"):   # Schnitte und Fahrt plant stadt.regie allein aus diesem Auftrag
             job["tempo"] = {k: cfg["tempo"][k] for k in ("max_s", "erster_s", "fahrt", "ruhe")}
+        if cfg.get("optik"):
+            job["optik"] = dict(cfg["optik"])
     return job
 
 
