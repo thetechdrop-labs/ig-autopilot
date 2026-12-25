@@ -25,8 +25,9 @@ class Ding:
         self.name, self.hide_render, self.location, self.rotation_euler, self.scale = name, False, V((0, 0, 0)), (0, 0, 0), (1, 1, 1)
 
 
-def laufe(stadt, monkeypatch, job):
-    """main() fuer den Auftrag (von/bis wie beim verteilten Rendern). Rueckgabe {Bildnummer: Stand}."""
+def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
+    """main() fuer den Auftrag (von/bis wie beim verteilten Rendern). Rueckgabe {Bildnummer: Stand}.
+    leute: eigenes figuren-Modul statt der Attrappe; nach_bild(): Zusatz je Bild, landet unter "mehr"."""
     kam, bewegt, bilder = {}, [], {}
     bpy = MagicMock()
     bpy.app.handlers.frame_change_pre = []
@@ -67,7 +68,10 @@ def laufe(stadt, monkeypatch, job):
                           "bewegt": list(bewegt),
                           "orte": {n: (tuple(w.location), tuple(w.rotation_euler), tuple(w.scale)) for n, (c_, w) in sammlungen.items()
                                    if not c_.hide_render}}
-    for name, wert in (("bpy", bpy), ("Vector", V), ("sets", sets), ("figuren", figuren), ("figur", N(stelle_engine_ein=None)), ("_sammlung", sammlung)):
+            if nach_bild:
+                bilder[nr]["mehr"] = nach_bild()
+    for name, wert in (("bpy", bpy), ("Vector", V), ("sets", sets), ("figuren", leute or figuren),
+                       ("figur", N(stelle_engine_ein=None)), ("_sammlung", sammlung)):
         monkeypatch.setattr(stadt, name, wert, raising=False)
     monkeypatch.setattr(stadt, "mg", N(lade_job=lambda: job, basis=lambda j, glow: sc, Rms=stadt.mg.Rms, rendere=rendere))
     stadt.main()
