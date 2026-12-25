@@ -335,10 +335,55 @@ def baue_figur(name, wurzel=None, farbe=None):
                 pfoten=pfoten)
 
 
-def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0):
+def lidschlag(lt, dauer):
+    """Gewollter Lidschlag einer Szene (Feld `blinzelt`): 0,4 s lang, bei zwei Dritteln, immer ganz in der Szene, 0 = offen, 1 = zu."""
+    lang = min(0.4, 0.5 * dauer)
+    x = (lt - (0.68 * dauer - lang / 2)) / lang
+    return min(1.0, 1.6 * math.sin(math.pi * x)) if 0.0 < x < 1.0 else 0.0
+
+
+def klecks(f):
+    """Weisser Sahneklecks auf der Nase (Feld `sahne`): haengt am Kopf, anfangs verborgen. Der Fremde hat kein Gesicht."""
+    if not f["augen"]:
+        return []
+    y, z = (-0.665, 0.445) if f["p"]["ohren"] == "schwein" else (-0.69, 0.44)
+    teile = [kugel((0.012, y, z), (0.062, 0.045, 0.04), "#FFFDF4", f["kopf"], rau=0.6, seg=16),
+             kugel((0.022, y - 0.005, z + 0.04), (0.028, 0.024, 0.03), "#FFFDF4", f["kopf"], rau=0.6, seg=12)]
+    for o in teile:
+        o.hide_render = True
+    return teile
+
+
+def lidstrich(mass, n=16):
+    """Punkte der dunklen Linie auf einem geschlossenen Auge: ein nach unten haengender Bogen knapp ueber der Lidflaeche (Halbachsen `mass`)."""
+    out = []
+    for i in range(n + 1):
+        x = -0.8 + 1.6 * i / n
+        z = -0.42 + 0.34 * (x / 0.8) ** 2
+        out.append((x * mass[0], -1.01 * mass[1] * math.sqrt(1.0 - x * x - z * z), z * mass[2]))
+    return out
+
+
+def schlafstriche(f):
+    """Lidstriche beider Augen (Feld `schlaeft`), anfangs verborgen: ohne sie wirkt ein geschlossenes Auge wie eine glatte Kuppel."""
+    teile = [schlauch(lidstrich(lidmass(f["p"])), 0.013, "#2A1F1B", g, seg=8) for g, *_ in f["augen"]]
+    for o in teile:
+        o.hide_render = True
+    return teile
+
+
+SCHLAF_NICK, SCHLAF_SEITE = 0.3, 0.2   # Kopf gesenkt und zur Seite (Radiant)
+SCHLAF_TEMPO, SCHLAF_ATEM = 1.5, 0.03   # ein Atemzug gut 4 s; so weit hebt sich der Koerper
+
+
+def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0, lidschlag=None, schlaf=False):
     """Ein Bild Animation: Blinzeln, Mimik, Mund nach Tonkurve, Kopf, Beine, Arme, Ohren und Schwanz.
     starr: Haltung eingefroren (feste Zeit), nur die Lider duerfen sich mit `blinzelt` noch bewegen.
-    ruhe: Faktor auf die Ruhebewegung (Atmen, Gewicht, Arme, Kopf, Ohren); 1 = wie immer."""
+    lidschlag: Anteil 0-1 eines gewollten Lidschlags dieser Szene; ersetzt den Takt.
+    ruhe: Faktor auf die Ruhebewegung (Atmen, Gewicht, Arme, Kopf, Ohren); 1 = wie immer.
+    schlaf: Augen und Mund zu, Kopf gesenkt, nur der Koerper atmet; gewinnt gegen alle anderen Angaben."""
+    if schlaf:
+        ausdruck, aktion, spricht, starr, ruhe, lidschlag = "neutral", "idle", False, False, 0.0, 1.0
     t_lid = t
     if starr:
         t, ruhe = 0.7, 1.0
@@ -350,6 +395,9 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     f["koerper"].location.x = f["koerper"].location.y = 0.0
     f["koerper"].rotation_euler = (0.0, 0.05 * schritt if laeuft else 0.012 * ruhe * math.sin(ph), 0.0)
     f["koerper"].scale = (1.0, 1.0, 1.0 + 0.014 * ruhe * math.sin(t * 2.1 + nr))
+    atem = math.sin(t * SCHLAF_TEMPO + nr) if schlaf else 0.0
+    if schlaf:
+        f["koerper"].scale = (1.0 + 0.6 * SCHLAF_ATEM * atem,) * 2 + (1.0 + SCHLAF_ATEM * atem,)
     for i, b in enumerate(f["beine"]):
         b.scale = (1.0, 1.0, 1.0)
         b.rotation_euler = (-1.45 if f.get("sitzt") else (0.75 if i else -0.75) * schritt if laeuft else 0.0, 0, 0)
@@ -377,8 +425,12 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
                                 0.06 * ruhe * math.sin(ph * 0.7) + (0.08 if ausdruck == "suspicious" else 0.0),
                                 gier * weich + 0.06 * ruhe * math.sin(ph * 0.6 + 1))
     f["kopf"].location.z = f["kopf_z"] + 0.012 * ruhe * math.sin(ph * 2)
+    if schlaf:   # vom ersten Bild an gesenkt; in der Aufsicht (nick_max) weniger tief, sonst sind die Augen weg
+        f["kopf"].rotation_euler = (min(SCHLAF_NICK, f.get("nick_max", 1.0)) + 0.015 * atem, SCHLAF_SEITE, 0.0)
     p = (t_lid + nr * 1.13 + 0.6) % 3.4
     blinz = math.sin((p - 3.2) / 0.18 * math.pi) if 3.2 <= p <= 3.38 and blinzelt else 0.0
+    if lidschlag is not None:
+        blinz = lidschlag
     basis = f["p"].get("lid")
     for g, l, glanz, sx in f["augen"]:
         if basis is None:
@@ -405,7 +457,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
             for o_ in teile:
                 o_.hide_render = wert != mund or not linie
     if f.get("zunge"):
-        f["zunge"].hide_render = ausdruck == "sad"
+        f["zunge"].hide_render = schlaf or ausdruck == "sad"
     for o_ in f.get("halstuch") or []:
         o_.hide_render = bool(f.get("spiegel") or f.get("band"))
     for o_ in f.get("linie") or []:
@@ -417,7 +469,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         o.rotation_euler = (sitz[0] + (0.14 * math.sin(t * 8 + nr - 1.0) if laeuft else 0.0), sitz[1] - sx * schwung + sx * ohr_haengt, sitz[2])
     if f["schwanz"]:
         tempo, weite = {"happy": (11.0, 0.55), "sad": (1.5, 0.08), "scared": (18.0, 0.07), "suspicious": (2.5, 0.15)}.get(ausdruck, (4.0, 0.25))
-        f["schwanz"].rotation_euler = (-0.7 if ausdruck in ("sad", "scared") else 0.0, 0, weite * math.sin(t * tempo + nr))
+        f["schwanz"].rotation_euler = (-0.7 if ausdruck in ("sad", "scared") else 0.0, 0, 0.0 if schlaf else weite * math.sin(t * tempo + nr))
     if f.get("tat"):
         _handeln(f, f["tat"])
 

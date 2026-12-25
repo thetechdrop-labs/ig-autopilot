@@ -805,6 +805,13 @@ def req_gift():
         bogen((s * 0.09, 0, 0.46), 0.08, 0.028, 0, 360, "#F2C14E")
 
 
+def req_cup():
+    kegel((0, 0, 0.11), 0.095, 0.22, "#3C7FD0", 0.11, seg=32)
+    bogen((0, 0, 0.22), 0.1, 0.012, 0, 360, "#FFFFFF", rot=(math.pi / 2, 0, 0))   # heller Rand
+    kegel((0, 0, 0.222), 0.092, 0.006, "#6B3F24", seg=32)   # Kaffee
+    bogen((0.1, 0, 0.115), 0.062, 0.02, -100, 100, "#3C7FD0")   # Henkel
+
+
 def _tuer(offen):
     for s in (-1, 1):
         kasten((s * 0.68, 0, 1.25), (0.18, 0.24, 2.5), "#FFF2DC", 0.04)
@@ -855,6 +862,7 @@ AUFSCHRIFT_ORT = {
     "gift": (0, -0.27, 0.2, 0.4, 0.17, "#FFF6E5"), "phone": (0, -0.045, 0.25, 0.2, 0.14, "#FFFFFF"),
     "mirror": (0, -0.12, 0.1, 0.44, 0.13, "#FFF6E5"), "key": (0.05, -0.06, 0.0, 0.36, 0.11, "#FFF6E5"),
     "lantern": (0, -0.2, 0.05, 0.34, 0.11, "#FFF6E5"), "sofa": (0, -0.49, 0.32, 0.9, 0.25, "#FFF6E5"),
+    "cup": (0, -0.125, 0.11, 0.19, 0.11, "#FFF6E5"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
 }
 
@@ -898,7 +906,7 @@ def aufschrift(req, text, font=None):
 
 
 REQ_BAUER = {n: globals()["req_" + n] for n in ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
-                                                "box", "bell", "cake", "phone", "sofa", "gift")}
+                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup")}
 GROSS = ("door_open", "door_closed", "sofa")   # stehen am Platz, werden nie in der Pfote gehalten
 
 

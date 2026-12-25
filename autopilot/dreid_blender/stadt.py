@@ -18,7 +18,7 @@ FIGUREN = ("bruno", "mum", "emma", "max", "mayor", "teacher", "shopkeeper", "pup
 AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 AKTIONEN = ("idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold")
 PLAETZE = {"links": (-0.82, 0.1), "mitte": (0.0, -0.1), "rechts": (0.82, 0.1), "hinten": (0.2, 1.7)}
-REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift")
+REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup")
 HANDLUNGEN = ("laeuten", "husten", "sinken", "kratzen", "schreiben", "anlegen", "klatschen", "tragen")
 # Kamera: (sichtbare Hoehe am Motiv, Linse, Kamerahoehe ueber Ziel, Gieren, Ziel im Bild von oben, Blende fuer Unschaerfe)
 KAMERAS = {
@@ -42,6 +42,9 @@ OBEN = {"bruno": 2.15, "mum": 2.15, "emma": 2.4, "max": 2.35, "mayor": 2.62, "te
 KOPF_Z, GESICHT = 1.58, 0.64   # Kopfmitte und Gesichtsradius
 KOPF_OBEN = 0.34   # oberster Kopf (von oben): darueber Untertitel und Serienname
 SITZ_Z = 0.68      # Sitzflaeche des Sofas
+# Brief mit Tasse: der Brief liegt flach und groesser; die Tasse steht auf (quer, hoch) des Briefs, rechts hinten neben der Aufschrift
+STAPEL_SKALA, TASSE_AUF_BRIEF = 1.5, (0.18, 0.30)
+BRIEF_DICK, BRIEF_FALZ, BRIEF_SCHILD = 0.02, 0.036, 0.088   # ueber der Briefmitte: Rueckseite, Falzlinien, Schild der Aufschrift
 MAX_TEXT = 24
 WAND_X = 4.1       # Seitenwaende der Innenraeume bei 4.45
 MENGE_ORTE = ((-2.3, 2.0), (2.1, 2.4), (-1.2, 3.0), (1.1, 2.9), (-3.1, 3.6), (3.0, 3.8), (0.1, 3.0), (-1.9, 4.6), (1.9, 4.9))
@@ -67,7 +70,8 @@ def von_hinten(szene, i):
     if len(szene["figuren"]) > 2 or (szene["kamera"] == "over_shoulder" and len(szene["figuren"]) < 2):
         return None
     for k, f in enumerate(szene["figuren"]):
-        if f["id"] == "bruno" and szene["sprecher"] != "bruno" and f["aktion"] not in ("talk", "walk", "hold"):
+        if (f["id"] == "bruno" and szene["sprecher"] != "bruno" and f["aktion"] not in ("talk", "walk", "hold")
+                and f["id"] not in szene.get("schlaeft", ())):   # Schlafende zeigen das Gesicht
             if szene["kamera"] == "over_shoulder" or (szene["kamera"] == "wide" and i % 2):
                 return k
     return None
@@ -191,6 +195,11 @@ def normalisiere(szene):
     for f in figuren:
         if "schaut" in f and f["schaut"] not in da - {f["id"]}:
             raise ValueError(f"schaut: {f['schaut']!r} steht nicht neben {f['id']!r} in der Szene")
+    schlaeft = [i for i in s["schlaeft"] if isinstance(i, str) and i in da] if isinstance(s.get("schlaeft"), list) else []
+    for f in figuren:
+        if f["id"] in schlaeft:   # Schlaf gewinnt: ruhig, ohne Mimik, nichts in der Pfote, nirgends hinschauen
+            f.update(ausdruck="neutral", aktion="idle")
+            f.pop("schaut", None)
     req = []
     for r in s.get("requisiten") if isinstance(s.get("requisiten"), list) else []:
         if r in REQUISITEN and r not in req:
@@ -206,7 +215,8 @@ def normalisiere(szene):
             "blinzelt": next((i for i in da if i == s.get("blinzelt")), None),
             "aufschrift": _aufschrift(auf, req),
             "kamera": _wahl(s.get("kamera"), tuple(KAMERAS), "medium", "kamera"),
-            "sprecher": next((i for i in da if i == s.get("sprecher")), None)}
+            "sprecher": next((i for i in da if i == s.get("sprecher")), None),
+            "schlaeft": schlaeft, "sahne": next((i for i in da if i == s.get("sahne")), None)}
     wetter = _wahl(s.get("wetter"), WETTER, "klar", "wetter")
     if wetter == "fenster" and out["set"] != "house_front":
         warne("wetter fenster gibt es nur bei house_front, nehme klar")
@@ -365,16 +375,18 @@ def rahmen(kamera, figuren, lage, gier, kam_h):
     return ziel, hoehe, ziel_f
 
 
-def schild_ecken(ort, text, pos, skala=1.0, gier=0.0):
-    """Mitte und vier Ecken eines Schilds in Weltkoordinaten; `ort` = Eintrag aus AUFSCHRIFT_ORT, `pos` = Ursprung des Requisits."""
+def schild_ecken(ort, text, pos, skala=1.0, gier=0.0, liegt=False):
+    """Mitte und vier Ecken eines Schilds in Weltkoordinaten; `ort` = Eintrag aus AUFSCHRIFT_ORT, `pos` = Ursprung des Requisits.
+    liegt: das Requisit ist flach auf den Ruecken gelegt, seine Hoehe zeigt in die Tiefe."""
     x, y, z, b, h = ort[:5]
     if len(text.lstrip("~")) > 12 and " " in text:
         z, h = z + h * 0.3, h * 1.6   # zwei Zeilen wachsen nach oben, nicht in den Sockel
     out = []
     for dx, dz in ((0, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)):
-        px, py = (x + dx * b / 2) * skala, y * skala
-        out.append((pos[0] + px * math.cos(gier) - py * math.sin(gier), pos[1] + px * math.sin(gier) + py * math.cos(gier),
-                    pos[2] + (z + dz * h / 2) * skala))
+        px, py, pz = (x + dx * b / 2) * skala, y * skala, (z + dz * h / 2) * skala
+        if liegt:
+            py, pz = pz, -py
+        out.append((pos[0] + px * math.cos(gier) - py * math.sin(gier), pos[1] + px * math.sin(gier) + py * math.cos(gier), pos[2] + pz))
     return out
 
 
@@ -454,7 +466,8 @@ def stellung(s, i, lt, innen):
             if hinten == fi:   # Bruno hoert zu: Schaerfe auf die anderen
                 fi = next(k for k in range(len(lage)) if k != hinten)
             zu = hinten if hinten is not None else next((k for k in range(len(lage)) if k != fi and k != sitz
-                                                        and figs[k]["aktion"] not in ("talk", "walk", "hold")), None)
+                                                        and figs[k]["aktion"] not in ("talk", "walk", "hold")
+                                                        and figs[k]["id"] not in s.get("schlaeft", ())), None)
             if zu is not None and len(lage) == 2:   # Zuhoerer vorn, halb mit dem Ruecken zur Kamera
                 lage[zu][0], lage[zu][1] = welt_xy(plan[zu]["u"], plan[zu]["d"] - 0.7, kam_gier)
                 lage[zu][2] = math.pi + kam_gier + (0.6 if plan[zu]["u"] < 0 else -0.6)
@@ -1374,6 +1387,10 @@ def main():
                 col, w = _sammlung(sc, "fig_" + f["id"])
                 leute[f["id"]] = {"col": col, **figuren.baue_figur(f["id"], w)}
                 leute[f["id"]]["halter"] = w
+                if any(q.get("sahne") == f["id"] for q in szenen):   # gleich nach der Figur: in ihre Sammlung
+                    leute[f["id"]]["sahne"] = figuren.klecks(leute[f["id"]])
+                if any(f["id"] in q.get("schlaeft", ()) for q in szenen):
+                    leute[f["id"]]["striche"] = figuren.schlafstriche(leute[f["id"]])
         for r in s["requisiten"]:
             if r not in dinge:
                 col, w = _sammlung(sc, "req_" + r)
@@ -1512,8 +1529,17 @@ def main():
             fig["sitzt"] = k == sitz and "sinken" not in fig["tat"]
             fig["spiegel"] = spiegeln
             fig["nick_max"] = 0.2 if kam == "high" else 1.0
+            for o in fig.get("sahne", ()):
+                o.hide_render = s.get("sahne") != f["id"]
+            schlaf = f["id"] in s.get("schlaeft", ())
+            for o in fig.get("striche", ()):
+                o.hide_render = not schlaf
+            if schlaf:
+                fig["tat"].pop("klatschen", None)
             figuren.bewege(fig, t, f["ausdruck"], "idle" if spiegeln or f.get("schaut") else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
-                           starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe)
+                           starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
+                           lidschlag=1.0 if schlaf else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
+                           **({"schlaf": True} if schlaf else {}))
             if auf_podest(st, k) and kam != "detail":
                 col, w = podeste[nr]
                 nr += 1
@@ -1552,6 +1578,9 @@ def main():
         schilder = []
         gestellt = []   # (requisit, punkt) fuer den Nebelbeginn
         gestellte = uebernommen(s)
+        paar = ("letter", "cup") if {"letter", "cup"} <= set(s["requisiten"]) else ()
+        stapel = None   # (x, y, Hoehe der Unterlage) des Briefs mit Tasse
+        tisch_frei = s["set"] in sets.INNEN and "cake" not in s["requisiten"]   # es gibt nur einen Tisch, der Kuchen hat Vorrang
         for n, r in enumerate(s["requisiten"]):
             if spiegeln:
                 break   # nur der Rahmen
@@ -1565,7 +1594,36 @@ def main():
             gross = r in sets.GROSS
             d["w"].rotation_euler = (0, 0, 0)
             d["w"].scale = (1, 1, 1)
-            if detail and n == 0 and not (s["set"] == "house_front" and r.startswith("door_")):
+            if r in paar:   # der Brief liegt flach, die Tasse steht darauf
+                if stapel is None:
+                    if detail and s["requisiten"][0] in paar:
+                        sockel_col.hide_render = False
+                        sockel.location = (ox, -1.7, 0)
+                        stapel, motiv = (0.0, -1.7, 0.65), (0.0, -1.7, 0.8)
+                    else:
+                        if figs:
+                            x, y = welt_xy(sum(us) / 2 if len(figs) == 2 else 0.45, -0.8, kam_gier)
+                            frei += 1
+                        else:
+                            x, y = 0.0, -0.4
+                        stapel = (x, y, 0.0)
+                        if tisch_frei:
+                            tisch_col.hide_render = False
+                            tisch.location = (ox + x, y, 0)
+                            stapel = (x, y, sets.TISCH_Z)
+                x, y, z = stapel
+                brief_z = z + BRIEF_DICK * STAPEL_SKALA
+                dx, dy = welt_xy(0.0, -0.18 * STAPEL_SKALA, kam_gier)   # Briefmitte auf den Stapelplatz
+                if r == "letter":
+                    ort = (x + dx, y + dy, brief_z)
+                    d["w"].rotation_euler = (-math.pi / 2, 0, kam_gier)
+                    d["w"].scale = (STAPEL_SKALA,) * 3
+                else:
+                    u, v = welt_xy(TASSE_AUF_BRIEF[0] * STAPEL_SKALA, TASSE_AUF_BRIEF[1] * STAPEL_SKALA, kam_gier)
+                    hoch_auf = BRIEF_SCHILD if s["aufschrift"].get("letter") else BRIEF_FALZ
+                    ort = (x + dx + u, y + dy + v, brief_z + hoch_auf * STAPEL_SKALA)
+                    d["w"].rotation_euler = (0, 0, kam_gier)
+            elif detail and n == 0 and not (s["set"] == "house_front" and r.startswith("door_")):
                 if gross:
                     ort = (0.0, -0.6 if r != "sofa" else 0.2, 0.0)
                     motiv = (ort[0], ort[1], 1.2 if r != "sofa" else 0.7)
@@ -1626,7 +1684,7 @@ def main():
                         d["w"].scale = (1.3, 1.3, 1.3)
                     frei += 1
                 ort = (x, y, 0.0)
-                if r == "cake" and s["set"] in sets.INNEN:   # nie auf den Fussboden
+                if r == "cake" and s["set"] in sets.INNEN or r == "cup" and tisch_frei:   # nie auf den Fussboden
                     tisch_col.hide_render = False
                     tisch.location = (ox + x, y, 0)
                     ort = (x, y, sets.TISCH_Z)
@@ -1638,7 +1696,8 @@ def main():
                                       [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                       licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
             if text:
-                schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2]))
+                schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
+                                             liegt=r == "letter" and bool(paar)))
         # Kamera
         if motiv:
             ziel = list(motiv)
