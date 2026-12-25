@@ -1513,7 +1513,8 @@ def main():
             fig["spiegel"] = spiegeln
             fig["nick_max"] = 0.2 if kam == "high" else 1.0
             figuren.bewege(fig, t, f["ausdruck"], "idle" if spiegeln or f.get("schaut") else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
-                           starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe)
+                           starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
+                           lidschlag=figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None)
             if auf_podest(st, k) and kam != "detail":
                 col, w = podeste[nr]
                 nr += 1

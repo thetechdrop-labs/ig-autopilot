@@ -49,8 +49,9 @@ def laufe(stadt, monkeypatch, job):
         return sammlungen[name]
 
     def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, **kw):
-        bewegt.append((f["name"], f["lt"], t, aktion, spricht, round(pegel, 6), nr, kw.get("starr"), kw.get("blinzelt")))
-    figuren = N(baue_figur=lambda n, w=None, farbe=None: {"name": n, "gr": stadt.GROESSE[n], "wurzel": Ding(), "lt": 0.0}, bewege=bewege)
+        bewegt.append((f["name"], f["lt"], t, aktion, spricht, round(pegel, 6), nr, kw.get("starr"), kw.get("blinzelt"), kw.get("lidschlag")))
+    figuren = N(baue_figur=lambda n, w=None, farbe=None: {"name": n, "gr": stadt.GROESSE[n], "wurzel": Ding(), "lt": 0.0}, bewege=bewege,
+                lidschlag=__import__("stadt_figuren").lidschlag)
     sc = MagicMock()
     sc.render.engine, sc.eevee.taa_render_samples = "BLENDER_EEVEE_NEXT", 12
 
