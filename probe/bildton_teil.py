@@ -45,13 +45,17 @@ def main():
     if a.teil is None:
         print(json.dumps(list(range(plan["teile"]))))
         return
-    nummern, aus = bilder(plan, a.teil), Path(a.aus).resolve()
+    probe, name = None, "job.json"
+    if "proben" in plan:   # mehrere Folgen in einem Lauf: ein Teil je Szene
+        probe = plan["proben"][a.teil]
+        name, plan = probe["job"], {**probe, "teile": 1}
+    nummern, aus = bilder(plan, 0 if probe else a.teil), Path(a.aus).resolve()
     if not nummern:
         return
     roh = aus.parent / (aus.name + "-roh")
     for o in (aus, roh):
         o.mkdir(parents=True, exist_ok=True)
-    job = json.loads((HIER / "job.json").read_text(encoding="utf-8"))
+    job = json.loads((HIER / name).read_text(encoding="utf-8"))
     job.update(von=nummern[0], bis=nummern[-1], schritt=plan["schritt"], ausgabe=str(roh))
     (roh / "job.json").write_text(json.dumps(job), encoding="utf-8")
     cmd = [a.blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(HIER.parent / "autopilot" / "dreid_blender" / "stadt.py"),
@@ -66,7 +70,7 @@ def main():
     from PIL import Image
     fertig = sorted(roh.glob("f_*.png"))
     for p in fertig:
-        Image.open(p).convert("RGB").save(aus / (p.stem + ".jpg"), quality=95, subsampling=0)
+        Image.open(p).convert("RGB").save(aus / ((probe["name"] + "_" if probe else "") + p.stem + ".jpg"), quality=95, subsampling=0)
     print(f"Teil {a.teil}: {len(fertig)} von {len(nummern)} Bildern, {time.time() - t0:.0f} s, {(time.time() - t0) / max(1, len(fertig)):.1f} s je Bild")
     if rc or fehler_im_log(text) or len(fertig) != len(nummern):
         print(text[-5000:])
