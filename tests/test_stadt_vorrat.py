@@ -1,4 +1,5 @@
 """Barkington-Vorrat: gh-Attrappe; Kokoro, Blender und gh sind gefaelscht, ffmpeg und erzeugen._erzeuge_post_stadt sind echt."""
+import tarfile
 import copy
 import hashlib
 import io
@@ -685,3 +686,17 @@ def test_zurueckgestellter_bogen_faellt_ganz_aus(tmp_path):
     weg = {"nische": "barkington", "folge_id": "a01", "zurueckgestellt": True}
     assert hole(gh, tmp_path, log=[weg])["folge"]["id"] == "a03"
     assert hole(gh, tmp_path / "2", log=[post("a01"), {**weg, "folge_id": "a02"}])["folge"]["id"] == "a03"
+
+
+def test_zur_pruefung_laesst_den_vorrat_unberuehrt(tmp_path):
+    satz, hoch = tmp_path / "satz", []
+    satz.mkdir()
+    for e in ("mp4", "json", "jpg", "sum", "ohne.m4a"):
+        (satz / f"b04.{e}").write_bytes(e.encode())
+
+    class Entwurf:
+        def hoch(self, pfad):
+            with tarfile.open(pfad) as t:
+                hoch.append((pfad.name, sorted(t.getnames())))
+    stadt_vorrat._zur_pruefung(Entwurf(), satz, "b04")
+    assert hoch == [("arbeit-pruef-b04.tar", ["b04.jpg", "b04.json", "b04.mp4", "b04.ohne.m4a", "b04.sum"])]

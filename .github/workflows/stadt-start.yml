@@ -46,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STADT_MAX_FOLGEN: "3"
-          STADT_NEU: "a08 b08 e08"   # new look, night scenes with lanterns
+          STADT_NEU: "b04 e07 e08"   # new look and bigger lids
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
@@ -136,6 +136,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STADT_NUR: ${{ matrix.id }}
+          STADT_PRUEFEN: "ja"   # waits as arbeit-pruef-<id>.tar, stock untouched until checked
         run: |
           python -m autopilot.stadt_vorrat bauen | tee aus.txt || true   # knapper Vorrat ist hier erwartet
           grep -q "^abgelegt: $STADT_NUR$" aus.txt

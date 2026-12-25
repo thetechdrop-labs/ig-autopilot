@@ -443,6 +443,15 @@ def rendern(root, folgen_ordner, aus, env=None):
     return neu, da, schlecht
 
 
+def _zur_pruefung(gh, ordner, fid):
+    """Startlauf mit STADT_PRUEFEN: der Satz wartet als arbeit-pruef-<id>.tar, die Folge im Vorrat bleibt unberuehrt."""
+    paket = Path(ordner).parent / f"{ARBEIT}pruef-{fid}.tar"
+    with tarfile.open(paket, "w") as t:
+        for p in sorted(Path(ordner).glob(f"{fid}.*")):
+            t.add(p, arcname=p.name)
+    gh.hoch(paket)
+
+
 def _hochladen(gh, ordner, fid):
     ton = Path(ordner) / f"{fid}.ohne.m4a"
     if (lies_sum(Path(ordner) / f"{fid}.sum") or {}).get("ohne_sha256") and ton.is_file():
@@ -821,7 +830,7 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
         raise StadtFehler("; ".join(fehler))
     satz = arbeit / "satz"
     _schreibe_satz(satz, folge, mp4, cover, dauer, engine or cfg["engine"], time.time() - t0, ohne)
-    _hochladen(gh, satz, fid)
+    (_zur_pruefung if os.environ.get("STADT_PRUEFEN") == "ja" else _hochladen)(gh, satz, fid)
 
 
 def bauen(root, env, lauf, *, gh=None):
