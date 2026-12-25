@@ -323,6 +323,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     f["koerper"].rotation_euler = (0.0, 0.05 * schritt if laeuft else 0.012 * ruhe * math.sin(ph), 0.0)
     f["koerper"].scale = (1.0, 1.0, 1.0 + 0.014 * ruhe * math.sin(t * 2.1 + nr))
     for i, b in enumerate(f["beine"]):
+        b.scale = (1.0, 1.0, 1.0)
         b.rotation_euler = (-1.45 if f.get("sitzt") else (0.75 if i else -0.75) * schritt if laeuft else 0.0, 0, 0)
     for a, sx in f["arme"]:
         rx, ry = 0.05 * ruhe * math.sin(ph * 1.4 + sx), sx * -0.03 * ruhe * math.sin(ph)
@@ -442,11 +443,116 @@ def _greife(f, seite, ziel, anteil=1.0):
     rx = math.atan2(-0.02, -0.43 * streck) + math.acos(max(-1.0, min(1.0, d[2] / r)))
     _, y1, _ = _dreh_x((sx * 0.11, -0.02, -0.43 * streck), rx)
     a.rotation_euler, a.scale = (rx, 0.0, math.atan2(d[1], d[0]) - math.atan2(y1, sx * 0.11)), (1.0, 1.0, streck)
-    f["pfoten"][k].scale = (PFOTE[0], PFOTE[1], PFOTE[2] / streck)
+    if f.get("pfoten"):
+        f["pfoten"][k].scale = (PFOTE[0], PFOTE[1], PFOTE[2] / streck)
+
+
+# ---------- Klatschen ----------
+KLATSCH_S, KLATSCH_VERSATZ, KLATSCH_WEIT = 0.26, 0.12, 0.5   # Sekunden je Schlag, groesster Versatz im Takt, offene Pfoten neben der Mitte
+
+
+def klatsch_offen(dt, nr):
+    """0 = Pfoten treffen sich, 1 = weit offen; jede Figur (nr) mit eigenem Einsatz und Takt."""
+    u = (dt - KLATSCH_VERSATZ * (nr * 0.618 % 1.0)) / (KLATSCH_S + 0.01 * (nr % 3 - 1))
+    return 1.0 if u <= 0 else max(0.0, (0.5 + 0.5 * math.cos(math.tau * u) - 0.15) / 0.85)
+
+
+def _klatsche(f, dt, nr, anteil, haelt):
+    offen, dick = klatsch_offen(dt, nr), f["p"].get("dick", 1.0)
+    f["koerper"].location.z += 0.03 * (1.0 - offen) * anteil
+    for _, sx in f["arme"]:
+        if sx < 0 or not (haelt or f.get("laterne")):   # die rechte Pfote mit Laterne oder Requisit bleibt, wo sie ist
+            _greife(f, sx, (sx * (PFOTE[0] + KLATSCH_WEIT * offen), -0.34 * dick - 0.24 + 0.12 * offen, 0.78 + 0.1 * offen), anteil)
+
+
+# ---------- Stuetzen: einer haengt zwischen zwei Helfern; Haltung = (Ort, Drehung, Skala) des Koerpers, dazu die Beine ----------
+STUETZ_LUFT = 0.16
+FUSS = (((-0.07, -0.32), (0.175, 0.23, 0.11)), ((-0.235, -0.33), (0.11, 0.08, 0.075)))   # Fuss und Zehen am Bein ((y, z), Halbachsen), wie in baue_figur
+
+
+def _drehung(rx, ry):
+    cx, sx, cy, sy = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry)
+    return ((cy, sy * sx, sy * cx), (0.0, cx, -sx), (-sy, cy * sx, cy * cx))
+
+
+def _mal(m, p):
+    return tuple(sum(a * b for a, b in zip(z, p)) for z in m)
+
+
+def sacken(dt):
+    """Wie tief der Gestuetzte haengt (0-1), dt Sekunden nach dem Wort: davor leicht, dann sackt er durch und wird wieder hochgestemmt."""
+    return 0.3 + 0.7 * weich(dt / 0.25) * (0.7 + 0.3 * math.cos(math.tau * max(0.0, dt - 0.25) / 0.8))
+
+
+def stuetz_haltung(name, seite, t, sack):
+    """Koerper und Beine von `name` (seite 0: wird gestuetzt, -1/1: Helfer). Die Hoehe folgt aus dem tiefsten Fuss: der steht auf dem Boden."""
+    if seite:   # stemmt sich zum Schweren hin, kleine Schritte
+        dreh, skala = (0.05 + 0.06 * sack, -seite * (0.05 + 0.09 * sack)), (1.03, 1.03, 1.0 - 0.07 * sack)
+        s = math.sin(t * 6.0 + (seite > 0))
+        beine = [((0.42 * s * q, -dreh[1] + q * 0.12), 1.0) for q in (-1, 1)]
+    else:
+        dreh, skala = (0.06 + 0.12 * sack, 0.05 * math.sin(t * 3.0)), (1.0, 1.0, 1.0)
+        beine = [((-0.6 - 0.45 * sack, -q * 0.22), 1.0 - 0.4 * sack) for q in (-1, 1)]
+    dick, k, tief = STECKBRIEF[name].get("dick", 1.0), _drehung(*dreh), []
+    for q, (b, lang) in zip((-1, 1), beine):
+        r = _drehung(*b)
+
+        def z(p):
+            return _mal(k, [a * c for a, c in zip(_mal(r, p), skala)])[2]
+        huefte = _mal(k, [a * c for a, c in zip((q * 0.19 * dick, 0.0, 0.42), skala)])[2]
+        tief += [huefte + z((0.0, fy, fz * lang)) - math.sqrt(z((a, 0, 0)) ** 2 + z((0, b_, 0)) ** 2 + z((0, 0, c * lang)) ** 2)
+                 for (fy, fz), (a, b_, c) in FUSS]
+    return {"ort": (0.0, 0.0, -min(tief)), "dreh": dreh, "skala": skala, "beine": beine}
+
+
+def auf_wurzel(h, p):
+    """Punkt am Koerper in Haltung h -> System der Figur."""
+    return tuple(a + b for a, b in zip(h["ort"], _mal(_drehung(*h["dreh"]), [a * b for a, b in zip(p, h["skala"])])))
+
+
+def _im_koerper(h, p):
+    m, d = _drehung(*h["dreh"]), [a - b for a, b in zip(p, h["ort"])]
+    return tuple(sum(m[i][j] * d[i] for i in range(3)) / h["skala"][j] for j in range(3))
+
+
+def schulter(wer, helfer, seite):
+    """Mitte der Pfote von `wer`, wenn sie auf der Schulter (seite) des Helfers liegt (vorn, unter der Wange), am Koerper des Helfers."""
+    r, d = PFOTE[0] * STECKBRIEF[wer]["gr"] / STECKBRIEF[helfer]["gr"], STECKBRIEF[helfer].get("dick", 1.0)
+    return seite * 0.4 * d, -0.17 * d - 1.03 * r, 0.98
+
+
+def flanke(helfer, wer, seite):
+    """Mitte der Pfote des Helfers am Bauch von `wer`, an dessen Koerper."""
+    d, r = STECKBRIEF[wer].get("dick", 1.0), PFOTE[0] * STECKBRIEF[helfer]["gr"] / STECKBRIEF[wer]["gr"]
+    return seite * (0.4 * d * 0.95 + r * 0.95), 0.1, 0.55
+
+
+def stuetz_abstand(wer, helfer):
+    """Abstand der Koerpermitten: die Pfote passt zwischen Bauch und Schulter, die Koepfe beruehren sich nicht, dazu STUETZ_LUFT."""
+    a, b = STECKBRIEF[wer], STECKBRIEF[helfer]
+    koepfe = (0.66 * (a["gr"] + b["gr"])) ** 2 - max(0.0, 1.58 * abs(a["gr"] - b["gr"]) - 0.3) ** 2
+    return STUETZ_LUFT + max((0.4 * a.get("dick", 1.0) + PFOTE[0]) * a["gr"] + abs(schulter(wer, helfer, 1)[0]) * b["gr"], math.sqrt(max(0.0, koepfe)))
+
+
+def _stuetze(f, tat):
+    h, kopf, sack, seite = tat["haltung"], f["kopf"], tat["sack"], tat["seite"]
+    ko = f["koerper"]
+    ko.location, ko.rotation_euler, ko.scale = h["ort"], (*h["dreh"], 0.0), h["skala"]
+    for b, (dreh, lang) in zip(f["beine"], h["beine"]):
+        b.rotation_euler, b.scale = (*dreh, 0.0), (1.0, 1.0, lang)
+    for q, ziel in tat["greift"]:
+        _greife(f, q, _im_koerper(h, ziel))
+    rx, ry, rz = kopf.rotation_euler
+    kopf.rotation_euler = (rx - 0.12, ry + seite * (0.18 + 0.1 * sack), rz) if seite else (rx + 0.2 + 0.2 * sack, ry, rz)
 
 
 def _handeln(f, tat):
-    """Handlung ueber die Grundhaltung legen. tat: husten, sinken, anlegen (Fortschritt), nach (Sekunden danach), pfote (Ziel), blick."""
+    """Handlung ueber die Grundhaltung legen. tat: husten, sinken, anlegen (Fortschritt), nach (Sekunden danach), pfote (Ziel), blick,
+    klatschen (Sekunden, Nummer, Anteil, haelt etwas), stuetzen (Haltung, Ziele der Pfoten)."""
+    if tat.get("klatschen"):
+        _klatsche(f, *tat["klatschen"])
+    if tat.get("stuetzen"):
+        _stuetze(f, tat["stuetzen"])
     stoss, halt = husten(tat.get("husten", 0.0))
     s = fall(tat.get("sinken", 0.0))
     kipp = BEUGE * halt + STOSS * stoss * halt - 0.14 * s

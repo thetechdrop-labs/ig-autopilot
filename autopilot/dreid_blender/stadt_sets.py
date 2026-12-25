@@ -576,6 +576,29 @@ def set_school():
     kette((-4.3, 3.2, 4.3), (4.3, 3.2, 4.3), 0.35, wimpel=True, n=18)
 
 
+STUHL_Y, STUHL_Z = 0.5, 0.42   # Stuhl hinter dem Schultisch, Sitzhoehe
+
+
+def schulplatz(x, y, leer_=False):
+    """Schultisch mit Stuhl; Blick zur Kamera. leer_: Stuhl etwas abgerueckt und schraeg, nichts auf dem Tisch."""
+    kasten((x, y, 0.62), (0.92, 0.52, 0.07), "#E8B77A", 0.03)
+    for sx in (-0.38, 0.38):
+        kegel((x + sx, y, 0.3), 0.04, 0.6, "#6A7386")
+    alt = AKT["wurzel"]
+    AKT["wurzel"] = _in((x + (0.12 if leer_ else 0.0), y + STUHL_Y + (0.14 if leer_ else 0.0), 0), alt)
+    AKT["wurzel"].rotation_euler = (0, 0, 0.35 if leer_ else 0.0)
+    kasten((0, 0, STUHL_Z), (0.5, 0.46, 0.06), "#D9704A", 0.03)
+    for sx in (-0.2, 0.2):
+        for sy in (-0.18, 0.18):
+            kegel((sx, sy, STUHL_Z / 2), 0.03, STUHL_Z, "#6A7386")
+        kasten((sx, 0.22, 0.78), (0.06, 0.05, 0.72), "#B8562F", 0.02)
+    for z in (0.8, 1.04):
+        kasten((0, 0.21, z), (0.5, 0.05, 0.15), "#D9704A", 0.03)
+    AKT["wurzel"] = alt
+    if not leer_:
+        kasten((x + 0.2, y - 0.04, 0.68), (0.3, 0.22, 0.05), "#5BA8D9" if x < 0 else "#E5483B", 0.02)
+
+
 def set_cellar():
     _raum("#7F7B8C", "#6E655F", "#716D7F")
     r = random.Random(31)
