@@ -298,14 +298,14 @@ def detail(**neu):
 
 @pytest.mark.parametrize("neu, fehler", [
     ({}, True),
-    ({"requisiten": ["collar", "photo"]}, False),
+    ({"requisiten": ["collar", "photo"]}, True),
     ({"requisiten": ["collar"]}, False),
-    ({"aufschrift": {}}, False),
-    ({"aufschrift": None}, False),
+    ({"aufschrift": {}}, True),
+    ({"requisiten": ["door_open", "key"], "aufschrift": {}}, False),
     ({"kamera": "medium"}, False),
     ({"figuren": [{"id": "bruno"}]}, False),
     ({"requisiten": None}, False),
     ({"requisiten": []}, False),
 ])
-def test_aufschrift_in_detail_nie_hinter_dem_ersten_requisit(neu, fehler):
-    assert any("erste Requisit" in x for x in stadt_story._neu_fehler(detail(**neu))) is fehler
+def test_detail_ohne_figuren_nur_ein_requisit(neu, fehler):
+    assert any("nur ein Requisit" in x for x in stadt_story._neu_fehler(detail(**neu))) is fehler
