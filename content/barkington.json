@@ -36,7 +36,7 @@
     "ausdruck": ["neutral", "happy", "sad", "scared", "suspicious"],
     "aktion": ["idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold"],
     "platz": ["links", "mitte", "rechts", "hinten"],
-    "requisiten": ["collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift"],
+    "requisiten": ["collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup"],
     "kamera": ["wide", "medium", "close", "over_shoulder", "low", "high", "tracking", "detail"]
   },
   "ton": {
