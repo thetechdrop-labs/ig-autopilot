@@ -85,11 +85,11 @@ def test_licht_werte():
     aus = stadt.licht_werte("nacht", {})
     assert (aus["gesicht"], aus["gesicht_schatten"], aus["aufheller"], aus["kante"], aus["laterne"]) == (30.0, False, 0.35, 0.0, 0.0)
     an = stadt.licht_werte("nacht", {"licht": True})
-    assert (an["gesicht"], an["gesicht_schatten"], an["aufheller"], an["kante"], an["laterne"]) == (26.0, True, 0.2, 22.0, 50.0)
+    assert (an["gesicht"], an["gesicht_schatten"], an["aufheller"], an["kante"], an["laterne"]) == (24.0, True, 0.2, 9.0, 50.0)
     frei = stadt.licht_werte("nacht", {"licht": "ohne_linking"})
     assert 0 < frei["kante"] < an["kante"]
     nur = stadt.licht_werte("nacht", {"licht": True, "nur_kante": True})
-    assert nur == {**aus, "kante": 22.0}
+    assert nur == {**aus, "kante": 9.0}
     assert stadt.licht_werte("frueh", {"licht": True}) == stadt.licht_werte("tag", {"licht": True})
     for andere in ({"tonwert": True}, {"nah": True}):
         assert stadt.licht_werte("nacht", andere) == aus
@@ -164,7 +164,7 @@ def test_ohne_lichtschalter_wie_bisher(monkeypatch, optik):
 
 def test_licht_folgt_je_bild(monkeypatch):
     bilder, lichter, sammlungen = bau(monkeypatch, LATERNE, {"licht": True})
-    assert [bilder[k]["kante"] for k in range(3)] == [22.0, 22.0, 0.0]
+    assert [bilder[k]["kante"] for k in range(3)] == [9.0, 9.0, 0.0]
     assert [bilder[k]["laterne_aus"] for k in range(3)] == [False, True, True]
     assert lichter["laterne"].energy == 50.0 and lichter["laterne"].use_shadow is True and lichter["gesicht"].use_shadow is True
     assert sammlungen["req_lantern"].objects.link.call_count == 1
@@ -175,13 +175,13 @@ def test_licht_folgt_je_bild(monkeypatch):
 
 def test_nebel_und_licht_zugleich(monkeypatch):
     bilder = bau(monkeypatch, [szene(wetter="nebel", requisiten=["lantern"])], {"licht": True})[0]
-    assert bilder["nebelgruppen"] == 1 and bilder[0]["kante"] == 22.0
+    assert bilder["nebelgruppen"] == 1 and bilder[0]["kante"] == 9.0
 
 
 @pytest.mark.parametrize("optik, linking", [({"licht": "ohne_linking"}, True), ({"licht": True}, False)])
 def test_rueckfall_ohne_linking_schwaecher(monkeypatch, capsys, optik, linking):
     bilder, _, sammlungen = bau(monkeypatch, LATERNE, optik, linking)
-    assert bilder[0]["kante"] == pytest.approx(22.0 * stadt.KANTE_FREI) and "kante_empfang" not in sammlungen
+    assert bilder[0]["kante"] == pytest.approx(9.0 * stadt.KANTE_FREI) and "kante_empfang" not in sammlungen
     assert ("Light Linking nicht verfuegbar" in capsys.readouterr().out) is not linking
 
 

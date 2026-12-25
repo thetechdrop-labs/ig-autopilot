@@ -722,10 +722,10 @@ HIMMEL = {   # Horizont, Mitte, Zenit, Umgebungslicht (Farbe, Staerke), Sonne (F
 
 
 # config.stadt.optik, Nr. 2: Kantenlicht (Farbe, Sonnenstaerke), Gesichtslicht bisher und mit Schatten, Handlaterne in Watt
-KANTE = {"tag": ("#FFF6E8", 9.0), "abend": ("#FFDCC0", 16.0), "nacht": ("#E2EAFF", 22.0)}   # fast weiss: braunes Fell schluckt Blau
-KANTE_FREI = 0.1   # Faktor ohne Light Linking
+KANTE = {"tag": ("#FFF3DC", 3.0), "abend": ("#FFB08A", 6.0), "nacht": ("#9DB8FF", 9.0)}
+KANTE_FREI = 0.4   # Faktor ohne Light Linking
 LICHT_VORN = {"tag": 0.0, "abend": 14.0, "nacht": 30.0}
-LICHT_VORN_WEICH = {"tag": 0.0, "abend": 10.0, "nacht": 26.0}
+LICHT_VORN_WEICH = {"tag": 0.0, "abend": 10.0, "nacht": 24.0}
 LATERNE_W = {"tag": 8.0, "abend": 25.0, "nacht": 50.0}
 LICHTQUELLEN = {"lantern": ("laterne", 0.27, 1.0), "cake": ("kerzen", 0.72, 0.3)}   # Requisite: Name, Hoehe, Anteil an LATERNE_W
 
@@ -783,7 +783,6 @@ def _kante_binden(o, gruppen):
             empf.objects.link(ding)
     try:
         o.light_linking.receiver_collection = empf
-        o.light_linking.blocker_collection = empf   # nur Figuren und Requisiten werfen Schatten, keine Waende
     except (AttributeError, TypeError):
         return False
     return True
@@ -983,12 +982,12 @@ def main():
     kd = ko = None
     glut = []   # (Licht, Anteil)
     if optik.get("licht") and not wb:
-        kd, ko = sonne("kante", 5, optik["licht"] != "ohne_linking")
+        kd, ko = sonne("kante", 5, False)
         if optik["licht"] != "ohne_linking":
             empfaenger = [x["col"] for g in (leute, dinge, mengen) for x in g.values()] + list(schriften.values())
             if not _kante_binden(ko, empfaenger):
                 warne("Light Linking nicht verfuegbar, Kantenlicht ohne Linking und schwaecher")
-                optik, kd.use_shadow = {**optik, "licht": "ohne_linking"}, False
+                optik = {**optik, "licht": "ohne_linking"}
         for requisit, (name, z, anteil) in LICHTQUELLEN.items():
             if requisit not in dinge or nur_kante:
                 continue
@@ -1066,7 +1065,7 @@ def main():
             sc.eevee.taa_render_samples = min(32, samples + 4) if kam == "detail" else samples   # Raster in der Unschaerfe
         if kd:
             kd.energy = kante_an(stand["kante"], s)
-            ko.rotation_euler = (math.radians(-74), 0, kam_gier - math.radians(42))   # von hinten rechts
+            ko.rotation_euler = (math.radians(-62), 0, kam_gier - math.radians(35))   # von hinten rechts
         nr = 0
         for k, (f, (x, y, gier)) in enumerate(zip(figs, lage)):
             fig = leute[f["id"]]
