@@ -36,6 +36,7 @@ LIDKIPP = {"sad": 0.42, "scared": 0.16, "suspicious": -0.22}   # positiv: Aussen
 
 PFOTE = (0.125, 0.125, 0.12)
 LIDMASS = (0.19, 0.176, 0.222)
+LID_SCHIEL = 1.06   # schielende Figur: Lider etwas groesser, sonst sticht die versetzte Iris als dunkler Splitter durch
 
 # Schnauze je Form: (Mitte, Halbachsen, Hoehe der Mundlinie, Hoehe des offenen Mundes), alles im Kopf-System
 SCHNAUZE = {"normal": ((0.0, -0.45, 0.29), (0.27, 0.21, 0.18), 0.2, 0.175), "schwein": ((0.0, -0.45, 0.13), (0.19, 0.17, 0.12), 0.11, 0.09)}
@@ -80,6 +81,11 @@ def verdeckt(punkt, winkel, kipp):
     return sum(p / m * a for p, m, a in zip(punkt, LIDMASS, achse)) > -0.08
 
 
+def lidmass(p):
+    """Halbachsen der Lider einer Figur; Iris und Glanzpunkte muessen darunter Platz haben."""
+    return tuple(m * (LID_SCHIEL if p.get("schiel") else 1.0) for m in LIDMASS)
+
+
 def _auge(kopf, sx, p):
     g = leer((sx * 0.255, -0.43, 0.6), kopf)
     kugel((0, 0, 0), (0.175, 0.12, 0.205), "#FFFFFF", g, rau=0.25)
@@ -90,7 +96,7 @@ def _auge(kopf, sx, p):
              kugel((0.045, -0.062, -0.05), (0.018, 0.008, 0.02), "#FFFFFF", iris, seg=8)]
     if p.get("schiel") and sx > 0:
         iris.location = (0.03, -0.075, 0.025)
-    pivot = leer((0, 0, 0), g, skala=LIDMASS)
+    pivot = leer((0, 0, 0), g, skala=lidmass(p))
     lid = halbkugel((0, 0, 0), (1, 1, 1), p["fell"], pivot)
     if p.get("wimpern"):
         for i in (0, 1):
