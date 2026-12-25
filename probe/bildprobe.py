@@ -5,7 +5,8 @@ Aussen (Runner):  python3 probe/bildprobe.py --blender <bin> --aus <ordner>     
 Innen (Blender):  blender -b --factory-startup --python probe/bildprobe.py -- job.json
 
 Laeufe: `ohne` (alle Schalter aus = bisher) und `mit` (alle drei an), jede Szene zweimal (der erste Durchgang baut die Shader und
-zaehlt nicht); `kante` und `kante_frei` setzen nur das Kantenlicht dazu, mit und ohne Light Linking (Test des Linking)."""
+zaehlt nicht); `kante` und `kante_frei` setzen nur das Kantenlicht dazu, mit und ohne Light Linking (Test des Linking).
+Mit --profil stattdessen nur die Profilbilder (profil.py, profil.json)."""
 import argparse
 import json
 import os
@@ -86,11 +87,16 @@ def in_blender():
     bpy.app.handlers.render_init.append(start)
     bpy.app.handlers.render_write.append(bild)
     job = stadt.mg.lade_job()
+    if job.get("profil"):
+        import bmesh
+        sys.path.insert(0, str(HIER))
+        import profil
+        profil.haenge_ein(stadt, bpy, bmesh)
     stadt.main()
     Path(job["ausgabe"], "zeiten.json").write_text(json.dumps(zeiten), encoding="utf-8")
 
 
-def lauf(blender, name, job):
+def lauf(blender, name, job, timeout=900):
     ordner = Path(job["ausgabe"])
     ordner.mkdir(parents=True, exist_ok=True)
     jobpfad = ordner / "job.json"
@@ -98,7 +104,7 @@ def lauf(blender, name, job):
     cmd = [blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(Path(__file__).resolve()), "--", str(jobpfad)]
     if shutil.which("xvfb-run"):
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x1024x24"] + cmd
-    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=900)
+    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
     (ordner.parent / f"{name}.log").write_text(p.stdout, encoding="utf-8")
     print(f"--- {name}: rc {p.returncode}")
     print("\n".join(z for z in p.stdout.splitlines() if "WARNUNG" in z))
@@ -151,10 +157,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--blender", required=True)
     ap.add_argument("--aus", required=True)
+    ap.add_argument("--profil", action="store_true")
     a = ap.parse_args()
-    szenen = json.loads((HIER / "szenen.json").read_text(encoding="utf-8"))
     sys.path.insert(0, str(WURZEL))
     from autopilot import reel  # noqa: F401  fehlt ein Paket, dann vor dem Rendern abbrechen
+    if a.profil:
+        sys.path.insert(0, str(HIER))
+        import profil
+        aus = Path(a.aus).resolve()
+        job = profil.baue_job(json.loads((HIER / "profil.json").read_text(encoding="utf-8")), aus)
+        if not lauf(a.blender, "profil", job, 1500):   # 64 Samples auf der CPU
+            sys.exit("Lauf profil fehlgeschlagen")
+        profil.bericht(job, aus, fertig)
+        return
+    szenen = json.loads((HIER / "szenen.json").read_text(encoding="utf-8"))
     jobs = baue_jobs(szenen, Path(a.aus).resolve())
     for name, job in jobs.items():
         if not lauf(a.blender, name, job):
