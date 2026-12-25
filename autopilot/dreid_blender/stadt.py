@@ -980,7 +980,8 @@ KANTE = {"tag": ("#FFF3DC", 3.0), "abend": ("#FFB08A", 6.0), "nacht": ("#9DB8FF"
 KANTE_FREI = 0.4   # Faktor ohne Light Linking
 LICHT_VORN = {"tag": 0.0, "abend": 14.0, "nacht": 30.0}
 LICHT_VORN_WEICH = {"tag": 0.0, "abend": 10.0, "nacht": 24.0}
-LATERNE_W = {"tag": 5.0, "abend": 14.0, "nacht": 28.0}   # mehr ueberstrahlt eine Figur direkt dahinter
+LATERNE_W = {"tag": 5.0, "abend": 14.0, "nacht": 28.0}
+LATERNE_NAH = 55.0   # Watt je m2 Abstand zur naechsten Figur: mehr ueberstrahlt sie
 LICHTQUELLEN = {"lantern": ("laterne", 0.27, 1.0), "cake": ("kerzen", 0.72, 0.5)}   # Requisite: Name, Hoehe, Anteil an LATERNE_W
 
 
@@ -1022,6 +1023,12 @@ def licht_werte(zeit, optik):
             "aufheller": 0.2 if voll and zeit == "nacht" else HIMMEL[zeit][5][1],
             "laterne": LATERNE_W[zeit] if voll else 0.0, "kante_farbe": farbe,
             "kante": kante * (KANTE_FREI if licht == "ohne_linking" else 1.0) if licht else 0.0}
+
+
+def glut_watt(watt, ort, figuren):
+    """Leistung einer Lichtquelle (x, y), begrenzt durch die naechste Figur. figuren = [(x, y, Groesse)], Koerper rund 0.4 m tief."""
+    frei = min((max(math.hypot(x - ort[0], y - ort[1]) - 0.4 * g, 0.2) for x, y, g in figuren), default=None)
+    return watt if frei is None else min(watt, LATERNE_NAH * frei * frei)
 
 
 def kante_an(energie, s):
@@ -1373,7 +1380,7 @@ def main():
     alle += [c for c, _ in podeste] + list(schriften.values())
     umgestellt = any(s.get("alle_laternen") or handlung(s, "laeuten") and handlung(s, "klatschen") for s in szenen)
     kd = ko = None
-    glut = []   # (Licht, Anteil)
+    glut = {}   # Requisite: (Licht, Anteil)
     if optik.get("licht") and not wb:
         kd, ko = sonne("kante", 5, False)
         if optik["licht"] != "ohne_linking":
@@ -1389,7 +1396,7 @@ def main():
             lo = bpy.data.objects.new(name, ld)
             dinge[requisit]["col"].objects.link(lo)
             lo.parent, lo.location = dinge[requisit]["w"], (0, -0.1 if requisit == "lantern" else 0, z)
-            glut.append((ld, anteil))
+            glut[requisit] = (ld, anteil)
     samples = sc.eevee.taa_render_samples
     stand = {"zeit": None, "set": None, "milch": False, "pegel": 0.0}
     nebel = None
@@ -1426,8 +1433,7 @@ def main():
             ad.use_shadow = True
         if kd:
             kd.color = lin(lw["kante_farbe"])[:3]
-        for ld, anteil in glut:
-            ld.energy = lw["laterne"] * anteil
+        stand["laterne"] = lw["laterne"]
         stand["kante"] = lw["kante"]
         if wb:
             sc.view_settings.exposure = bel
@@ -1595,6 +1601,9 @@ def main():
                     ort = (x, y, sets.TISCH_Z)
             d["w"].location = (ox + ort[0], ort[1], ort[2])
             gestellt.append((r, (ox + ort[0], ort[1], ort[2] + 0.3)))
+            if r in glut:
+                ld, teil = glut[r]
+                ld.energy = glut_watt(stand["laterne"] * teil, ort, [(x, y, leute[f["id"]]["gr"]) for f, (x, y, _) in zip(figs, lage)] if sichtbar else [])
             if text:
                 schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2]))
         # Kamera

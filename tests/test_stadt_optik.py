@@ -166,7 +166,7 @@ def test_licht_folgt_je_bild(monkeypatch):
     bilder, lichter, sammlungen = bau(monkeypatch, LATERNE, {"licht": True})
     assert [bilder[k]["kante"] for k in range(3)] == [9.0, 9.0, 0.0]
     assert [bilder[k]["laterne_aus"] for k in range(3)] == [False, True, True]
-    assert lichter["laterne"].energy == 28.0 and lichter["laterne"].use_shadow is True and lichter["gesicht"].use_shadow is True
+    assert 0.0 < lichter["laterne"].energy < 28.0 and lichter["laterne"].use_shadow is True and lichter["gesicht"].use_shadow is True
     assert sammlungen["req_lantern"].objects.link.call_count == 1
     gebunden = {c.args[0] for c in sammlungen["kante_empfang"].objects.link.call_args_list}
     assert gebunden == {"fig_bruno", "req_lantern"}   # weder Set noch Sockel
@@ -272,9 +272,20 @@ def test_probe_bericht_aus_rohbildern(tmp_path, monkeypatch):
     assert len(list((tmp_path / "bilder").glob("x_*.png"))) == len(list((tmp_path / "bilder" / "roh").glob("*.png"))) == 4
 
 
+def test_laterne_ueberstrahlt_niemanden():
+    assert stadt.glut_watt(28.0, (0.0, -0.8), []) == 28.0                         # ohne Figur voll
+    nah = stadt.glut_watt(28.0, (0.0, -0.8, 0.0), [(0.0, 0.0, 1.0)])
+    assert nah == pytest.approx(55 * 0.4 ** 2)                                    # direkt vor dem Bauch
+    assert stadt.glut_watt(28.0, (0.0, -0.8), [(0.0, 0.0, 1.0), (3.0, 0.0, 1.0)]) == nah   # die naechste zaehlt
+    assert nah < stadt.glut_watt(28.0, (0.6, -0.8), [(0.0, 0.0, 1.0)]) <= 28.0
+    assert stadt.glut_watt(28.0, (2.0, 0.0), [(0.0, 0.0, 1.0)]) == 28.0
+    assert stadt.glut_watt(28.0, (0.0, 0.0), [(0.0, 0.0, 1.0)]) > 0.0             # nie ganz aus
+    assert stadt.glut_watt(0.0, (0.0, -0.8), [(0.0, 0.0, 1.0)]) == 0.0
+
+
 def test_torte_leuchtet_nur_mit_licht(monkeypatch):
     szenen = [szene(requisiten=["cake"]), szene(requisiten=["lantern"])]
     _, lichter, _ = bau(monkeypatch, szenen, {"licht": True})
-    assert lichter["kerzen"].energy == pytest.approx(stadt.LATERNE_W["nacht"] * 0.5) and lichter["laterne"].energy == 28.0
+    assert 0.0 < lichter["kerzen"].energy <= stadt.LATERNE_W["nacht"] * 0.5 and 0.0 < lichter["laterne"].energy <= 28.0
     _, lichter, _ = bau(monkeypatch, szenen, {})
     assert "kerzen" not in lichter and "laterne" not in lichter
