@@ -45,8 +45,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          STADT_MAX_FOLGEN: "5"
-          STADT_NEU: "b05 b06 e06 a07 b07"   # fog pair plus the first of the remaining stock
+          STADT_MAX_FOLGEN: "1"
+          STADT_NEU: "e07"   # first episode with the new look, checked before the rest
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
