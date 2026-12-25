@@ -980,8 +980,8 @@ KANTE = {"tag": ("#FFF3DC", 3.0), "abend": ("#FFB08A", 6.0), "nacht": ("#9DB8FF"
 KANTE_FREI = 0.4   # Faktor ohne Light Linking
 LICHT_VORN = {"tag": 0.0, "abend": 14.0, "nacht": 30.0}
 LICHT_VORN_WEICH = {"tag": 0.0, "abend": 10.0, "nacht": 24.0}
-LATERNE_W = {"tag": 8.0, "abend": 25.0, "nacht": 50.0}
-LICHTQUELLEN = {"lantern": ("laterne", 0.27, 1.0), "cake": ("kerzen", 0.72, 0.3)}   # Requisite: Name, Hoehe, Anteil an LATERNE_W
+LATERNE_W = {"tag": 5.0, "abend": 14.0, "nacht": 28.0}   # mehr ueberstrahlt eine Figur direkt dahinter
+LICHTQUELLEN = {"lantern": ("laterne", 0.27, 1.0), "cake": ("kerzen", 0.72, 0.5)}   # Requisite: Name, Hoehe, Anteil an LATERNE_W
 
 
 # Nebel (wetter "nebel"), Stellwerte je (innen, zeit): Farbe, Beginn (m hinter dem fernsten Vordergrund-Objekt),
@@ -1388,7 +1388,7 @@ def main():
             ld.color, ld.shadow_soft_size, ld.use_shadow = lin("#FFB060")[:3], 0.05, True   # klein: weniger Rauschen im Schatten
             lo = bpy.data.objects.new(name, ld)
             dinge[requisit]["col"].objects.link(lo)
-            lo.parent, lo.location = dinge[requisit]["w"], (0, 0, z)
+            lo.parent, lo.location = dinge[requisit]["w"], (0, -0.1 if requisit == "lantern" else 0, z)
             glut.append((ld, anteil))
     samples = sc.eevee.taa_render_samples
     stand = {"zeit": None, "set": None, "milch": False, "pegel": 0.0}

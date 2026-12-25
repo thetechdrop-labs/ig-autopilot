@@ -15,6 +15,7 @@ AKT = {"col": None, "wurzel": None, "lichter": None}
 _MESH, _ZMAT = {}, {}
 # config.stadt.optik, von stadt.main je Lauf gesetzt: rund = feinere Grundformen (Nr. 3), glas = Laternenglas laesst ihr Licht durch (Nr. 2)
 OPTIK = {"rund": False, "glas": False}
+RUND_MIN = 20   # auch kleine Kugeln (Nieten, Gluehbirne): das Kantenlicht zeigt sonst jede Ecke
 
 # Materialien, die von der Tageszeit abhaengen: (Farbe, Glut) je tag/abend/nacht
 ZEITFARBEN = {
@@ -99,8 +100,8 @@ def leer(pos, eltern=None, rot=None, skala=None):
 
 
 def kugel(pos, achsen, farbe, eltern=None, rot=None, seg=24, rau=0.85):
-    if OPTIK["rund"] and seg == 24:
-        seg = 40
+    if OPTIK["rund"]:
+        seg = 40 if seg == 24 else max(seg, RUND_MIN)
     me = _mesh(("k", farbe, seg, rau), lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2, radius=1.0), farbe, rau=rau)
     return _obj(me, pos, rot, achsen, eltern)
 
@@ -144,7 +145,7 @@ def kegel(pos, r, h, farbe, r2=None, eltern=None, rot=None, seg=20):
 def strang(a, b, r, farbe, eltern=None):
     a, b = Vector(a), Vector(b)
     d = b - a
-    return kegel((a + b) / 2, r, d.length, farbe, eltern=eltern, rot=d.to_track_quat("Z", "Y").to_euler(), seg=8)
+    return kegel((a + b) / 2, r, d.length, farbe, eltern=eltern, rot=d.to_track_quat("Z", "Y").to_euler(), seg=16 if OPTIK["rund"] else 8)
 
 
 def schlauch(punkte, r, farbe, eltern=None, seg=6):
@@ -178,7 +179,7 @@ def flaeche(punkte, flaechen, farbe, eltern=None, pos=(0, 0, 0), key=None, dicke
 def bogen(pos, r, dicke, von, bis, farbe, eltern=None, rot=None):
     """Torusbogen in der x/z-Ebene, Winkel in Grad (0 = +x, 90 = +z)."""
     def f(bm):
-        n, m = 20, 8
+        n, m = (48, 16) if OPTIK["rund"] else (20, 8)
         ringe = []
         for i in range(n + 1):
             a = math.radians(von + (bis - von) * i / n)

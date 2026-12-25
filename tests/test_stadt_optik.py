@@ -85,7 +85,7 @@ def test_licht_werte():
     aus = stadt.licht_werte("nacht", {})
     assert (aus["gesicht"], aus["gesicht_schatten"], aus["aufheller"], aus["kante"], aus["laterne"]) == (30.0, False, 0.35, 0.0, 0.0)
     an = stadt.licht_werte("nacht", {"licht": True})
-    assert (an["gesicht"], an["gesicht_schatten"], an["aufheller"], an["kante"], an["laterne"]) == (24.0, True, 0.2, 9.0, 50.0)
+    assert (an["gesicht"], an["gesicht_schatten"], an["aufheller"], an["kante"], an["laterne"]) == (24.0, True, 0.2, 9.0, 28.0)
     frei = stadt.licht_werte("nacht", {"licht": "ohne_linking"})
     assert 0 < frei["kante"] < an["kante"]
     nur = stadt.licht_werte("nacht", {"licht": True, "nur_kante": True})
@@ -166,7 +166,7 @@ def test_licht_folgt_je_bild(monkeypatch):
     bilder, lichter, sammlungen = bau(monkeypatch, LATERNE, {"licht": True})
     assert [bilder[k]["kante"] for k in range(3)] == [9.0, 9.0, 0.0]
     assert [bilder[k]["laterne_aus"] for k in range(3)] == [False, True, True]
-    assert lichter["laterne"].energy == 50.0 and lichter["laterne"].use_shadow is True and lichter["gesicht"].use_shadow is True
+    assert lichter["laterne"].energy == 28.0 and lichter["laterne"].use_shadow is True and lichter["gesicht"].use_shadow is True
     assert sammlungen["req_lantern"].objects.link.call_count == 1
     gebunden = {c.args[0] for c in sammlungen["kante_empfang"].objects.link.call_args_list}
     assert gebunden == {"fig_bruno", "req_lantern"}   # weder Set noch Sockel
@@ -208,7 +208,7 @@ def test_grundformen(monkeypatch, rund):
     stadt_sets.kugel((0, 0, 0), (1, 1, 1), "#000000")
     assert bmesh.ops.create_uvsphere.call_args.kwargs["u_segments"] == (40 if rund else 24)
     stadt_sets.kugel((0, 0, 0), (1, 1, 1), "#111111", seg=8)
-    assert bmesh.ops.create_uvsphere.call_args.kwargs["u_segments"] == 8
+    assert bmesh.ops.create_uvsphere.call_args.kwargs["u_segments"] == (20 if rund else 8)
     me = stadt_sets.kegel((0, 0, 0), 1.0, 1.0, "#000000")
     assert bmesh.ops.create_cone.call_args.kwargs["segments"] == (32 if rund else 20)
     assert me.shade_smooth.called is rund and me.set_sharp_from_angle.called is rund
@@ -275,6 +275,6 @@ def test_probe_bericht_aus_rohbildern(tmp_path, monkeypatch):
 def test_torte_leuchtet_nur_mit_licht(monkeypatch):
     szenen = [szene(requisiten=["cake"]), szene(requisiten=["lantern"])]
     _, lichter, _ = bau(monkeypatch, szenen, {"licht": True})
-    assert lichter["kerzen"].energy == pytest.approx(stadt.LATERNE_W["nacht"] * 0.3) and lichter["laterne"].energy == 50.0
+    assert lichter["kerzen"].energy == pytest.approx(stadt.LATERNE_W["nacht"] * 0.5) and lichter["laterne"].energy == 28.0
     _, lichter, _ = bau(monkeypatch, szenen, {})
     assert "kerzen" not in lichter and "laterne" not in lichter
