@@ -67,7 +67,7 @@ def test_nacht_bleibt_dunkler_unbekannt_ist_tag():
         assert reel.stadt_look(zeit, True) == reel.stadt_look("tag", True) == (116, 0.6, 1.10)
 
 
-@pytest.mark.parametrize("design, satt_outro", [(None, 1.14), ({"stadt_nach_zeit": True}, 1.04)])
+@pytest.mark.parametrize("design, satt_outro", [(None, 1.14), ({"stadt_nach_zeit": True}, 1.08)])
 def test_renderer_je_zeit_und_outro_wie_letzte_szene(monkeypatch, tmp_path, design, satt_outro):
     Image.new("RGB", (72, 128), (60, 40, 30)).save(tmp_path / "f_0000.png")
     segs = [{"art": "intro", "start": 0.0, "dauer": 1.0, "sprech": "", "woerter": [], "szene": szene()},
@@ -85,11 +85,11 @@ def test_licht_werte():
     aus = stadt.licht_werte("nacht", {})
     assert (aus["gesicht"], aus["gesicht_schatten"], aus["aufheller"], aus["kante"], aus["laterne"]) == (30.0, False, 0.35, 0.0, 0.0)
     an = stadt.licht_werte("nacht", {"licht": True})
-    assert (an["gesicht"], an["gesicht_schatten"], an["aufheller"], an["kante"], an["laterne"]) == (14.0, True, 0.2, 2.4, 50.0)
+    assert (an["gesicht"], an["gesicht_schatten"], an["aufheller"], an["kante"], an["laterne"]) == (24.0, True, 0.2, 9.0, 50.0)
     frei = stadt.licht_werte("nacht", {"licht": "ohne_linking"})
     assert 0 < frei["kante"] < an["kante"]
     nur = stadt.licht_werte("nacht", {"licht": True, "nur_kante": True})
-    assert nur == {**aus, "kante": 2.4}
+    assert nur == {**aus, "kante": 9.0}
     assert stadt.licht_werte("frueh", {"licht": True}) == stadt.licht_werte("tag", {"licht": True})
     for andere in ({"tonwert": True}, {"nah": True}):
         assert stadt.licht_werte("nacht", andere) == aus
@@ -164,7 +164,7 @@ def test_ohne_lichtschalter_wie_bisher(monkeypatch, optik):
 
 def test_licht_folgt_je_bild(monkeypatch):
     bilder, lichter, sammlungen = bau(monkeypatch, LATERNE, {"licht": True})
-    assert [bilder[k]["kante"] for k in range(3)] == [2.4, 2.4, 0.0]
+    assert [bilder[k]["kante"] for k in range(3)] == [9.0, 9.0, 0.0]
     assert [bilder[k]["laterne_aus"] for k in range(3)] == [False, True, True]
     assert lichter["laterne"].energy == 50.0 and lichter["laterne"].use_shadow is True and lichter["gesicht"].use_shadow is True
     assert sammlungen["req_lantern"].objects.link.call_count == 1
@@ -175,13 +175,13 @@ def test_licht_folgt_je_bild(monkeypatch):
 
 def test_nebel_und_licht_zugleich(monkeypatch):
     bilder = bau(monkeypatch, [szene(wetter="nebel", requisiten=["lantern"])], {"licht": True})[0]
-    assert bilder["nebelgruppen"] == 1 and bilder[0]["kante"] == 2.4
+    assert bilder["nebelgruppen"] == 1 and bilder[0]["kante"] == 9.0
 
 
 @pytest.mark.parametrize("optik, linking", [({"licht": "ohne_linking"}, True), ({"licht": True}, False)])
 def test_rueckfall_ohne_linking_schwaecher(monkeypatch, capsys, optik, linking):
     bilder, _, sammlungen = bau(monkeypatch, LATERNE, optik, linking)
-    assert bilder[0]["kante"] == pytest.approx(2.4 * stadt.KANTE_FREI) and "kante_empfang" not in sammlungen
+    assert bilder[0]["kante"] == pytest.approx(9.0 * stadt.KANTE_FREI) and "kante_empfang" not in sammlungen
     assert ("Light Linking nicht verfuegbar" in capsys.readouterr().out) is not linking
 
 
@@ -270,3 +270,11 @@ def test_probe_bericht_aus_rohbildern(tmp_path, monkeypatch):
     text = (tmp_path / "bilder" / "zeiten.md").read_text(encoding="utf-8")
     assert "| x | 1.6 | 2.0 | +25 % |" in text and "nicht beurteilbar" in text
     assert len(list((tmp_path / "bilder").glob("x_*.png"))) == len(list((tmp_path / "bilder" / "roh").glob("*.png"))) == 4
+
+
+def test_torte_leuchtet_nur_mit_licht(monkeypatch):
+    szenen = [szene(requisiten=["cake"]), szene(requisiten=["lantern"])]
+    _, lichter, _ = bau(monkeypatch, szenen, {"licht": True})
+    assert lichter["kerzen"].energy == pytest.approx(stadt.LATERNE_W["nacht"] * 0.3) and lichter["laterne"].energy == 50.0
+    _, lichter, _ = bau(monkeypatch, szenen, {})
+    assert "kerzen" not in lichter and "laterne" not in lichter

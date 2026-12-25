@@ -722,11 +722,12 @@ HIMMEL = {   # Horizont, Mitte, Zenit, Umgebungslicht (Farbe, Staerke), Sonne (F
 
 
 # config.stadt.optik, Nr. 2: Kantenlicht (Farbe, Sonnenstaerke), Gesichtslicht bisher und mit Schatten, Handlaterne in Watt
-KANTE = {"tag": ("#FFF3DC", 1.0), "abend": ("#FFB08A", 2.0), "nacht": ("#9DB8FF", 2.4)}
+KANTE = {"tag": ("#FFF3DC", 3.0), "abend": ("#FFB08A", 6.0), "nacht": ("#9DB8FF", 9.0)}
 KANTE_FREI = 0.4   # Faktor ohne Light Linking
 LICHT_VORN = {"tag": 0.0, "abend": 14.0, "nacht": 30.0}
-LICHT_VORN_WEICH = {"tag": 0.0, "abend": 8.0, "nacht": 14.0}
+LICHT_VORN_WEICH = {"tag": 0.0, "abend": 10.0, "nacht": 24.0}
 LATERNE_W = {"tag": 8.0, "abend": 25.0, "nacht": 50.0}
+LICHTQUELLEN = {"lantern": ("laterne", 0.27, 1.0), "cake": ("kerzen", 0.72, 0.3)}   # Requisite: Name, Hoehe, Anteil an LATERNE_W
 
 
 # Nebel (wetter "nebel"), Stellwerte je (innen, zeit): Farbe, Beginn (m hinter dem fernsten Vordergrund-Objekt),
@@ -978,7 +979,8 @@ def main():
                 schriften[(r, text)] = col
     alle = [x["col"] for g in (welten, leute, dinge, mengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
     alle += [c for c, _ in podeste] + list(schriften.values())
-    kd = ko = ld = None
+    kd = ko = None
+    glut = []   # (Licht, Anteil)
     if optik.get("licht") and not wb:
         kd, ko = sonne("kante", 5, False)
         if optik["licht"] != "ohne_linking":
@@ -986,12 +988,15 @@ def main():
             if not _kante_binden(ko, empfaenger):
                 warne("Light Linking nicht verfuegbar, Kantenlicht ohne Linking und schwaecher")
                 optik = {**optik, "licht": "ohne_linking"}
-        if "lantern" in dinge and not nur_kante:   # in der Sammlung der Requisite: an und aus mit ihr, nicht mit dem Set
-            ld = bpy.data.lights.new("laterne", "POINT")
-            ld.color, ld.shadow_soft_size, ld.use_shadow = lin("#FFB060")[:3], 0.12, True
-            lo = bpy.data.objects.new("laterne", ld)
-            dinge["lantern"]["col"].objects.link(lo)
-            lo.parent, lo.location = dinge["lantern"]["w"], (0, 0, 0.27)
+        for requisit, (name, z, anteil) in LICHTQUELLEN.items():
+            if requisit not in dinge or nur_kante:
+                continue
+            ld = bpy.data.lights.new(name, "POINT")   # in der Sammlung der Requisite: an und aus mit ihr, nicht mit dem Set
+            ld.color, ld.shadow_soft_size, ld.use_shadow = lin("#FFB060")[:3], 0.05, True   # klein: weniger Rauschen im Schatten
+            lo = bpy.data.objects.new(name, ld)
+            dinge[requisit]["col"].objects.link(lo)
+            lo.parent, lo.location = dinge[requisit]["w"], (0, 0, z)
+            glut.append((ld, anteil))
     samples = sc.eevee.taa_render_samples
     stand = {"zeit": None, "set": None, "milch": False, "pegel": 0.0}
     nebel = None
@@ -1028,8 +1033,8 @@ def main():
             ad.use_shadow = True
         if kd:
             kd.color = lin(lw["kante_farbe"])[:3]
-        if ld:
-            ld.energy = lw["laterne"]
+        for ld, anteil in glut:
+            ld.energy = lw["laterne"] * anteil
         stand["kante"] = lw["kante"]
         if wb:
             sc.view_settings.exposure = bel

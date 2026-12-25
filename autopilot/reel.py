@@ -1448,7 +1448,7 @@ STADT_ANKER = (0.5, 0.6)  # Punkt, der beim Zoom stehen bleibt (Gesichter liegen
 STADT_HELL_ZIEL = 116     # mittlere Helligkeit, an die dunkle Szenen zu 60 % herangefuehrt werden
 STADT_SATT = 1.14
 # config.stadt.optik.tonwert: (Helligkeitsziel, Anteil der Heranfuehrung, Saettigung) je szene["zeit"]
-STADT_NACH_ZEIT = {"tag": (116, 0.6, 1.10), "abend": (100, 0.45, 1.08), "nacht": (84, 0.4, 1.04)}
+STADT_NACH_ZEIT = {"tag": (116, 0.6, 1.10), "abend": (100, 0.45, 1.08), "nacht": (92, 0.45, 1.08)}
 
 
 def naechster_teil(folge):
