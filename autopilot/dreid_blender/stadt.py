@@ -375,6 +375,194 @@ def rahmen(kamera, figuren, lage, gier, kam_h):
     return ziel, hoehe, ziel_f
 
 
+# ---------- Kleine Requisiten: ganz im Bild und auf ihrer Unterlage ----------
+# (halbe Breite, halbe Tiefe, Hoehe ueber dem Ursprung); UNTEN = tiefster Punkt ueber dem Ursprung (sonst 0)
+MASSE = {"collar": (0.25, 0.08, 0.47), "key": (0.3, 0.05, 0.28), "letter": (0.26, 0.04, 0.35), "lantern": (0.19, 0.19, 0.65),
+         "mirror": (0.3, 0.1, 0.85), "photo": (0.22, 0.05, 0.53), "box": (0.3, 0.29, 0.49), "bell": (0.2, 0.2, 0.62),
+         "cake": (0.38, 0.38, 0.63), "phone": (0.12, 0.05, 0.44), "gift": (0.24, 0.24, 0.55), "cup": (0.16, 0.11, 0.23)}
+UNTEN = {"key": 0.025, "bell": 0.02}
+FREI_X, FREI_Y = (0.04, 0.96), (0.34, 0.97)   # sichtbarer Teil des Bilds: ueber FREI_Y[0] liegen Untertitel und Serienname
+SICHT_S = 0.8                                  # so lange muss ein Requisit am Stueck ganz zu sehen sein
+# (Bildhoehe, Bild nach oben): so weit darf die Kamera dafuer zurueck; erst wenn das nicht reicht, rueckt die Figur im Bild hoeher
+WEITER, HOEHER = ((1.0, 0.0), (1.08, 0.0), (1.15, 0.0)), ((1.08, 0.08), (1.15, 0.08), (1.15, 0.15))
+GESICHT_OBEN = 0.27                            # hoeher rueckt kein Gesicht (darueber die Untertitel)
+PLATZ_U, PLATZ_D = (0.55, -0.55, 0.9, -0.9, 1.15, -1.15, 0.0), (-0.8, -0.55, -0.3, 0.0)
+PODEST_H = (0.3, 0.6, 0.9)                     # letzter Ausweg: ein Sockel unter dem Requisit
+PODEST_R = 0.32
+
+
+def schwebt(requisit, z, unterlage):
+    """Abstand der Unterkante eines Requisits mit Ursprung in Hoehe z zur Unterlage (positiv = schwebt)."""
+    return z + UNTEN.get(requisit, 0.0) - unterlage
+
+
+def quader(x, y, z0, z1, hb, ht, gier):
+    """Acht Ecken eines um `gier` gedrehten Quaders."""
+    c, s = math.cos(gier), math.sin(gier)
+    return [(x + u * c - d * s, y + u * s + d * c, z) for u in (-hb, hb) for d in (-ht, ht) for z in (z0, z1)]
+
+
+def rechteck(cam, punkte):
+    """(x0, y0, x1, y1) im Bild; cam = (cp, ziel, linse, ziel_f)."""
+    xs, ys = zip(*(bildpunkt(*cam, p) for p in punkte))
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def ueberdeckt(a, b):
+    """Anteil des Rechtecks a, der in b liegt."""
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    return w * h / max((a[2] - a[0]) * (a[3] - a[1]), 1e-9) if w > 0 and h > 0 else 0.0
+
+
+def figur_flaechen(cam, figuren, lage, hoch):
+    """Je Figur (Abstand, Rumpf, Kopf, Gesicht) als Rechtecke im Bild; lage = [(x, y, ...)]."""
+    cp, ziel = cam[0], cam[1]
+    quer = math.atan2(ziel[0] - cp[0], ziel[1] - cp[1])
+    out = []
+    for f, lg, h in zip(figuren, lage, hoch):
+        x, y, g = lg[0], lg[1], GROESSE[f["id"]]
+        teil = lambda b, z0, z1: rechteck(cam, quader(x, y, h + z0 * g, h + z1 * g, b * g, 0.0, -quer))
+        out.append((tiefe(cp, ziel, (x, y, h + g)), teil(0.5, 0.0, 0.95), teil(HALB[f["id"]], 0.95, OBEN[f["id"]]),
+                    teil(GESICHT * 0.8, KOPF_Z - 0.45, KOPF_Z + 0.4)))
+    return out
+
+
+def requisit_im_bild(cam, requisit, ort, gier, figuren=(), rand=0.0):
+    """Ist das Requisit (Ursprung `ort`) ganz im Bild und von keiner Figur verdeckt? Es verdeckt auch selbst kein Gesicht.
+    figuren = Ergebnis von figur_flaechen; rand = zusaetzlicher Abstand zum Bildrand."""
+    hb, ht, h = MASSE[requisit]
+    r = rechteck(cam, quader(ort[0], ort[1], ort[2] + UNTEN.get(requisit, 0.0), ort[2] + h, hb, ht, gier))
+    if r[0] < FREI_X[0] + rand or r[2] > FREI_X[1] - rand or r[1] < FREI_Y[0] + rand or r[3] > FREI_Y[1] - rand:
+        return False
+    weit = tiefe(cam[0], cam[1], (ort[0], ort[1], ort[2] + h / 2))
+    for t, rumpf, kopf, gesicht in figuren:
+        if t < weit - 0.05 and max(ueberdeckt(r, rumpf), ueberdeckt(r, kopf)) > 0.1:
+            return False
+        if weit < t and ueberdeckt(gesicht, r) > 0.1:
+            return False
+    return True
+
+
+def kamera_stand(s, st, e, basis, schilder, t, innen, licht, weit=1.0, heben=0.0):
+    """Kamera zur Zeit t in Szenenkoordinaten: (Ausschnitt, Blickziel, Kameraort, gier). basis = ziel, hoehe, linse, kam_h, ziel_f,
+    blende der Szene, schilder = Eckpunkte je Schild, licht = Blickziel der Szene (nur mit Einstellung e)."""
+    a = dict(basis)
+    punkte = [p for q in schilder for p in q]
+    if e:   # Einstellung statt Szenenkamera: gleichmaessige Fahrt, kein Schwanken
+        if schilder:
+            a["hoehe"] = schild_hoehe({**a, "ziel": licht}, st["kam_gier"], punkte)
+        a = kamera_bild(e, s, st, a, t, innen)
+        a["hoehe"] *= weit
+        g, ziel, anteil = a["gier"], tuple(a["ziel"]), 0.5
+    else:
+        a["hoehe"] *= weit
+        g = st["kam_gier"] + 0.022 * math.sin(t * 0.8)
+        ziel = (a["ziel"][0] + 0.05 * math.sin(t * 0.6), a["ziel"][1], a["ziel"][2])
+        anteil = min(1.0, max(0.0, (t - s["t0"]) / max(s["t1"] - s["t0"], 0.5)))   # langsame Fahrt ueber die Szene
+        if schilder:   # beschriftete Requisiten immer ganz im Bild
+            a["hoehe"] = passe_schild(ziel, a["hoehe"], a["ziel_f"], a["linse"], a["kam_h"], g, punkte)
+    if innen:
+        g = gier_im_raum(g, a["hoehe"], a["linse"], ziel[0])
+    a["ziel_f"] -= heben
+    cp = kamera_ort(ziel, a["hoehe"], a["linse"], a["kam_h"] + (0.0 if e else 0.03 * math.sin(t * 0.7)), g, anteil)
+    return a, ziel, cp, g
+
+
+def stelle_requisiten(s, i, klein, einst, basis_fuer, schilder, innen, podest_frei, belegt=()):
+    """Plaetze fuer die kleinen Requisiten einer Szene mit Figuren. klein = [(requisit, u, d, z, auf_dem_tisch)] mit dem bisherigen
+    Platz, belegt = [(x, y, radius)] schon vergebene Plaetze, basis_fuer(e, lt) = Grundausschnitt. Haengt nur an Szene und
+    Einstellungen, nie am Bild. Rueckgabe ({requisit: (ort, unterlage)}, {Einstellungsnummer: (Weite, heben)}, [ohne Platz]);
+    unterlage = "boden", "tisch" oder "podest"."""
+    teile = [e for e in einst if s["t0"] - 1e-6 <= e["t0"] < s["t1"] - 1e-6] if einst else []
+    fenster = []   # je Einstellung: (Nummer, Einstellung, Zeiten)
+    for e in teile or [None]:
+        t0, t1 = (e["t0"], e["t1"]) if e else (s["t0"], s["t1"])
+        n = max(1, math.ceil((min(t1, s["t1"]) - t0) / 0.2 - 1e-6))
+        fenster.append((einst.index(e) if e else None, e, [t0 + (min(t1, s["t1"]) - t0) * k / n for k in range(n + 1)]))
+    merker = {}
+
+    def bild(nr, e, t, weit):
+        key = (nr, t, weit)   # weit = (Bildhoehe, heben)
+        if key not in merker:
+            lt = t - s["t0"]
+            st = stellung(s, i, lt, innen)
+            basis = basis_fuer(e, lt)
+            licht = (tuple(e["rahmen"]["ziel"]) if e and (e.get("rahmen") or {}).get("licht") else tuple(basis["ziel"]))
+            a, ziel, cp, _ = kamera_stand(s, st, e, basis, schilder, t, innen, licht, *weit)
+            cam = (cp, ziel, a["linse"], a["ziel_f"])
+            merker[key] = (cam, figur_flaechen(cam, st["figs"], st["lage"], st["hoch"]), st)
+        return merker[key]
+
+    def zu_sehen(r, ort, gier, andere, weit):
+        """Nummer der ersten Einstellung, in der das Requisit SICHT_S am Stueck ganz zu sehen ist, sonst False."""
+        hb, ht, h = MASSE[r]
+        for nr, e, zeiten in fenster:
+            noetig, seit = min(SICHT_S, zeiten[-1] - zeiten[0]) - 1e-6, None
+            for t in zeiten:
+                cam, figs, _ = bild(nr, e, t, weit)
+                gut = requisit_im_bild(cam, r, ort, gier, figs, 0.005) and not (
+                    weit[1] and any(f[3][1] < GESICHT_OBEN for f in figs)) and not any(
+                    ueberdeckt(rechteck(cam, quader(ort[0], ort[1], ort[2], ort[2] + h, hb, ht, gier)), rechteck(cam, q)) > 0.3
+                    for q in andere)
+                seit = (t if seit is None else seit) if gut else None
+                if seit is not None and t - seit >= noetig:
+                    return (nr,)
+        return False
+
+    st0 = stellung(s, i, 0.0, innen)
+    gier, us = st0["kam_gier"], [p["u"] for p in st0["plan"]]
+    wege = [stellung(s, i, (s["t1"] - s["t0"]) * k / 6, innen) for k in range(7)]
+    koerper = [(x, y, 0.4 * GROESSE[f["id"]]) for st in wege for f, (x, y, _) in zip(st["figs"], st["lage"])]
+    voll, gestellt, orte, weiten, ohne = list(belegt), [], {}, {}, []
+    tisch_belegt = False
+
+    def frei(x, y, radius, ueber_figur):
+        return (not innen or abs(x) + radius < WAND_X) and all(math.dist((x, y), (a, b)) >= radius + c - 0.02
+                                                              for a, b, c in voll + ([] if ueber_figur else koerper))
+
+    for r, u0, d0, z0, tisch0 in klein:
+        hb = MASSE[r][0]
+        unten = UNTEN.get(r, 0.0)
+        us_ = list(dict.fromkeys((u0,) + PLATZ_U + (sum(us) / len(us),)))
+        ds = list(dict.fromkeys((d0,) + PLATZ_D))
+        auflagen = [("tisch" if tisch0 else "boden", z0)]
+        if innen and not tisch0 and not tisch_belegt and s["set"] and not any(q[0] == "cake" for q in klein):
+            auflagen.append(("tisch", sets.TISCH_Z))
+
+        sockel = [("podest", z) for z in PODEST_H] if podest_frei and not any(o[1] == "podest" for o in orte.values()) else []
+
+        def plaetze():
+            for stufe, wahlweise in ((WEITER, auflagen), (WEITER, sockel), (HOEHER, auflagen + sockel)):
+                for weit in stufe:
+                    for art, z in wahlweise:
+                        for d in ds:
+                            for u in us_:
+                                yield art, z, u, d, weit
+        wahl = None
+        for art, z, u, d, weit in plaetze():
+            x, y = welt_xy(u, d, gier)
+            radius = {"tisch": 0.5, "podest": PODEST_R}.get(art, hb)
+            if (u, d, z) != (u0, d0, z0) and not frei(x, y, radius, False):
+                continue
+            ort = (x, y, z - unten)
+            treffer = zu_sehen(r, ort, gier, gestellt, weit)
+            if treffer:
+                wahl = (ort, art, radius, weit, treffer[0])
+                break
+        if wahl is None:
+            x, y = welt_xy(u0, d0, gier)
+            ohne.append(r)
+            wahl = ((x, y, z0 - unten), "tisch" if tisch0 else "boden", 0.5 if tisch0 else hb, WEITER[0], None)
+        ort, art, radius, weit, nr = wahl
+        orte[r] = (ort, art)
+        tisch_belegt = tisch_belegt or art == "tisch"
+        if weit != WEITER[0]:
+            weiten[nr] = max(weit, weiten.get(nr, WEITER[0]))
+        voll.append((ort[0], ort[1], radius))
+        gestellt.append(quader(ort[0], ort[1], ort[2], ort[2] + MASSE[r][2], hb, MASSE[r][1], gier))
+    return orte, weiten, ohne
+
+
 def schild_ecken(ort, text, pos, skala=1.0, gier=0.0, liegt=False):
     """Mitte und vier Ecken eines Schilds in Weltkoordinaten; `ort` = Eintrag aus AUFSCHRIFT_ORT, `pos` = Ursprung des Requisits.
     liegt: das Requisit ist flach auf den Ruecken gelegt, seine Hoehe zeigt in die Tiefe."""
@@ -1256,6 +1444,11 @@ def _handlung_bauen(sc, szenen, leute, mengen, font):
     return h
 
 
+def schilder_lokal(schilder, ox):
+    """Schild-Eckpunkte aus der Welt in Szenenkoordinaten."""
+    return [[(x - ox, y, z) for x, y, z in q] for q in schilder]
+
+
 def uebernommen(s):
     """Requisiten, die in dieser Szene eine Handlung stellt."""
     return ({"collar"} if "schild" in s or s.get("halsbaender") else set()) | ({"key"} if "halter" in s else set()) | (
@@ -1483,6 +1676,8 @@ def main():
         if wb:
             sc.view_settings.exposure = bel
 
+    plaetze = {}   # je Szene: stelle_requisiten (haengt nur am Auftrag)
+
     def handler(szene_bl, *_):
         t = szene_bl.frame_current / fps
         i = index_bei(szenen, t)
@@ -1580,6 +1775,9 @@ def main():
         gestellte = uebernommen(s)
         paar = ("letter", "cup") if {"letter", "cup"} <= set(s["requisiten"]) else ()
         stapel = None   # (x, y, Hoehe der Unterlage) des Briefs mit Tasse
+        klein, belegt = [], []   # kleine Requisiten bekommen ihren Platz erst, wenn die Kamera feststeht
+        st0 = stellung(s, i, 0.0, innen)   # Platzsuche nur mit Werten vom Szenenbeginn: jeder Rechner findet dieselben Plaetze
+        us0 = [x * math.cos(kam_gier) + y * math.sin(kam_gier) for x, y, _ in st0["lage"]]
         tisch_frei = s["set"] in sets.INNEN and "cake" not in s["requisiten"]   # es gibt nur einen Tisch, der Kuchen hat Vorrang
         for n, r in enumerate(s["requisiten"]):
             if spiegeln:
@@ -1667,7 +1865,13 @@ def main():
                 # beschriftetes Requisit gross vor die Brust, damit man es lesen kann
                 x, y = welt_xy((us[0] if us else 0.0), -0.95, kam_gier)
                 ziel_f = 0.46
-                ort = (x, y, max(0.0, ziel[2] - (0.95 if kam == "close" else 1.15)))
+                z = max(0.0, ziel[2] - (0.95 if kam == "close" else 1.15))
+                if z <= 0.1:   # knapp ueber dem Boden: hinstellen
+                    z = 0.0
+                elif not (s.get("handlungen") or "schild" in s):   # hoeher: auf einen Sockel, nie frei in der Luft
+                    sockel_col.hide_render = False
+                    sockel.location, sockel.scale = (ox + x, y, 0), (0.6, 0.6, z / 0.65)
+                ort = (x, y, z)
                 d["w"].rotation_euler = (0, 0, kam_gier)
                 d["w"].scale = (1.35, 1.35, 1.35)
             else:
@@ -1683,12 +1887,24 @@ def main():
                     if text:
                         d["w"].scale = (1.3, 1.3, 1.3)
                     frei += 1
-                ort = (x, y, 0.0)
-                if r == "cake" and s["set"] in sets.INNEN or r == "cup" and tisch_frei:   # nie auf den Fussboden
+                auf_tisch = r == "cake" and s["set"] in sets.INNEN or r == "cup" and tisch_frei   # nie auf den Fussboden
+                if figs and not text and kam != "detail":
+                    if len(figs) == 2 and frei == 1:
+                        u = sum(us0) / 2
+                    klein.append((r, u, -0.8, sets.TISCH_Z if auf_tisch else 0.0, auf_tisch))
+                    continue
+                ort = (x, y, -UNTEN.get(r, 0.0))
+                if auf_tisch:
                     tisch_col.hide_render = False
                     tisch.location = (ox + x, y, 0)
-                    ort = (x, y, sets.TISCH_Z)
+                    ort = (x, y, sets.TISCH_Z - UNTEN.get(r, 0.0))
             d["w"].location = (ox + ort[0], ort[1], ort[2])
+            if r in paar:
+                belegt.append((*welt_xy(sum(us0) / 2 if len(figs) == 2 else 0.45, -0.8, kam_gier), 0.5))
+            elif text and figs and kam in ("close", "medium", "over_shoulder") and len(figs) == 1:
+                belegt.append((*welt_xy(us0[0], -0.95, kam_gier), MASSE.get(r, (0.6,))[0]))
+            elif not (n == 0 and haelt is not None):   # Gehaltenes geht mit seiner Figur
+                belegt.append((ort[0], ort[1], MASSE.get(r, (0.6,))[0]))
             gestellt.append((r, (ox + ort[0], ort[1], ort[2] + 0.3)))
             if r in glut:
                 ld, teil = glut[r]
@@ -1698,29 +1914,49 @@ def main():
             if text:
                 schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
                                              liegt=r == "letter" and bool(paar)))
+        weit = WEITER[0]
+        if klein:
+            key = i
+            if key not in plaetze:
+                def basis_fuer(e_, lt_, i=i, s=s):
+                    st_ = stellung(s, i, lt_, innen)
+                    a = _grund_ruhig(s, i, e_, lt_, innen) if e_ else grundausschnitt(s, st_, innen)
+                    return {**a, "kam_h": a["kam_h"] + a["dh"] * min(1.0, a["hoehe"] / 4.5)}
+                plaetze[key] = stelle_requisiten(s, i, klein, einst, basis_fuer, [], innen,
+                                                 not (detail or s.get("handlungen") or "schild" in s), belegt)
+                if plaetze[key][2]:
+                    warne(f"Szene {i + 1}: kein freier Platz im Bild fuer {', '.join(plaetze[key][2])}")
+            orte, weiten, _ = plaetze[key]
+            weit = weiten.get(index_bei(einst, t) if einst else None, WEITER[0])
+            for r, (ort, art) in orte.items():
+                d = dinge[r]
+                d["w"].location = (ox + ort[0], ort[1], ort[2])
+                if art == "tisch":
+                    tisch_col.hide_render = False
+                    tisch.location = (ox + ort[0], ort[1], 0)
+                elif art == "podest":
+                    sockel_col.hide_render = False
+                    sockel.location, sockel.scale = (ox + ort[0], ort[1], 0), (0.6, 0.6, (ort[2] + UNTEN.get(r, 0.0)) / 0.65)
+                gestellt.append((r, (ox + ort[0], ort[1], ort[2] + 0.3)))
+                if r in glut:
+                    ld, teil = glut[r]
+                    ld.energy = glut_watt(stand["laterne"] * teil, ort,
+                                          [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
+                                          licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
         # Kamera
         if motiv:
             ziel = list(motiv)
             if s["requisiten"][0] in sets.GROSS:
                 hoehe_bild = 2.8 if s["set"] == "house_front" and s["requisiten"][0].startswith("door_") else 4.6
         kam_h += dh * min(1.0, hoehe_bild / 4.5)
-        licht_ziel = Vector((ox + ziel[0], ziel[1], ziel[2]) if not rahmen_e.get("licht") else (ox + rahmen_e["ziel"][0], *rahmen_e["ziel"][1:]))
-        if e:   # Einstellung statt Szenenkamera: gleichmaessige Fahrt, kein Schwanken
-            grund = {"ziel": ziel, "hoehe": hoehe_bild, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": blende}
-            if schilder:
-                grund["hoehe"] = schild_hoehe({**grund, "ziel": tuple(licht_ziel)}, kam_gier, [p for q in schilder for p in q])
-            bild = kamera_bild(e, s, st, grund, t, innen)
-            ziel, hoehe_bild, linse, kam_h, ziel_f, blende, g_ = (bild[k] for k in ("ziel", "hoehe", "linse", "kam_h", "ziel_f", "blende", "gier"))
-            vz, anteil = Vector((ox + ziel[0], ziel[1], ziel[2])), 0.5
-        else:
-            g_ = kam_gier + 0.022 * math.sin(t * 0.8)
-            vz = Vector((ox + ziel[0] + (0.05 * math.sin(t * 0.6)), ziel[1], ziel[2]))
+        licht = tuple(rahmen_e["ziel"]) if rahmen_e.get("licht") else (ziel[0], ziel[1], ziel[2])
+        licht_ziel = Vector((ox + licht[0], licht[1], licht[2]))
+        a, mitte, ort_cam, g_ = kamera_stand(s, st, e, {"ziel": ziel, "hoehe": hoehe_bild, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f,
+                                                        "blende": blende}, schilder_lokal(schilder, ox), t, innen, licht, *weit)
+        ziel, hoehe_bild, linse, kam_h, ziel_f, blende = (a[k] for k in ("ziel", "hoehe", "linse", "kam_h", "ziel_f", "blende"))
+        vz, cp = Vector((ox + mitte[0], mitte[1], mitte[2])), Vector((ox + ort_cam[0], ort_cam[1], ort_cam[2]))
+        if not e:
             licht_ziel = vz
-        if schilder and not e:   # beschriftete Requisiten immer ganz im Bild
-            hoehe_bild = passe_schild((vz.x, vz.y, vz.z), hoehe_bild, ziel_f, linse, kam_h, g_, [p for e in schilder for p in e])
-        if s["set"] in sets.INNEN and not e:
-            g_ = gier_im_raum(g_, hoehe_bild, linse, vz.x - ox)
-        cp = Vector(kamera_ort((vz.x, vz.y, vz.z), hoehe_bild, linse, kam_h + (0.0 if e else 0.03 * math.sin(t * 0.7)), g_, anteil))
         cam.location = cp
         if nebel:
             koepfe = [(ox + x, y, hoch[k] + 1.2 * leute[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage))]
