@@ -134,5 +134,18 @@
       "Max only listens when the bell by the forest rings",
       "Max swears he mailed the invitations, and one came back to them"
     ]
+  },
+  "einzelfolge_nach_boegen": 2,
+  "bauplaene": {
+    "town": [
+      {"id": "wrong_about_it", "konflikt": "Bruno is sure that the rule is unfair and sets out to prove it.", "ausgang": "Bruno finds out that he was wrong, because the rule quietly protects someone he knows.", "gefahr": false},
+      {"id": "misheard", "konflikt": "Everyone follows a rule that began with something a grown-up once heard wrong.", "ausgang": "Bruno traces the mistake back, and the town happily drops the rule in front of everyone.", "gefahr": false},
+      {"id": "storm", "konflikt": "A sudden storm cuts one street off and the usual plans stop working.", "ausgang": "The rule that Bruno always found silly turns out to be the one thing that helps, and he keeps it gladly from then on.", "gefahr": true},
+      {"id": "kind_breaker", "konflikt": "A friend of Bruno breaks the rule on purpose to cheer up someone who is lonely.", "ausgang": "Bruno stops keeping the secret, stands next to the friend, and the grown-ups allow one kind exception.", "gefahr": false},
+      {"id": "sorry", "konflikt": "Bruno breaks the rule out of impatience and spoils something a neighbor cared about.", "ausgang": "Bruno owns up, says sorry in person and helps to repair it, and the neighbor trusts him more than before.", "gefahr": false},
+      {"id": "newcomer", "konflikt": "A newcomer who cannot follow the rule is quietly left out by the others.", "ausgang": "Bruno finds another way for the newcomer to keep it, and the town makes room for one more.", "gefahr": false},
+      {"id": "wandered_off", "konflikt": "A friend wanders into the forest at the very hour when the rule says to stay home.", "ausgang": "Bruno goes to fetch the friend, both get home safe, and it turns out the friend only wanted somebody to come looking.", "gefahr": true},
+      {"id": "half_answer", "konflikt": "Bruno notices that one grown-up is always excused from the rule and nobody will say why.", "ausgang": "Bruno learns only half of the reason, and the last thing he sees opens a new question for a later story.", "gefahr": false}
+    ]
   }
 }

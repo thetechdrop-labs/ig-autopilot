@@ -2,7 +2,7 @@
 
 pruefe_folge(folge) -> Fehlerliste (leer = ok); lade_folge(pfad) -> dict; als_drehbuch(folge) -> Drehbuch-dict fuer
 reel.erzeuge_reel(dreid="stadt"); schreibe_folge(root, linie, vorgaenger, *, client=None) -> Folge.
-Welt, Figuren, Orte, erlaubte Szenenwerte und Keime stehen nur in content/barkington.json. Jeder Fehler -> StadtFehler."""
+Welt, Figuren, Orte, erlaubte Szenenwerte, Keime und Bauplaene stehen nur in content/barkington.json. Jeder Fehler -> StadtFehler."""
 import json
 import logging
 import os
@@ -33,6 +33,9 @@ MAX_FIGUREN = 4
 AEHNLICH_AB = 0.6   # Anteil gemeinsamer Kernwoerter zweier erster Saetze (Schnitt / Vereinigung)
 VERSUCHE = 3
 MAX_TOKENS = 8000
+BAUPLAN_SPERRE = 4   # keiner der Bauplaene der letzten Stadtgeschichten, A und B zusammen
+MAX_GEDAECHTNIS, MAX_GEDAECHTNIS_ZEICHEN = 8, 2500
+KAMERA_ANFANG = ("close", "medium", "low")   # Szene 1 neuer Folgen
 NISCHE = "barkington"
 FELDER = ("id", "serie", "linie", "folge", "bogen", "teil", "teile", "titel", "stimme", "szenen", "schluss", "caption", "hashtags")
 SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}
@@ -55,6 +58,10 @@ MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
 _WANN_WORT = "wort:"
 _LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|de|co|tv|ly|me|app|gg)\b|\blink in (?:the |my )?bio\b", re.I)
 _FOLLOW = re.compile(r"\bfollow(?:\s+(?:me|us))?\s+for\b", re.I)
+_FRAGE_AM_ENDE = re.compile(r"\?[\"'\u201d\u2019)]*\s*$")
+# Aufrufe in der Bildunterschrift neuer Folgen, zusaetzlich zu texte.kommentar_fehler und _FOLLOW
+_AUFRUF = re.compile(r"(?:^|[.!?:;\u2026]\s*)(?:please\s+|so\s+|and\s+)?comment\s+\S|\bcomment\s+(?:yes|no)\b|\bcomment\s+[\"'\u201c\u2018]"
+                     r"|\bin\s+the\s+comments\b|\btag\s+(?:someone|somebody|(?:a|your|that|the)\s+(?:\w+\s+)?friend)", re.I)
 _SATZENDE = re.compile(r"(?<=[.!?\u2026])[\"'\u201d\u2019)]*\s+")
 _FUELLWOERTER = {"a", "an", "the", "in", "this", "town", "on", "of", "to", "at", "is", "are", "and", "their", "its", "your", "my", "his", "her",
                  "every", "you", "has", "one"}   # Geruest jeder Stadtregel, sagt nichts ueber den Inhalt
@@ -68,7 +75,7 @@ _TABU = re.compile(r"\b(?:" + "|".join((
     r"drugs?|drugged|cocaine|heroin|meth|marijuana|cannabis|alcohol\w*|drunk\w*|beers?|wine|vodka|whiske?y|cigar\w*|vap(?:e|es|ing)|smok(?:es|ed|ing) weed",
 )) + r")\b", re.I)
 TITEL_GLEICH_AB, TEXT_GLEICH_AB = 0.85, 0.6
-_GRUENDE = ("ok", "jugendfrei", "marke", "wendung", "weltregel")
+_GRUENDE = ("ok", "jugendfrei", "marke", "wendung", "weltregel", "schablone")
 _PRUEF_SCHEMA = {"type": "object", "required": ["ok", "grund"], "properties": {
     "ok": {"type": "string", "enum": ["ja", "nein"]}, "grund": {"type": "string", "enum": list(_GRUENDE)}}}
 _ZAHLWORT = {2: "two", 3: "three", 4: "four", 5: "five"}
@@ -279,6 +286,8 @@ def _pruefe(d, welt):
     if d.get("stimme") is not None and not _text(d.get("stimme")):
         f.append("stimme: null oder Name erwartet")
     f += _pruefe_bogen(d)
+    if "bauplan" in d and not _text(d["bauplan"]):   # optional: aeltere Folgen haben das Feld nicht
+        f.append("bauplan: Name erwartet")
     f += _pruefe_klaenge(d)
 
     sz = d.get("szenen")
@@ -418,6 +427,86 @@ def _wiederholung(folge, vorgaenger):
     return []
 
 
+def _anfang(folge):
+    """Erste zwei Saetze ("..., except me." oder "... . Except me.")."""
+    saetze = [t for s in (folge.get("szenen") or [])[:2] if isinstance(s, dict) for t in _saetze(s.get("satz"))]
+    return " ".join(saetze[:2])
+
+
+def _nummer(folge):
+    return folge["folge"] if _int(folge.get("folge")) else 0
+
+
+def _bauplaene(welt, serie):
+    """Brauchbare Bauplaene der Reihe; fehlt der Block oder ist er kaputt, gibt es keine."""
+    roh = welt.get("bauplaene")
+    liste = roh.get(serie) if isinstance(roh, dict) else None
+    if not isinstance(liste, list):
+        return []
+    return [b for b in liste if isinstance(b, dict) and all(_text(b.get(k)) for k in ("id", "konflikt", "ausgang"))]
+
+
+def _geschichten(vorgaenger, serie):
+    """Geschichten der Reihe (Bogen oder Einzelfolge) in der Reihenfolge ihres Beginns."""
+    g = {}
+    for v in sorted((v for v in vorgaenger if v.get("serie") == serie), key=lambda v: (_nummer(v), str(v.get("id")))):
+        schluessel = (str(v.get("linie")), str(v["bogen"])) if v.get("bogen") else (None, str(v.get("id")))
+        g.setdefault(schluessel, []).append(v)
+    return list(g.values())
+
+
+def _waehle_bauplan(plaene, geschichten):
+    """Ohne Zufall: der am laengsten unbenutzte, keiner der letzten BAUPLAN_SPERRE, nie zweimal gefahr nacheinander.
+    Bleibt nichts uebrig, faellt erst die Sperre, dann die Gefahr-Regel. Folgen ohne Feld zaehlen als unbekannt."""
+    if not plaene:
+        return None
+    spur = [next((v["bauplan"] for v in g if _text(v.get("bauplan"))), None) for g in geschichten]
+    gefahr = {b["id"] for b in plaene if b.get("gefahr") is True}
+    nach_gefahr = bool(spur) and spur[-1] in gefahr
+    ruhig = [b["id"] for b in plaene if not (nach_gefahr and b["id"] in gefahr)] or [b["id"] for b in plaene]
+    frei = [i for i in ruhig if i not in spur[-BAUPLAN_SPERRE:]] or ruhig
+    return min(frei, key=lambda i: max((n for n, x in enumerate(spur) if x == i), default=-1))
+
+
+def _fertige(geschichten):
+    """Die juengsten abgeschlossenen Geschichten (aelteste zuerst): Titel, erster Satz, letzte zwei Saetze."""
+    out = []
+    for g in geschichten:
+        ende = max(g, key=lambda v: v["teil"] if _int(v.get("teil")) else 0)
+        teil, teile = ende.get("teil"), ende.get("teile")
+        if not (_int(teil) and _int(teile) and teil >= teile and ende.get("schluss") != "part_next"):   # offen oder tot
+            continue
+        saetze = [t for s in ende.get("szenen") or [] if isinstance(s, dict) for t in _saetze(s.get("satz"))]
+        if saetze:
+            out.append((_nummer(ende), {"titel": str(ende.get("titel")), "anfang": _erster_satz(g[0]), "ende": " ".join(saetze[-2:])}))
+    return [x for _, x in sorted(out, key=lambda p: p[0])][-MAX_GEDAECHTNIS:]
+
+
+def _gedaechtnis_block(fertige):
+    zeilen = [f"- {g['titel']}: {g['ende']}\n" for g in fertige]
+    kopf = ("How earlier town stories ended. The characters have learned from this and behave differently than at the start. "
+            "Nothing may contradict these outcomes:\n")
+    while zeilen and len(kopf) + sum(map(len, zeilen)) > MAX_GEDAECHTNIS_ZEICHEN:   # die aeltesten fallen zuerst
+        zeilen.pop(0)
+    return kopf + "".join(zeilen) if zeilen else ""
+
+
+def _neu_fehler(folge):
+    """Regeln nur fuer neu geschriebene Folgen (nicht in pruefe_folge: fertige Folgen bleiben gueltig)."""
+    f = []
+    sz = folge.get("szenen")
+    s = sz[0] if isinstance(sz, list) and sz and isinstance(sz[0], dict) else {}
+    if not (s.get("figuren") and s.get("kamera") in KAMERA_ANFANG):
+        f.append("szene 1: mindestens eine Figur im Bild und kamera close, medium oder low (nie detail)")
+    cap = folge.get("caption")
+    if isinstance(cap, str):
+        if not _FRAGE_AM_ENDE.search(cap):
+            f.append("caption: muss mit einer echten Frage zur Regel enden, in einem Satz beantwortbar")
+        if _AUFRUF.search(cap):
+            f.append("caption: kein Aufruf (comment, tag a friend, follow for)")
+    return f
+
+
 def _urteil(cl, modell, welt, folge, plan, root, versuch):
     """Zweiter Modell-Check nach der Code-Pruefung. Fehlertexte, leer nur bei genau ja/ok."""
     system = ("You check one episode of an animated series for teenagers and adults. World rules:\n- "
@@ -425,11 +514,20 @@ def _urteil(cl, modell, welt, folge, plan, root, versuch):
               "(jugendfrei), no real brands or characters from other works (marke), the twist can be understood (wendung), "
               "nothing contradicts a world rule (weltregel). Otherwise answer nein and name the first failing grund. "
               "Text on props and hashtags are visible to viewers and count too; a mirrored N is written \u0418, "
-              "a leading ~ means scratched in.")
+              "a leading ~ means scratched in."
+              " Also answer nein with grund schablone if both the conflict and the outcome equal those of one of the "
+              "earlier finished stories, or if the suspense comes only from an animal that suffers or is in danger. "
+              "Earlier parts of the same story never count for schablone.")
+    if plan["schluss"] == "part_next":
+        system += " This is not the last part: its open ending is intended and never a reason to answer nein."
+    bp = next((b for b in _bauplaene(welt, plan["serie"]) if b["id"] == plan.get("bauplan")), None)
+    if bp:
+        system += f" The planned outcome of this story is: {bp['ausgang']} Following that plan is no weltregel problem."
     text = "\n".join([str(folge["titel"]), str(folge["caption"]), " ".join(folge["hashtags"])] + [s["satz"] for s in folge["szenen"]]
                      + [f"Text on a prop: {a}" for s in folge["szenen"] for a in _aufschriften(s)])
     fruehere = "".join("\nEarlier part: " + " ".join(str(s.get("satz", "")) for s in v.get("szenen", []))
                        for v in plan["bogen_teile"])
+    fruehere += "".join(f"\nEarlier finished story. Opened: {g['anfang']} Ended: {g['ende']}" for g in plan["geschichten"])
     r = texte._anfrage(cl, modell, system, text + fruehere, "B", _PRUEF_SCHEMA, tool="pruefung", root=root,
                        modul="stadt_story", max_tokens=200, kosten_extra={"versuch": versuch, "folge_id": plan["id"]})
     d = r if isinstance(r, dict) else texte._json_aus_text(r)
@@ -446,13 +544,24 @@ def _plane(linie, vorgaenger, welt):
     if not isinstance(vorgaenger, list) or not all(isinstance(v, dict) for v in vorgaenger):
         raise StadtFehler("vorgaenger: Liste von Folgen erwartet")
     serie = LINIEN[linie]
-    nummer = lambda v: v["folge"] if _int(v.get("folge")) else 0
-    eigene = sorted((v for v in vorgaenger if v.get("linie") == linie), key=nummer)
+    eigene = sorted((v for v in vorgaenger if v.get("linie") == linie), key=_nummer)
     letzte = eigene[-1] if eigene else None
     ids = [int(m.group(1)) for v in eigene for m in [re.fullmatch(r"[abe](\d+)", str(v.get("id")))] if m]
     plan = {"id": f"{linie.lower()}{max(ids, default=0) + 1:02d}", "serie": serie, "linie": linie,
-            "folge": max((nummer(v) for v in vorgaenger if v.get("serie") == serie), default=0) + 1,
-            "bogen": None, "teil": 1, "teile": 1, "bogen_teile": []}
+            "folge": max((_nummer(v) for v in vorgaenger if v.get("serie") == serie), default=0) + 1,
+            "bogen": None, "teil": 1, "teile": 1, "bogen_teile": [], "bauplan": None, "geschichten": [], "ohne_except": False}
+    geschichten = _geschichten(vorgaenger, serie)
+    if serie == "town":   # Emma bleibt ohne Gedaechtnis und Erster-Satz-Regel
+        plan["geschichten"] = _fertige(geschichten)
+        plan["ohne_except"] = any(re.search(r"\bexcept\b", _anfang(v), re.I) for g in geschichten[-2:] for v in g)
+    nach = welt.get("einzelfolge_nach_boegen")
+    nach = nach if _int(nach) and nach >= 1 else 1
+    boegen = set()   # Boegen der Linie seit ihrer letzten Einzelfolge
+    for v in reversed(eigene):
+        if v.get("teile") == 1:
+            break
+        if v.get("bogen"):
+            boegen.add(str(v["bogen"]))
     teil, teile = (letzte or {}).get("teil"), (letzte or {}).get("teile")
     if letzte and _int(teil) and _int(teile) and teil < teile:   # offener Bogen: naechster Teil
         bogen = letzte.get("bogen")
@@ -460,9 +569,14 @@ def _plane(linie, vorgaenger, welt):
         fehlt = [n for n in range(1, teil + 1) if not _erster_satz(fruehere.get(n))]
         if not _text(bogen) or fehlt:
             raise StadtFehler(f"Teil {teil + 1} von Bogen {bogen!r}: Vorgaenger fehlt (Teil {', '.join(map(str, fehlt)) or '?'})")
-        plan.update(bogen=bogen, teil=teil + 1, teile=teile, bogen_teile=[fruehere[n] for n in range(1, teil + 1)])
-    elif not letzte or letzte.get("teile") == 1:   # nach einem Bogen folgt eine Einzelfolge (Ersatz im Vorrat)
-        plan["teile"] = int(welt["bogen_teile"].get(serie, 1))
+        erster = fruehere[1].get("bauplan")
+        plan.update(bogen=bogen, teil=teil + 1, teile=teile, bogen_teile=[fruehere[n] for n in range(1, teil + 1)],
+                    bauplan=erster if _text(erster) else None)
+    else:
+        # nach `nach` Boegen folgt eine Einzelfolge (Ersatz im Vorrat)
+        if not letzte or letzte.get("teile") == 1 or 0 < len(boegen) < nach:
+            plan["teile"] = int(welt["bogen_teile"].get(serie, 1))
+        plan["bauplan"] = _waehle_bauplan(_bauplaene(welt, serie), geschichten)
     plan["schluss"] = "part_next" if plan["teil"] < plan["teile"] else "none"
     return plan
 
@@ -531,10 +645,15 @@ def _prompt(welt, plan, vorgaenger):
         muster = (f"Pattern: rule, exception, 3 to 4 small clues, then a twist or an open question in the very last sentence. "
                   f"The first sentence states the rule, begins exactly with '{STADT_ANFANG}' and has at most {MAX_WOERTER_ERSTER_SATZ} words. "
                   "Bruno tells the story in the first person and is the exception. "
-                  f"The caption also begins with '{STADT_ANFANG}'.")
+                  f"The caption also begins with '{STADT_ANFANG}'. "
+                  + ("The first two sentences must not use the word 'except', a recent story already did: find another form."
+                     if plan["ohne_except"] else
+                     f"The first sentence may take the form '{STADT_ANFANG} ..., except me.', but it does not have to.")
+                  + " Scene 1 shows at least one character, with camera close, medium or low, never detail.")
     else:
         muster = ("Pattern: a rule of the couple or the town, Max as the exception, 3 to 4 small clues, then a twist or an open question "
-                  "in the very last sentence. Emma tells the story in the first person. The first sentence is a hook of at most ten words.")
+                  "in the very last sentence. Emma tells the story in the first person. The first sentence is a hook of at most ten words. "
+                  "Scene 1 shows at least one character, with camera close, medium or low, never detail.")
     muster += " The conflict is on the table in the second sentence at the latest."
     muster += (" Direct the narration with vortrag in every scene so it sounds suspenseful: mostly normal tempo and pauses of 0.2 to 0.35; "
                "slow down and go quiet (fluestern or geheimnisvoll) on key sentences; a pause of 0.5 to 0.8 only two or three times, "
@@ -543,10 +662,14 @@ def _prompt(welt, plan, vorgaenger):
     muster += (f" Add klaenge: 3 to 6 sound effects, only where the scene really shows or tells that sound, the first one "
                f"in scene 1 or 2; at most {MAX_KLAENGE_JE_SZENE} per scene. Sounds: "
                + "; ".join(f"{k} = {v}" for k, v in KLAENGE.items()) + ".")
+    muster += (" The caption ends with a real question about the rule that a viewer can answer in one sentence. "
+               "Never ask to comment, to tag someone or to follow.")
     teile = ""
     if plan["teile"] > 1:
         teile = (f"This is part {plan['teil']} of {plan['teile']} of one story arc. It must be understandable on its own. "
-                 + ("End on an open question that the next part answers." if plan["schluss"] == "part_next"
+                 + ("End on an open question that the next part answers: the last sentence is a concrete image or line that shows "
+                    "something new and raises that question, never 'what happens next' or another empty teaser."
+                    if plan["schluss"] == "part_next"
                     else "This is the last part: resolve the arc with the final twist."))
         if plan["bogen_teile"]:
             teile += f"\nArc name: {plan['bogen']}. Earlier parts of this arc (continue them, never contradict them):\n"
@@ -555,6 +678,12 @@ def _prompt(welt, plan, vorgaenger):
             teile += "Do not repeat the first sentence of an earlier part, open with a new one."
     else:
         teile = "This is a single episode with its own ending."
+    bp = next((b for b in _bauplaene(welt, serie) if b["id"] == plan["bauplan"]), None)
+    if bp:
+        teile += ("\nStory plan. Conflict and outcome are fixed; invent the rule, places and details around them, and let the clues "
+                  f"lead there.\nConflict: {bp['konflikt']}\nOutcome: {bp['ausgang']}")
+        if plan["schluss"] == "part_next":
+            teile += "\nThe outcome is reached only in the last part, not in this one."
     keime = welt["keime"][serie]
     benutzt = sum(1 for v in vorgaenger if v.get("serie") == serie and v.get("teil") == 1)   # jeder Start verbraucht einen Keim
     if plan["bogen_teile"]:
@@ -565,8 +694,10 @@ def _prompt(welt, plan, vorgaenger):
         idee = ("Invent a brand new town rule that no earlier episode used. Do not reuse any of these titles or their ideas: "
                 + "; ".join(str(v.get("titel")) for v in vorgaenger if v.get("titel")) + "\n")
     frueher = "".join(f"- {v.get('titel')}: {_erster_satz(v)}\n" for v in vorgaenger)
+    gedaechtnis = _gedaechtnis_block(plan["geschichten"])
     user = (f"Write episode {plan['folge']} of the {serie} series.\n{muster}\n{teile}\n{idee}"
             + (f"Earlier episodes (title: first sentence). Use a different rule, title and opening:\n{frueher}" if frueher else "")
+            + gedaechtnis
             + f"Length: {LAENGEN[serie]['ziel']}. Titel max {MAX_WOERTER_TITEL} words. 3-5 hashtags. Call the tool with the complete episode.")
     return system, user
 
@@ -597,6 +728,8 @@ def _baue_folge(d, plan, vorgaenger):
     out = {k: folge[k] for k in FELDER}
     if d.get("klaenge"):
         out["klaenge"] = d["klaenge"]
+    if plan.get("bauplan"):   # setzt der Code, nicht das Modell
+        out["bauplan"] = plan["bauplan"]
     return out
 
 
@@ -636,7 +769,7 @@ def schreibe_folge(root, linie, vorgaenger, *, client=None):
                                  max_tokens=MAX_TOKENS, kosten_extra={"versuch": versuch + 1, "folge_id": plan["id"]})
             d = roh if isinstance(roh, dict) else texte._json_aus_text(roh)
             folge = _baue_folge(d, plan, vorgaenger)
-            probleme = _pruefe(folge, welt)
+            probleme = _pruefe(folge, welt) + _neu_fehler(folge)
             szenen = [s for s in folge["szenen"] or [] if isinstance(s, dict)]
             tags = folge["hashtags"] if isinstance(folge["hashtags"], list) else []
             for t in [folge["titel"], folge["caption"], " ".join(map(str, tags))] + [s.get("satz") for s in szenen] \

@@ -45,8 +45,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          STADT_MAX_FOLGEN: "1"
-          STADT_NEU: "a04"   # Probe Tempo-Paket
+          STADT_MAX_FOLGEN: "7"
+          STADT_NEU: "a02 e02 b02 a03 e03 b03 a04"   # schneller Schnitt, naechste Posts zuerst
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
