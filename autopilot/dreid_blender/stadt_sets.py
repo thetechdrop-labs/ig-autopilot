@@ -163,6 +163,57 @@ def schlauch(punkte, r, farbe, eltern=None, seg=6):
     return _obj(_mesh(k, f, farbe), (0, 0, 0), None, None, eltern)
 
 
+def schwanz_ringe(punkte, radien, seg):
+    """Ringe eines durchgehenden Schlauchs mit Radius je Punkt, an beiden Enden halbrund geschlossen: (Ringe, [Pol, Pol]).
+    Ringe = [(Abschnitt, [Ecken])], Abschnitt = Index des Punkts, hinter dem der Ring liegt."""
+    def norm(v):
+        lang = math.sqrt(sum(c * c for c in v))
+        return tuple(c / lang for c in v)
+    n = len(punkte)
+    achsen = [norm(tuple(b - a for a, b in zip(punkte[max(i - 1, 0)], punkte[min(i + 1, n - 1)]))) for i in range(n)]
+    quer, rahmen = (1.0, 0.0, 0.0) if abs(achsen[0][0]) < 0.9 else (0.0, 1.0, 0.0), []
+    for t in achsen:   # Querrichtung mitfuehren, damit sich der Schlauch nicht verdreht
+        d = sum(a * b for a, b in zip(quer, t))
+        quer = norm(tuple(a - d * b for a, b in zip(quer, t)))
+        rahmen.append((quer, (t[1] * quer[2] - t[2] * quer[1], t[2] * quer[0] - t[0] * quer[2], t[0] * quer[1] - t[1] * quer[0])))
+
+    def ring(i, vor, r):
+        (u, v), mitte = rahmen[i], tuple(p + vor * t for p, t in zip(punkte[i], achsen[i]))
+        return [tuple(m + r * (math.cos(j * math.tau / seg) * a + math.sin(j * math.tau / seg) * b) for m, a, b in zip(mitte, u, v))
+                for j in range(seg)]
+    kappe = [math.radians(w) for w in (30, 60)]
+    ringe = [(0, ring(0, -radien[0] * math.sin(w), radien[0] * math.cos(w))) for w in reversed(kappe)]
+    ringe += [(i, ring(i, 0.0, radien[i])) for i in range(n)]
+    ringe += [(n - 1, ring(n - 1, radien[-1] * math.sin(w), radien[-1] * math.cos(w))) for w in kappe]
+    pole = [tuple(p + s * radien[i] * t for p, t in zip(punkte[i], achsen[i])) for i, s in ((0, -1), (n - 1, 1))]
+    return ringe, pole
+
+
+def schwanz(punkte, radien, farbe, spitze=None, ab=0, eltern=None, seg=16):
+    """Glatter Schwanz aus einem Stueck (kein Stapel Kugeln); ab Punkt `ab` in der Farbe `spitze`, mit sauberer Grenze."""
+    spitze = spitze or farbe
+
+    def f(bm):
+        ringe, pole = schwanz_ringe(punkte, radien, seg)
+        ecken = [(i, [bm.verts.new(p) for p in r]) for i, r in ringe]
+        anfang, ende = (bm.verts.new(p) for p in pole)
+        def flaeche_neu(vs, i):
+            bm.faces.new(vs).material_index = int(spitze != farbe and i >= ab)
+        for (i, a), (_, b) in zip(ecken, ecken[1:]):
+            for j in range(seg):
+                flaeche_neu((a[j], a[(j + 1) % seg], b[(j + 1) % seg], b[j]), i)
+        for j in range(seg):
+            flaeche_neu((anfang, ecken[0][1][(j + 1) % seg], ecken[0][1][j]), 0)
+            flaeche_neu((ende, ecken[-1][1][j], ecken[-1][1][(j + 1) % seg]), len(punkte) - 1)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    k = ("sw", tuple(tuple(round(c, 4) for c in p) for p in punkte), tuple(round(r, 4) for r in radien), farbe, spitze, ab, seg)
+    neu = k not in _MESH
+    me = _mesh(k, f, farbe)
+    if neu and spitze != farbe:
+        me.materials.append(mat(spitze))
+    return _obj(me, (0, 0, 0), None, None, eltern)
+
+
 def flaeche(punkte, flaechen, farbe, eltern=None, pos=(0, 0, 0), key=None, dicke=0.0):
     def f(bm):
         vs = [bm.verts.new(p) for p in punkte]
