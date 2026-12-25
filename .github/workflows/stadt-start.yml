@@ -45,8 +45,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          STADT_MAX_FOLGEN: "1"
-          STADT_NEU: "e07"   # first episode with the new look, checked before the rest
+          STADT_MAX_FOLGEN: "3"
+          STADT_NEU: "a08 b08 e08"   # new look, night scenes with lanterns
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
