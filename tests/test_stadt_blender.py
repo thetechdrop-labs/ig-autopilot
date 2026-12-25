@@ -391,6 +391,20 @@ def test_mund_bleibt_an_der_schnauze():
         assert abs(stadt_figuren.schnauze_y(form, 0.0, zo) + 0.02 - mitte[1]) < halb[1]
 
 
+def test_lachen_zeigt_nie_linie_und_offenen_mund_zugleich():
+    klein = 0.01
+    for ausdruck in stadt_figuren.MIMIK:
+        for i in range(101):
+            auf, lachen, linie = stadt_figuren.mund_masse(ausdruck, i / 100)
+            assert not (auf[0] > klein and lachen[0] > klein)
+            if ausdruck == "happy":
+                assert auf[0] < klein and linie == (lachen[0] < klein)
+            else:
+                assert lachen[0] < klein and linie
+    # Mundwinkel hoeher als die Mitte der Oberkante, Unterkante gewoelbt
+    assert stadt_figuren.lach_form(1.0, 0.0) > stadt_figuren.lach_form(0.0, 1.0) > stadt_figuren.lach_form(0.0, -1.0)
+
+
 def test_mund_zunge_nase_haengen_am_kopf():
     """Alle Teile im Gesicht sind Kinder des Kopfes, folgen also jeder Aktion und jedem Ausdruck."""
     text = (ORDNER / "stadt_figuren.py").read_text(encoding="utf-8")

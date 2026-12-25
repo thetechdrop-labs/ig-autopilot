@@ -1,7 +1,7 @@
 """Barkington: eigene Tierfiguren (grosser Kopf, glaenzende Augen mit Lidern, Brauen, Mund) und ihre Animation."""
 import math
 
-from stadt_sets import bogen, flaeche, halbkugel, kasten, kegel, kugel, leer, schlauch, strang
+from stadt_sets import bogen, flaeche, halbkugel, kasten, kegel, kugel, lachkugel, leer, schlauch, strang
 
 # Fell, Akzent (Schnauze/Bauch), Ohrenfarbe, Ohrform, Schwanz, Groesse, Kleidung, Extras
 STECKBRIEF = {
@@ -55,6 +55,21 @@ def mund_punkte(form, mund, n=8):
         z = zc + 0.022 * mund * ((x / 0.078) ** 2 - 0.45)
         out.append((x, schnauze_y(form, x, z) - 0.005, z))
     return out
+
+
+def lach_form(x, z):
+    """Hoehe eines Punkts der Einheitskugel im lachenden Mund: oben fast gerade, Mundwinkel hochgezogen."""
+    return (0.08 * z if z > 0 else z) + 0.4 * x * x
+
+
+def mund_masse(ausdruck, o):
+    """(offener Mund, lachender Mund, Mundlinie sichtbar) bei Oeffnung o (0-1). Beim Lachen nie Linie und offener Mund zugleich: das sieht wie Lippenstift aus."""
+    weg = (0.001, 0.001, 0.001)
+    if o <= 0.04:
+        return weg, weg, True
+    if ausdruck == "happy":
+        return weg, (0.1 + 0.015 * o, 0.045, 0.025 + 0.07 * o), False
+    return (0.085 + 0.025 * o, 0.04, 0.065 * o), weg, True
 
 
 def verdeckt(punkt, winkel, kipp):
@@ -228,6 +243,9 @@ def baue_figur(name, wurzel=None, farbe=None):
     offen = leer((0, schnauze_y(form, 0.0, zo) + 0.02, zo), kopf, rot=(0.6, 0, 0))   # an die Schnauze geneigt
     kugel((0, 0, 0), (1.0, 1.0, 1.0), "#5A1E28", offen, seg=16)
     kugel((0, -0.45, -0.4), (0.7, 0.62, 0.45), "#F2808C", offen, seg=12)
+    lachen = leer((0, offen.location[1] - 0.012, zo + 0.035), kopf, rot=(0.6, 0, 0))
+    lachkugel((0, 0, 0), (1.0, 1.0, 1.0), "#5A1E28", lach_form, lachen)
+    kugel((0, -0.45, -0.4), (0.7, 0.62, 0.45), "#F2808C", lachen, seg=12)
     zunge = None
     if "zunge" in ex:
         zunge = kugel((0.07, schnauze_y(form, 0.07, 0.15) - 0.005, 0.13), (0.055, 0.032, 0.085), "#F2808C", kopf, rot=(0.5, 0, 0), seg=12)
@@ -285,7 +303,7 @@ def baue_figur(name, wurzel=None, farbe=None):
             bogen((0, -0.01, 1.06), 0.3, 0.06, 0, 360, farbe_b, koerper, (math.pi / 2, 0, 0))
             kugel((0, -0.37, 1.0), (0.07, 0.05, 0.07), "#FFF2DC", koerper, seg=10)
     return dict(wurzel=w, gr=p["gr"], name=name, p=p, koerper=koerper, kopf=kopf, kopf_z=1.06, beine=beine, arme=arme, ohren=ohren,
-                schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), zunge=zunge, halstuch=halstuch, linie=linie,
+                schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), lachen=lachen, zunge=zunge, halstuch=halstuch, linie=linie,
                 pfoten=pfoten)
 
 
@@ -350,14 +368,13 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         br.rotation_euler = (0, -sx * neigung, 0)   # negativ = Brauen innen hoch
     if f["mund"]:
         lach, auf = f["mund"]
-        for wert, teile in lach.items():
-            for o_ in teile:
-                o_.hide_render = wert != mund
         o = offen * 0.7
         if spricht:
             o = min(1.0, max(0.0, pegel * 1.5)) * (0.75 + 0.25 * abs(math.sin(t * 13)))
-        breit = 0.05 if ausdruck == "happy" else 0.0   # Lachen ist breit und flach, kein O
-        auf.scale = (0.085 + 0.025 * o + breit, 0.04, (0.065 - breit * 0.5) * o) if o > 0.04 else (0.001, 0.001, 0.001)
+        auf.scale, f["lachen"].scale, linie = mund_masse(ausdruck, o)
+        for wert, teile in lach.items():
+            for o_ in teile:
+                o_.hide_render = wert != mund or not linie
     if f.get("zunge"):
         f["zunge"].hide_render = ausdruck == "sad"
     for o_ in f.get("halstuch") or []:
@@ -466,4 +483,4 @@ def _handeln(f, tat):
             for o, punkt in glanz:
                 o.hide_render = verdeckt(punkt, w, kipp_)
     if stoss * halt > 0.1 and f["mund"]:
-        f["mund"][1].scale = (0.1, 0.04, 0.075 * stoss)
+        f["mund"][1].scale, f["lachen"].scale = (0.1, 0.04, 0.075 * stoss), (0.001, 0.001, 0.001)
