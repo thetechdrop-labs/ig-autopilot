@@ -13,6 +13,9 @@ if bpy is not None:
 
 AKT = {"col": None, "wurzel": None, "lichter": None}
 _MESH, _ZMAT = {}, {}
+# config.stadt.optik, von stadt.main je Lauf gesetzt: rund = feinere Grundformen (Nr. 3), glas = Laternenglas laesst ihr Licht durch (Nr. 2)
+OPTIK = {"rund": False, "glas": False}
+RUND_MIN = 20   # auch kleine Kugeln (Nieten, Gluehbirne): das Kantenlicht zeigt sonst jede Ecke
 
 # Materialien, die von der Tageszeit abhaengen: (Farbe, Glut) je tag/abend/nacht
 ZEITFARBEN = {
@@ -76,7 +79,7 @@ def _obj(me, pos, rot=None, skala=None, eltern=None, name="o"):
     return o
 
 
-def _mesh(key, fuellen, farbe, glatt=True, rau=0.85):
+def _mesh(key, fuellen, farbe, glatt=True, rau=0.85, scharf=None):
     if key not in _MESH:
         bm = bmesh.new()
         fuellen(bm)
@@ -85,6 +88,8 @@ def _mesh(key, fuellen, farbe, glatt=True, rau=0.85):
         bm.free()
         if glatt:
             me.shade_smooth()
+        if scharf:
+            me.set_sharp_from_angle(angle=math.radians(scharf))
         me.materials.append(mat(farbe, rau))
         _MESH[key] = me
     return _MESH[key]
@@ -95,6 +100,8 @@ def leer(pos, eltern=None, rot=None, skala=None):
 
 
 def kugel(pos, achsen, farbe, eltern=None, rot=None, seg=24, rau=0.85):
+    if OPTIK["rund"]:
+        seg = 40 if seg == 24 else max(seg, RUND_MIN)
     me = _mesh(("k", farbe, seg, rau), lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2, radius=1.0), farbe, rau=rau)
     return _obj(me, pos, rot, achsen, eltern)
 
@@ -104,6 +111,15 @@ def halbkugel(pos, achsen, farbe, eltern=None, rot=None):
         bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.01], context="VERTS")
     return _obj(_mesh(("h", farbe), f, farbe), pos, rot, achsen, eltern)
+
+
+def lachkugel(pos, achsen, farbe, form, eltern=None):
+    """Kugel, deren Hoehe form(x, z) umformt; eigenes Mesh, damit gleichfarbige Kugeln rund bleiben."""
+    def f(bm):
+        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
+        for v in bm.verts:
+            v.co.z = form(v.co.x, v.co.z)
+    return _obj(_mesh(("lach", farbe), f, farbe), pos, None, achsen, eltern)
 
 
 def kasten(pos, groesse, farbe, bevel=0.05, eltern=None, rot=None):
@@ -118,15 +134,18 @@ def kasten(pos, groesse, farbe, bevel=0.05, eltern=None, rot=None):
 
 def kegel(pos, r, h, farbe, r2=None, eltern=None, rot=None, seg=20):
     q = round((r if r2 is None else r2) / r, 3)
+    if OPTIK["rund"] and seg == 20:
+        seg = 32
+    glatt = OPTIK["rund"] and seg >= 12   # runder Mantel, Deckelkante bleibt scharf
     me = _mesh(("c", q, seg, farbe), lambda bm: bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=1.0, radius2=q, depth=1.0),
-               farbe, glatt=False)
+               farbe, glatt=glatt, scharf=35 if glatt else None)
     return _obj(me, pos, rot, (r, r, h), eltern)
 
 
 def strang(a, b, r, farbe, eltern=None):
     a, b = Vector(a), Vector(b)
     d = b - a
-    return kegel((a + b) / 2, r, d.length, farbe, eltern=eltern, rot=d.to_track_quat("Z", "Y").to_euler(), seg=8)
+    return kegel((a + b) / 2, r, d.length, farbe, eltern=eltern, rot=d.to_track_quat("Z", "Y").to_euler(), seg=16 if OPTIK["rund"] else 8)
 
 
 def schlauch(punkte, r, farbe, eltern=None, seg=6):
@@ -160,7 +179,7 @@ def flaeche(punkte, flaechen, farbe, eltern=None, pos=(0, 0, 0), key=None, dicke
 def bogen(pos, r, dicke, von, bis, farbe, eltern=None, rot=None):
     """Torusbogen in der x/z-Ebene, Winkel in Grad (0 = +x, 90 = +z)."""
     def f(bm):
-        n, m = 20, 8
+        n, m = (48, 16) if OPTIK["rund"] else (20, 8)
         ringe = []
         for i in range(n + 1):
             a = math.radians(von + (bis - von) * i / n)
@@ -567,6 +586,43 @@ def set_school():
     kette((-4.3, 3.2, 4.3), (4.3, 3.2, 4.3), 0.35, wimpel=True, n=18)
 
 
+STUHL_Y, STUHL_Z = 0.5, 0.42   # Stuhl hinter dem Schultisch, Sitzhoehe
+
+
+def schulplatz(x, y, leer_=False):
+    """Schultisch mit Stuhl; Blick zur Kamera. leer_: Stuhl etwas abgerueckt und schraeg, nichts auf dem Tisch."""
+    kasten((x, y, 0.62), (0.92, 0.52, 0.07), "#E8B77A", 0.03)
+    for sx in (-0.38, 0.38):
+        kegel((x + sx, y, 0.3), 0.04, 0.6, "#6A7386")
+    alt = AKT["wurzel"]
+    AKT["wurzel"] = _in((x + (0.12 if leer_ else 0.0), y + STUHL_Y + (0.14 if leer_ else 0.0), 0), alt)
+    AKT["wurzel"].rotation_euler = (0, 0, 0.35 if leer_ else 0.0)
+    kasten((0, 0, STUHL_Z), (0.5, 0.46, 0.06), "#D9704A", 0.03)
+    for sx in (-0.2, 0.2):
+        for sy in (-0.18, 0.18):
+            kegel((sx, sy, STUHL_Z / 2), 0.03, STUHL_Z, "#6A7386")
+        kasten((sx, 0.22, 0.78), (0.06, 0.05, 0.72), "#B8562F", 0.02)
+    for z in (0.8, 1.04):
+        kasten((0, 0.21, z), (0.5, 0.05, 0.15), "#D9704A", 0.03)
+    AKT["wurzel"] = alt
+    if not leer_:
+        kasten((x + 0.2, y - 0.04, 0.68), (0.3, 0.22, 0.05), "#5BA8D9" if x < 0 else "#E5483B", 0.02)
+
+
+BRETT, BRETT_D, STANGE_Y, STANGE_R = (1.22, 0.34), 0.05, 0.39, 0.035   # Trage: halbe Laenge und Breite des Bretts, Dicke; Stangen
+
+
+def trage():
+    """Holztrage: Brett auf zwei Stangen, Kissen am Kopfende (rechts). Masse des Getragenen, Ursprung in der Mitte der Stangen."""
+    (lang, breit), d = BRETT, BRETT_D
+    kasten((0, 0, 0), (2 * lang, 2 * breit, d), "#C98F55", 0.01)
+    for sy in (-1, 1):
+        kegel((0, sy * STANGE_Y, 0), STANGE_R, 2 * lang + 0.3, "#7A4E2C", rot=(0, math.pi / 2, 0), seg=14)
+    for x in (-0.95, 0.0, 0.95):
+        kasten((x, 0, -d / 2 - 0.008), (0.09, 2 * STANGE_Y, 0.03), "#8A5A36", 0.0)
+    kugel((0.42, 0.0, 0.09), (0.36, 0.33, 0.1), "#F4EFE6")
+
+
 def set_cellar():
     _raum("#7F7B8C", "#6E655F", "#716D7F")
     r = random.Random(31)
@@ -627,7 +683,9 @@ def req_letter():
 
 def req_lantern():
     kegel((0, 0, 0.04), 0.17, 0.08, "#39404F")
-    kugel((0, 0, 0.27), (0.13, 0.13, 0.19), "@laterne")
+    glas = kugel((0, 0, 0.27), (0.13, 0.13, 0.19), "@laterne")
+    if OPTIK["glas"]:
+        glas.visible_shadow = False   # sonst verschattet das Glas das eigene Punktlicht
     for x in (-0.14, 0.14):
         kasten((x, 0, 0.27), (0.025, 0.025, 0.42), "#39404F", 0.0)
     kegel((0, 0, 0.51), 0.19, 0.1, "#39404F", 0.05)
@@ -666,7 +724,7 @@ def req_cake():
     kegel((0, 0, 0.17), 0.3, 0.26, "#F59AC0", seg=32)
     kegel((0, 0, 0.38), 0.21, 0.18, "#FFF2DC", seg=32)
     for i in range(10):
-        kugel((0.29 * math.cos(i * 0.628), 0.29 * math.sin(i * 0.628), 0.31), (0.05, 0.05, 0.05), "#E5483B", seg=8)
+        kugel((0.29 * math.cos(i * 0.628), 0.29 * math.sin(i * 0.628), 0.31), (0.05, 0.05, 0.05), "#E5483B", seg=20 if OPTIK["rund"] else 8)
     for i in range(7):   # halb abgebrannte Kerzen mit Wachstropfen
         x, y = (0.0, 0.0) if i == 6 else (0.135 * math.cos(i * 1.047), 0.135 * math.sin(i * 1.047))
         h = (0.09, 0.13, 0.07, 0.11, 0.08, 0.12, 0.1)[i]
@@ -750,6 +808,20 @@ AUFSCHRIFT_ORT = {
 }
 
 
+def _textkurve(text, farbe, font=None):
+    """Schriftobjekt-Daten in SCHILDSCHRIFT, sonst in der Schrift des Auftrags."""
+    c = bpy.data.curves.new("t", "FONT")
+    c.body, c.size, c.align_x, c.align_y, c.space_line = text, 1.0, "CENTER", "CENTER", 0.95
+    for pfad in (os.path.join(bpy.utils.system_resource("DATAFILES", path="fonts"), SCHILDSCHRIFT), font):
+        try:
+            c.font = bpy.data.fonts.load(pfad, check_existing=True)
+            break
+        except (RuntimeError, TypeError):
+            print(f"WARNUNG stadt: Schrift nicht ladbar: {os.path.basename(str(pfad))}", flush=True)
+    c.materials.append(mat(farbe))
+    return c
+
+
 def aufschrift(req, text, font=None):
     """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern."""
     x, y, z, b, h, farbe = AUFSCHRIFT_ORT[req]
@@ -759,15 +831,7 @@ def aufschrift(req, text, font=None):
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
         text, z, h = text[:mitte] + "\n" + text[mitte + 1:], z + h * 0.3, h * 1.6
     kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
-    c = bpy.data.curves.new("t", "FONT")
-    c.body, c.size, c.align_x, c.align_y, c.space_line = text, 1.0, "CENTER", "CENTER", 0.95
-    for pfad in (os.path.join(bpy.utils.system_resource("DATAFILES", path="fonts"), SCHILDSCHRIFT), font):
-        try:
-            c.font = bpy.data.fonts.load(pfad, check_existing=True)
-            break
-        except (RuntimeError, TypeError):
-            print(f"WARNUNG stadt: Schrift nicht ladbar: {os.path.basename(str(pfad))}", flush=True)
-    c.materials.append(mat("#3A1F14" if ritz else "#24140E"))
+    c = _textkurve(text, "#3A1F14" if ritz else "#24140E", font)
     o = _obj(c, (x, y - 0.018, z), rot=(math.pi / 2, 0, 0), name="text")
     bpy.context.view_layer.update()
     xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]
@@ -785,3 +849,142 @@ def aufschrift(req, text, font=None):
 REQ_BAUER = {n: globals()["req_" + n] for n in ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
                                                 "box", "bell", "cake", "phone", "sofa", "gift")}
 GROSS = ("door_open", "door_closed", "sofa")   # stehen am Platz, werden nie in der Pfote gehalten
+
+
+# ---------- Handlungen: Halsbandreihen, Schild mit zwei Zeilen, Schluessel, Halsband am Hals, Glockengestell ----------
+SCHILD = (0.64, 0.36, 0.17)                  # Breite, Hoehe, Mitte (z) des Schilds mit zwei Zeilen
+SCHILD_Y = -0.131                            # knapp vor der Schrift: hier laeuft die Schluesselspitze
+ZEILE = {"oben": 0.085, "unten": -0.085}     # Zeilenmitte ab Schildmitte
+SCHRIFT_H, SCHRIFT_B = 0.155, 0.602          # Schriftgrad; Vorschub je Zeichen (Festbreite)
+KRATZ_X = 0.285
+KRATZ_Z = (0.0, 0.018, -0.028, 0.036, -0.04, 0.028)   # Hoehe der Umkehrpunkte: der erste Strich geht mitten durch den Namen
+REIHE_X, FACH = 1.9, ((-1.5, 0.25), (-1.05, 0.88))   # Abstand der Namensgruppen; je Fach (Tiefe, Hoehe)
+SCHLUESSEL, GRIFF = 1.1, 0.43                # Groesse; Abstand Spitze bis Pfote bei Groesse 1
+GESTELL_Z, GLOCKE_GR = 3.2, 2.1              # Aufhaengung und Groesse der Glocke im Gestell
+
+
+def kratz_punkt(j):
+    """Umkehrpunkt j des Zickzacks quer durch die obere Zeile, ab Schildmitte."""
+    return KRATZ_X * (1 if j % 2 else -1), ZEILE["oben"] + KRATZ_Z[j]
+
+
+def kratz_weg(p):
+    """Fortschritt 0-1 -> (x, z der Spitze ab Schildmitte, [Anteil je Strich])."""
+    n = len(KRATZ_Z) - 1
+    q = min(1.0, max(0.0, p)) * n
+    j = min(n - 1, int(q))
+    (x0, z0), (x1, z1), u = kratz_punkt(j), kratz_punkt(j + 1), q - j
+    return x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, [min(1.0, max(0.0, q - k)) for k in range(n)]
+
+
+def schreib_weg(p, n):
+    """Fortschritt 0-1 bei n Buchstaben -> (x, z der Spitze ab Schildmitte, Zahl der fertigen Buchstaben)."""
+    q = min(1.0, max(0.0, p)) * n
+    j = min(n - 1, int(q))
+    u, schritt = q - j, SCHRIFT_H * SCHRIFT_B
+    return (j - (n - 1) / 2 + 0.7 * (u - 0.5)) * schritt, ZEILE["unten"] + 0.055 * math.cos(u * 3 * math.pi), min(n, int(q + 0.3))
+
+
+def _in(ort, eltern=None, skala=None):
+    """Alles Folgende haengt an diesem Punkt."""
+    AKT["wurzel"] = leer(ort, eltern, skala=skala)
+    return AKT["wurzel"]
+
+
+def halsbaender(namen, font=None):
+    """Je Name eine Gruppe nebeneinander, darin zwei Halsbaender je Fach, das hintere Fach hoeher."""
+    wurzel, gruppen = AKT["wurzel"], list(dict.fromkeys(namen))
+    for g, name in enumerate(gruppen):
+        x, n = (g - (len(gruppen) - 1) / 2) * REIHE_X, min(namen.count(name), 2 * len(FACH))
+        for j in range(n):
+            (y, z), voll = FACH[j // 2], 2 * (j // 2) + 1 < n
+            if j % 2 == 0:
+                kasten((x, y + 0.05, z / 2), (1.3, 0.42, z), "#B5835A", 0.03, wurzel)
+            _in((x + (0.31 * (1 if j % 2 else -1) if voll else 0.0), y, z + 0.01), wurzel)
+            REQ_BAUER["collar"]()
+            aufschrift("collar", name, font)
+    AKT["wurzel"] = wurzel
+
+
+def schild_zwei(oben, unten="", font=None, ring=True):
+    """Halsband mit grossem Lederschild. Rueckgabe: {"striche": [Strich], "buchstaben": [[Objekt]]}, gebaut ist der fertige Zustand."""
+    wurzel, (b, h, zm) = AKT["wurzel"], SCHILD
+    if ring:
+        _in((0, 0, 0.2), wurzel)
+        REQ_BAUER["collar"]()
+        AKT["wurzel"] = wurzel
+    kasten((0, -0.11, zm), (b, 0.025, h), "#C99A6B", 0.012)
+
+    def zeile(text, wo):
+        out, gr = [], min(SCHRIFT_H, b * 0.92 / (SCHRIFT_B * max(1, len(text))))
+        for i, z in enumerate(text):
+            c = _textkurve(z, "#3A1F14", font)
+            x, teile = (i - (len(text) - 1) / 2) * gr * SCHRIFT_B, []
+            for dx in (0.0, -0.012, 0.012):   # fett durch Versatz wie in aufschrift
+                teile.append(_obj(c, (x + dx * gr, -0.128, zm + ZEILE[wo]), (math.pi / 2, 0, 0), (gr, gr, gr), name="text"))
+            out.append(teile)
+        return out
+    zeile(oben, "oben")
+    striche = []
+    for j in range(len(KRATZ_Z) - 1):
+        (x0, z0), (x1, z1) = kratz_punkt(j), kratz_punkt(j + 1)
+        s = leer((x0, SCHILD_Y, zm + z0), rot=(0, -math.atan2(z1 - z0, x1 - x0), 0))
+        lang = math.hypot(x1 - x0, z1 - z0)
+        striche.append((s, kasten((lang / 2, 0, 0), (lang, 0.006, 0.013), "#FFF0D8", 0.0, s)))
+    return {"striche": striche, "buchstaben": zeile(unten, "unten")}
+
+
+def stelle_schild(teile, anteile, fertig):
+    """Kratzstriche bis zu ihrem Anteil und die ersten `fertig` Buchstaben zeigen."""
+    for (wurzel, strich), a in zip(teile["striche"], anteile):
+        wurzel.scale = (max(a, 0.001), 1, 1)
+        strich.hide_render = a <= 0
+    for i, objekte in enumerate(teile["buchstaben"]):
+        for o in objekte:
+            o.hide_render = i >= fertig
+
+
+def schluesselhand(fell):
+    """Schluessel, Spitze im Ursprung, Griff nach oben. Rueckgabe: Pfote und Arm (nur zu sehen, wenn keine Figur ihn haelt)."""
+    wurzel, k = AKT["wurzel"], SCHLUESSEL
+    AKT["wurzel"] = leer((-0.16 * k, 0, 0.3 * k), rot=(0, math.pi / 2, 0), skala=(k, k, k))
+    REQ_BAUER["key"]()
+    AKT["wurzel"] = wurzel
+    return [kugel((0, 0, GRIFF * k + 0.03), (0.13, 0.13, 0.125), fell), kugel((0.03, 0, GRIFF * k + 0.55), (0.115, 0.125, 0.55), fell)]
+
+
+def halsband(oben="", unten="", font=None):
+    """Halsband fuer den Hals einer Figur der Groesse 1, Mitte im Ursprung. Rueckgabe: (Wurzel, Anhaenger)."""
+    wurzel = AKT["wurzel"]
+    bogen((0, 0, 0), 0.31, 0.05, 0, 360, "#D9363E", rot=(math.pi / 2, 0, 0))
+    for a in range(0, 360, 45):
+        w = math.radians(a + 22.5)
+        kugel((0.35 * math.cos(w), 0.35 * math.sin(w), 0.0), (0.024, 0.024, 0.024), "#FFF2DC", seg=8)
+    haenger = leer((0, -0.36, -0.03), wurzel)
+    if oben or unten:
+        _in((0, 0.05, -0.24), haenger, (0.68, 0.68, 0.68))
+        schild_zwei(oben, unten, font, ring=False)
+    else:
+        kugel((0, -0.02, -0.06), (0.07, 0.04, 0.07), "#F2C14E", haenger)
+    AKT["wurzel"] = wurzel
+    return wurzel, haenger
+
+
+def glockengestell():
+    """Glocke zwischen zwei Pfosten. Rueckgabe: Drehpunkt, sie schwingt um dessen y-Achse."""
+    wurzel = AKT["wurzel"]
+    for s in (-1, 1):
+        kasten((s * 1.12, 0, 1.7), (0.18, 0.2, 3.4), "#8A5A36", 0.03)
+        kasten((s * 1.12, 0, 0.1), (0.5, 0.6, 0.2), "#B9AFA4", 0.04)
+    kasten((0, 0, GESTELL_Z + 0.14), (2.7, 0.24, 0.22), "#8A5A36", 0.03)
+    dreh = _in((0, 0, GESTELL_Z), wurzel)
+    _in((0, 0, -0.63 * GLOCKE_GR), dreh, (GLOCKE_GR,) * 3)
+    REQ_BAUER["bell"]()
+    AKT["wurzel"] = wurzel
+    return dreh
+
+
+def laterne_an(figur_wurzel):
+    """Laterne in der rechten Pfote (Haltung "hold"), haengt an der Figur."""
+    _in((0.47, -0.62, 0.73), figur_wurzel, (0.9, 0.9, 0.9))
+    REQ_BAUER["lantern"]()
