@@ -1,7 +1,8 @@
 """Barkington: eigene Tierfiguren (grosser Kopf, glaenzende Augen mit Lidern, Brauen, Mund) und ihre Animation."""
 import math
 
-from stadt_sets import STANGE_R, STANGE_Y, bogen, flaeche, halbkugel, kasten, kegel, kugel, lachkugel, leer, schlauch, strang
+import stadt_sets
+from stadt_sets import STANGE_R, STANGE_Y, bogen, flaeche, halbkugel, kasten, kegel, kugel, lachkugel, leer, schlauch, schwanz, strang
 
 # Fell, Akzent (Schnauze/Bauch), Ohrenfarbe, Ohrform, Schwanz, Groesse, Kleidung, Extras
 STECKBRIEF = {
@@ -124,10 +125,31 @@ def _ohren(kopf, p):
     return out
 
 
+def schwanz_verlauf(art):
+    """Langer Schwanz als ein Stueck: (Punkte ab dem Drehpunkt, Radius je Punkt, erster Punkt der Spitzenfarbe).
+    Gleiche Bahn und Dicke wie die Kugeln ohne config.stadt.optik "nah"."""
+    if art == "wedel":
+        stellen = sorted([*range(20), 13.5])   # 13,5: saubere Farbgrenze zwischen den alten Kugeln 13 und 14
+
+        def punkt(i):
+            a = i * 0.27
+            return 0.06 * a, 0.07 * a + 0.02, 0.012 * a * a + 0.05 * a
+
+        def radius(i):
+            return 0.125 - 0.0035 * i if i < 17 else 0.066 - 0.016 * (i - 16)
+        return [punkt(i) for i in stellen], [radius(i) for i in stellen], stellen.index(13.5)
+    punkte = [(0.45 * math.sin(i / 9 * 2.0), 0.12 + 0.25 * i / 9, 1.05 * i / 9) for i in range(10)]
+    punkte[0] = (0.0, 0.11, 0.0)   # dicker Ansatz, ein Stueck im Rumpf: keine Luecke
+    return punkte, [0.11, 0.1] + [0.095] * 8, len(punkte)
+
+
 def _schwanz(wurzel, p):
     s = leer((0, 0.3, 0.55), wurzel)
     art, f = p["schwanz"], p["fell"]
-    if art == "wedel":
+    if art in ("wedel", "lang") and stadt_sets.OPTIK["rund"]:   # ein Mesh: Kugel an Kugel sah wie eine Schraube aus
+        punkte, radien, ab = schwanz_verlauf(art)
+        schwanz(punkte, radien, f, p["hell"] if art == "wedel" else f, ab, s)
+    elif art == "wedel":
         for i in range(20):   # dicht an dicht, laeuft spitz aus
             a = i * 0.27
             r = 0.125 - 0.0035 * i if i < 17 else 0.066 - 0.016 * (i - 16)
