@@ -12,6 +12,7 @@ from mg import bpy, lin  # noqa: E402
 
 SETS = ("square", "street", "house_front", "hilltop", "forest_edge", "school", "bedroom", "kitchen", "cellar")
 ZEITEN = ("tag", "abend", "nacht")
+WETTER = ("klar", "nebel", "fenster")
 FIGUREN = ("bruno", "mum", "emma", "max", "mayor", "teacher", "shopkeeper", "pup_a", "pup_b", "stranger")
 AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 AKTIONEN = ("idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold")
@@ -126,13 +127,19 @@ def normalisiere(szene):
             req.append(r)
         elif r not in REQUISITEN:
             warne(f"Requisit uebersprungen: {str(r)[:40]!r}")
-    return {"set": _wahl(s.get("set"), SETS, "square", "set"), "zeit": _wahl(s.get("zeit"), ZEITEN, "tag", "zeit"),
+    out = {"set": _wahl(s.get("set"), SETS, "square", "set"), "zeit": _wahl(s.get("zeit"), ZEITEN, "tag", "zeit"),
             "figuren": figuren, "menge": s.get("menge") is True, "requisiten": req,
             "starr": [i for i in s["starr"] if isinstance(i, str) and (i in da or i == "menge")] if isinstance(s.get("starr"), list) else [],
             "blinzelt": next((i for i in da if i == s.get("blinzelt")), None),
             "aufschrift": _aufschrift(s.get("aufschrift"), req),
             "kamera": _wahl(s.get("kamera"), tuple(KAMERAS), "medium", "kamera"),
             "sprecher": next((i for i in da if i == s.get("sprecher")), None)}
+    wetter = _wahl(s.get("wetter"), WETTER, "klar", "wetter")
+    if wetter == "fenster" and out["set"] != "house_front":
+        warne("wetter fenster gibt es nur bei house_front, nehme klar")
+    elif wetter != "klar":   # ohne das Feld bleibt die Szene wie bisher
+        out["wetter"] = wetter
+    return out
 
 
 def szenen_liste(job):
@@ -714,6 +721,76 @@ HIMMEL = {   # Horizont, Mitte, Zenit, Umgebungslicht (Farbe, Staerke), Sonne (F
 }
 
 
+# Nebel (wetter "nebel"), Stellwerte je (innen, zeit): Farbe, Beginn (m hinter dem fernsten Vordergrund-Objekt),
+# Tiefe (m vom Beginn bis zur vollen Dichte), Dichte dort und am Himmel (0-1), Schleier ueber allem davor (0-1)
+NEBEL = {
+    (False, "tag"): ("#E6EBEE", 0.5, 5.0, 0.94, 0.07),
+    (False, "abend"): ("#D6C4CB", 0.5, 5.0, 0.92, 0.07),
+    (False, "nacht"): ("#7783A6", 0.5, 5.0, 0.90, 0.06),
+    (True, "tag"): ("#E6EBEE", 0.3, 3.5, 0.58, 0.06),
+    (True, "abend"): ("#D6C4CB", 0.3, 3.5, 0.55, 0.05),
+    (True, "nacht"): ("#828EB0", 0.3, 3.5, 0.55, 0.05),
+}
+
+
+def nebel_werte(s, innen, fern):
+    """Stellwerte fuer dieses Bild, `fern` = Abstand Kamera bis zum fernsten Vordergrund-Objekt. Ohne Nebel Mischfaktor 0."""
+    if s.get("wetter") != "nebel":
+        return {"farbe": "#000000", "start": 0.0, "ende": 1.0, "schleier": 0.0, "dichte": 0.0}
+    farbe, beginn, laenge, dichte, schleier = NEBEL[(innen, s["zeit"])]
+    return {"farbe": farbe, "start": fern + beginn, "ende": fern + beginn + laenge, "schleier": schleier, "dichte": dichte}
+
+
+def nebel_punkte(figuren, dinge, motiv, ziel):
+    """Was klar bleiben soll. dinge = [(requisit, punkt)]. Im Detail nur das Motiv; eine Tuer hinter Figuren ist Hintergrund."""
+    if motiv:
+        return [motiv]
+    return figuren + [p for r, p in dinge if not (figuren and r.startswith("door_"))] or [ziel]
+
+
+def _nebel_bauen(welt, himmel_mix):
+    """Haengt eine gemeinsame Knotengruppe (Abstand zur Kamera -> Mischung mit Nebelfarbe) vor jeden Material-Ausgang und
+    mischt den sichtbaren Himmel (nicht das Umgebungslicht). Kein Compositor: die Werte stehen in Material und Welt wie
+    die Tageszeit. Rueckgabe: die Knoten, die je Bild gestellt werden."""
+    g = bpy.data.node_groups.new("nebel", "ShaderNodeTree")
+    for richtung in ("INPUT", "OUTPUT"):
+        g.interface.new_socket(name="Shader", in_out=richtung, socket_type="NodeSocketShader")
+    ein, aus, cam, strecke, dunst, mix = (g.nodes.new(x) for x in (
+        "NodeGroupInput", "NodeGroupOutput", "ShaderNodeCameraData", "ShaderNodeMapRange", "ShaderNodeEmission", "ShaderNodeMixShader"))
+    strecke.clamp = True
+    g.links.new(cam.outputs["View Distance"], strecke.inputs[0])   # Map Range: 1/2 = Start/Ende, 3/4 = Schleier/Dichte
+    g.links.new(strecke.outputs[0], mix.inputs[0])
+    g.links.new(ein.outputs[0], mix.inputs[1])
+    g.links.new(dunst.outputs[0], mix.inputs[2])
+    g.links.new(mix.outputs[0], aus.inputs[0])
+    for m in bpy.data.materials:
+        nt = m.node_tree if m.use_nodes else None
+        for o in [n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial"] if nt else []:
+            flaeche = o.inputs["Surface"]
+            if flaeche.is_linked:
+                quelle = flaeche.links[0].from_socket
+                k = nt.nodes.new("ShaderNodeGroup")
+                k.node_tree = g
+                nt.links.new(quelle, k.inputs[0])
+                nt.links.new(k.outputs[0], flaeche)
+    sicht, weiche = himmel_mix
+    nt = welt.node_tree
+    himmel, hm = nt.nodes.new("ShaderNodeBackground"), nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(sicht.outputs[0], hm.inputs[1])
+    nt.links.new(himmel.outputs[0], hm.inputs[2])
+    nt.links.new(hm.outputs[0], weiche.inputs[2])
+    return {"strecke": strecke, "dunst": dunst, "himmel": himmel, "himmel_mix": hm}
+
+
+def _nebel_stellen(n, w):
+    """Jedes Bild alle Werte setzen: der Zustand haengt nur an der aktuellen Szene und Kamera."""
+    for i, k in enumerate(("start", "ende", "schleier", "dichte"), 1):
+        n["strecke"].inputs[i].default_value = w[k]
+    n["dunst"].inputs["Color"].default_value = lin(w["farbe"])
+    n["himmel"].inputs["Color"].default_value = lin(w["farbe"])
+    n["himmel_mix"].inputs[0].default_value = w["dichte"]
+
+
 def _welt(sc):
     w = bpy.data.worlds.new("himmel")
     sc.world = w
@@ -734,7 +811,7 @@ def _welt(sc):
     nt.links.new(licht.outputs[0], mix.inputs[1])
     nt.links.new(sicht.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], aus.inputs[0])
-    return w, cr, licht
+    return w, cr, licht, (sicht, mix)
 
 
 def _engine(sc, job):
@@ -794,7 +871,7 @@ def main():
     rms = mg.Rms(job.get("rms"), job.get("rms_hz", 60))
     szenen, einst = regie(job)
     ruhe = float({**TEMPO, **job["tempo"]}["ruhe"]) if einst else 1.0
-    welt, rampe, umgebung = _welt(sc)
+    welt, rampe, umgebung, himmel_mix = _welt(sc)
 
     def sonne(name, winkel, schatten):
         d = bpy.data.lights.new(name, "SUN")
@@ -860,17 +937,25 @@ def main():
     alle = [x["col"] for g in (welten, leute, dinge, mengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
     alle += [c for c, _ in podeste] + list(schriften.values())
     samples = sc.eevee.taa_render_samples
-    stand = {"zeit": None, "set": None, "pegel": 0.0}
+    stand = {"zeit": None, "set": None, "milch": False, "pegel": 0.0}
+    nebel = None
+    if any(s.get("wetter") == "nebel" for s in szenen):   # sonst kein Knoten; alle Materialien sind jetzt gebaut
+        if wb:
+            warne("Workbench kann keinen Nebel, Bild bleibt klar")
+        else:
+            nebel = _nebel_bauen(welt, himmel_mix)
 
-    def licht_stellen(zeit, welt_set, innen):
-        if stand["zeit"] == zeit and stand["set"] == welt_set:
+    def licht_stellen(zeit, welt_set, innen, milch):
+        if stand["zeit"] == zeit and stand["set"] == welt_set and stand["milch"] == milch:
             return
-        stand["zeit"], stand["set"] = zeit, welt_set
+        stand["zeit"], stand["set"], stand["milch"] = zeit, welt_set, milch
         h, m, z, amb, (sf, se, neig, gier), (ff, fe), bel = HIMMEL[zeit]
         for el, f in zip(rampe.elements, (h, m, z)):
             el.color = lin(f)
         welt.color = [c * (2.0 ** -bel if wb else 1.0) for c in lin(m)[:3]]   # Workbench: Belichtung nicht auf den Himmel
         sets.stelle_zeit(zeit)
+        if milch:
+            sets.milchfenster(zeit)
         umgebung.inputs["Color"].default_value = lin("#D8D2E0" if innen and zeit == "tag" else amb[0])
         umgebung.inputs["Strength"].default_value = amb[1] * (0.8 if innen else 1.0)
         sd.color, sd.energy = lin(sf)[:3], se * (0.6 if innen else 1.0)
@@ -893,7 +978,7 @@ def main():
         anteil = min(1.0, max(0.0, lt / dauer))
         ws = welten[s["set"]]
         ox = ws["ox"]
-        licht_stellen(s["zeit"], s["set"], s["set"] in sets.INNEN)
+        licht_stellen(s["zeit"], s["set"], s["set"] in sets.INNEN, s.get("wetter") == "fenster")
         for c in alle:
             c.hide_render = True
         ws["col"].hide_render = False
@@ -951,6 +1036,7 @@ def main():
         motiv = None
         frei = 0
         schilder = []
+        gestellt = []   # (requisit, punkt) fuer den Nebelbeginn
         for n, r in enumerate(s["requisiten"]):
             if spiegeln:
                 break   # nur der Rahmen
@@ -1025,6 +1111,7 @@ def main():
                     tisch.location = (ox + x, y, 0)
                     ort = (x, y, sets.TISCH_Z)
             d["w"].location = (ox + ort[0], ort[1], ort[2])
+            gestellt.append((r, (ox + ort[0], ort[1], ort[2] + 0.3)))
             if text:
                 schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2]))
         # Kamera
@@ -1051,6 +1138,10 @@ def main():
             g_ = gier_im_raum(g_, hoehe_bild, linse, vz.x - ox)
         cp = Vector(kamera_ort((vz.x, vz.y, vz.z), hoehe_bild, linse, kam_h + (0.0 if e else 0.03 * math.sin(t * 0.7)), g_, anteil))
         cam.location = cp
+        if nebel:
+            koepfe = [(ox + x, y, hoch[k] + 1.2 * leute[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage))]
+            klar = nebel_punkte(koepfe, gestellt, (ox + motiv[0], motiv[1], motiv[2]) if motiv else None, tuple(vz))
+            _nebel_stellen(nebel, nebel_werte(s, innen, max(math.dist(tuple(cp), p) for p in klar)))
         cam.rotation_euler = (vz - cp).to_track_quat("-Z", "Y").to_euler()
         cd.lens, cd.shift_y = linse, ziel_f - 0.5
         cd.dof.use_dof = blende is not None

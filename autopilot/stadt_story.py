@@ -39,7 +39,8 @@ KAMERA_ANFANG = ("close", "medium", "low")   # Szene 1 neuer Folgen
 NISCHE = "barkington"
 FELDER = ("id", "serie", "linie", "folge", "bogen", "teil", "teile", "titel", "stimme", "szenen", "schluss", "caption", "hashtags")
 GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROSS (dort nur mit Blender ladbar)
-SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}
+SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`
+WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
 MAX_AUFSCHRIFT = 24
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
 TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig", "genervt", "trocken", "dringend")
@@ -194,6 +195,10 @@ def _pruefe_szene(i, s, welt):
         else:
             for r in s["requisiten"]:
                 erlaubt("requisiten", r, werte["requisiten"])
+    if "wetter" in s:
+        erlaubt("wetter", s["wetter"], WETTER)
+        if s["wetter"] == "fenster" and s.get("set") != "house_front":
+            f.append(f"szene {i}: wetter fenster gibt es nur bei set house_front")
     if "aufschrift" in s:
         a, req = s["aufschrift"], s.get("requisiten")
         if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and len(v) <= MAX_AUFSCHRIFT for r, v in a.items()):
@@ -616,6 +621,8 @@ def folge_schema(welt, serie):
                        "properties": {r: {"type": "string", "maxLength": MAX_AUFSCHRIFT} for r in werte["requisiten"]},
                        "description": "optional: exact text visible on a prop of this scene, whenever the sentence mentions something written"},
         "kamera": wahl(werte["kamera"]),
+        "wetter": {"type": "string", "enum": list(WETTER),
+                   "description": "optional: nebel = thick fog; fenster = the house windows are milky white (only set house_front)"},
         "sprecher": {"type": ["string", "null"], "enum": ids + [None],
                      "description": "whose mouth moves; null = narrator off screen"}}}
     mn, mx = LAENGEN[serie]["szenen"]
@@ -664,6 +671,7 @@ def _prompt(welt, plan, vorgaenger):
                   "Scene 1 shows at least one character, with camera close, medium or low, never detail.")
     muster += " The conflict is on the table in the second sentence at the latest."
     muster += " A detail shot without characters shows exactly one prop, the one the sentence is about."
+    muster += " When a sentence names fog that the viewer should see, set wetter in that scene."
     muster += (" Direct the narration with vortrag in every scene so it sounds suspenseful: mostly normal tempo and pauses of 0.2 to 0.35; "
                "slow down and go quiet (fluestern or geheimnisvoll) on key sentences; a pause of 0.5 to 0.8 only two or three times, "
                "right before a turn or reveal; pause_vor of scene 1 is 0; betont holds at most two words of that sentence.")
@@ -729,6 +737,8 @@ def _baue_folge(d, plan, vorgaenger):
         for s in sz:
             if isinstance(s, dict) and s.get("aufschrift") in ({}, None):
                 s.pop("aufschrift", None)
+            if isinstance(s, dict) and s.get("wetter") in ("klar", "", None):
+                s.pop("wetter", None)
     glatt = lambda x: " ".join(x.split()) if isinstance(x, str) else x   # Zeilenumbrueche und Doppelleerzeichen des Modells
     d = {**d, "titel": glatt(d.get("titel")), "caption": glatt(d.get("caption"))}
     folge = {k: plan[k] for k in ("id", "serie", "linie", "folge", "teil", "teile", "schluss")}
