@@ -357,3 +357,32 @@ def test_mit_tempo_weder_zoom_noch_bildsprung_aber_tonwerte(tmp_path, monkeypatc
     assert b[0].mean() > np.asarray(bild).mean() + 10   # dunkles Bild wird weiter aufgehellt
     r, b = bilder()
     assert r.sprung != [None] and not (b[0] == b[2]).all()
+
+
+# ---------- frei stehende Tuer ----------
+@pytest.mark.parametrize("aktion", ("idle", "walk", "turn_away", "hold"))
+@pytest.mark.parametrize("platz", ("links", "mitte", "rechts"))
+@pytest.mark.parametrize("fid", ("bruno", "mum", "mayor"))
+@pytest.mark.parametrize("req", (["door_open"], ["door_closed"], ["door_open", "sofa"]))
+def test_figur_steckt_nie_in_der_tuer(aktion, platz, fid, req):
+    for kamera in ("wide", "medium", "tracking", "low", "high"):
+        s = {**stadt.normalisiere(szene(fig(fid, aktion, platz), set="cellar", kamera=kamera, requisiten=req)), "t0": 0.0, "t1": 4.0}
+        x, y, sx = stadt.tuer_platz(s, 3, True)
+        assert stadt.tuer_luft(s, 3, True, x, y, sx, "door_open" in req) >= 0, (kamera, x)
+
+
+def test_tuer_steht_hinter_dem_sofa_und_schrift_wird_nie_gespiegelt(monkeypatch):
+    for req in (["door_closed", "sofa"], ["door_open", "sofa"]):
+        for figuren in ((), (fig(platz="links"),)):
+            orte = laufe(stadt, monkeypatch, auftrag((szene(*figuren, set="cellar", kamera="wide", requisiten=req), 3.0)))[5]["orte"]
+            sofa, tuer = (next(o for n, (o, _, _) in orte.items() if n.endswith(r)) for r in ("sofa", req[0]))
+            assert sofa[1] + 0.53 <= tuer[1] - 0.13
+    mit = {**stadt.normalisiere(szene(fig(), set="cellar", requisiten=["door_open"], aufschrift={"door_open": "NO"})), "t0": 0.0, "t1": 3.0}
+    assert stadt.tuer_platz(mit, 0, True)[2] == 1
+
+
+def test_film_beginnt_bei_drei_figuren_mit_der_gruppe():
+    gruppe = szene(fig("bruno", platz="rechts"), fig("pup_a", platz="links"), fig("shopkeeper", platz="hinten"))
+    assert stadt.regie(auftrag((gruppe, 3.0), (szene(fig()), 3.0)))[1][0]["art"] == "basis"
+    paar = szene(fig("bruno"), fig("mum", platz="rechts"))
+    assert stadt.regie(auftrag((paar, 3.0), (szene(fig()), 3.0)))[1][0]["art"] != "basis"

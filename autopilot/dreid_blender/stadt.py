@@ -370,6 +370,50 @@ def stellung(s, i, lt, innen):
             "sitz": sitz, "spiegeln": spiegeln, "kam_gier": kam_gier, "dh": dh}
 
 
+TUER_X, TUER_Y = (1.15, 1.3, 1.45, 1.6), 1.3
+BLATT, ANGEL, RAHMEN = 1.18, 0.59, 0.77   # Tuerblatt, Abstand der Angel von der Mitte, halbe Rahmenbreite
+TUER_LUFT = 0.78   # Anteil der Kopfbreite, der frei bleiben muss (in der Tiefe sind die Figuren schmaler)
+
+
+def _abstand(p, a, b):
+    """Abstand des Punktes p von der Strecke a-b (Aufsicht)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(p[0] - a[0] - n * dx, p[1] - a[1] - n * dy)
+
+
+def tuer_strecken(x, y, sx, offen):
+    """Rahmen und offenes Blatt in der Aufsicht; sx = -1: Angel rechts."""
+    out = [((x - RAHMEN, y), (x + RAHMEN, y))]
+    if offen:
+        a = (x - sx * ANGEL, y - 0.02)
+        out.append((a, (a[0] + sx * BLATT * math.cos(1.9), a[1] - BLATT * math.sin(1.9))))
+    return out
+
+
+def tuer_luft(s, i, innen, x, y, sx, offen):
+    """Kleinster Freiraum zwischen Tuer und Figuren ueber die ganze Szene (negativ = steckt ineinander)."""
+    luft, dauer = 9.0, max(s["t1"] - s["t0"], 0.5)
+    for n in range(13):
+        st = stellung(s, i, dauer * n / 12, innen)
+        for f, (fx, fy, _) in zip(st["figs"], st["lage"]):
+            radius = HALB[f["id"]] * GROESSE[f["id"]] * TUER_LUFT
+            luft = min([luft] + [_abstand((fx, fy), a, b) - radius for a, b in tuer_strecken(x, y, sx, offen)])
+    return luft
+
+
+def tuer_platz(s, i, innen):
+    """(x, y, sx) einer frei stehenden Tuer: das offene Blatt schwenkt nach aussen, weg von den Figuren; mit Sofa steht sie dahinter."""
+    offen, sofa = "door_open" in s["requisiten"], "sofa" in s["requisiten"]
+    y = 1.6 if sofa else TUER_Y
+    if not s["figuren"]:
+        return (TUER_X[0], y, -1) if offen and sofa else (0.0, y, 1)
+    beschriftet = any(r.startswith("door_") for r in s["aufschrift"])   # Schrift nie spiegeln
+    sx = -1 if offen and not beschriftet else 1
+    plaetze = [(x, y, sx) for x in TUER_X] + [(-x, y, 1) for x in TUER_X]   # links schwenkt das Blatt ungespiegelt nach aussen
+    return next((p for p in plaetze if tuer_luft(s, i, innen, *p, offen) >= 0), plaetze[0])
+
+
 def grundausschnitt(s, st, innen):
     """Bildausschnitt der Szenenkamera: ziel, hoehe, linse, kam_h, ziel_f, blende, dh (Schilder und Detail-Motiv kommen in main dazu)."""
     kam, figs, lage, hoch, fi, dh = s["kamera"], st["figs"], st["lage"], st["hoch"], st["fi"], st["dh"]
@@ -583,7 +627,7 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
             kontrast = 1.0 if vorher is None else max(h, vorher) / min(h, vorher)
             gruppe_fehlt = mehrere and k == n - 1 and art != "basis" and not benutzt["basis"]   # einmal alle im Bild
             rang.append(((vorher is not None and kontrast < KONTRAST) if not (mehrere and n == 1) else False, gruppe_fehlt,
-                         h if erst and n > 1 else 0, benutzt[art], folge.index(art), art, g))
+                         0 if not erst or n == 1 or (len(st["figs"]) > 2 and art == "basis") else h, benutzt[art], folge.index(art), art, g))
         *_, art, g = min(rang)
         benutzt[art] += 1
         out.append(("basis" if art == "fern" else art, 1.45 if art == "fern" else 1.0, g, None if art in ("basis", "fern") else fokus, wahl[art]))
@@ -948,10 +992,12 @@ def main():
                 d["w"].scale = (0.56, 0.6, 0.56)
                 if detail and n == 0:
                     motiv = (-0.43, 2.9, 0.95)
-            elif r == "sofa":
-                ort = (0.0, 1.0, 0.0)
+            elif r == "sofa":   # vor einer Tuer etwas weiter vorn, sonst stecken beide ineinander
+                ort = (0.0, 0.9 if any(q.startswith("door_") for q in s["requisiten"]) else 1.0, 0.0)
             elif gross:
-                ort = (1.15 if figs else 0.0, 1.3, 0.0)
+                x, y, sx = tuer_platz(s, i, innen)
+                ort = (x, y, 0.0)
+                d["w"].scale = (sx, 1, 1)
             elif text and figs and kam in ("close", "medium", "over_shoulder") and len(figs) == 1:
                 # beschriftetes Requisit gross vor die Brust, damit man es lesen kann
                 x, y = welt_xy((us[0] if us else 0.0), -0.95, kam_gier)
