@@ -750,6 +750,20 @@ AUFSCHRIFT_ORT = {
 }
 
 
+def _textkurve(text, farbe, font=None):
+    """Schriftobjekt-Daten in SCHILDSCHRIFT, sonst in der Schrift des Auftrags."""
+    c = bpy.data.curves.new("t", "FONT")
+    c.body, c.size, c.align_x, c.align_y, c.space_line = text, 1.0, "CENTER", "CENTER", 0.95
+    for pfad in (os.path.join(bpy.utils.system_resource("DATAFILES", path="fonts"), SCHILDSCHRIFT), font):
+        try:
+            c.font = bpy.data.fonts.load(pfad, check_existing=True)
+            break
+        except (RuntimeError, TypeError):
+            print(f"WARNUNG stadt: Schrift nicht ladbar: {os.path.basename(str(pfad))}", flush=True)
+    c.materials.append(mat(farbe))
+    return c
+
+
 def aufschrift(req, text, font=None):
     """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern."""
     x, y, z, b, h, farbe = AUFSCHRIFT_ORT[req]
@@ -759,15 +773,7 @@ def aufschrift(req, text, font=None):
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
         text, z, h = text[:mitte] + "\n" + text[mitte + 1:], z + h * 0.3, h * 1.6
     kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
-    c = bpy.data.curves.new("t", "FONT")
-    c.body, c.size, c.align_x, c.align_y, c.space_line = text, 1.0, "CENTER", "CENTER", 0.95
-    for pfad in (os.path.join(bpy.utils.system_resource("DATAFILES", path="fonts"), SCHILDSCHRIFT), font):
-        try:
-            c.font = bpy.data.fonts.load(pfad, check_existing=True)
-            break
-        except (RuntimeError, TypeError):
-            print(f"WARNUNG stadt: Schrift nicht ladbar: {os.path.basename(str(pfad))}", flush=True)
-    c.materials.append(mat("#3A1F14" if ritz else "#24140E"))
+    c = _textkurve(text, "#3A1F14" if ritz else "#24140E", font)
     o = _obj(c, (x, y - 0.018, z), rot=(math.pi / 2, 0, 0), name="text")
     bpy.context.view_layer.update()
     xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]
@@ -785,3 +791,142 @@ def aufschrift(req, text, font=None):
 REQ_BAUER = {n: globals()["req_" + n] for n in ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
                                                 "box", "bell", "cake", "phone", "sofa", "gift")}
 GROSS = ("door_open", "door_closed", "sofa")   # stehen am Platz, werden nie in der Pfote gehalten
+
+
+# ---------- Handlungen: Halsbandreihen, Schild mit zwei Zeilen, Schluessel, Halsband am Hals, Glockengestell ----------
+SCHILD = (0.64, 0.36, 0.17)                  # Breite, Hoehe, Mitte (z) des Schilds mit zwei Zeilen
+SCHILD_Y = -0.131                            # knapp vor der Schrift: hier laeuft die Schluesselspitze
+ZEILE = {"oben": 0.085, "unten": -0.085}     # Zeilenmitte ab Schildmitte
+SCHRIFT_H, SCHRIFT_B = 0.155, 0.602          # Schriftgrad; Vorschub je Zeichen (Festbreite)
+KRATZ_X = 0.285
+KRATZ_Z = (0.0, 0.018, -0.028, 0.036, -0.04, 0.028)   # Hoehe der Umkehrpunkte: der erste Strich geht mitten durch den Namen
+REIHE_X, FACH = 1.9, ((-1.5, 0.25), (-1.05, 0.88))   # Abstand der Namensgruppen; je Fach (Tiefe, Hoehe)
+SCHLUESSEL, GRIFF = 1.1, 0.43                # Groesse; Abstand Spitze bis Pfote bei Groesse 1
+GESTELL_Z, GLOCKE_GR = 3.2, 2.1              # Aufhaengung und Groesse der Glocke im Gestell
+
+
+def kratz_punkt(j):
+    """Umkehrpunkt j des Zickzacks quer durch die obere Zeile, ab Schildmitte."""
+    return KRATZ_X * (1 if j % 2 else -1), ZEILE["oben"] + KRATZ_Z[j]
+
+
+def kratz_weg(p):
+    """Fortschritt 0-1 -> (x, z der Spitze ab Schildmitte, [Anteil je Strich])."""
+    n = len(KRATZ_Z) - 1
+    q = min(1.0, max(0.0, p)) * n
+    j = min(n - 1, int(q))
+    (x0, z0), (x1, z1), u = kratz_punkt(j), kratz_punkt(j + 1), q - j
+    return x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, [min(1.0, max(0.0, q - k)) for k in range(n)]
+
+
+def schreib_weg(p, n):
+    """Fortschritt 0-1 bei n Buchstaben -> (x, z der Spitze ab Schildmitte, Zahl der fertigen Buchstaben)."""
+    q = min(1.0, max(0.0, p)) * n
+    j = min(n - 1, int(q))
+    u, schritt = q - j, SCHRIFT_H * SCHRIFT_B
+    return (j - (n - 1) / 2 + 0.7 * (u - 0.5)) * schritt, ZEILE["unten"] + 0.055 * math.cos(u * 3 * math.pi), min(n, int(q + 0.3))
+
+
+def _in(ort, eltern=None, skala=None):
+    """Alles Folgende haengt an diesem Punkt."""
+    AKT["wurzel"] = leer(ort, eltern, skala=skala)
+    return AKT["wurzel"]
+
+
+def halsbaender(namen, font=None):
+    """Je Name eine Gruppe nebeneinander, darin zwei Halsbaender je Fach, das hintere Fach hoeher."""
+    wurzel, gruppen = AKT["wurzel"], list(dict.fromkeys(namen))
+    for g, name in enumerate(gruppen):
+        x, n = (g - (len(gruppen) - 1) / 2) * REIHE_X, min(namen.count(name), 2 * len(FACH))
+        for j in range(n):
+            (y, z), voll = FACH[j // 2], 2 * (j // 2) + 1 < n
+            if j % 2 == 0:
+                kasten((x, y + 0.05, z / 2), (1.3, 0.42, z), "#B5835A", 0.03, wurzel)
+            _in((x + (0.31 * (1 if j % 2 else -1) if voll else 0.0), y, z + 0.01), wurzel)
+            REQ_BAUER["collar"]()
+            aufschrift("collar", name, font)
+    AKT["wurzel"] = wurzel
+
+
+def schild_zwei(oben, unten="", font=None, ring=True):
+    """Halsband mit grossem Lederschild. Rueckgabe: {"striche": [Strich], "buchstaben": [[Objekt]]}, gebaut ist der fertige Zustand."""
+    wurzel, (b, h, zm) = AKT["wurzel"], SCHILD
+    if ring:
+        _in((0, 0, 0.2), wurzel)
+        REQ_BAUER["collar"]()
+        AKT["wurzel"] = wurzel
+    kasten((0, -0.11, zm), (b, 0.025, h), "#C99A6B", 0.012)
+
+    def zeile(text, wo):
+        out, gr = [], min(SCHRIFT_H, b * 0.92 / (SCHRIFT_B * max(1, len(text))))
+        for i, z in enumerate(text):
+            c = _textkurve(z, "#3A1F14", font)
+            x, teile = (i - (len(text) - 1) / 2) * gr * SCHRIFT_B, []
+            for dx in (0.0, -0.012, 0.012):   # fett durch Versatz wie in aufschrift
+                teile.append(_obj(c, (x + dx * gr, -0.128, zm + ZEILE[wo]), (math.pi / 2, 0, 0), (gr, gr, gr), name="text"))
+            out.append(teile)
+        return out
+    zeile(oben, "oben")
+    striche = []
+    for j in range(len(KRATZ_Z) - 1):
+        (x0, z0), (x1, z1) = kratz_punkt(j), kratz_punkt(j + 1)
+        s = leer((x0, SCHILD_Y, zm + z0), rot=(0, -math.atan2(z1 - z0, x1 - x0), 0))
+        lang = math.hypot(x1 - x0, z1 - z0)
+        striche.append((s, kasten((lang / 2, 0, 0), (lang, 0.006, 0.013), "#FFF0D8", 0.0, s)))
+    return {"striche": striche, "buchstaben": zeile(unten, "unten")}
+
+
+def stelle_schild(teile, anteile, fertig):
+    """Kratzstriche bis zu ihrem Anteil und die ersten `fertig` Buchstaben zeigen."""
+    for (wurzel, strich), a in zip(teile["striche"], anteile):
+        wurzel.scale = (max(a, 0.001), 1, 1)
+        strich.hide_render = a <= 0
+    for i, objekte in enumerate(teile["buchstaben"]):
+        for o in objekte:
+            o.hide_render = i >= fertig
+
+
+def schluesselhand(fell):
+    """Schluessel, Spitze im Ursprung, Griff nach oben. Rueckgabe: Pfote und Arm (nur zu sehen, wenn keine Figur ihn haelt)."""
+    wurzel, k = AKT["wurzel"], SCHLUESSEL
+    AKT["wurzel"] = leer((-0.16 * k, 0, 0.3 * k), rot=(0, math.pi / 2, 0), skala=(k, k, k))
+    REQ_BAUER["key"]()
+    AKT["wurzel"] = wurzel
+    return [kugel((0, 0, GRIFF * k + 0.03), (0.13, 0.13, 0.125), fell), kugel((0.03, 0, GRIFF * k + 0.55), (0.115, 0.125, 0.55), fell)]
+
+
+def halsband(oben="", unten="", font=None):
+    """Halsband fuer den Hals einer Figur der Groesse 1, Mitte im Ursprung. Rueckgabe: (Wurzel, Anhaenger)."""
+    wurzel = AKT["wurzel"]
+    bogen((0, 0, 0), 0.31, 0.05, 0, 360, "#D9363E", rot=(math.pi / 2, 0, 0))
+    for a in range(0, 360, 45):
+        w = math.radians(a + 22.5)
+        kugel((0.35 * math.cos(w), 0.35 * math.sin(w), 0.0), (0.024, 0.024, 0.024), "#FFF2DC", seg=8)
+    haenger = leer((0, -0.36, -0.03), wurzel)
+    if oben or unten:
+        _in((0, 0.05, -0.24), haenger, (0.68, 0.68, 0.68))
+        schild_zwei(oben, unten, font, ring=False)
+    else:
+        kugel((0, -0.02, -0.06), (0.07, 0.04, 0.07), "#F2C14E", haenger)
+    AKT["wurzel"] = wurzel
+    return wurzel, haenger
+
+
+def glockengestell():
+    """Glocke zwischen zwei Pfosten. Rueckgabe: Drehpunkt, sie schwingt um dessen y-Achse."""
+    wurzel = AKT["wurzel"]
+    for s in (-1, 1):
+        kasten((s * 1.12, 0, 1.7), (0.18, 0.2, 3.4), "#8A5A36", 0.03)
+        kasten((s * 1.12, 0, 0.1), (0.5, 0.6, 0.2), "#B9AFA4", 0.04)
+    kasten((0, 0, GESTELL_Z + 0.14), (2.7, 0.24, 0.22), "#8A5A36", 0.03)
+    dreh = _in((0, 0, GESTELL_Z), wurzel)
+    _in((0, 0, -0.63 * GLOCKE_GR), dreh, (GLOCKE_GR,) * 3)
+    REQ_BAUER["bell"]()
+    AKT["wurzel"] = wurzel
+    return dreh
+
+
+def laterne_an(figur_wurzel):
+    """Laterne in der rechten Pfote (Haltung "hold"), haengt an der Figur."""
+    _in((0.47, -0.62, 0.73), figur_wurzel, (0.9, 0.9, 0.9))
+    REQ_BAUER["lantern"]()

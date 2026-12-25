@@ -185,6 +185,51 @@ class EngineFehler(DreidFehler):
     """Blender lief mit einer GL-Engine (WORKBENCH/EEVEE) nicht durch (rc != 0, z. B. kein GL-Kontext): Rueckfall auf CYCLES."""
 
 
+# Handlungen (Serie stadt): (Sekunden Vorlauf vor dem Wort, Dauer ohne `bis`; None = bis Szenenende)
+HANDLUNG_ZEIT = {"laeuten": (0.1, None), "husten": (0.05, 1.15), "sinken": (0.1, 0.55), "kratzen": (0.1, 1.0), "schreiben": (0.1, 0.8),
+                 "anlegen": (0.1, 0.5)}
+REIHE_VORLAUF = 0.15   # Schnitt auf die Halsbandreihe vor ihrem Namen
+
+
+def _wort_kern(w):
+    return re.sub(r"[^\w']+", "", str(w).replace("’", "'").lower())
+
+
+def loese_handlungen(szene, woerter, start, ende):
+    """Handlungen am Wort -> Handlungen mit t0/t1 (Sekunden im Film), nie ueber start/ende der Szene hinaus. `bis` (optional): Wort, mit dessen
+    Ende die Handlung fertig ist. Halsbandliste: `reihen` = [[Name, Zeit]] fuer jeden gesprochenen Namen. Szene ohne die Felder: unveraendert."""
+    if not isinstance(szene, dict):
+        return szene
+    band = szene["aufschrift"].get("collar") if isinstance(szene.get("aufschrift"), dict) else None
+    if not szene.get("handlungen") and not isinstance(band, list):
+        return szene
+    zeiten = [(_wort_kern(w[0]), float(w[1]), float(w[2])) for w in woerter]
+
+    def finde(wort, n=1, ab=-1.0):
+        treffer = [z for z in zeiten if z[0] == _wort_kern(wort) and z[1] >= ab]
+        if not wort or not isinstance(n, int) or not 1 <= n <= len(treffer):
+            raise DreidFehler(f"handlung: Wort {wort!r} (n={n}) kommt in der Szene {len(treffer)}-mal vor")
+        return treffer[n - 1]
+    out, da = [], {f.get("id") for f in szene.get("figuren") or []}
+    for h in szene.get("handlungen") or []:
+        art, wer = h.get("art"), h.get("wer")
+        if art not in HANDLUNG_ZEIT:
+            raise DreidFehler(f"handlung: unbekannte Art {art!r}")
+        if (wer is not None or art in ("husten", "sinken", "anlegen")) and wer not in da:
+            raise DreidFehler(f"handlung {art}: {wer!r} steht nicht in der Szene")
+        vor, dauer = HANDLUNG_ZEIT[art]
+        _, w0, _ = finde(h.get("wort"), h.get("n", 1))
+        t0 = max(start, w0 - vor)
+        t1 = finde(h["bis"], 1, w0)[2] if h.get("bis") else ende if dauer is None else t0 + dauer
+        out.append({"art": art, "t0": round(t0, 4), "t1": round(min(t1, ende), 4), **({"wer": wer} if wer else {})})
+    neu = {**szene, "handlungen": out} if out else dict(szene)
+    if isinstance(band, list):
+        gesprochen = {z[0] for z in zeiten}
+        neu["reihen"] = sorted(([n, round(max(start, finde(n)[1] - REIHE_VORLAUF), 4)] for n in dict.fromkeys(band) if _wort_kern(n) in gesprochen),
+                               key=lambda x: x[1])
+    return neu
+
+
 def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
     """Job-Dict fuer das Blender-Skript (Segmente mit Story-Feldern set/figuren/woerter, RMS-Kurve, Engine)."""
     fps, (bw, bh) = int(cfg["render_fps"]), cfg["aufloesung"]
@@ -211,7 +256,7 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
             "rms": rms_kurve(wav), "rms_hz": RMS_HZ, "engine": engine}
     if art == "stadt":   # jedes seg mit Szenen-Dict (Outro: None, letzte Szene halten), Job mit serie/folge/titel
         for j, s in zip(job["segs"], segs):
-            j["szene"] = s.get("szene")
+            j["szene"] = loese_handlungen(s.get("szene"), j["woerter"], j["start"], j["start"] + j["dauer"])
         job.update({k: (folge or {}).get(k) for k in ("serie", "folge", "titel")})
         if cfg.get("tempo"):   # Schnitte und Fahrt plant stadt.regie allein aus diesem Auftrag
             job["tempo"] = {k: cfg["tempo"][k] for k in ("max_s", "erster_s", "fahrt", "ruhe")}

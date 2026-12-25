@@ -33,6 +33,7 @@ MIMIK = {
 }
 LIDKIPP = {"sad": 0.42, "scared": 0.16, "suspicious": -0.22}   # positiv: Aussenkante des Lids tiefer
 
+PFOTE = (0.125, 0.125, 0.12)
 LIDMASS = (0.19, 0.176, 0.222)
 
 # Schnauze je Form: (Mitte, Halbachsen, Hoehe der Mundlinie, Hoehe des offenen Mundes), alles im Kopf-System
@@ -189,11 +190,11 @@ def baue_figur(name, wurzel=None, farbe=None):
             kasten((0, -0.385 * dick, 0.54), (0.26, 0.05, 0.16), "#FFF6E5", 0.03, koerper)
             for sx in (-1, 1):
                 strang((sx * 0.14, -0.34 * dick, 0.82), (sx * 0.27, -0.24 * dick, 1.03), 0.035, "#5BA8D9", koerper)
-    arme = []
+    arme, pfoten = [], []
     for sx in (-1, 1):
         a = leer((sx * 0.36 * dick, -0.02, 0.96), koerper)
         kugel((sx * 0.05, 0, -0.19), (0.115, 0.125, 0.27), kl, a, rot=(0, -sx * 0.22, 0))
-        kugel((sx * 0.11, -0.02, -0.43), (0.125, 0.125, 0.12), f, a)
+        pfoten.append(kugel((sx * 0.11, -0.02, -0.43), PFOTE, f, a))
         arme.append((a, sx))
     schwanz = _schwanz(koerper, p)
     kopf = leer((0, 0, 1.06), koerper)
@@ -284,7 +285,8 @@ def baue_figur(name, wurzel=None, farbe=None):
             bogen((0, -0.01, 1.06), 0.3, 0.06, 0, 360, farbe_b, koerper, (math.pi / 2, 0, 0))
             kugel((0, -0.37, 1.0), (0.07, 0.05, 0.07), "#FFF2DC", koerper, seg=10)
     return dict(wurzel=w, gr=p["gr"], name=name, p=p, koerper=koerper, kopf=kopf, kopf_z=1.06, beine=beine, arme=arme, ohren=ohren,
-                schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), zunge=zunge, halstuch=halstuch, linie=linie)
+                schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), zunge=zunge, halstuch=halstuch, linie=linie,
+                pfoten=pfoten)
 
 
 def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0):
@@ -299,6 +301,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     laeuft = aktion == "walk"
     schritt = math.sin(t * 8.0 + nr)
     f["koerper"].location.z = (0.07 * abs(schritt)) if laeuft else 0.0
+    f["koerper"].location.y = 0.0
     f["koerper"].rotation_euler = (0.0, 0.05 * schritt if laeuft else 0.012 * ruhe * math.sin(ph), 0.0)
     f["koerper"].scale = (1.0, 1.0, 1.0 + 0.014 * ruhe * math.sin(t * 2.1 + nr))
     for i, b in enumerate(f["beine"]):
@@ -307,7 +310,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         rx, ry = 0.05 * ruhe * math.sin(ph * 1.4 + sx), sx * -0.03 * ruhe * math.sin(ph)
         if laeuft:
             rx = 0.6 * schritt * sx
-        if aktion == "hold" and sx > 0:
+        if (aktion == "hold" or f.get("laterne")) and sx > 0:
             rx, ry = -1.35, 0.25
         elif (aktion == "talk" or spricht) and sx > 0:
             rx, ry = -0.55 - 0.3 * math.sin(t * 3.1), -0.35
@@ -315,7 +318,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
             ry = -sx * (0.45 + 0.1 * math.sin(t * 5))
         elif ausdruck == "scared":
             rx, ry = -0.9 + 0.04 * math.sin(t * 22), sx * 0.3
-        a.rotation_euler = (rx, ry, 0)
+        a.rotation_euler, a.scale = (rx, ry, 0), (1.0, 1.0, 1.0)
     gier = {"look_left": -0.75, "look_right": 0.75}.get(aktion, 0.0)
     nick = {"look_down": 0.42}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
     nick = min(nick, f.get("nick_max", 1.0))
@@ -358,12 +361,109 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     if f.get("zunge"):
         f["zunge"].hide_render = ausdruck == "sad"
     for o_ in f.get("halstuch") or []:
-        o_.hide_render = bool(f.get("spiegel"))
+        o_.hide_render = bool(f.get("spiegel") or f.get("band"))
     for o_ in f.get("linie") or []:
-        o_.hide_render = not f.get("spiegel")
+        o_.hide_render = not (f.get("spiegel") or f.get("band"))
+    for o_ in f.get("pfoten") or []:
+        o_.scale = PFOTE
     for o, sitz, sx in f["ohren"]:
         schwung = 0.05 * ruhe * math.sin(ph * 1.7 - 0.8) + (0.22 * math.sin(t * 16.0 + nr - 1.2) if laeuft else 0.0)
         o.rotation_euler = (sitz[0] + (0.14 * math.sin(t * 8 + nr - 1.0) if laeuft else 0.0), sitz[1] - sx * schwung + sx * ohr_haengt, sitz[2])
     if f["schwanz"]:
         tempo, weite = {"happy": (11.0, 0.55), "sad": (1.5, 0.08), "scared": (18.0, 0.07), "suspicious": (2.5, 0.15)}.get(ausdruck, (4.0, 0.25))
         f["schwanz"].rotation_euler = (-0.7 if ausdruck in ("sad", "scared") else 0.0, 0, weite * math.sin(t * tempo + nr))
+    if f.get("tat"):
+        _handeln(f, f["tat"])
+
+
+# ---------- Handlungen: alles folgt allein aus dem Fortschritt 0-1, nie aus dem Bild davor ----------
+STOESSE, STOSS, BEUGE = 3, 0.3, 0.08   # Hustenstoesse; Ruck des Oberkoerpers und Grundbeugung in Radiant
+BAND_Z, BAND_OBEN, BAND_WEIT = 1.0, 1.98, 2.35   # Halsband am Hals (die kahle Linie liegt bei 1,07), ueber dem Kopf, Weite beim Ueberziehen
+
+
+def weich(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def husten(p):
+    """(Stoss 0-1, Haltung 0-1): schnell nach vorn, langsamer zurueck."""
+    if not 0.0 < p < 1.0:
+        return 0.0, 0.0
+    u = p * STOESSE % 1.0
+    return weich(u / 0.3) if u < 0.3 else 1.0 - weich((u - 0.3) / 0.7), weich(p / 0.08) * (1.0 - weich((p - 0.9) / 0.1))
+
+
+def fall(p):
+    """Sinken: beschleunigt, landet bei 60 % und federt einmal nach."""
+    p = min(1.0, max(0.0, p))
+    return (p / 0.6) ** 1.7 if p < 0.6 else 1.0 + 0.07 * math.sin((p - 0.6) / 0.4 * math.pi)
+
+
+def halsband_lage(p):
+    """(Hoehe, Weite) des Halsbands: weit ueber den Kopf bis zum Hals, erst dort wird es eng."""
+    return BAND_OBEN + (BAND_Z - BAND_OBEN) * weich(p / 0.75), BAND_WEIT + (1.0 - BAND_WEIT) * weich((p - 0.6) / 0.3)
+
+
+def _dreh_x(p, w):
+    return p[0], p[1] * math.cos(w) - p[2] * math.sin(w), p[1] * math.sin(w) + p[2] * math.cos(w)
+
+
+def _greife(f, seite, ziel, anteil=1.0):
+    """Pfote (seite -1/1) auf `ziel` im Koerpersystem; der Arm wird dafuer laenger, die Pfote bleibt rund. anteil: von der Ruhelage aus."""
+    k = next(i for i, (_, sx) in enumerate(f["arme"]) if sx == seite)
+    a, sx = f["arme"][k]
+    if anteil <= 0:
+        return
+    rx, ry, _ = a.rotation_euler
+    x, y, z = _dreh_x((sx * 0.11, -0.02, -0.43), rx)
+    ruhe = (x * math.cos(ry) + z * math.sin(ry), y, -x * math.sin(ry) + z * math.cos(ry))
+    d = [r + (g - o - r) * anteil for r, g, o in zip(ruhe, ziel, tuple(a.location))]
+    lang = math.sqrt(sum(c * c for c in d))
+    streck = max(0.35, math.sqrt(max(0.0, lang * lang - 0.0125)) / 0.43)
+    r = math.hypot(0.02, 0.43 * streck)
+    rx = math.atan2(-0.02, -0.43 * streck) + math.acos(max(-1.0, min(1.0, d[2] / r)))
+    _, y1, _ = _dreh_x((sx * 0.11, -0.02, -0.43 * streck), rx)
+    a.rotation_euler, a.scale = (rx, 0.0, math.atan2(d[1], d[0]) - math.atan2(y1, sx * 0.11)), (1.0, 1.0, streck)
+    f["pfoten"][k].scale = (PFOTE[0], PFOTE[1], PFOTE[2] / streck)
+
+
+def _handeln(f, tat):
+    """Handlung ueber die Grundhaltung legen. tat: husten, sinken, anlegen (Fortschritt), nach (Sekunden danach), pfote (Ziel), blick."""
+    stoss, halt = husten(tat.get("husten", 0.0))
+    s = fall(tat.get("sinken", 0.0))
+    kipp = BEUGE * halt + STOSS * stoss * halt - 0.14 * s
+    ko, kopf = f["koerper"], f["kopf"]
+    nick = kopf.rotation_euler[0] + 0.1 * halt + 0.24 * stoss * halt + 0.36 * s + tat.get("blick", 0.0)
+    if "husten" in tat or "sinken" in tat:
+        ko.rotation_euler = (kipp, ko.rotation_euler[1] - 0.1 * s, 0.0)   # sackt zur Seite
+        ko.location.y = 0.42 * math.sin(kipp)   # um die Huefte kippen, die Fuesse bleiben stehen
+        ko.location.z += 0.42 * (1 - math.cos(kipp)) - 0.12 * math.sin(math.pi * min(1.0, s))
+        ko.scale = (1.0 + 0.04 * s, 1.0 + 0.04 * s, 1.0 - 0.05 * stoss * halt - 0.07 * s)
+        for b in f["beine"]:
+            b.rotation_euler = (-1.45 * min(1.0, s) - kipp, 0, 0)
+        for a, sx in f["arme"]:
+            rx, ry, _ = a.rotation_euler
+            a.rotation_euler = (rx - 0.5 * math.sin(math.pi * min(1.0, s)), ry - sx * 0.7 * math.sin(math.pi * min(1.0, s)), 0)
+    if "anlegen" in tat:
+        p, frei = tat["anlegen"], 1.0 - weich(tat.get("nach", 0.0) / 0.35)
+        nick += 0.22 * math.sin(math.pi * min(1.0, p / 0.75)) - 0.16 * (1.0 - frei)   # Kopf taucht hinein, danach Kinn hoch: Hals frei
+        z, weite = halsband_lage(p)
+        for sx in (-1, 1):
+            _greife(f, sx, (sx * 0.3 * weite, -0.24 * weite, z), frei)
+    if halt > 0:
+        x, y, z = _dreh_x((-0.04, -0.77, 0.27), nick)
+        _greife(f, -1, (x, y, z + 1.06), halt)
+    if tat.get("pfote"):
+        _greife(f, 1, tat["pfote"])
+    kopf.rotation_euler = (nick, kopf.rotation_euler[1] - 0.22 * s, kopf.rotation_euler[2])
+    zu = max(halt, 0.55 * min(1.0, s))
+    if zu > 0:
+        for _, lid, glanz, sx in f["augen"]:
+            w, kipp_, _ = lid.rotation_euler
+            w = math.degrees(w) + (88 - math.degrees(w)) * zu
+            lid.rotation_euler = (math.radians(w), kipp_, 0)
+            for o, punkt in glanz:
+                o.hide_render = verdeckt(punkt, w, kipp_)
+    if stoss * halt > 0.1 and f["mund"]:
+        f["mund"][1].scale = (0.1, 0.04, 0.075 * stoss)
