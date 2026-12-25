@@ -335,9 +335,17 @@ def baue_figur(name, wurzel=None, farbe=None):
                 pfoten=pfoten)
 
 
-def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0):
+def lidschlag(lt, dauer):
+    """Gewollter Lidschlag einer Szene (Feld `blinzelt`): 0,4 s lang, bei zwei Dritteln, immer ganz in der Szene, 0 = offen, 1 = zu."""
+    lang = min(0.4, 0.5 * dauer)
+    x = (lt - (0.68 * dauer - lang / 2)) / lang
+    return min(1.0, 1.6 * math.sin(math.pi * x)) if 0.0 < x < 1.0 else 0.0
+
+
+def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0, lidschlag=None):
     """Ein Bild Animation: Blinzeln, Mimik, Mund nach Tonkurve, Kopf, Beine, Arme, Ohren und Schwanz.
     starr: Haltung eingefroren (feste Zeit), nur die Lider duerfen sich mit `blinzelt` noch bewegen.
+    lidschlag: Anteil 0-1 eines gewollten Lidschlags dieser Szene; ersetzt den Takt.
     ruhe: Faktor auf die Ruhebewegung (Atmen, Gewicht, Arme, Kopf, Ohren); 1 = wie immer."""
     t_lid = t
     if starr:
@@ -379,6 +387,8 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     f["kopf"].location.z = f["kopf_z"] + 0.012 * ruhe * math.sin(ph * 2)
     p = (t_lid + nr * 1.13 + 0.6) % 3.4
     blinz = math.sin((p - 3.2) / 0.18 * math.pi) if 3.2 <= p <= 3.38 and blinzelt else 0.0
+    if lidschlag is not None:
+        blinz = lidschlag
     basis = f["p"].get("lid")
     for g, l, glanz, sx in f["augen"]:
         if basis is None:

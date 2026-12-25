@@ -62,3 +62,43 @@ def test_nur_das_schielende_auge_brauchte_mehr_platz():
     normal, schiel = stadt_figuren.lidmass({}), stadt_figuren.lidmass({"schiel": True})
     assert normal == stadt_figuren.LIDMASS
     assert all(1.0 < b / a <= 1.08 for a, b in zip(normal, schiel))   # groesser, aber nicht glubschig
+
+
+@pytest.mark.parametrize("dauer", (0.6, 0.97, 1.53, 2.4, 5.0))
+def test_gewollter_lidschlag_liegt_immer_ganz_in_der_szene(dauer):
+    werte = [stadt_figuren.lidschlag(i / 30, dauer) for i in range(int(dauer * 30) + 1)]
+    zu = [i for i, w in enumerate(werte) if w > 0.95]
+    assert len(zu) >= 3 and zu == list(range(zu[0], zu[-1] + 1))   # deutlich sichtbar, genau einmal
+    assert werte[0] == werte[-1] == 0.0
+
+
+@pytest.mark.parametrize("wunsch", ("max", None))
+def test_szene_mit_blinzelt_schliesst_die_augen_wirklich(monkeypatch, wunsch):
+    """Bild fuer Bild durch main(): nur die genannte Figur bekommt den Lidschlag, die anderen bleiben im Takt."""
+    from . import test_stadt_tempo as film
+    gruppe = film.szene(film.fig("max"), film.fig("mum", platz="links"), starr=["max", "mum"], blinzelt=wunsch)
+    bilder = film.laufe(film.stadt, monkeypatch, film.auftrag((gruppe, 1.5)))
+    werte = {n: [b[-1] for nr in sorted(bilder) for b in bilder[nr]["bewegt"] if b[0] == n] for n in ("max", "mum")}
+    assert len(werte["max"]) == len(werte["mum"]) == 45 and set(werte["mum"]) == {None}
+    if wunsch:
+        assert max(werte["max"]) > 0.95 and werte["max"][0] == 0.0
+    else:
+        assert set(werte["max"]) == {None}
+
+
+def test_lidschlag_bewegt_die_lider_auch_in_starrer_haltung():
+    from types import SimpleNamespace as N
+
+    def teil():
+        return N(location=N(x=0.0, y=0.0, z=0.0), rotation_euler=None, scale=None, hide_render=False)
+
+    def winkel(t, **kw):
+        lid = teil()
+        f = {"koerper": teil(), "beine": [], "arme": [], "kopf": teil(), "kopf_z": 1.06, "lt": t, "p": {}, "augen": [(teil(), lid, [], 1)],
+             "brauen": [], "mund": None, "ohren": [], "schwanz": teil(), "zunge": None}
+        stadt_figuren.bewege(f, t, "scared", "idle", False, 0.0, starr=True, **kw)
+        return math.degrees(lid.rotation_euler[0])
+    assert winkel(1.0, lidschlag=1.0) == pytest.approx(88.0)
+    assert winkel(1.0, lidschlag=0.0) == winkel(1.0) < 45
+    takt = [i / 30 for i in range(120)]   # der gewoehnliche Takt faellt in dieser Szene aus: genau ein Lidschlag
+    assert len({winkel(t, lidschlag=0.0) for t in takt}) == 1 < len({winkel(t) for t in takt})
