@@ -498,6 +498,13 @@ def _neu_fehler(folge):
     s = sz[0] if isinstance(sz, list) and sz and isinstance(sz[0], dict) else {}
     if not (s.get("figuren") and s.get("kamera") in KAMERA_ANFANG):
         f.append("szene 1: mindestens eine Figur im Bild und kamera close, medium oder low (nie detail)")
+    for i, x in enumerate(sz if isinstance(sz, list) else [], 1):
+        if not isinstance(x, dict) or x.get("figuren") or x.get("kamera") != "detail":
+            continue
+        req, a = x.get("requisiten"), x.get("aufschrift")
+        if isinstance(req, list) and isinstance(a, dict) and any(r != req[0] for r in a if r in req):
+            # das erste Requisit steht vorn auf dem Sockel und verdeckt die anderen
+            f.append(f"szene {i}: bei kamera detail ohne Figuren gehoert die aufschrift an das erste Requisit")
     cap = folge.get("caption")
     if isinstance(cap, str):
         if not _FRAGE_AM_ENDE.search(cap):
