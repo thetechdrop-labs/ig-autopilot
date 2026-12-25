@@ -64,6 +64,13 @@ _FRAGE_AM_ENDE = re.compile(r"\?[\"'\u201d\u2019)]*\s*$")
 # Aufrufe in der Bildunterschrift neuer Folgen, zusaetzlich zu texte.kommentar_fehler und _FOLLOW
 _AUFRUF = re.compile(r"(?:^|[.!?:;\u2026]\s*)(?:please\s+|so\s+|and\s+)?comment\s+\S|\bcomment\s+(?:yes|no)\b|\bcomment\s+[\"'\u201c\u2018]"
                      r"|\bin\s+the\s+comments\b|\btag\s+(?:someone|somebody|(?:a|your|that|the)\s+(?:\w+\s+)?friend)", re.I)
+# was stadt_sets nicht baut (Uhr fehlt hier: school hat eine); mehrdeutige Woerter wie ring und watch nur als Verbindung
+_UNSICHTBAR = re.compile(r"\b(?:" + "|".join((
+    r"blankets?", r"(?:paw|foot)[ -]?prints?", r"rain(?:s|ed|ing|y|drops?|bows?)?", r"snow(?:s|ed|ing|y|flakes?|man|men)?",
+    "puddles?", "umbrellas?", "chairs?", "bench(?:es)?", "ladders?", "balloons?", "mugs?",
+    r"cups?(?! (?:my|his|her|their|your)\b)",   # nicht das Verb in "cups her ear"
+    "(?:gold|silver|wedding|diamond) rings?", "(?:pocket|wrist) ?watch(?:es)?")) + r")\b", re.I)
+_NEBEL = re.compile(r"\b(?:fog(?:s|gy)?|mist(?:s|y)?)\b", re.I)
 _SATZENDE = re.compile(r"(?<=[.!?\u2026])[\"'\u201d\u2019)]*\s+")
 _FUELLWOERTER = {"a", "an", "the", "in", "this", "town", "on", "of", "to", "at", "is", "are", "and", "their", "its", "your", "my", "his", "her",
                  "every", "you", "has", "one"}   # Geruest jeder Stadtregel, sagt nichts ueber den Inhalt
@@ -497,6 +504,22 @@ def _gedaechtnis_block(fertige):
     return kopf + "".join(zeilen) if zeilen else ""
 
 
+def _sichtbar_fehler(szenen):
+    """Saetze, die etwas erzaehlen, das im Bild fehlen wird."""
+    f = []
+    szenen = [(i, s) for i, s in enumerate(szenen, 1) if isinstance(s, dict)]
+    nebel = any(s.get("wetter") in ("nebel", "fenster") for _, s in szenen)
+    for i, s in szenen:
+        satz = s.get("satz") if isinstance(s.get("satz"), str) else ""
+        for wort in (m.group().lower() for m in _UNSICHTBAR.finditer(satz)):
+            if not (s.get("set") == "kitchen" and wort.startswith(("cup", "mug"))):   # Becher auf dem Kuechentisch
+                f.append(f"szene {i}: '{wort}' kann der Szenenbau nicht zeigen, Satz ohne dieses Ding schreiben")
+        m = None if nebel else _NEBEL.search(satz)
+        if m:
+            f.append(f"szene {i}: '{m.group().lower()}' im Satz, aber keine Szene hat wetter nebel oder fenster")
+    return f
+
+
 def _neu_fehler(folge):
     """Regeln nur fuer neu geschriebene Folgen (nicht in pruefe_folge: fertige Folgen bleiben gueltig)."""
     f = []
@@ -517,7 +540,7 @@ def _neu_fehler(folge):
             f.append("caption: muss mit einer echten Frage zur Regel enden, in einem Satz beantwortbar")
         if _AUFRUF.search(cap):
             f.append("caption: kein Aufruf (comment, tag a friend, follow for)")
-    return f
+    return f + _sichtbar_fehler(sz if isinstance(sz, list) else [])
 
 
 def _urteil(cl, modell, welt, folge, plan, root, versuch):
@@ -672,6 +695,8 @@ def _prompt(welt, plan, vorgaenger):
     muster += " The conflict is on the table in the second sentence at the latest."
     muster += " A detail shot without characters shows exactly one prop, the one the sentence is about."
     muster += " When a sentence names fog that the viewer should see, set wetter in that scene."
+    muster += (" Only narrate as visible what exists as a set, a prop or wetter: never a blanket, paw prints, footprints, rain, snow, "
+               "a puddle, an umbrella or a chair, and no fog unless a scene sets wetter. If the starting idea names such a thing, change it.")
     muster += (" Direct the narration with vortrag in every scene so it sounds suspenseful: mostly normal tempo and pauses of 0.2 to 0.35; "
                "slow down and go quiet (fluestern or geheimnisvoll) on key sentences; a pause of 0.5 to 0.8 only two or three times, "
                "right before a turn or reveal; pause_vor of scene 1 is 0; betont holds at most two words of that sentence.")
