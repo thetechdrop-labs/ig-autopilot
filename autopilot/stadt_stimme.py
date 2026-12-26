@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -186,6 +187,89 @@ def schreibe_wav(pfad, x):
         w.writeframes((np.clip(x, -1, 1) * 32767).round().astype("<i2").tobytes())
 
 
+# ---------- Sprechtempo der fertigen Tonspur ----------
+PAUSE_SCHLUSS_S = 0.6   # vor dem letzten Satz der Geschichte darf es laenger still sein
+PAUSE_GEPLANT_S = 0.5   # ab diesem pause_vor will die Regie die Stille genau so lang
+
+
+def _stille(a, sr, min_s=0.12):
+    """[(von, bis)] in Samples: stille Stellen ab min_s zwischen gesprochenen (Anfang und Ende der Spur zaehlen nicht)."""
+    h = sr // 100
+    n = len(a) // h
+    if n < 3:
+        return []
+    rms = np.sqrt((a[:n * h].astype(np.float64).reshape(n, h) ** 2).mean(axis=1))
+    laut = rms[rms > 0]
+    still = rms < max(120, 0.05 * np.percentile(laut, 95) if len(laut) else 0)
+    d = np.diff(np.concatenate([[0], still.astype(int), [0]]))
+    return [(i * h, j * h) for i, j in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if i > 0 and j < n and (j - i) * h >= min_s * sr]
+
+
+def raffe(segmente, wav_pfad, faktor, pause_max_s):
+    """Tonspur an Ort und Stelle kuerzen: Pausen hoechstens pause_max_s (vor dem letzten Satz PAUSE_SCHLUSS_S), dann mit gleicher
+    Tonhoehe um `faktor` schneller. Eine geplante Pause (pause_vor ab PAUSE_GEPLANT_S) ist danach so lang wie geplant.
+    start, dauer und woerter der Segmente wandern mit. Rueckgabe: neue Dauer in Sekunden."""
+    from . import reel
+    with wave.open(str(wav_pfad), "rb") as w:
+        sr = w.getframerate()
+        a = np.frombuffer(w.readframes(w.getnframes()), np.int16)
+    stumm = [(s["start"] * sr, (s["start"] + s["dauer"]) * sr) for s in segmente if not s.get("woerter")]   # Bild ohne Text: bleibt stehen
+    gesprochen = [s for s in segmente if s.get("woerter") and s.get("art") != "outro"]
+    schluss = gesprochen[-1]["woerter"][0][1] * sr if len(gesprochen) > 1 else -1
+    geplant = []   # (Sample, Sekunden): Einsatz eines Segments mit geplanter Pause
+    for s in segmente:
+        p = ((s.get("szene") or {}).get("vortrag") or {}).get("pause_vor")
+        if s.get("woerter") and type(p) in (int, float) and p >= PAUSE_GEPLANT_S:
+            geplant.append((s["start"] * sr, p))
+    schnitte = []   # (Anfang, Laenge) der entfernten Mitte einer Pause; Laenge < 0: so viel Stille kommt dazu
+    for von, bis in _stille(a, sr):
+        for x, y in stumm:
+            if x < bis and y > von:   # Stille reicht in ein stummes Segment: nur das laengere Stueck davor oder danach
+                von, bis = (von, int(x)) if x - von >= bis - y else (int(y), bis)
+        erlaubt = (max(pause_max_s, PAUSE_SCHLUSS_S) if von - 0.05 * sr <= schluss <= bis + 0.05 * sr else pause_max_s) * faktor
+        plan = next((q * faktor for t, q in geplant if von - 0.05 * sr <= t <= bis + 0.05 * sr), None)
+        erlaubt = plan or erlaubt
+        zuviel = int(bis - von - erlaubt * sr)
+        if zuviel > 0:
+            schnitte.append((von + int(erlaubt * sr) // 2, zuviel))
+        elif plan and zuviel < 0:   # zu knapp eingebaut: nach dem Beschleunigen waere sie kuerzer als geplant
+            schnitte.append(((von + bis) // 2, zuviel))
+    teile, pos, blende = [], 0, max(1, sr // 200)
+    for st, laenge in schnitte + [(len(a), 0)]:
+        teil = a[pos:st].astype(np.float64)
+        r = min(blende, len(teil))
+        if pos and r:   # 5 ms weich, damit ein Atemrest nicht knackt
+            teil[:r] *= np.linspace(0, 1, r)
+        if st < len(a) and r:
+            teil[-r:] *= np.linspace(1, 0, r)
+        teile.append(teil)
+        if laenge < 0:
+            teile.append(np.zeros(-laenge))
+        pos = st + max(laenge, 0)
+    kurz = np.concatenate(teile).round().astype("<i2")
+    neu = kurz
+    if faktor > 1.001:
+        p = subprocess.run([reel.ffmpeg_exe(), "-nostdin", "-v", "error", "-f", "s16le", "-ar", str(sr), "-ac", "1", "-i", "-",
+                            "-af", f"atempo={faktor:.4f}", "-f", "s16le", "-"], input=kurz.tobytes(), capture_output=True, timeout=300)
+        if p.returncode != 0 or len(p.stdout) < len(kurz):   # weniger als die Haelfte: ffmpeg ist gescheitert
+            raise reel.ReelFehler("Stimme: Beschleunigen fehlgeschlagen")
+        neu = np.frombuffer(p.stdout[:len(p.stdout) // 2 * 2], "<i2")
+    mass, dauer = len(neu) / len(kurz), len(neu) / sr
+
+    def zeit(t):
+        x = t * sr
+        return float(min(dauer, max(0.0, (x - sum(min(n, max(0.0, x - st)) if n > 0 else n * (x > st) for st, n in schnitte)) * mass / sr)))
+    for s in segmente:
+        ende = zeit(s["start"] + s["dauer"])
+        s["start"] = zeit(s["start"])
+        s["dauer"] = ende - s["start"]
+        s["woerter"] = [(w, zeit(t0), zeit(t1)) for w, t0, t1 in s.get("woerter") or []]
+    with wave.open(str(wav_pfad), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes(neu.tobytes())
+    return dauer
+
+
 # ---------- ZIP einer Folge ----------
 def pruefsumme(folge):
     """Ueber Serie (bestimmt die Stimme), Saetze und Vortrag: eine alte Stimme passt nie zu einer geaenderten Geschichte."""
@@ -247,6 +331,14 @@ def lauf(fid, root, ordner, gh, lade_modelle):
                           "fassungen": k["fassungen"], "rechen_s": round(time.time() - t, 1)})
         if fehlt or not werte:
             raise SystemExit(f"{fid} unvollstaendig, Szenen ohne Ton: {fehlt}; kein ZIP")
+        outro = stadt_story.als_drehbuch(folge).get("outro")
+        if outro:   # Schlusssatz als Nummer n+1, ruhig; ohne Ton bleibt die Karte stumm
+            nr = len(folge["szenen"]) + 1
+            k = szene(nr, folge["serie"], {"satz": outro["sprech"]}, sprich, hoer)
+            if k:
+                datei = ordner / f"{fid}_{nr:02d}.wav"
+                schreibe_wav(datei, k["ton"])
+                dateien.append(datei)
         paket = ordner / name
         with zipfile.ZipFile(paket, "w") as z:
             for d in dateien:

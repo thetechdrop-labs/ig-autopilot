@@ -112,7 +112,38 @@ def _ohne_klammern(text):
     return str(text or "").replace("<", "").replace(">", "")
 
 
+def _regelsatz(folge):
+    """Erster Satz der Hauptserie ("In this town, ...") als Titel, hoechstens 100 Zeichen; '' ohne Satz oder bei Emma."""
+    szenen = folge.get("szenen") or [{}]
+    if folge.get("serie") == "emma" or not isinstance(szenen[0], dict):
+        return ""
+    teile = re.split(r"(?<=[.!?\u2026])\s+", " ".join(_ohne_klammern(szenen[0].get("satz")).split()))
+    satz = teile[0].rstrip(".")
+    return satz if len(satz) <= 100 else satz[:99].rsplit(" ", 1)[0].rstrip(" ,;:") + "\u2026"
+
+
+TITEL_KURZ = 40   # so viel zeigt der Shorts-Feed sicher; kurze Titel lagen auch bei den Vorbildern vorn
+
+
+def eigener_titel(folge):
+    """Optionales Feld `yt_titel` der Folge; '' wenn es fehlt, kein Text, leer oder laenger als 100 Zeichen ist."""
+    t = folge.get("yt_titel")
+    t = " ".join(_ohne_klammern(t).split()) if isinstance(t, str) else ""
+    return t if len(t) <= 100 else ""
+
+
 def titel(folge):
+    """`yt_titel`, wenn gesetzt. Sonst Hauptserie: der Regelsatz, wenn er kurz ist, sonst "In this town\u2026 <Titel>"; Emma: Titel mit Episode."""
+    eigen = eigener_titel(folge)
+    if eigen:
+        return eigen
+    regel = _regelsatz(folge)
+    if len(regel) > TITEL_KURZ and regel.lower().startswith("in this town"):
+        kurz = "In this town\u2026 " + " ".join(_ohne_klammern(folge.get("titel")).split())
+        if len("In this town\u2026 ") < len(kurz) <= TITEL_KURZ:
+            return kurz
+    if regel:
+        return regel
     name = "Emma" if folge.get("serie") == "emma" else "Barkington"
     ende = f" | {name} \u00b7 Episode {int(folge['folge'])}"
     kopf = " ".join(_ohne_klammern(folge.get("titel")).split())
@@ -121,12 +152,15 @@ def titel(folge):
     return (kopf + ende) if kopf else ende[3:]
 
 
+_FRUEHERE = re.compile(r"^(Parts? 1(?: (?:and|to) \d+)? (?:is|are)) on the profile\.$")   # Satz aus erzeugen.stadt_fortsetzung
+
+
 def beschreibung(caption):
-    """Caption ohne Instagram-Aufforderungen; Hashtags und Absaetze bleiben."""
+    """Caption ohne Instagram-Aufforderungen; fruehere Teile stehen hier in der Playlist. Hashtags und Absaetze bleiben."""
     zeilen = []
     for zeile in _ohne_klammern(caption).splitlines():
         saetze = re.split(r"(?<=[.!?\u2026])\s+", zeile.strip())
-        zeilen.append(" ".join(s for s in saetze if not _AUFRUF.search(s)))
+        zeilen.append(" ".join(_FRUEHERE.sub(r"\1 in the playlist.", s) for s in saetze if not _AUFRUF.search(s)))
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(zeilen)).strip()
     return text.encode("utf-8")[:4900].decode("utf-8", "ignore")   # Grenze: 5000 Bytes
 
@@ -291,7 +325,8 @@ def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.slee
                                         "categoryId": str(cfg.get("categoryId") or "1"),
                                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
                             "status": {"privacyStatus": "public",
-                                       "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True}}
+                                       "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True,
+                                       "containsSyntheticMedia": True}}   # Bilder und Stimme sind erzeugt
                     vid = lade_hoch(session, token, meta, mp4,
                                     lambda: _schreibe(root, fid, fehler="unklar", zeit=stempel), sleep)
                 _schreibe(root, fid, video_id=vid, zeit=stempel)

@@ -13,7 +13,7 @@ import subprocess
 import wave
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 from . import beat, breitentest, pruefen, texte
 from .konfig import ROOT
@@ -1436,9 +1436,22 @@ def story_an_segmente(dreh, segs):
 STADT_GELB = (255, 218, 10, 255)
 STADT_WORT_Y = 560      # ein Wort, fett, gelb, im oberen Drittel
 STADT_KOPF_Y = 270      # Serienzeile, knapp unter dem oberen Sicherheitsrand (220)
-STADT_KARTE_S = 1.5     # Schlusskarte "Part N tomorrow" in den letzten Sekunden
+STADT_KARTE_S = 1.5     # Schlusskarte "Follow for Part N" in den letzten Sekunden
+STADT_KARTE_GESPROCHEN_S = 1.7   # mit gesprochenem Schlusssatz: ab seinem Einsatz, mindestens so lang
 STADT_KARTE_Y = STADT_WORT_Y   # an der Stelle des Untertitels, darunter liegen die Gesichter
 STADT_KARTE_H = 90      # halbe Hoehe der Karte
+STADT_MORGEN = "Follow for a new story every day"   # stille Schlusszeile bei Einzelfolgen, letztem Teil und Emma
+STADT_MORGEN_S = 2.2    # etwas laenger als die Karte: sieben Woerter
+STADT_MORGEN_Y = 392    # Lage der Schlusszeile: zwischen Serienzeile und Untertitel, dort liegt nie ein Gesicht
+STADT_ZOOM = 0.08       # langsamer Zoom je Szene, abwechselnd hinein und heraus
+STADT_ZOOM_VOLL = 0.045   # bei mehr als 2 Figuren oder Aufschriften: Raender knapp, weniger Zoom
+STADT_SPRUNG = 0.13     # zusaetzlicher Bildsprung in langen Szenen mit hoechstens einer Figur (wirkt wie ein Schnitt)
+STADT_SPRUNG_AB_S = 3.0   # erst ab dieser Szenenlaenge
+STADT_ANKER = (0.5, 0.6)  # Punkt, der beim Zoom stehen bleibt (Gesichter liegen zwischen 0,34 und 0,66 der Hoehe)
+STADT_HELL_ZIEL = 116     # mittlere Helligkeit, an die dunkle Szenen zu 60 % herangefuehrt werden
+STADT_SATT = 1.14
+# config.stadt.optik.tonwert: (Helligkeitsziel, Anteil der Heranfuehrung, Saettigung) je szene["zeit"]
+STADT_NACH_ZEIT = {"tag": (116, 0.6, 1.10), "abend": (100, 0.45, 1.08), "nacht": (92, 0.45, 1.08)}
 
 
 def naechster_teil(folge):
@@ -1472,18 +1485,78 @@ def _zeilen(text, f, breite):
     return zeilen
 
 
-class StadtRenderer(DreidRenderer):
-    """3D-Bilder mit gelbem Einzelwort, Serienzeile "BARKINGTON · EP n" und Schlusskarte."""
+def stadt_dauer(segs, dauer):
+    """Ein gesprochener Schlusssatz haelt die Karte mindestens STADT_KARTE_GESPROCHEN_S: sonst Ende entsprechend spaeter."""
+    s = segs[-1]
+    if s["art"] == "outro" and s.get("woerter"):
+        dauer = max(dauer, s["start"] + STADT_KARTE_GESPROCHEN_S)
+        s["dauer"] = dauer - s["start"]
+    return dauer
 
-    def __init__(self, segmente, gesamt, ordner, render_fps, folge, design=None):
+
+def stadt_kopfzeile(folge):
+    """Serienzeile: Emma mit eigener Zaehlung, Mehrteiler "<BOGEN> · PART n OF m", Einzelfolgen nur der Ortsname."""
+    if folge.get("serie") == "emma":
+        return f"EMMA & MAX · EP {folge.get('folge')}"
+    teil, teile = folge.get("teil"), folge.get("teile")
+    if isinstance(teil, int) and isinstance(teile, int) and 1 <= teil <= teile and teile > 1:
+        bogen = re.sub(r"[^A-Z0-9 ]+", " ", str(folge.get("bogen") or "").upper()).strip()
+        return f"{bogen if 0 < len(bogen) <= 14 else 'BARKINGTON'} · PART {teil} OF {teile}"
+    return "BARKINGTON"
+
+
+def stadt_look(zeit, nach_zeit):
+    """(Helligkeitsziel, Anteil, Saettigung). Ohne Schalter fuer jede Szene wie bisher, mit Schalter je Tageszeit (unbekannt = tag)."""
+    if not nach_zeit:
+        return STADT_HELL_ZIEL, 0.6, STADT_SATT
+    return STADT_NACH_ZEIT.get(zeit if isinstance(zeit, str) else None, STADT_NACH_ZEIT["tag"])
+
+
+def stadt_tonwert(bild, hell=STADT_HELL_ZIEL, anteil=0.6):
+    """Tonwertkurve (256 Werte) fuer eine Szene: etwas mehr Kontrast, dunkle Szenen Richtung `hell`, helle bleiben gleich hell."""
+    hist = bild.convert("L").histogram()
+    n = sum(hist) or 1
+    mittel = sum(i * h for i, h in enumerate(hist)) / n
+    ziel = mittel + anteil * max(0.0, hell - mittel)
+
+    def kurve(g):
+        out = []
+        for i in range(256):
+            v = (i / 255) ** g
+            out.append(255 * (0.75 * v + 0.25 * v * v * (3 - 2 * v)))
+        return out
+    unten, oben = 0.4, 1.3   # Gamma: kleiner = heller; unten begrenzt, sonst rauschen schwarze Flaechen
+    for _ in range(14):
+        g = (unten + oben) / 2
+        k = kurve(g)
+        if sum(k[i] * h for i, h in enumerate(hist)) / n > ziel:
+            unten = g
+        else:
+            oben = g
+    return [int(round(x)) for x in kurve((unten + oben) / 2)]
+
+
+class StadtRenderer(DreidRenderer):
+    """3D-Bilder mit Zoom und Tonwerten je Szene, gelbem Einzelwort, Serienzeile (`stadt_kopfzeile`, Emma auf dunklem Schild) und Schlusskarte."""
+
+    def __init__(self, segmente, gesamt, ordner, render_fps, folge, design=None, tempo=None):
+        """tempo (config.stadt.tempo): Schnitte und Fahrt stecken schon in den Bildern, hier dann weder Zoom noch Bildsprung."""
         super().__init__(segmente, gesamt, ordner, render_fps, design, story=True)
+        self.ruhig = bool(tempo)
+        self.nach_zeit = bool((design or {}).get("stadt_nach_zeit"))   # im design, damit er mit dem Plan des Vorrats wandert
         self.folge = folge
-        self.kopf = f"BARKINGTON · EP {folge.get('folge')}"
+        self.emma = folge.get("serie") == "emma"
+        self.kopf = stadt_kopfzeile(folge)
+        self.morgen_ab = gesamt - STADT_MORGEN_S
+        self._ton, self._bild_ok = {}, True
+        self.sprung = [None if self.ruhig else self._sprungzeit(s) for s in segmente]
         teil = naechster_teil(folge)
-        self.karte = f"Part {teil} tomorrow" if teil else None
+        self.karte = f"Follow for Part {teil}" if teil else None
         # Karte und Untertitel teilen sich den Platz: die Karte wartet, bis der letzte Satz der Geschichte zu Ende ist
         outro = next((s.get("start") for s in segmente if s["art"] == "outro"), None)
         self.karte_ab = max(gesamt - STADT_KARTE_S, outro or 0)
+        if any(s["art"] == "outro" and s.get("woerter") for s in segmente):
+            self.karte_ab = outro   # Karte und Stimme gleichzeitig
         if self.karte:   # der gesprochene Schlusssatz steht schon auf der Karte
             self.story_woerter = story_woerter([s for s in segmente if s["art"] != "outro"])
 
@@ -1494,9 +1567,70 @@ class StadtRenderer(DreidRenderer):
         e = self._cache[key]
         img.alpha_composite(e, ((W - e.width) // 2, int(y - e.height / 2)))
 
+    def _kopfzeile(self, img, y, groesse):
+        if self.emma:
+            if ("schild", groesse) not in self._cache:
+                e = story_wort_bild(self.kopf, groesse, (255, 255, 255, 255))
+                self._cache["schild", groesse] = e.width + groesse // 2, e.height + groesse // 6
+            b, h = self._cache["schild", groesse]
+            ImageDraw.Draw(img, "RGBA").rounded_rectangle(((W - b) // 2, y - h // 2, (W + b) // 2, y + h // 2), radius=h // 2, fill=(24, 22, 32, 255))
+        self._setze(img, self.kopf, y, groesse)
+
+    @staticmethod
+    def _voll(szene):
+        """Knapper Bildrand: mehr als zwei Figuren oder eine Aufschrift, die ganz lesbar bleiben muss."""
+        return len(szene.get("figuren") or []) > 2 or bool(szene.get("aufschrift"))
+
+    def _sprungzeit(self, seg):
+        """Zeitpunkt des Bildsprungs: Wortanfang nahe der Szenenmitte, sonst None (kurz, mehrere Figuren, Aufschrift)."""
+        szene, dauer = seg.get("szene") or {}, seg.get("dauer") or 0
+        if not szene or dauer < STADT_SPRUNG_AB_S or len(szene.get("figuren") or []) != 1 or self._voll(szene):
+            return None
+        mitte = seg["start"] + dauer / 2
+        zeiten = [w[1] for w in seg.get("woerter") or [] if abs(w[1] - mitte) <= dauer / 4]
+        return min(zeiten, key=lambda z: abs(z - mitte)) if zeiten else mitte
+
+    def _szene(self, t):
+        for i in range(len(self.segs) - 1, 0, -1):
+            if self.segs[i].get("start", 0) <= t + 1e-6:
+                return i
+        return 0
+
+    def _grundbild(self, t):
+        """Bild zur Zeit t mit Zoom und Tonwerten der Szene; jeder Fehler: unveraendertes Bild bis zum Ende des Videos."""
+        idx = min(int(t * self.render_fps + 1e-6), len(self.pngs) - 1)
+        if self._bild_ok:
+            try:
+                return self._szenenbild(t, idx)
+            except Exception as e:
+                self._bild_ok = False
+                log.warning("Stadt: Zoom und Tonwerte aus (%s)", type(e).__name__)
+        return self._grund3d(idx)
+
+    def _szenenbild(self, t, idx):
+        i = self._szene(t)
+        seg = self.segs[i]
+        szene = seg.get("szene") or {}
+        with Image.open(self.pngs[idx]) as roh:
+            im = roh.convert("RGB")
+        zeit = next((s["szene"].get("zeit") for s in reversed(self.segs[:i + 1]) if s.get("szene")), None)   # Outro: letzte Szene
+        hell, anteil, satt = stadt_look(zeit, self.nach_zeit)
+        if i not in self._ton:
+            mitte = min(int((seg["start"] + seg["dauer"] / 2) * self.render_fps), len(self.pngs) - 1)
+            with Image.open(self.pngs[mitte]) as m:
+                self._ton[i] = stadt_tonwert(m.convert("RGB").resize((90, 160)), hell, anteil) * 3
+        p = min(1.0, max(0.0, (t - seg["start"]) / max(seg["dauer"], 0.1)))
+        z = 1.0 if self.ruhig else 1 + (STADT_ZOOM_VOLL if self._voll(szene) else STADT_ZOOM) * (1 - p if i % 2 else p)
+        if self.sprung[i] is not None and t >= self.sprung[i]:
+            z += STADT_SPRUNG
+        b, h = im.width / z, im.height / z
+        x, y = (im.width - b) * STADT_ANKER[0], (im.height - h) * STADT_ANKER[1]
+        im = im.resize((W, H), Image.BICUBIC, box=(x, y, x + b, y + h))
+        return ImageEnhance.Color(im.point(self._ton[i])).enhance(satt).convert("RGBA")
+
     def frame(self, t):
-        img = self._grund3d(min(int(t * self.render_fps + 1e-6), len(self.pngs) - 1))
-        self._setze(img, self.kopf, STADT_KOPF_Y, 48)
+        img = self._grundbild(t)
+        self._kopfzeile(img, STADT_KOPF_Y, 48)
         karte = self.karte and t >= self.karte_ab
         wort = None if karte else self._story_wort(t)
         if wort:
@@ -1505,14 +1639,17 @@ class StadtRenderer(DreidRenderer):
             ImageDraw.Draw(img, "RGBA").rounded_rectangle((90, STADT_KARTE_Y - STADT_KARTE_H, W - 90, STADT_KARTE_Y + STADT_KARTE_H), radius=48,
                                                           fill=(24, 22, 32, 225))
             self._setze(img, self.karte, STADT_KARTE_Y, 100)
+        elif not self.karte and t >= self.morgen_ab:
+            ImageDraw.Draw(img, "RGBA").rounded_rectangle((70, STADT_MORGEN_Y - 50, W - 70, STADT_MORGEN_Y + 50), radius=40, fill=(24, 22, 32, 225))
+            self._setze(img, STADT_MORGEN, STADT_MORGEN_Y, 50)
         return img
 
     def cover(self, ziel):
         """Titelbild: Bild aus der ersten Szene mit Folgennummer und Titel (im mittleren 3:4-Ausschnitt des Profils)."""
         erste = self.segs[0]
         t = erste["start"] + erste["dauer"] / 2
-        img = self._grund3d(min(int(t * self.render_fps), len(self.pngs) - 1))
-        self._setze(img, self.kopf, 420, 72)
+        img = self._grundbild(t)
+        self._kopfzeile(img, 420, 60 if len(self.kopf) > 16 else 72)
         for i, zeile in enumerate(_zeilen(self.folge.get("titel") or "", font("Inter", 140, 800), STORY_BREITE - 100)):
             self._setze(img, zeile, 600 + i * 170, 140, STADT_GELB)
         img.convert("RGB").save(ziel, "JPEG", quality=92)
@@ -1561,6 +1698,13 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         if stimmen or stadt_ton.hat_vortrag(folge):   # ohne Vortrag und ohne WAVs: Stimme wie bisher
             def sprich(segs, voice, wav, tempo):
                 return stadt_ton.baue_stimme(segs, voice, wav, folge, tempo=tempo, stimmen=stimmen)
+        if scfg.get("tempo"):   # schneller und mit kurzen Pausen; Zeiten stimmen danach fuer Untertitel, Mund, Schnitte und Geraeusche
+            from . import stadt_stimme
+            langsam = sprich
+
+            def sprich(segs, voice, wav, tempo):
+                langsam(segs, voice, wav, tempo=tempo)
+                return stadt_stimme.raffe(segs, wav, scfg["tempo"]["stimme"], scfg["tempo"]["pause_max_s"])
     gesamt = sprich(segs, voice, wav, tempo=t0)   # Dauer und Untertitel-Zeiten kommen aus dem echten Audio
     # Log-Felder bleiben im Drehbuch (setdefault): ein Design-Rückfall ruft erzeuge_reel erneut mit dem gekürzten Drehbuch auf
     dreh.setdefault("woerter", _sprech_woerter(dreh))
@@ -1585,13 +1729,18 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         raise ReelFehler(f"Reel {gesamt:.1f}s länger als {max_dauer:.0f}s")
     dauer = max(gesamt, MIN_DAUER + 0.3)
     if folge:
+        dauer = stadt_dauer(segs, dauer)
         musik, bett = stadt_ton.klangbett(folge, segs, dauer, wav, arbeit / "klangbett.wav"), {"bett_fertig": True}
     else:
         musik, bett = waehle_musik(Path(root) / "musik", datum_index, arbeit), {}
     video = out / f"{name}.mp4"
     if folge:
-        ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit, folge=folge)
-        renderer = StadtRenderer(segs, dauer, ordner, scfg["render_fps"], folge, design)
+        auftrag = design_voll(design)
+        if (scfg.get("optik") or {}).get("tonwert"):
+            auftrag["stadt_nach_zeit"] = True
+            design = {**(design or {}), "stadt_nach_zeit": True}
+        ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, auftrag, config, arbeit, folge=folge)
+        renderer = StadtRenderer(segs, dauer, ordner, scfg["render_fps"], folge, design, tempo=scfg.get("tempo"))
     elif dreid:
         ordner, dinfo = dreid_modul.rendere_bilder(dreid, segs, dauer, wav, design_voll(design), config, arbeit)
         renderer = DreidRenderer(segs, dauer, ordner, dreid_modul.dreid_config(config)["render_fps"], design, untertitel=untertitel or "gruppe", story=dreid == "figur")

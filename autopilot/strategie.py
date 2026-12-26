@@ -276,12 +276,8 @@ def lade_posten(root, posts=None, insights=None, stichtag=None):
     posts = pruefen.lese_log(root / "log" / "posts.jsonl") if posts is None else posts
     insights = pruefen.lese_log(root / "log" / "insights.jsonl") if insights is None else insights
     nach_id = {p.get("media_id"): p for p in posts if p.get("media_id")}
-    neu = {}
-    for e in insights:
-        if e.get("typ") == "media" and e.get("media_id"):
-            neu[e["media_id"]] = e
     out = []
-    for mid, e in neu.items():
+    for mid, e in optimierung.letzter_stand(insights).items():
         p = nach_id.get(mid, {})
         z = {"media_id": mid, "datum": e.get("post_datum") or p.get("datum")}
         for d in DIMENSIONEN:

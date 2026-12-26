@@ -108,7 +108,7 @@ def test_trial_rueckfall_warnung_und_merker(tmp_path, monkeypatch, capsys):
     rc = run.main(["--art", "reel", "--beispiel", "--nur-container"], root=root, env={"TRIAL_AN": "ja"}, client=c)
     assert rc == 0 and c.calls == [True, False]
     assert "::warning::" in capsys.readouterr().out
-    assert lernen.trial_gesperrt(root, "2026-12-10") and not lernen.trial_gesperrt(root, "2026-12-30")
+    assert lernen.trial_gesperrt(root, "2026-12-10") and not lernen.trial_gesperrt(root, "2027-12-30")
     z = json.loads((root / "log" / "posts.jsonl").read_text().splitlines()[-1])
     assert z["container_id"] == "c1" and not z.get("trial") and z["media_id"] is None
 

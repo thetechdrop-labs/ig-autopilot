@@ -33,13 +33,17 @@ def emma():
     szenen[2]["satz"] = "Now every single one of them faces the wall."
     szenen[3]["satz"] = "Max says that plants just like the view."
     return {"id": "e01", "serie": "emma", "linie": "E", "folge": 1, "bogen": None, "teil": 1, "teile": 1, "titel": "He Watered Nothing",
-            "stimme": None, "szenen": szenen, "schluss": "none", "caption": "Ask him about the plants. Go on.",
+            "stimme": None, "szenen": szenen, "schluss": "none", "caption": "Would you ask him about the plants?",
             "hashtags": ["#barkington", "#boyfriend", "#storytime"]}
 
 
 def antwort(folge=None, **neu):
-    """Modellausgabe: nur die Felder, die das Modell liefert."""
-    f = folge or fixtur()
+    """Modellausgabe: nur die Felder, die das Modell liefert. Szene 1 und Bildunterschrift nach den Regeln fuer neue Folgen."""
+    f = copy.deepcopy(folge or fixtur())
+    if not f["szenen"][0]["figuren"]:
+        f["szenen"][0].update(kamera="medium", figuren=[{"id": "bruno", "ausdruck": "neutral", "aktion": "idle", "platz": "mitte"}])
+    if not f["caption"].endswith("?"):
+        f["caption"] += " Would you ring it?"
     d = {k: f[k] for k in ("titel", "szenen", "caption", "hashtags")}
     d.update(bogen="sock", hinweise=["a", "b", "c"], wendung="x")
     d.update(neu)
@@ -202,7 +206,7 @@ def test_als_drehbuch_durch_segmente_aus(folge):
 
 
 def test_outro_part_next_nur_bei_schluss_part_next():
-    assert stadt_story.als_drehbuch(fixtur())["outro"] == {"bild": "Part *2* tomorrow", "sprech": "Part two tomorrow."}
+    assert stadt_story.als_drehbuch(fixtur())["outro"] == {"bild": "Follow for Part *2*", "sprech": "Follow for part two."}
     assert "outro" not in stadt_story.als_drehbuch(emma())
     with pytest.raises(StadtFehler):
         stadt_story.als_drehbuch({"szenen": []})
@@ -233,6 +237,8 @@ def test_teil_2_bekommt_vorgaenger_und_titel(root):
 
 
 def test_letzter_teil_und_danach_einzelfolge(root):
+    welt = {k: v for k, v in WELT.items() if k != "einzelfolge_nach_boegen"}   # ohne die Zahl: nach jedem Bogen
+    (root / "content" / "barkington.json").write_text(json.dumps(welt), encoding="utf-8")
     a1 = fixtur()
     a2 = andere_folge(id="a02", folge=3, teil=2)
     neu = neuer_text(andere_folge("In this town, a quiet bell means somebody is missing.", titel="Nobody Answers"))
@@ -488,3 +494,24 @@ def test_klaenge_im_schema_auftrag_und_neuer_folge(root):
     ohne = stadt_story._baue_folge(fixtur(), plan, [])
     mit = stadt_story._baue_folge({**fixtur(), "klaenge": [_klang()]}, plan, [])
     assert "klaenge" not in ohne and mit["klaenge"] == [_klang()]
+
+
+def test_blick_nach_oben_ist_im_schema_und_in_der_pruefung_erlaubt():
+    welt = stadt_story.lade_welt()
+    assert welt["werte"]["aktion"].count("look_up") == 1
+    assert '"look_up"' in json.dumps(stadt_story.folge_schema(welt, "town"))
+    figur = {"id": "bruno", "ausdruck": "neutral", "aktion": "look_up", "platz": "mitte"}
+    assert not [x for x in stadt_story._pruefe_szene(1, {"figuren": [figur]}, welt) if "aktion" in x]
+
+
+def test_ohne_tuch_feld():
+    assert stadt_story.folge_schema(WELT, "town")["properties"]["szenen"]["items"]["properties"]["ohne_tuch"]["type"] == "boolean"
+    f = fixtur()
+    sz = f["szenen"][1]
+    sz.update(requisiten=["mirror"], aufschrift={}, ohne_tuch=True,
+              figuren=[{"id": "bruno", "ausdruck": "neutral", "aktion": "idle", "platz": "mitte"}], sprecher=None)
+    assert not [x for x in stadt_story.pruefe_folge(f) if "ohne_tuch" in x]
+    for neu in ({"ohne_tuch": "ja"}, {"requisiten": []}, {"figuren": []}):
+        kaputt = copy.deepcopy(f)
+        kaputt["szenen"][1].update(neu)
+        assert [x for x in stadt_story.pruefe_folge(kaputt) if "ohne_tuch" in x], neu

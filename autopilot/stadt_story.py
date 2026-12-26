@@ -2,7 +2,7 @@
 
 pruefe_folge(folge) -> Fehlerliste (leer = ok); lade_folge(pfad) -> dict; als_drehbuch(folge) -> Drehbuch-dict fuer
 reel.erzeuge_reel(dreid="stadt"); schreibe_folge(root, linie, vorgaenger, *, client=None) -> Folge.
-Welt, Figuren, Orte, erlaubte Szenenwerte und Keime stehen nur in content/barkington.json. Jeder Fehler -> StadtFehler."""
+Welt, Figuren, Orte, erlaubte Szenenwerte, Keime und Bauplaene stehen nur in content/barkington.json. Jeder Fehler -> StadtFehler."""
 import json
 import logging
 import os
@@ -33,9 +33,15 @@ MAX_FIGUREN = 4
 AEHNLICH_AB = 0.6   # Anteil gemeinsamer Kernwoerter zweier erster Saetze (Schnitt / Vereinigung)
 VERSUCHE = 3
 MAX_TOKENS = 8000
+BAUPLAN_SPERRE = 4   # keiner der Bauplaene der letzten Stadtgeschichten, A und B zusammen
+MAX_GEDAECHTNIS, MAX_GEDAECHTNIS_ZEICHEN = 8, 2500
+KAMERA_ANFANG = ("close", "medium", "low")   # Szene 1 neuer Folgen
 NISCHE = "barkington"
 FELDER = ("id", "serie", "linie", "folge", "bogen", "teil", "teile", "titel", "stimme", "szenen", "schluss", "caption", "hashtags")
-SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}
+GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROSS (dort nur mit Blender ladbar)
+SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`, FIGURENFELDER
+FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender/stadt.py
+WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
 MAX_AUFSCHRIFT = 24
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
 TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig", "genervt", "trocken", "dringend")
@@ -55,6 +61,17 @@ MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
 _WANN_WORT = "wort:"
 _LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|de|co|tv|ly|me|app|gg)\b|\blink in (?:the |my )?bio\b", re.I)
 _FOLLOW = re.compile(r"\bfollow(?:\s+(?:me|us))?\s+for\b", re.I)
+_FRAGE_AM_ENDE = re.compile(r"\?[\"'\u201d\u2019)]*\s*$")
+# Aufrufe in der Bildunterschrift neuer Folgen, zusaetzlich zu texte.kommentar_fehler und _FOLLOW
+_AUFRUF = re.compile(r"(?:^|[.!?:;\u2026]\s*)(?:please\s+|so\s+|and\s+)?comment\s+\S|\bcomment\s+(?:yes|no)\b|\bcomment\s+[\"'\u201c\u2018]"
+                     r"|\bin\s+the\s+comments\b|\btag\s+(?:someone|somebody|(?:a|your|that|the)\s+(?:\w+\s+)?friend)", re.I)
+# was stadt_sets nicht baut (Uhr fehlt hier: school hat eine); mehrdeutige Woerter wie ring und watch nur als Verbindung
+_UNSICHTBAR = re.compile(r"\b(?:" + "|".join((
+    r"blankets?", r"(?:paw|foot)[ -]?prints?", r"rain(?:s|ed|ing|y|drops?|bows?)?", r"snow(?:s|ed|ing|y|flakes?|man|men)?",
+    "puddles?", "umbrellas?", "chairs?", "bench(?:es)?", "ladders?", "balloons?", "mugs?",
+    r"cups?(?! (?:my|his|her|their|your)\b)",   # nicht das Verb in "cups her ear"
+    "(?:gold|silver|wedding|diamond) rings?", "(?:pocket|wrist) ?watch(?:es)?")) + r")\b", re.I)
+_NEBEL = re.compile(r"\b(?:fog(?:s|gy)?|mist(?:s|y)?)\b", re.I)
 _SATZENDE = re.compile(r"(?<=[.!?\u2026])[\"'\u201d\u2019)]*\s+")
 _FUELLWOERTER = {"a", "an", "the", "in", "this", "town", "on", "of", "to", "at", "is", "are", "and", "their", "its", "your", "my", "his", "her",
                  "every", "you", "has", "one"}   # Geruest jeder Stadtregel, sagt nichts ueber den Inhalt
@@ -68,7 +85,7 @@ _TABU = re.compile(r"\b(?:" + "|".join((
     r"drugs?|drugged|cocaine|heroin|meth|marijuana|cannabis|alcohol\w*|drunk\w*|beers?|wine|vodka|whiske?y|cigar\w*|vap(?:e|es|ing)|smok(?:es|ed|ing) weed",
 )) + r")\b", re.I)
 TITEL_GLEICH_AB, TEXT_GLEICH_AB = 0.85, 0.6
-_GRUENDE = ("ok", "jugendfrei", "marke", "wendung", "weltregel")
+_GRUENDE = ("ok", "jugendfrei", "marke", "wendung", "weltregel", "schablone")
 _PRUEF_SCHEMA = {"type": "object", "required": ["ok", "grund"], "properties": {
     "ok": {"type": "string", "enum": ["ja", "nein"]}, "grund": {"type": "string", "enum": list(_GRUENDE)}}}
 _ZAHLWORT = {2: "two", 3: "three", 4: "four", 5: "five"}
@@ -186,6 +203,23 @@ def _pruefe_szene(i, s, welt):
         else:
             for r in s["requisiten"]:
                 erlaubt("requisiten", r, werte["requisiten"])
+    if "wetter" in s:
+        erlaubt("wetter", s["wetter"], WETTER)
+        if s["wetter"] == "fenster" and s.get("set") != "house_front":
+            f.append(f"szene {i}: wetter fenster gibt es nur bei set house_front")
+    if s.get("kamera") == "above":   # wie dreid_blender/stadt.py
+        fg, req, auf = s.get("figuren"), s.get("requisiten"), s.get("aufschrift")
+        if (s.get("set") != "square" or isinstance(fg, list) and len(fg) > 1 or s.get("sprecher") is not None
+                or isinstance(req, list) and "mirror" in req
+                or isinstance(auf, dict) and isinstance(auf.get("collar"), (list, dict)) or s.get("handlungen") or s.get("leerer_tisch")):
+            f.append(f"szene {i}: kamera above nur bei set square, hoechstens eine Figur, ohne sprecher, mirror und handlungen")
+    for k in ("fenster_offen", "winkel"):
+        if k in s and s.get("kamera") != "above":
+            f.append(f"szene {i}: {k} gibt es nur bei kamera above")
+    if "fenster_offen" in s and not isinstance(s["fenster_offen"], bool):
+        f.append(f"szene {i}: fenster_offen muss true oder false sein")
+    if "winkel" in s and not (isinstance(s["winkel"], (int, float)) and not isinstance(s["winkel"], bool) and 45 <= s["winkel"] <= 60):
+        f.append(f"szene {i}: winkel muss eine Zahl von 45 bis 60 sein")
     if "aufschrift" in s:
         a, req = s["aufschrift"], s.get("requisiten")
         if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and len(v) <= MAX_AUFSCHRIFT for r, v in a.items()):
@@ -194,8 +228,20 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: aufschrift nennt ein Requisit, das nicht in der Szene ist")
         elif a and "mirror" in req and s.get("figuren"):   # der Renderer zeigt dann nur den Rahmen
             f.append(f"szene {i}: aufschrift wird in einer Spiegel-Szene mit Figur nicht gezeichnet")
+    fg = s.get("figuren")
+    da = [x.get("id") for x in fg if isinstance(x, dict)] if isinstance(fg, list) else []
+    for k, dazu in (("schlaeft", ["menge"] if s.get("menge") is True else []), ("starr", ["menge"])):
+        if k in s and not (isinstance(s[k], list) and all(isinstance(x, str) and x in da + dazu for x in s[k])):
+            f.append(f"szene {i}: {k} muss eine Liste von Figuren dieser Szene sein" + (" (oder menge)" if dazu else ""))
+    for k in ("blinzelt", "sahne"):
+        if k in s and not (isinstance(s[k], str) and s[k] in da):
+            f.append(f"szene {i}: {k} {s[k]!r} ist keine Figur dieser Szene")
+    if isinstance(s.get("schlaeft"), list) and s.get("sprecher") is not None and s["sprecher"] in s["schlaeft"]:
+        f.append(f"szene {i}: sprecher {s['sprecher']!r} schlaeft in dieser Szene und kann nicht sprechen")
+    if "ohne_tuch" in s and not (isinstance(s["ohne_tuch"], bool) and isinstance(s.get("requisiten"), list)
+                                 and "mirror" in s["requisiten"] and "bruno" in da):
+        f.append(f"szene {i}: ohne_tuch muss true oder false sein, nur mit requisit mirror und figur bruno")
     if "figuren" in s:
-        fg = s["figuren"]
         if not isinstance(fg, list) or len(fg) > MAX_FIGUREN or not all(isinstance(x, dict) for x in fg):
             f.append(f"szene {i}: figuren muss eine Liste aus 0 bis {MAX_FIGUREN} Objekten sein")
         else:
@@ -279,6 +325,8 @@ def _pruefe(d, welt):
     if d.get("stimme") is not None and not _text(d.get("stimme")):
         f.append("stimme: null oder Name erwartet")
     f += _pruefe_bogen(d)
+    if "bauplan" in d and not _text(d["bauplan"]):   # optional: aeltere Folgen haben das Feld nicht
+        f.append("bauplan: Name erwartet")
     f += _pruefe_klaenge(d)
 
     sz = d.get("szenen")
@@ -375,9 +423,9 @@ def als_drehbuch(folge):
             "szenen": [{"bildtext": s, "sprechertext": s} for s in sz],
             "caption": folge["caption"], "hashtags": list(folge["hashtags"]), "stadt": folge,
         }
-        if folge["schluss"] == "part_next":   # sonst kein Schlusssatz: nie "tomorrow" ohne fertigen naechsten Teil
+        if folge["schluss"] == "part_next":   # sonst kein Schlusssatz: nie "Part N" ohne fertigen naechsten Teil
             nr = folge["teil"] + 1
-            dreh["outro"] = {"bild": f"Part *{nr}* tomorrow", "sprech": f"Part {_ZAHLWORT.get(nr, nr)} tomorrow."}
+            dreh["outro"] = {"bild": f"Follow for Part *{nr}*", "sprech": f"Follow for part {_ZAHLWORT.get(nr, nr)}."}
         return dreh
     except (KeyError, TypeError, AttributeError, IndexError) as e:
         raise StadtFehler(f"Folge nicht umwandelbar: {type(e).__name__}: {str(e)[:60]}") from e
@@ -418,6 +466,148 @@ def _wiederholung(folge, vorgaenger):
     return []
 
 
+def _anfang(folge):
+    """Erste zwei Saetze ("..., except me." oder "... . Except me.")."""
+    saetze = [t for s in (folge.get("szenen") or [])[:2] if isinstance(s, dict) for t in _saetze(s.get("satz"))]
+    return " ".join(saetze[:2])
+
+
+def _nummer(folge):
+    return folge["folge"] if _int(folge.get("folge")) else 0
+
+
+def _bauplaene(welt, serie):
+    """Brauchbare Bauplaene der Reihe; fehlt der Block oder ist er kaputt, gibt es keine."""
+    roh = welt.get("bauplaene")
+    liste = roh.get(serie) if isinstance(roh, dict) else None
+    if not isinstance(liste, list):
+        return []
+    return [b for b in liste if isinstance(b, dict) and all(_text(b.get(k)) for k in ("id", "konflikt", "ausgang"))]
+
+
+def _geschichten(vorgaenger, serie):
+    """Geschichten der Reihe (Bogen oder Einzelfolge) in der Reihenfolge ihres Beginns."""
+    g = {}
+    for v in sorted((v for v in vorgaenger if v.get("serie") == serie), key=lambda v: (_nummer(v), str(v.get("id")))):
+        schluessel = (str(v.get("linie")), str(v["bogen"])) if v.get("bogen") else (None, str(v.get("id")))
+        g.setdefault(schluessel, []).append(v)
+    return list(g.values())
+
+
+def _waehle_bauplan(plaene, geschichten):
+    """Ohne Zufall: der am laengsten unbenutzte, keiner der letzten BAUPLAN_SPERRE, nie zweimal gefahr nacheinander.
+    Bleibt nichts uebrig, faellt erst die Sperre, dann die Gefahr-Regel. Folgen ohne Feld zaehlen als unbekannt."""
+    if not plaene:
+        return None
+    spur = [next((v["bauplan"] for v in g if _text(v.get("bauplan"))), None) for g in geschichten]
+    gefahr = {b["id"] for b in plaene if b.get("gefahr") is True}
+    nach_gefahr = bool(spur) and spur[-1] in gefahr
+    ruhig = [b["id"] for b in plaene if not (nach_gefahr and b["id"] in gefahr)] or [b["id"] for b in plaene]
+    frei = [i for i in ruhig if i not in spur[-BAUPLAN_SPERRE:]] or ruhig
+    return min(frei, key=lambda i: max((n for n, x in enumerate(spur) if x == i), default=-1))
+
+
+def _fertige(geschichten):
+    """Die juengsten abgeschlossenen Geschichten (aelteste zuerst): Titel, erster Satz, letzte zwei Saetze."""
+    out = []
+    for g in geschichten:
+        ende = max(g, key=lambda v: v["teil"] if _int(v.get("teil")) else 0)
+        teil, teile = ende.get("teil"), ende.get("teile")
+        if not (_int(teil) and _int(teile) and teil >= teile and ende.get("schluss") != "part_next"):   # offen oder tot
+            continue
+        saetze = [t for s in ende.get("szenen") or [] if isinstance(s, dict) for t in _saetze(s.get("satz"))]
+        if saetze:
+            out.append((_nummer(ende), {"titel": str(ende.get("titel")), "anfang": _erster_satz(g[0]), "ende": " ".join(saetze[-2:])}))
+    return [x for _, x in sorted(out, key=lambda p: p[0])][-MAX_GEDAECHTNIS:]
+
+
+def _gedaechtnis_block(fertige):
+    zeilen = [f"- {g['titel']}: {g['ende']}\n" for g in fertige]
+    kopf = ("How earlier town stories ended. The characters have learned from this and behave differently than at the start. "
+            "Nothing may contradict these outcomes:\n")
+    while zeilen and len(kopf) + sum(map(len, zeilen)) > MAX_GEDAECHTNIS_ZEICHEN:   # die aeltesten fallen zuerst
+        zeilen.pop(0)
+    return kopf + "".join(zeilen) if zeilen else ""
+
+
+# Schlaf und Lidschlag im Satz: nur "Name (Hilfswort) Verb" direkt hintereinander zaehlt, im Zweifel kein Fehler
+_NAMEN = {"mum": ("mum", "my mother"), "max": ("max", "my boyfriend")}   # sonst die id; "the mayor" trifft ueber "mayor"
+_ARTIKEL = r"(?:(?:the|my|our) )?"
+_HILFSWORT = (r"(?:(?:is|are|was|were|am|has|have|had|been|fell|falls|fallen|lies|lay|just|still|already|finally|now|"
+              r"fast|sound|all|both|then|quietly|softly|only|also) )*")
+_SCHLAEFT = r"(?:asleep|sleeps|slept|snores|snored|(?:sleeping|snoring)(?! (?:bag|pill|cap|mask|spot|place)))"
+_BLINZELT = r"(?:blinks|blinked|blinking)"
+_UNSICHER = re.compile(r"\b(?:never|not|no|nobody|neither|nor|without|until|before|when|thought|thinks?|wish(?:ed)?|hoped?|"
+                       r"pretend\w*|supposed|though)\b|n't\b")   # im selben Teilsatz vor dem Namen
+_BEDINGT = re.compile(r"\b(?:if|unless|whether|whenever)\b")    # irgendwo im Satz vor dem Namen
+_NICHT_SUBJEKT = re.compile(r"(?:'s|\b(?:behind|beside|near|to|with|of|at|on|under|by|for|from|about|than|like|around))\s*$")
+_SATZBEGINN = re.compile(r"\s*(?:(?:and|but|so|then|now|tonight)\s+)*")
+
+
+def _erzaehlt(saetze, fid, verb):
+    """Sagt einer der Saetze (kleingeschrieben, ohne Fragen), dass die Figur `fid` das tut?"""
+    name = r"\b" + _ARTIKEL + "(?:" + "|".join(map(re.escape, _NAMEN.get(fid, (fid,)))) + r")\b"
+    und = r"(?P<und> and " + _ARTIKEL + r"\w+(?! (?:is|was|has|falls|lies|sleeps|snores|blinks)\b))?"   # "Max and Emma are"
+    muster = name + und + r"(?:'s(?=(?: \w+)? asleep))? " + _HILFSWORT + verb + r"\b(?!,? (?:no longer|not|never)\b)"
+    for satz in saetze:
+        for m in re.finditer(muster, satz):
+            davor = satz[:m.start()]
+            teil = re.split(r"[.,;:!?\"\u201c\u201d]", davor)[-1]
+            if _UNSICHER.search(teil) or _BEDINGT.search(davor) or _NICHT_SUBJEKT.search(teil):
+                continue
+            if not m["und"] or _SATZBEGINN.fullmatch(teil):
+                return True
+    return False
+
+
+def _sichtbar_fehler(szenen):
+    """Saetze, die etwas erzaehlen, das im Bild fehlen wird."""
+    f = []
+    szenen = [(i, s) for i, s in enumerate(szenen, 1) if isinstance(s, dict)]
+    nebel = any(s.get("wetter") in ("nebel", "fenster") for _, s in szenen)
+    for i, s in szenen:
+        satz = s.get("satz") if isinstance(s.get("satz"), str) else ""
+        for wort in (m.group().lower() for m in _UNSICHTBAR.finditer(satz)):
+            if not (s.get("set") == "kitchen" and wort.startswith(("cup", "mug"))):   # Becher auf dem Kuechentisch
+                f.append(f"szene {i}: '{wort}' kann der Szenenbau nicht zeigen, Satz ohne dieses Ding schreiben")
+        fg = s.get("figuren")
+        da = [x["id"] for x in fg if isinstance(x, dict) and isinstance(x.get("id"), str)] if isinstance(fg, list) else []
+        saetze = [t for t in re.split(r"(?<=[.!?])[\"'\u201d)]*\s+", _flach(satz)) if not _FRAGE_AM_ENDE.search(t)]
+        zu = s["schlaeft"] if isinstance(s.get("schlaeft"), list) else []
+        f += [f"szene {i}: {x!r} schlaeft laut Satz und ist im Bild, aber schlaeft nennt die Figur nicht"
+              for x in da if x not in zu and _erzaehlt(saetze, x, _SCHLAEFT)]
+        wer = [x for x in da if _erzaehlt(saetze, x, _BLINZELT)]
+        if wer and s.get("blinzelt") not in wer:   # nur ein Lidschlag je Szene moeglich
+            f.append(f"szene {i}: {wer[0]!r} blinzelt laut Satz und ist im Bild, aber blinzelt nennt die Figur nicht")
+        m = None if nebel else _NEBEL.search(satz)
+        if m:
+            f.append(f"szene {i}: '{m.group().lower()}' im Satz, aber keine Szene hat wetter nebel oder fenster")
+    return f
+
+
+def _neu_fehler(folge):
+    """Regeln nur fuer neu geschriebene Folgen (nicht in pruefe_folge: fertige Folgen bleiben gueltig)."""
+    f = []
+    sz = folge.get("szenen")
+    s = sz[0] if isinstance(sz, list) and sz and isinstance(sz[0], dict) else {}
+    if not (s.get("figuren") and s.get("kamera") in KAMERA_ANFANG):
+        f.append("szene 1: mindestens eine Figur im Bild und kamera close, medium oder low (nie detail)")
+    for i, x in enumerate(sz if isinstance(sz, list) else [], 1):
+        if not isinstance(x, dict) or x.get("figuren") or x.get("kamera") != "detail":
+            continue
+        req = x.get("requisiten")
+        if isinstance(req, list) and len(req) > 1 and req[0] not in GROSSE_REQUISITEN:
+            # das erste Requisit steht vorn auf dem Sockel und verdeckt jedes weitere
+            f.append(f"szene {i}: bei kamera detail ohne Figuren nur ein Requisit, jedes weitere ist verdeckt")
+    cap = folge.get("caption")
+    if isinstance(cap, str):
+        if not _FRAGE_AM_ENDE.search(cap):
+            f.append("caption: muss mit einer echten Frage zur Regel enden, in einem Satz beantwortbar")
+        if _AUFRUF.search(cap):
+            f.append("caption: kein Aufruf (comment, tag a friend, follow for)")
+    return f + _sichtbar_fehler(sz if isinstance(sz, list) else [])
+
+
 def _urteil(cl, modell, welt, folge, plan, root, versuch):
     """Zweiter Modell-Check nach der Code-Pruefung. Fehlertexte, leer nur bei genau ja/ok."""
     system = ("You check one episode of an animated series for teenagers and adults. World rules:\n- "
@@ -425,11 +615,20 @@ def _urteil(cl, modell, welt, folge, plan, root, versuch):
               "(jugendfrei), no real brands or characters from other works (marke), the twist can be understood (wendung), "
               "nothing contradicts a world rule (weltregel). Otherwise answer nein and name the first failing grund. "
               "Text on props and hashtags are visible to viewers and count too; a mirrored N is written \u0418, "
-              "a leading ~ means scratched in.")
+              "a leading ~ means scratched in."
+              " Also answer nein with grund schablone if both the conflict and the outcome equal those of one of the "
+              "earlier finished stories, or if the suspense comes only from an animal that suffers or is in danger. "
+              "Earlier parts of the same story never count for schablone.")
+    if plan["schluss"] == "part_next":
+        system += " This is not the last part: its open ending is intended and never a reason to answer nein."
+    bp = next((b for b in _bauplaene(welt, plan["serie"]) if b["id"] == plan.get("bauplan")), None)
+    if bp:
+        system += f" The planned outcome of this story is: {bp['ausgang']} Following that plan is no weltregel problem."
     text = "\n".join([str(folge["titel"]), str(folge["caption"]), " ".join(folge["hashtags"])] + [s["satz"] for s in folge["szenen"]]
                      + [f"Text on a prop: {a}" for s in folge["szenen"] for a in _aufschriften(s)])
     fruehere = "".join("\nEarlier part: " + " ".join(str(s.get("satz", "")) for s in v.get("szenen", []))
                        for v in plan["bogen_teile"])
+    fruehere += "".join(f"\nEarlier finished story. Opened: {g['anfang']} Ended: {g['ende']}" for g in plan["geschichten"])
     r = texte._anfrage(cl, modell, system, text + fruehere, "B", _PRUEF_SCHEMA, tool="pruefung", root=root,
                        modul="stadt_story", max_tokens=200, kosten_extra={"versuch": versuch, "folge_id": plan["id"]})
     d = r if isinstance(r, dict) else texte._json_aus_text(r)
@@ -446,13 +645,24 @@ def _plane(linie, vorgaenger, welt):
     if not isinstance(vorgaenger, list) or not all(isinstance(v, dict) for v in vorgaenger):
         raise StadtFehler("vorgaenger: Liste von Folgen erwartet")
     serie = LINIEN[linie]
-    nummer = lambda v: v["folge"] if _int(v.get("folge")) else 0
-    eigene = sorted((v for v in vorgaenger if v.get("linie") == linie), key=nummer)
+    eigene = sorted((v for v in vorgaenger if v.get("linie") == linie), key=_nummer)
     letzte = eigene[-1] if eigene else None
     ids = [int(m.group(1)) for v in eigene for m in [re.fullmatch(r"[abe](\d+)", str(v.get("id")))] if m]
     plan = {"id": f"{linie.lower()}{max(ids, default=0) + 1:02d}", "serie": serie, "linie": linie,
-            "folge": max((nummer(v) for v in vorgaenger if v.get("serie") == serie), default=0) + 1,
-            "bogen": None, "teil": 1, "teile": 1, "bogen_teile": []}
+            "folge": max((_nummer(v) for v in vorgaenger if v.get("serie") == serie), default=0) + 1,
+            "bogen": None, "teil": 1, "teile": 1, "bogen_teile": [], "bauplan": None, "geschichten": [], "ohne_except": False}
+    geschichten = _geschichten(vorgaenger, serie)
+    if serie == "town":   # Emma bleibt ohne Gedaechtnis und Erster-Satz-Regel
+        plan["geschichten"] = _fertige(geschichten)
+        plan["ohne_except"] = any(re.search(r"\bexcept\b", _anfang(v), re.I) for g in geschichten[-2:] for v in g)
+    nach = welt.get("einzelfolge_nach_boegen")
+    nach = nach if _int(nach) and nach >= 1 else 1
+    boegen = set()   # Boegen der Linie seit ihrer letzten Einzelfolge
+    for v in reversed(eigene):
+        if v.get("teile") == 1:
+            break
+        if v.get("bogen"):
+            boegen.add(str(v["bogen"]))
     teil, teile = (letzte or {}).get("teil"), (letzte or {}).get("teile")
     if letzte and _int(teil) and _int(teile) and teil < teile:   # offener Bogen: naechster Teil
         bogen = letzte.get("bogen")
@@ -460,9 +670,14 @@ def _plane(linie, vorgaenger, welt):
         fehlt = [n for n in range(1, teil + 1) if not _erster_satz(fruehere.get(n))]
         if not _text(bogen) or fehlt:
             raise StadtFehler(f"Teil {teil + 1} von Bogen {bogen!r}: Vorgaenger fehlt (Teil {', '.join(map(str, fehlt)) or '?'})")
-        plan.update(bogen=bogen, teil=teil + 1, teile=teile, bogen_teile=[fruehere[n] for n in range(1, teil + 1)])
-    elif not letzte or letzte.get("teile") == 1:   # nach einem Bogen folgt eine Einzelfolge (Ersatz im Vorrat)
-        plan["teile"] = int(welt["bogen_teile"].get(serie, 1))
+        erster = fruehere[1].get("bauplan")
+        plan.update(bogen=bogen, teil=teil + 1, teile=teile, bogen_teile=[fruehere[n] for n in range(1, teil + 1)],
+                    bauplan=erster if _text(erster) else None)
+    else:
+        # nach `nach` Boegen folgt eine Einzelfolge (Ersatz im Vorrat)
+        if not letzte or letzte.get("teile") == 1 or 0 < len(boegen) < nach:
+            plan["teile"] = int(welt["bogen_teile"].get(serie, 1))
+        plan["bauplan"] = _waehle_bauplan(_bauplaene(welt, serie), geschichten)
     plan["schluss"] = "part_next" if plan["teil"] < plan["teile"] else "none"
     return plan
 
@@ -493,9 +708,22 @@ def folge_schema(welt, serie):
         "aufschrift": {"type": "object", "additionalProperties": False,
                        "properties": {r: {"type": "string", "maxLength": MAX_AUFSCHRIFT} for r in werte["requisiten"]},
                        "description": "optional: exact text visible on a prop of this scene, whenever the sentence mentions something written"},
-        "kamera": wahl(werte["kamera"]),
+        "kamera": {**wahl(werte["kamera"]), "description": "above = bird's-eye view of the whole town square; only "
+                   "set square, at most one figure, never with sprecher or mirror"},
+        "fenster_offen": {"type": "boolean", "description": "optional, only with kamera above: one bright open window, the view moves closer to that house"},
+        "wetter": {"type": "string", "enum": list(WETTER),
+                   "description": "optional: nebel = thick fog; fenster = the house windows are milky white (only set house_front)"},
         "sprecher": {"type": ["string", "null"], "enum": ids + [None],
-                     "description": "whose mouth moves; null = narrator off screen"}}}
+                     "description": "whose mouth moves; null = narrator off screen"},
+        "schlaeft": {"type": "array", "items": wahl(ids + ["menge"]),
+                     "description": "optional: characters of this scene who are asleep (eyes closed, head down); never the sprecher; "
+                                    "menge = the extras, only when menge is true"},
+        "blinzelt": {**wahl(ids), "description": "optional: the character of this scene whose clear blink must be seen"},
+        "starr": {"type": "array", "items": wahl(ids + ["menge"]),
+                  "description": "optional: characters of this scene standing frozen like statues; menge = the extras"},
+        "sahne": {**wahl(ids), "description": "optional: the character of this scene with a dab of cream on the nose"},
+        "ohne_tuch": {"type": "boolean", "description": "optional, only with mirror and bruno: his reflection lacks the neckerchief, "
+                                                        "only when the sentence says so"}}}
     mn, mx = LAENGEN[serie]["szenen"]
     return {"type": "object", "required": ["hinweise", "wendung", "bogen", "titel", "szenen", "caption", "hashtags"], "properties": {
         "hinweise": {"type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "string"},
@@ -531,11 +759,22 @@ def _prompt(welt, plan, vorgaenger):
         muster = (f"Pattern: rule, exception, 3 to 4 small clues, then a twist or an open question in the very last sentence. "
                   f"The first sentence states the rule, begins exactly with '{STADT_ANFANG}' and has at most {MAX_WOERTER_ERSTER_SATZ} words. "
                   "Bruno tells the story in the first person and is the exception. "
-                  f"The caption also begins with '{STADT_ANFANG}'.")
+                  f"The caption also begins with '{STADT_ANFANG}'. "
+                  + ("The first two sentences must not use the word 'except', a recent story already did: find another form."
+                     if plan["ohne_except"] else
+                     f"The first sentence may take the form '{STADT_ANFANG} ..., except me.', but it does not have to.")
+                  + " Scene 1 shows at least one character, with camera close, medium or low, never detail.")
     else:
         muster = ("Pattern: a rule of the couple or the town, Max as the exception, 3 to 4 small clues, then a twist or an open question "
-                  "in the very last sentence. Emma tells the story in the first person. The first sentence is a hook of at most ten words.")
+                  "in the very last sentence. Emma tells the story in the first person. The first sentence is a hook of at most ten words. "
+                  "Scene 1 shows at least one character, with camera close, medium or low, never detail.")
     muster += " The conflict is on the table in the second sentence at the latest."
+    muster += " A detail shot without characters shows exactly one prop, the one the sentence is about."
+    muster += " When a sentence names fog that the viewer should see, set wetter in that scene."
+    muster += (" When a sentence tells that a character in the picture sleeps, blinks, stands frozen or has cream on the nose, "
+               "set schlaeft, blinzelt, starr or sahne in that scene, otherwise leave them out. A sleeping character is never the sprecher.")
+    muster += (" Only narrate as visible what exists as a set, a prop or wetter: never a blanket, paw prints, footprints, rain, snow, "
+               "a puddle, an umbrella or a chair, and no fog unless a scene sets wetter. If the starting idea names such a thing, change it.")
     muster += (" Direct the narration with vortrag in every scene so it sounds suspenseful: mostly normal tempo and pauses of 0.2 to 0.35; "
                "slow down and go quiet (fluestern or geheimnisvoll) on key sentences; a pause of 0.5 to 0.8 only two or three times, "
                "right before a turn or reveal; pause_vor of scene 1 is 0; betont holds at most two words of that sentence.")
@@ -543,10 +782,14 @@ def _prompt(welt, plan, vorgaenger):
     muster += (f" Add klaenge: 3 to 6 sound effects, only where the scene really shows or tells that sound, the first one "
                f"in scene 1 or 2; at most {MAX_KLAENGE_JE_SZENE} per scene. Sounds: "
                + "; ".join(f"{k} = {v}" for k, v in KLAENGE.items()) + ".")
+    muster += (" The caption ends with a real question about the rule that a viewer can answer in one sentence. "
+               "Never ask to comment, to tag someone or to follow.")
     teile = ""
     if plan["teile"] > 1:
         teile = (f"This is part {plan['teil']} of {plan['teile']} of one story arc. It must be understandable on its own. "
-                 + ("End on an open question that the next part answers." if plan["schluss"] == "part_next"
+                 + ("End on an open question that the next part answers: the last sentence is a concrete image or line that shows "
+                    "something new and raises that question, never 'what happens next' or another empty teaser."
+                    if plan["schluss"] == "part_next"
                     else "This is the last part: resolve the arc with the final twist."))
         if plan["bogen_teile"]:
             teile += f"\nArc name: {plan['bogen']}. Earlier parts of this arc (continue them, never contradict them):\n"
@@ -555,6 +798,12 @@ def _prompt(welt, plan, vorgaenger):
             teile += "Do not repeat the first sentence of an earlier part, open with a new one."
     else:
         teile = "This is a single episode with its own ending."
+    bp = next((b for b in _bauplaene(welt, serie) if b["id"] == plan["bauplan"]), None)
+    if bp:
+        teile += ("\nStory plan. Conflict and outcome are fixed; invent the rule, places and details around them, and let the clues "
+                  f"lead there.\nConflict: {bp['konflikt']}\nOutcome: {bp['ausgang']}")
+        if plan["schluss"] == "part_next":
+            teile += "\nThe outcome is reached only in the last part, not in this one."
     keime = welt["keime"][serie]
     benutzt = sum(1 for v in vorgaenger if v.get("serie") == serie and v.get("teil") == 1)   # jeder Start verbraucht einen Keim
     if plan["bogen_teile"]:
@@ -565,8 +814,10 @@ def _prompt(welt, plan, vorgaenger):
         idee = ("Invent a brand new town rule that no earlier episode used. Do not reuse any of these titles or their ideas: "
                 + "; ".join(str(v.get("titel")) for v in vorgaenger if v.get("titel")) + "\n")
     frueher = "".join(f"- {v.get('titel')}: {_erster_satz(v)}\n" for v in vorgaenger)
+    gedaechtnis = _gedaechtnis_block(plan["geschichten"])
     user = (f"Write episode {plan['folge']} of the {serie} series.\n{muster}\n{teile}\n{idee}"
             + (f"Earlier episodes (title: first sentence). Use a different rule, title and opening:\n{frueher}" if frueher else "")
+            + gedaechtnis
             + f"Length: {LAENGEN[serie]['ziel']}. Titel max {MAX_WOERTER_TITEL} words. 3-5 hashtags. Call the tool with the complete episode.")
     return system, user
 
@@ -589,6 +840,13 @@ def _baue_folge(d, plan, vorgaenger):
         for s in sz:
             if isinstance(s, dict) and s.get("aufschrift") in ({}, None):
                 s.pop("aufschrift", None)
+            if isinstance(s, dict) and s.get("wetter") in ("klar", "", None):
+                s.pop("wetter", None)
+            if isinstance(s, dict) and s.get("ohne_tuch") in (False, None):
+                s.pop("ohne_tuch", None)
+            for k in FIGURENFELDER if isinstance(s, dict) else ():
+                if s.get(k, 0) in ([], "", None):
+                    s.pop(k, None)
     glatt = lambda x: " ".join(x.split()) if isinstance(x, str) else x   # Zeilenumbrueche und Doppelleerzeichen des Modells
     d = {**d, "titel": glatt(d.get("titel")), "caption": glatt(d.get("caption"))}
     folge = {k: plan[k] for k in ("id", "serie", "linie", "folge", "teil", "teile", "schluss")}
@@ -597,6 +855,8 @@ def _baue_folge(d, plan, vorgaenger):
     out = {k: folge[k] for k in FELDER}
     if d.get("klaenge"):
         out["klaenge"] = d["klaenge"]
+    if plan.get("bauplan"):   # setzt der Code, nicht das Modell
+        out["bauplan"] = plan["bauplan"]
     return out
 
 
@@ -636,7 +896,7 @@ def schreibe_folge(root, linie, vorgaenger, *, client=None):
                                  max_tokens=MAX_TOKENS, kosten_extra={"versuch": versuch + 1, "folge_id": plan["id"]})
             d = roh if isinstance(roh, dict) else texte._json_aus_text(roh)
             folge = _baue_folge(d, plan, vorgaenger)
-            probleme = _pruefe(folge, welt)
+            probleme = _pruefe(folge, welt) + _neu_fehler(folge)
             szenen = [s for s in folge["szenen"] or [] if isinstance(s, dict)]
             tags = folge["hashtags"] if isinstance(folge["hashtags"], list) else []
             for t in [folge["titel"], folge["caption"], " ".join(map(str, tags))] + [s.get("satz") for s in szenen] \

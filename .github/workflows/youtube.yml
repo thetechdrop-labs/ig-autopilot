@@ -1,5 +1,8 @@
 name: youtube
 on:
+  # Hauptweg: post.yml stoesst nach jedem gesicherten Serien-Post an. Der Zeitplan ist die Reserve.
+  repository_dispatch:
+    types: [youtube]
   schedule:
     # rund 75 Min nach den Serien-Slots 14:10, 18:10, 23:10 UTC (config.yaml stadt.slots)
     - cron: "25 15 * * *"

@@ -145,3 +145,9 @@ jobs:
             sleep 5
           done
           exit 1
+      - name: YouTube anstossen   # der Zeitplan in youtube.yml faellt oft aus; er bleibt als Reserve
+        if: ${{ success() && env.MODUS == 'echt' && github.event_name != 'workflow_dispatch' && vars.STADT_AN == 'ja' && vars.YOUTUBE_AN == 'ja' }}
+        continue-on-error: true   # der Instagram-Post steht schon; der Zeitplan holt den Upload nach
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/dispatches" -f event_type=youtube
