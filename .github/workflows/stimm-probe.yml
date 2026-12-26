@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        id: [a05, a06, a07, a08, b05, b06, b07, b08, e05, e06, e07, e08]
+        id: ["e09:2", "e09:1", "b11:10"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -38,5 +38,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          python -m autopilot.stadt_stimme ${{ matrix.id }}
-          python -m autopilot.stadt_stimme ${{ matrix.id }}   # second call must find the finished voice
+          python stimmprobe/satz_neu.py ${{ matrix.id }} 10
