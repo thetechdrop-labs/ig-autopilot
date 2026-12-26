@@ -494,3 +494,11 @@ def test_klaenge_im_schema_auftrag_und_neuer_folge(root):
     ohne = stadt_story._baue_folge(fixtur(), plan, [])
     mit = stadt_story._baue_folge({**fixtur(), "klaenge": [_klang()]}, plan, [])
     assert "klaenge" not in ohne and mit["klaenge"] == [_klang()]
+
+
+def test_blick_nach_oben_ist_im_schema_und_in_der_pruefung_erlaubt():
+    welt = stadt_story.lade_welt()
+    assert welt["werte"]["aktion"].count("look_up") == 1
+    assert '"look_up"' in json.dumps(stadt_story.folge_schema(welt, "town"))
+    figur = {"id": "bruno", "ausdruck": "neutral", "aktion": "look_up", "platz": "mitte"}
+    assert not [x for x in stadt_story._pruefe_szene(1, {"figuren": [figur]}, welt) if "aktion" in x]

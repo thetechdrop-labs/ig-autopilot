@@ -374,6 +374,7 @@ def schlafstriche(f):
 
 SCHLAF_NICK, SCHLAF_SEITE = 0.3, 0.2   # Kopf gesenkt und zur Seite (Radiant)
 SCHLAF_TEMPO, SCHLAF_ATEM = 1.5, 0.03   # ein Atemzug gut 4 s; so weit hebt sich der Koerper
+BLICK_HOCH, KOPF_MITTE = -0.42, 0.52   # Gegenstueck zu look_down; Hoehe der Kopfmitte ueber dem Halsgelenk
 
 
 def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0, lidschlag=None, schlaf=False):
@@ -381,9 +382,10 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     starr: Haltung eingefroren (feste Zeit), nur die Lider duerfen sich mit `blinzelt` noch bewegen.
     lidschlag: Anteil 0-1 eines gewollten Lidschlags dieser Szene; ersetzt den Takt.
     ruhe: Faktor auf die Ruhebewegung (Atmen, Gewicht, Arme, Kopf, Ohren); 1 = wie immer.
-    schlaf: Augen und Mund zu, Kopf gesenkt, nur der Koerper atmet; gewinnt gegen alle anderen Angaben."""
+    schlaf: Augen und Mund zu, Kopf gesenkt, ruhig bis auf den Atem; gewinnt gegen alle Angaben ausser walk und turn_away."""
     if schlaf:
-        ausdruck, aktion, spricht, starr, ruhe, lidschlag = "neutral", "idle", False, False, 0.0, 1.0
+        aktion = aktion if aktion in ("walk", "turn_away") else "idle"
+        ausdruck, spricht, starr, ruhe, lidschlag = "neutral", False, False, 0.0, 1.0
     t_lid = t
     if starr:
         t, ruhe = 0.7, 1.0
@@ -415,7 +417,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
             rx, ry = -0.9 + 0.04 * math.sin(t * 22), sx * 0.3
         a.rotation_euler, a.scale = (rx, ry, 0), (1.0, 1.0, 1.0)
     gier = {"look_left": -0.75, "look_right": 0.75}.get(aktion, 0.0)
-    nick = {"look_down": 0.42}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
+    nick = {"look_down": 0.42, "look_up": BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
     nick = min(nick, f.get("nick_max", 1.0))
     if f.get("spiegel"):
         gier, nick = 0.0, -0.1
@@ -425,6 +427,11 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
                                 0.06 * ruhe * math.sin(ph * 0.7) + (0.08 if ausdruck == "suspicious" else 0.0),
                                 gier * weich + 0.06 * ruhe * math.sin(ph * 0.6 + 1))
     f["kopf"].location.z = f["kopf_z"] + 0.012 * ruhe * math.sin(ph * 2)
+    f["kopf"].location.y = 0.0
+    if aktion == "look_up" and not f.get("spiegel"):   # um die Kopfmitte drehen: um den Hals taucht der Hinterkopf in Koerper und Halstuch
+        kipp = nick * weich
+        f["kopf"].location.y = KOPF_MITTE * math.sin(kipp)
+        f["kopf"].location.z += KOPF_MITTE * (1.0 - math.cos(kipp))
     if schlaf:   # vom ersten Bild an gesenkt; in der Aufsicht (nick_max) weniger tief, sonst sind die Augen weg
         f["kopf"].rotation_euler = (min(SCHLAF_NICK, f.get("nick_max", 1.0)) + 0.015 * atem, SCHLAF_SEITE, 0.0)
     p = (t_lid + nr * 1.13 + 0.6) % 3.4
