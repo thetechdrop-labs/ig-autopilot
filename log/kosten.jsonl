@@ -1630,3 +1630,4 @@
 {"datum": "2026-12-23", "modul": "gate", "input": 2380, "output": 409, "cache_read": 5988, "cache_write": 0, "modell": "claude-sonnet-5-5", "versuch": 3, "anfrage": 3, "note": 6.5}
 {"datum": "2026-12-24", "modul": "themen_trend", "input": 83141, "output": 2993, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5", "websuchen": 5}
 {"datum": "2026-12-25", "modul": "themen_trend", "input": 98851, "output": 5280, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5", "websuchen": 5}
+{"datum": "2026-12-26", "modul": "themen_trend", "input": 96833, "output": 4640, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5", "websuchen": 5}
