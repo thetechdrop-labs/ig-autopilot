@@ -288,3 +288,38 @@ def test_schwanz_wedelt_weiter(aktion):
         stadt_figuren.bewege(f, t, "happy", aktion, False, 0.0, 0)
         lagen.add(f["schwanz"].rotation_euler[2])
     assert len(lagen) == 3
+
+
+# ---------- Zwei Figuren halten etwas ----------
+def halter(requisit="box", **kw):
+    return szene(**{"set": "square", "figuren": [fig("emma", "links", "hold"), fig("max", "rechts", "hold")], "requisiten": [requisit], **kw})
+
+
+def test_zweiter_halter_bekommt_ein_eigenes_stueck():
+    neu = stadt.normalisiere
+    assert stadt.zweite_halter(neu(halter())) == [1]
+    assert stadt.zweite_halter(neu(szene(figuren=[fig("emma", "mitte", "hold")], requisiten=["box"]))) == []
+    assert stadt.zweite_halter(neu(halter(requisiten=[]))) == []
+    for sonder in (halter("lantern"), halter("cake"), halter("sofa"), halter(aufschrift={"box": "EMMA"}), halter(kamera="detail")):
+        assert stadt.zweite_halter(neu(sonder)) == []
+
+
+def test_beide_kartons_liegen_an_ihrer_figur(monkeypatch):
+    wurzeln, echt = {}, stadt._sammlung
+
+    def merke(sc, name, ox=0.0):
+        col, w = echt(sc, name, ox)
+        wurzeln[name] = (col, w)
+        return col, w
+    monkeypatch.setattr(stadt, "_sammlung", merke)
+    bau(monkeypatch, [halter()], {})
+    (c0, w0), (c1, w1) = wurzeln["req_box"], wurzeln["req_box+1"]
+    assert c0.hide_render is False and c1.hide_render is False
+    assert w1.location[0] - w0.location[0] > 0.8 and w0.location[2] > 0.4 and w1.location[2] > 0.4
+
+
+def test_ein_halter_baut_kein_zweites_stueck(monkeypatch):
+    namen, echt = [], stadt._sammlung
+    monkeypatch.setattr(stadt, "_sammlung", lambda sc, name, ox=0.0: (namen.append(name), echt(sc, name, ox))[1])
+    bau(monkeypatch, [szene(figuren=[fig("emma", "mitte", "hold")], requisiten=["box"])], {})
+    assert "req_box" in namen and not [n for n in namen if "+" in n]

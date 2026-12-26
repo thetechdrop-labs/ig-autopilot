@@ -1340,6 +1340,16 @@ def licht_werte(zeit, optik):
             "kante": kante * (KANTE_FREI if licht == "ohne_linking" else 1.0) if licht else 0.0}
 
 
+def zweite_halter(szene):
+    """Weitere Figuren mit hold: jede traegt ein eigenes Stueck der ersten Requisite. Nicht bei Aufschrift (ein Name gehoert einer
+    Figur), Lichtquellen, grossen Requisiten und von oben."""
+    halter = [k for k, f in enumerate(szene["figuren"]) if f["aktion"] == "hold"]
+    r = (szene["requisiten"] or [None])[0]
+    if len(halter) < 2 or r is None or r in sets.GROSS or r in LICHTQUELLEN or szene["aufschrift"].get(r) or szene["kamera"] in ("above", "detail"):
+        return []
+    return halter[1:]
+
+
 def licht_sitz(requisit):
     """Sitz des Lichts im System der Requisite."""
     return 0.0, -0.1 if requisit == "lantern" else 0.0, LICHTQUELLEN[requisit][1]
@@ -1705,6 +1715,12 @@ def main():
                 col, w = _sammlung(sc, "req_" + r)
                 sets.REQ_BAUER[r]()
                 dinge[r] = {"col": col, "w": w}
+        for k in zweite_halter(s):
+            name = f"{s['requisiten'][0]}+{k}"
+            if name not in dinge:
+                col, w = _sammlung(sc, "req_" + name)
+                sets.REQ_BAUER[s["requisiten"][0]]()
+                dinge[name] = {"col": col, "w": w}
         if s["menge"] and n not in mengen:
             mengen[n] = _menge(sc, n, any(q["set"] == n and "menge" in q.get("schlaeft", ()) for q in szenen))
     # Sockel fuer die Detail-Einstellung
@@ -1915,10 +1931,10 @@ def main():
             for n, (fig, ausdruck, num) in enumerate(me["leute"]):
                 aktion = "idle"
                 if n in geher:
-                    weg, ort = min(weit, MENGE_TEMPO * lt), fig["wurzel"].location
-                    fig["wurzel"].location = (ort[0] + du * weg, ort[1] + dd * weg, ort[2])
+                    lauf, ort = min(weit, MENGE_TEMPO * lt), fig["wurzel"].location
+                    fig["wurzel"].location = (ort[0] + du * lauf, ort[1] + dd * lauf, ort[2])
                     fig["wurzel"].rotation_euler = (0, 0, math.atan2(du, -dd))
-                    aktion = "walk" if weg < weit else "idle"
+                    aktion = "walk" if lauf < weit else "idle"
                 for o in fig.get("striche", ()):
                     o.hide_render = not schlaf
                 fig["nick_max"] = 0.2 if schlaf and kam == "high" else 1.0
@@ -2085,6 +2101,15 @@ def main():
             if text:
                 schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
                                              liegt=r == "letter" and bool(paar)))
+        for k in () if spiegeln else zweite_halter(s):
+            d = dinge[f"{s['requisiten'][0]}+{k}"]
+            d["col"].hide_render = k in weg
+            x, y, gier = lage[k]
+            g = leute[figs[k]["id"]]["gr"]
+            lx, ly = 0.47 * g, -0.62 * g
+            ort = (x + lx * math.cos(gier) - ly * math.sin(gier), y + lx * math.sin(gier) + ly * math.cos(gier), 0.73 * g + hoch[k])
+            d["w"].location, d["w"].rotation_euler, d["w"].scale = (ox + ort[0], ort[1], ort[2]), (0, 0, gier), (1, 1, 1)
+            gestellt.append((s["requisiten"][0], (ox + ort[0], ort[1], ort[2] + 0.3)))
         weit = WEITER[0]
         if klein:
             key = i
