@@ -42,6 +42,7 @@ GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROS
 SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`, FIGURENFELDER
 FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender/stadt.py
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
+INNEN = ("school", "bedroom", "kitchen", "cellar")   # wie dreid_blender/stadt_sets.py
 MAX_AUFSCHRIFT = 24
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
 TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig", "genervt", "trocken", "dringend")
@@ -213,6 +214,12 @@ def _pruefe_szene(i, s, welt):
                 or isinstance(req, list) and "mirror" in req
                 or isinstance(auf, dict) and isinstance(auf.get("collar"), (list, dict)) or s.get("handlungen") or s.get("leerer_tisch")):
             f.append(f"szene {i}: kamera above nur bei set square, hoechstens eine Figur, ohne sprecher, mirror und handlungen")
+    if "lichter_aus" in s:   # wie dreid_blender/stadt.py
+        ab = s["lichter_aus"]
+        if isinstance(ab, bool) or not isinstance(ab, (int, float)) or not 0 <= ab <= 0.95:
+            f.append(f"szene {i}: lichter_aus muss eine Zahl von 0 bis 0.95 sein")
+        if s.get("set") in INNEN:
+            f.append(f"szene {i}: lichter_aus gibt es nur in Aussen-Sets")
     for k in ("fenster_offen", "winkel"):
         if k in s and s.get("kamera") != "above":
             f.append(f"szene {i}: {k} gibt es nur bei kamera above")
