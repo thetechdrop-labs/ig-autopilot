@@ -22,6 +22,7 @@ ZEITFARBEN = {
     "@fenster": (("#8FB8D8", 0.0), ("#FFCB7D", 1.3), ("#FFBF55", 2.2)),
     "@laterne": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),
     "@flamme": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),   # Handlaterne und Kerzen: wie "@laterne", gehen nie mit aus
+    "@leuchten": (("#FFCC70", 2.0), ("#FFCC70", 2.5), ("#FFB84D", 3.5)),   # viele Laternen, offene Kiste: auch am Tag an
     "@licht0": (("#FF8A5B", 0.25), ("#FF8A5B", 2.0), ("#FF8A5B", 3.5)),
     "@licht1": (("#FFD84A", 0.25), ("#FFD84A", 2.0), ("#FFD84A", 3.5)),
     "@licht2": (("#FF7FB0", 0.25), ("#FF7FB0", 2.0), ("#FF7FB0", 3.5)),
@@ -760,11 +761,11 @@ def ring_orte():
     return [(mx + a * math.cos(math.tau * (k + 0.5) / n), my + b * math.sin(math.tau * (k + 0.5) / n)) for k in range(n)]
 
 
-def kleine_laterne(x, y, s):
+def kleine_laterne(x, y, s, glas="@laterne"):
     """Bodenlaterne ohne eigenes Licht: nur das Glas leuchtet."""
     w = leer((x, y, 0))
     kegel((0, 0, 0.04 * s), 0.17 * s, 0.08 * s, "#39404F", eltern=w)
-    kugel((0, 0, 0.27 * s), (0.13 * s, 0.13 * s, 0.19 * s), "@laterne", w, seg=12)
+    kugel((0, 0, 0.27 * s), (0.13 * s, 0.13 * s, 0.19 * s), glas, w, seg=12)
     kegel((0, 0, 0.51 * s), 0.19 * s, 0.1 * s, "#39404F", 0.05 * s, eltern=w)
 
 
@@ -883,6 +884,25 @@ def req_gift():
     kasten((0, 0, 0.21), (0.47, 0.1, 0.42), "#F2C14E", 0.01)
     for s in (-1, 1):
         bogen((s * 0.09, 0, 0.46), 0.08, 0.028, 0, 360, "#F2C14E")
+
+
+def req_gift_offen():
+    """Geschenkkiste mit abgenommenem Deckel: Waende statt Block, innen Licht, der Deckel lehnt rechts daran (offen: "gift")."""
+    kasten((0, 0, 0.02), (0.45, 0.45, 0.04), "#5BA8D9", 0.01)
+    for s in (-1, 1):
+        kasten((0, s * 0.205, 0.2), (0.45, 0.04, 0.4), "#5BA8D9", 0.01)
+        kasten((s * 0.205, 0, 0.2), (0.04, 0.37, 0.4), "#5BA8D9", 0.01)
+        kasten((0, s * 0.229, 0.2), (0.1, 0.012, 0.4), "#F2C14E", 0.0)
+        kasten((s * 0.229, 0, 0.2), (0.012, 0.1, 0.4), "#F2C14E", 0.0)
+    kugel((0, 0, 0.36), (0.18, 0.18, 0.13), "@leuchten")   # ragt ueber den Rand: auch von schraeg vorn zu sehen
+    for x, y, z in ((-0.11, -0.06, 0.45), (0.09, 0.07, 0.5), (0.02, -0.02, 0.55)):
+        kugel((x, y, z), (0.035, 0.035, 0.035), "@leuchten", seg=8)
+    deckel = leer((0.31, 0, 0.245), rot=(0, 1.27, 0))
+    kasten((0, 0, 0), (0.48, 0.48, 0.07), "#4E93C0", 0.02, deckel)
+    kasten((0, 0, 0.04), (0.1, 0.49, 0.012), "#F2C14E", 0.0, deckel)
+    kasten((0, 0, 0.04), (0.49, 0.1, 0.012), "#F2C14E", 0.0, deckel)
+    for s in (-1, 1):
+        bogen((0, s * 0.07, 0.07), 0.06, 0.022, 0, 360, "#F2C14E", eltern=deckel)
 
 
 def req_cup():

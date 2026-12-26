@@ -43,6 +43,7 @@ SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera
 FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender/stadt.py
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
 INNEN = ("school", "bedroom", "kitchen", "cellar")   # wie dreid_blender/stadt_sets.py
+VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN}   # wie dreid_blender/stadt.py
 MAX_AUFSCHRIFT = 24
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
 TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig", "genervt", "trocken", "dringend")
@@ -220,6 +221,13 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: lichter_aus muss eine Zahl von 0 bis 0.95 sein")
         if s.get("set") in INNEN:
             f.append(f"szene {i}: lichter_aus gibt es nur in Aussen-Sets")
+    if "viele" in s:   # wie dreid_blender/stadt.py
+        v, req = s["viele"], s.get("requisiten")
+        if v not in tuple(VIELE_SETS) or not isinstance(req, list) or v not in req or s.get("set") not in VIELE_SETS[v]:
+            f.append(f"szene {i}: viele muss lantern (nur cellar, kitchen) oder letter (nur Innenraeume) sein, "
+                     "und das Requisit muss in requisiten stehen")
+    if "offen" in s and not (s["offen"] == "gift" and isinstance(s.get("requisiten"), list) and "gift" in s["requisiten"]):
+        f.append(f"szene {i}: offen muss gift sein, nur mit requisit gift")
     for k in ("fenster_offen", "winkel"):
         if k in s and s.get("kamera") != "above":
             f.append(f"szene {i}: {k} gibt es nur bei kamera above")
