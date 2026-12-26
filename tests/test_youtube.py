@@ -454,3 +454,29 @@ def test_langer_regelsatz_wird_zum_kurzen_titel():
     assert youtube.titel({**f, "szenen": [{"satz": "In this town, nobody howls after dark."}]}) == "In this town, nobody howls after dark"
     assert youtube.titel({**f, "titel": "x" * 40}) == lang.rstrip(".")
     assert youtube.titel({**f, "titel": None}) == lang.rstrip(".")
+
+
+def test_eigener_titel_nur_wenn_brauchbar():
+    f = {"serie": "town", "folge": 7, "titel": "Kite", "szenen": [{"satz": "In this town, nobody owns a kite."}]}
+    alt = youtube.titel(f)
+    assert youtube.titel({**f, "yt_titel": " My  <Red> Kite (1/2) "}) == "My Red Kite (1/2)"
+    assert youtube.titel({**f, "yt_titel": "x" * 100}) == "x" * 100
+    for unbrauchbar in ("x" * 101, "", "  ", "<>", None, 5, ["a"]):
+        assert youtube.titel({**f, "yt_titel": unbrauchbar}) == alt == "In this town, nobody owns a kite"
+
+
+def test_fruehere_teile_stehen_auf_youtube_in_der_playlist():
+    from autopilot import erzeugen
+    for teil, soll in ((2, "Part 1 is in the playlist."), (3, "Parts 1 and 2 are in the playlist."), (4, "Parts 1 to 3 are in the playlist.")):
+        text = youtube.beschreibung(erzeugen.stadt_fortsetzung({"serie": "town", "teil": teil, "teile": 4, "schluss": "none"}))
+        assert soll in text and "profile" not in text
+    assert youtube.beschreibung("Her photo is on the profile.") == "Her photo is on the profile."
+
+
+def test_zusatzfeld_yt_titel_geht_durch_die_folgenpruefung(tmp_path):
+    from autopilot import stadt_story
+    from tests.test_stadt_story import fixtur
+    f = {**fixtur(), "yt_titel": "My Red Kite"}
+    assert stadt_story.pruefe_folge(f) == []
+    (tmp_path / "f.json").write_text(json.dumps(f), encoding="utf-8")
+    assert stadt_story.lade_folge(tmp_path / "f.json")["yt_titel"] == "My Red Kite"
