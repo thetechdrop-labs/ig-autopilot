@@ -1,6 +1,5 @@
 name: stadt-bildprobe
-# Zur Zeit nur die drei Profilbilder (probe/profil.py, probe/profil.json), ein Job. Die Sechs-Bilder-Probe: bildprobe.py ohne --profil.
-# Kein Secret, kein Release, kein Entwurf.
+# Szenen-Probe: probe/szenen.json, je Szene drei Bilder (bildprobe.py ohne --profil), ein Job. Kein Secret, kein Release, kein Entwurf.
 on:
   push:
     branches: [stadt-bildprobe]
@@ -47,8 +46,8 @@ jobs:
             tar -xJf "blender-dl/$f" -C blender
           fi
           "$BLENDER_BIN" --version | head -1
-      - name: Profilbilder rendern
-        run: python3 probe/bildprobe.py --profil --blender "$BLENDER_BIN" --aus probe-aus
+      - name: Szenen rendern
+        run: python3 probe/bildprobe.py --blender "$BLENDER_BIN" --aus probe-aus
       - name: Bilder und Zeiten
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -57,5 +56,4 @@ jobs:
           path: |
             probe-aus/bilder
             probe-aus/roh/*.log
-            probe-aus/roh/profil/*.png
-          retention-days: 7
+          retention-days: 2

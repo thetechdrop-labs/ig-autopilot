@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Probebilder fuer config.stadt.optik (Stufe 1). Liegt im Repo unter probe/ neben szenen.json.
+"""Probebilder aus probe/szenen.json. Liegt im Repo unter probe/.
 
 Aussen (Runner):  python3 probe/bildprobe.py --blender <bin> --aus <ordner>      (braucht Pillow und PyYAML)
 Innen (Blender):  blender -b --factory-startup --python probe/bildprobe.py -- job.json
 
-Laeufe: `ohne` (alle Schalter aus = bisher) und `mit` (alle drei an), jede Szene zweimal (der erste Durchgang baut die Shader und
-zaehlt nicht); `kante` und `kante_frei` setzen nur das Kantenlicht dazu, mit und ohne Light Linking (Test des Linking).
+Ein Lauf mit der Optik der Serie (config.yaml stadt.optik und stadt.tempo): der Auftrag entsteht wie beim echten Rendern
+(reel.stadt_segmente, dreid.job_aus), nur ohne Ton. Je Szene drei Bilder (nach 1/6, 1/2 und 5/6 der Dauer) wie im fertigen Film
+und ein Bogen mit den dreien nebeneinander. baue_jobs/bericht: frueherer Vergleich ohne/mit Optik.
 Mit --profil stattdessen nur die Profilbilder (profil.py, profil.json)."""
 import argparse
 import json
@@ -51,6 +52,65 @@ def fertig(bild, zeit, nach_zeit):
     hell, anteil, satt = reel.stadt_look(zeit, nach_zeit)
     im = bild.convert("RGB")
     return ImageEnhance.Color(im.point(reel.stadt_tonwert(im.resize((90, 160)), hell, anteil) * 3)).enhance(satt)
+
+
+def baue_film_job(szenen, aus, config):
+    """(job, {name: [3 Bildnummern]}): alle Szenen als eine Folge. Alle Szenen dauern gleich lang, damit die Bilder
+    (von, schritt, bis) in gleichem Abstand liegen: je Szene bei 1/6, 1/2 und 5/6."""
+    from autopilot import dreid, reel
+    cfg = dreid.stadt_config(config)
+    dauern = {e["dauer"] for e in szenen}
+    if len(dauern) != 1:
+        raise ValueError("szenen.json: alle Szenen brauchen dieselbe dauer")
+    dauer, fps = float(dauern.pop()), int(cfg["render_fps"])
+    je = round(dauer * fps)
+    if je % 6 or abs(je - dauer * fps) > 1e-6:
+        raise ValueError("szenen.json: dauer * render_fps muss eine durch 6 teilbare ganze Zahl sein")
+    segs = reel.stadt_segmente({"szenen": [e["szene"] for e in szenen]})
+    for k, seg in enumerate(segs):   # Platzhalterwoerter: die Schnitte liegen wie im Film an Wortgrenzen
+        seg.update(start=k * dauer, dauer=dauer, woerter=reel.wortzeiten("eins zwei drei vier fuenf sechs sieben acht", k * dauer, dauer))
+    job = dreid.job_aus("stadt", segs, len(segs) * dauer, None, None, cfg, str(Path(aus) / "roh" / "film"),
+                        dreid.waehle_engine("stadt", cfg))
+    job.update(von=je // 6, schritt=je // 3, bis=len(segs) * je - je // 6)
+    bilder = {e["name"]: [k * je + je // 6 + n * (je // 3) for n in range(3)] for k, e in enumerate(szenen)}
+    return job, bilder
+
+
+def bogen(bilder, abstand=12):
+    """Bilder gleicher Groesse nebeneinander."""
+    from PIL import Image
+    b, h = bilder[0].size
+    blatt = Image.new("RGB", (len(bilder) * b + (len(bilder) - 1) * abstand, h), (255, 255, 255))
+    for k, im in enumerate(bilder):
+        blatt.paste(im, (k * (b + abstand), 0))
+    return blatt
+
+
+def film_bericht(job, bilder, szenen, aus):
+    """Einzelbilder wie im fertigen Film, je Szene ein Bogen und die Sekunden je Bild."""
+    from PIL import Image
+    roh, ziel = Path(job["ausgabe"]), Path(aus) / "bilder"
+    ziel.mkdir(parents=True, exist_ok=True)
+    zeiten = json.loads((roh / "zeiten.json").read_text())
+    nach_zeit = bool((job.get("optik") or {}).get("tonwert"))
+    zeilen, summe = ["| Bild | Sekunden je Bild (Anfang, Mitte, Ende) |", "|---|---|"], 0.0
+    for e in szenen:
+        name, fertige = e["name"], []
+        for n, nr in enumerate(bilder[name], 1):
+            im = fertig(Image.open(roh / f"f_{nr:04d}.png"), e["szene"]["zeit"], nach_zeit)
+            im.save(ziel / f"{name}_{n}.png")
+            fertige.append(im)
+        bogen(fertige).save(ziel / f"{name}_bogen.png")
+        t = [zeiten[str(nr)] for nr in bilder[name]]
+        summe += sum(t)
+        zeilen.append(f"| {name} | {', '.join(str(x) for x in t)} |")
+    zeilen += ["", f"{3 * len(szenen)} Bilder, zusammen {summe:.0f} s (das erste enthaelt den Shader-Bau)."]
+    text = "\n".join(zeilen) + "\n"
+    (ziel / "zeiten.md").write_text(text, encoding="utf-8")
+    print(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(text)
 
 
 def geaendert(a, b, schwelle=6):
@@ -170,12 +230,13 @@ def main():
             sys.exit("Lauf profil fehlgeschlagen")
         profil.bericht(job, aus, fertig)
         return
+    from autopilot.konfig import lade_config
     szenen = json.loads((HIER / "szenen.json").read_text(encoding="utf-8"))
-    jobs = baue_jobs(szenen, Path(a.aus).resolve())
-    for name, job in jobs.items():
-        if not lauf(a.blender, name, job):
-            sys.exit(f"Lauf {name} fehlgeschlagen")
-    bericht(szenen, Path(a.aus).resolve())
+    aus = Path(a.aus).resolve()
+    job, bilder = baue_film_job(szenen, aus, lade_config(WURZEL / "config.yaml"))
+    if not lauf(a.blender, "film", job, 1500):
+        sys.exit("Lauf film fehlgeschlagen")
+    film_bericht(job, bilder, szenen, aus)
 
 
 if __name__ == "__main__":
