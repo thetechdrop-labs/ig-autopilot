@@ -494,3 +494,24 @@ def test_klaenge_im_schema_auftrag_und_neuer_folge(root):
     ohne = stadt_story._baue_folge(fixtur(), plan, [])
     mit = stadt_story._baue_folge({**fixtur(), "klaenge": [_klang()]}, plan, [])
     assert "klaenge" not in ohne and mit["klaenge"] == [_klang()]
+
+
+def test_blick_nach_oben_ist_im_schema_und_in_der_pruefung_erlaubt():
+    welt = stadt_story.lade_welt()
+    assert welt["werte"]["aktion"].count("look_up") == 1
+    assert '"look_up"' in json.dumps(stadt_story.folge_schema(welt, "town"))
+    figur = {"id": "bruno", "ausdruck": "neutral", "aktion": "look_up", "platz": "mitte"}
+    assert not [x for x in stadt_story._pruefe_szene(1, {"figuren": [figur]}, welt) if "aktion" in x]
+
+
+def test_ohne_tuch_feld():
+    assert stadt_story.folge_schema(WELT, "town")["properties"]["szenen"]["items"]["properties"]["ohne_tuch"]["type"] == "boolean"
+    f = fixtur()
+    sz = f["szenen"][1]
+    sz.update(requisiten=["mirror"], aufschrift={}, ohne_tuch=True,
+              figuren=[{"id": "bruno", "ausdruck": "neutral", "aktion": "idle", "platz": "mitte"}], sprecher=None)
+    assert not [x for x in stadt_story.pruefe_folge(f) if "ohne_tuch" in x]
+    for neu in ({"ohne_tuch": "ja"}, {"requisiten": []}, {"figuren": []}):
+        kaputt = copy.deepcopy(f)
+        kaputt["szenen"][1].update(neu)
+        assert [x for x in stadt_story.pruefe_folge(kaputt) if "ohne_tuch" in x], neu

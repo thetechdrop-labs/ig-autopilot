@@ -207,6 +207,19 @@ def _pruefe_szene(i, s, welt):
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":
             f.append(f"szene {i}: wetter fenster gibt es nur bei set house_front")
+    if s.get("kamera") == "above":   # wie dreid_blender/stadt.py
+        fg, req, auf = s.get("figuren"), s.get("requisiten"), s.get("aufschrift")
+        if (s.get("set") != "square" or isinstance(fg, list) and len(fg) > 1 or s.get("sprecher") is not None
+                or isinstance(req, list) and "mirror" in req
+                or isinstance(auf, dict) and isinstance(auf.get("collar"), (list, dict)) or s.get("handlungen") or s.get("leerer_tisch")):
+            f.append(f"szene {i}: kamera above nur bei set square, hoechstens eine Figur, ohne sprecher, mirror und handlungen")
+    for k in ("fenster_offen", "winkel"):
+        if k in s and s.get("kamera") != "above":
+            f.append(f"szene {i}: {k} gibt es nur bei kamera above")
+    if "fenster_offen" in s and not isinstance(s["fenster_offen"], bool):
+        f.append(f"szene {i}: fenster_offen muss true oder false sein")
+    if "winkel" in s and not (isinstance(s["winkel"], (int, float)) and not isinstance(s["winkel"], bool) and 45 <= s["winkel"] <= 60):
+        f.append(f"szene {i}: winkel muss eine Zahl von 45 bis 60 sein")
     if "aufschrift" in s:
         a, req = s["aufschrift"], s.get("requisiten")
         if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and len(v) <= MAX_AUFSCHRIFT for r, v in a.items()):
@@ -217,7 +230,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: aufschrift wird in einer Spiegel-Szene mit Figur nicht gezeichnet")
     fg = s.get("figuren")
     da = [x.get("id") for x in fg if isinstance(x, dict)] if isinstance(fg, list) else []
-    for k, dazu in (("schlaeft", []), ("starr", ["menge"])):
+    for k, dazu in (("schlaeft", ["menge"] if s.get("menge") is True else []), ("starr", ["menge"])):
         if k in s and not (isinstance(s[k], list) and all(isinstance(x, str) and x in da + dazu for x in s[k])):
             f.append(f"szene {i}: {k} muss eine Liste von Figuren dieser Szene sein" + (" (oder menge)" if dazu else ""))
     for k in ("blinzelt", "sahne"):
@@ -225,6 +238,9 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: {k} {s[k]!r} ist keine Figur dieser Szene")
     if isinstance(s.get("schlaeft"), list) and s.get("sprecher") is not None and s["sprecher"] in s["schlaeft"]:
         f.append(f"szene {i}: sprecher {s['sprecher']!r} schlaeft in dieser Szene und kann nicht sprechen")
+    if "ohne_tuch" in s and not (isinstance(s["ohne_tuch"], bool) and isinstance(s.get("requisiten"), list)
+                                 and "mirror" in s["requisiten"] and "bruno" in da):
+        f.append(f"szene {i}: ohne_tuch muss true oder false sein, nur mit requisit mirror und figur bruno")
     if "figuren" in s:
         if not isinstance(fg, list) or len(fg) > MAX_FIGUREN or not all(isinstance(x, dict) for x in fg):
             f.append(f"szene {i}: figuren muss eine Liste aus 0 bis {MAX_FIGUREN} Objekten sein")
@@ -692,17 +708,22 @@ def folge_schema(welt, serie):
         "aufschrift": {"type": "object", "additionalProperties": False,
                        "properties": {r: {"type": "string", "maxLength": MAX_AUFSCHRIFT} for r in werte["requisiten"]},
                        "description": "optional: exact text visible on a prop of this scene, whenever the sentence mentions something written"},
-        "kamera": wahl(werte["kamera"]),
+        "kamera": {**wahl(werte["kamera"]), "description": "above = bird's-eye view of the whole town square; only "
+                   "set square, at most one figure, never with sprecher or mirror"},
+        "fenster_offen": {"type": "boolean", "description": "optional, only with kamera above: one bright open window, the view moves closer to that house"},
         "wetter": {"type": "string", "enum": list(WETTER),
                    "description": "optional: nebel = thick fog; fenster = the house windows are milky white (only set house_front)"},
         "sprecher": {"type": ["string", "null"], "enum": ids + [None],
                      "description": "whose mouth moves; null = narrator off screen"},
-        "schlaeft": {"type": "array", "items": wahl(ids),
-                     "description": "optional: characters of this scene who are asleep (eyes closed, head down); never the sprecher"},
+        "schlaeft": {"type": "array", "items": wahl(ids + ["menge"]),
+                     "description": "optional: characters of this scene who are asleep (eyes closed, head down); never the sprecher; "
+                                    "menge = the extras, only when menge is true"},
         "blinzelt": {**wahl(ids), "description": "optional: the character of this scene whose clear blink must be seen"},
         "starr": {"type": "array", "items": wahl(ids + ["menge"]),
                   "description": "optional: characters of this scene standing frozen like statues; menge = the extras"},
-        "sahne": {**wahl(ids), "description": "optional: the character of this scene with a dab of cream on the nose"}}}
+        "sahne": {**wahl(ids), "description": "optional: the character of this scene with a dab of cream on the nose"},
+        "ohne_tuch": {"type": "boolean", "description": "optional, only with mirror and bruno: his reflection lacks the neckerchief, "
+                                                        "only when the sentence says so"}}}
     mn, mx = LAENGEN[serie]["szenen"]
     return {"type": "object", "required": ["hinweise", "wendung", "bogen", "titel", "szenen", "caption", "hashtags"], "properties": {
         "hinweise": {"type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "string"},
@@ -821,6 +842,8 @@ def _baue_folge(d, plan, vorgaenger):
                 s.pop("aufschrift", None)
             if isinstance(s, dict) and s.get("wetter") in ("klar", "", None):
                 s.pop("wetter", None)
+            if isinstance(s, dict) and s.get("ohne_tuch") in (False, None):
+                s.pop("ohne_tuch", None)
             for k in FIGURENFELDER if isinstance(s, dict) else ():
                 if s.get(k, 0) in ([], "", None):
                     s.pop(k, None)

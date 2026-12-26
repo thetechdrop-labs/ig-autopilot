@@ -731,6 +731,46 @@ def set_cellar():
     punktlicht((0.0, 1.2, 3.4), 120, innen=True, radius=0.15)
 
 
+# ---------- Kamera "above": Zusatz zum Platz, nur in Szenen mit dieser Kamera sichtbar ----------
+AUFSICHT_PFLASTER = (-16, 16, -18, 24)   # groesser als das Pflaster des Platzes: von oben ist nie eine Kante zu sehen
+# Laternenkreis: (Mitte, Halbachse quer, Halbachse in die Tiefe, Anzahl, Groesse)
+AUFSICHT_RING = ((0.0, 0.6), 3.6, 3.4, 16, 1.7)
+# (x, y, Gieren): vorn mit der Front zum Platz, seitlich und eine zweite Reihe hinten
+AUFSICHT_HAEUSER = (*((x, -6.2, math.pi) for x in (-6.2, -3.1, 0.1, 3.2, 6.3)), (-6.6, -2.2, math.pi / 2), (6.6, -2.2, -math.pi / 2),
+                    *((x, 15.5, 0.0) for x in (-7.2, -3.6, 0.0, 3.6, 7.2)))
+AUFSICHT_FARBEN = (("#FFE3B8", "#C8584A"), ("#BFE0EE", "#4E6E9E"), ("#FFF1D6", "#D9704A"), ("#F7C6C0", "#7A4E78"), ("#CFE7BE", "#3F7F74"))
+
+
+def ring_orte():
+    (mx, my), a, b, n, _ = AUFSICHT_RING
+    return [(mx + a * math.cos(math.tau * (k + 0.5) / n), my + b * math.sin(math.tau * (k + 0.5) / n)) for k in range(n)]
+
+
+def kleine_laterne(x, y, s):
+    """Bodenlaterne ohne eigenes Licht: nur das Glas leuchtet."""
+    w = leer((x, y, 0))
+    kegel((0, 0, 0.04 * s), 0.17 * s, 0.08 * s, "#39404F", eltern=w)
+    kugel((0, 0, 0.27 * s), (0.13 * s, 0.13 * s, 0.19 * s), "@laterne", w, seg=12)
+    kegel((0, 0, 0.51 * s), 0.19 * s, 0.1 * s, "#39404F", 0.05 * s, eltern=w)
+
+
+def aufsicht_kulisse():
+    pflaster(bereich=AUFSICHT_PFLASTER, seed=6)
+    for k, (x, y, gier) in enumerate(AUFSICHT_HAEUSER):
+        wand, dach = AUFSICHT_FARBEN[k % len(AUFSICHT_FARBEN)]
+        haus(x, y, 2.7, 2.4, wand, dach, gier, fachwerk=k % 2 == 0)
+    for x, y in ring_orte():
+        kleine_laterne(x, y, AUFSICHT_RING[4])
+
+
+def aufsicht_fenster():
+    """Offenes, helles Fenster vor dem oberen rechten Fenster des mittleren hinteren Hauses aus set_square (-0.35, 10.6, 2.7 x 2.4)."""
+    x, y, z = -0.35 + 2.7 * 0.25, 10.42, 2.4 * 0.75
+    kasten((x, y, z), (0.7, 0.03, 0.78), "@laterne", 0.0)
+    for s in (-1, 1):   # Fluegel nach vorn aufgeschlagen
+        kasten((x + s * 0.47, y - 0.14, z), (0.36, 0.05, 0.78), "#FFF6E5", 0.01, rot=(0, 0, -s * 0.9))
+
+
 SET_BAUER = {"square": set_square, "street": set_street, "house_front": set_house_front, "hilltop": set_hilltop,
              "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar}
 INNEN = ("school", "bedroom", "kitchen", "cellar")

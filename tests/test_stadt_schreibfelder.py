@@ -122,7 +122,8 @@ def test_schema_und_auftrag():
         assert szene["properties"][k]["description"].isascii() and k not in szene["required"]
     assert szene["required"] == list(stadt_story.SZENENFELDER) + ["vortrag"]
     assert "menge" in szene["properties"]["starr"]["items"]["enum"]
-    assert "menge" not in szene["properties"]["schlaeft"]["items"]["enum"]
+    assert "menge" in szene["properties"]["schlaeft"]["items"]["enum"]
+    assert "menge" not in szene["properties"]["blinzelt"]["enum"]
     plan = stadt_story._plane("A", [], WELT)
     assert all(k in stadt_story._prompt(WELT, plan, [])[1] for k in FELDER)
 

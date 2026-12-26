@@ -297,7 +297,7 @@ def test_config_und_workflow():
     text = (ROOT / ".github" / "workflows" / "youtube.yml").read_text(encoding="utf-8")
     d = yaml.safe_load(text)
     on = d.get("on", d.get(True))
-    assert list(on) == ["schedule"] and len(on["schedule"]) == 3
+    assert set(on) == {"schedule", "repository_dispatch"} and len(on["schedule"]) == 3   # nie von Hand
     assert d["permissions"] == {"contents": "write"}
     job = d["jobs"]["youtube"]
     assert job["if"] == "vars.YOUTUBE_AN == 'ja'"
@@ -311,6 +311,24 @@ def test_config_und_workflow():
 
 
 # ---------- lokale Anmeldung ----------
+def test_post_lauf_stoesst_upload_erst_nach_gesichertem_log_an():
+    ordner = ROOT / ".github" / "workflows"
+    y = yaml.safe_load((ordner / "youtube.yml").read_text(encoding="utf-8"))
+    assert y[True]["repository_dispatch"]["types"] == ["youtube"]
+    assert len(y[True]["schedule"]) == 3                       # Reserve bleibt
+    assert y["concurrency"] == {"group": "youtube", "cancel-in-progress": False}
+    assert y["jobs"]["youtube"]["if"] == "vars.YOUTUBE_AN == 'ja'"
+    schritte = yaml.safe_load((ordner / "post.yml").read_text(encoding="utf-8"))["jobs"]["post"]["steps"]
+    assert [s.get("name") for s in schritte[-3:]] == ["Lauf", "Log sichern", "YouTube anstossen"]
+    s = schritte[-1]
+    assert s["continue-on-error"] is True                       # stoert den Instagram-Lauf nie
+    for teil in ("success()", "env.MODUS == 'echt'", "github.event_name != 'workflow_dispatch'",
+                 "vars.STADT_AN == 'ja'", "vars.YOUTUBE_AN == 'ja'"):
+        assert teil in s["if"]
+    assert "||" not in s["if"] and s["run"].endswith("-f event_type=youtube")
+    assert "secrets." not in str(s)
+
+
 def lade_anmelden():
     spec = importlib.util.spec_from_file_location("youtube_anmelden", ROOT / "lokal" / "youtube_anmelden.py")
     m = importlib.util.module_from_spec(spec)
@@ -454,3 +472,29 @@ def test_langer_regelsatz_wird_zum_kurzen_titel():
     assert youtube.titel({**f, "szenen": [{"satz": "In this town, nobody howls after dark."}]}) == "In this town, nobody howls after dark"
     assert youtube.titel({**f, "titel": "x" * 40}) == lang.rstrip(".")
     assert youtube.titel({**f, "titel": None}) == lang.rstrip(".")
+
+
+def test_eigener_titel_nur_wenn_brauchbar():
+    f = {"serie": "town", "folge": 7, "titel": "Kite", "szenen": [{"satz": "In this town, nobody owns a kite."}]}
+    alt = youtube.titel(f)
+    assert youtube.titel({**f, "yt_titel": " My  <Red> Kite (1/2) "}) == "My Red Kite (1/2)"
+    assert youtube.titel({**f, "yt_titel": "x" * 100}) == "x" * 100
+    for unbrauchbar in ("x" * 101, "", "  ", "<>", None, 5, ["a"]):
+        assert youtube.titel({**f, "yt_titel": unbrauchbar}) == alt == "In this town, nobody owns a kite"
+
+
+def test_fruehere_teile_stehen_auf_youtube_in_der_playlist():
+    from autopilot import erzeugen
+    for teil, soll in ((2, "Part 1 is in the playlist."), (3, "Parts 1 and 2 are in the playlist."), (4, "Parts 1 to 3 are in the playlist.")):
+        text = youtube.beschreibung(erzeugen.stadt_fortsetzung({"serie": "town", "teil": teil, "teile": 4, "schluss": "none"}))
+        assert soll in text and "profile" not in text
+    assert youtube.beschreibung("Her photo is on the profile.") == "Her photo is on the profile."
+
+
+def test_zusatzfeld_yt_titel_geht_durch_die_folgenpruefung(tmp_path):
+    from autopilot import stadt_story
+    from tests.test_stadt_story import fixtur
+    f = {**fixtur(), "yt_titel": "My Red Kite"}
+    assert stadt_story.pruefe_folge(f) == []
+    (tmp_path / "f.json").write_text(json.dumps(f), encoding="utf-8")
+    assert stadt_story.lade_folge(tmp_path / "f.json")["yt_titel"] == "My Red Kite"
