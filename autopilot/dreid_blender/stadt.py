@@ -16,6 +16,7 @@ ZEITEN = ("tag", "abend", "nacht")
 WETTER = ("klar", "nebel", "fenster")
 FIGUREN = ("bruno", "mum", "emma", "max", "mayor", "teacher", "shopkeeper", "pup_a", "pup_b", "stranger")
 AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
+LICHTER_AUS_S = 0.25   # so lange dauert das Ausgehen (Szenenfeld lichter_aus), es endet am genannten Anteil
 AKTIONEN = ("idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold", "look_up")
 PLAETZE = {"links": (-0.82, 0.1), "mitte": (0.0, -0.1), "rechts": (0.82, 0.1), "hinten": (0.2, 1.7)}
 REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup")
@@ -149,7 +150,7 @@ def _schildtext(text):
 
 
 def _handlungsfelder(s, da):
-    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch); Fehler brechen den Auftrag ab."""
+    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus); Fehler brechen den Auftrag ab."""
     out = {}
     for h in s.get("handlungen") or []:
         art, wer, zeiten = h.get("art"), h.get("wer"), (h.get("t0"), h.get("t1"))
@@ -174,7 +175,21 @@ def _handlungsfelder(s, da):
         if s.get("set") != "school":
             raise ValueError("leerer_tisch gibt es nur im Set school")
         out["leerer_tisch"] = True
+    if "lichter_aus" in s:
+        ab = s["lichter_aus"]
+        if isinstance(ab, bool) or not isinstance(ab, (int, float)) or not 0 <= ab <= 0.95:
+            raise ValueError(f"lichter_aus muss eine Zahl von 0 bis 0.95 sein, nicht {ab!r}")
+        if s.get("set") in sets.INNEN:
+            raise ValueError("lichter_aus gibt es nur in Aussen-Sets")
+        out["lichter_aus"] = float(ab)
     return out
+
+
+def lichter_an(s, lt, dauer):
+    """1 = Laternen, Lichterketten und Fensterglut an, 0 = aus (ab Anteil s["lichter_aus"] der Szene). Nur aus Szene und Zeit."""
+    if "lichter_aus" not in s:
+        return 1.0
+    return min(1.0, max(0.0, (s["lichter_aus"] * dauer - lt) / LICHTER_AUS_S))
 
 
 def handlung(s, art, wer=None):
@@ -1791,10 +1806,11 @@ def main():
         else:
             nebel = _nebel_bauen(welt, himmel_mix)
 
-    def licht_stellen(zeit, welt_set, innen, milch, oben=False):
-        if stand["zeit"] == zeit and stand["set"] == welt_set and stand["milch"] == milch and stand.get("oben") == oben:
+    def licht_stellen(zeit, welt_set, innen, milch, oben=False, an=1.0):
+        if (stand["zeit"] == zeit and stand["set"] == welt_set and stand["milch"] == milch and stand.get("oben") == oben
+                and stand.get("an") == an):
             return
-        stand["zeit"], stand["set"], stand["milch"], stand["oben"] = zeit, welt_set, milch, oben
+        stand["zeit"], stand["set"], stand["milch"], stand["oben"], stand["an"] = zeit, welt_set, milch, oben, an
         h, m, z, amb, (sf, se, neig, gier), (ff, fe), bel = HIMMEL[zeit]
         for el, f in zip(rampe.elements, (h, m, z)):
             el.color = lin(f)
@@ -1802,6 +1818,8 @@ def main():
         sets.stelle_zeit(zeit)
         if milch:
             sets.milchfenster(zeit)
+        if an < 1.0:
+            sets.lichter_dimmen(zeit, an, milch)
         umgebung.inputs["Color"].default_value = lin("#D8D2E0" if innen and zeit == "tag" else amb[0])
         umgebung.inputs["Strength"].default_value = amb[1] * (0.8 if innen else 1.0)
         sd.color, sd.energy = lin(sf)[:3], se * (0.6 if innen else 1.0)
@@ -1811,7 +1829,7 @@ def main():
             sd.energy *= 0.45
             umgebung.inputs["Strength"].default_value = 0.3
         for d, e, ist_innen in welten[welt_set]["lichter"]:
-            d.energy = e * ({"tag": 0.4, "abend": 0.75, "nacht": 0.85} if ist_innen else {"tag": 0.0, "abend": 0.6, "nacht": 1.3})[zeit]
+            d.energy = e * ({"tag": 0.4, "abend": 0.75, "nacht": 0.85} if ist_innen else {"tag": 0.0, "abend": 0.6, "nacht": 1.3})[zeit] * an
         lw = licht_werte(zeit, optik)
         ad.energy, fd.energy = lw["gesicht"], lw["aufheller"]
         if lw["gesicht_schatten"]:
@@ -1839,7 +1857,8 @@ def main():
         anteil = min(1.0, max(0.0, lt / dauer))
         ws = welten[s["set"]]
         ox = ws["ox"]
-        licht_stellen(s["zeit"], s["set"], s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above")
+        licht_stellen(s["zeit"], s["set"], s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above",
+                      lichter_an(s, lt, dauer))
         for c in alle:
             c.hide_render = True
         ws["col"].hide_render = False

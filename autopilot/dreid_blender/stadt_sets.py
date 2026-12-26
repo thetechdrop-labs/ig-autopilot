@@ -21,6 +21,7 @@ RUND_MIN = 20   # auch kleine Kugeln (Nieten, Gluehbirne): das Kantenlicht zeigt
 ZEITFARBEN = {
     "@fenster": (("#8FB8D8", 0.0), ("#FFCB7D", 1.3), ("#FFBF55", 2.2)),
     "@laterne": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),
+    "@flamme": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),   # Handlaterne und Kerzen: wie "@laterne", gehen nie mit aus
     "@licht0": (("#FF8A5B", 0.25), ("#FF8A5B", 2.0), ("#FF8A5B", 3.5)),
     "@licht1": (("#FFD84A", 0.25), ("#FFD84A", 2.0), ("#FFD84A", 3.5)),
     "@licht2": (("#FF7FB0", 0.25), ("#FF7FB0", 2.0), ("#FF7FB0", 3.5)),
@@ -29,6 +30,9 @@ ZEITFARBEN = {
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
+# lichter_aus: diese Materialien gehen aus (Scheiben, Laternenglas, Lichterketten) und haben dann diese Farbe
+AUSSCHALTBAR = ("@fenster", "@laterne", "@licht0", "@licht1", "@licht2", "@licht3")
+DUNKEL = "#39404F"
 # wetter "fenster": die Scheiben ("@fenster") milchig weiss statt blau bzw. warm, (Farbe, Glut) je tag/abend/nacht
 MILCHGLAS = (("#EEF2F3", 0.25), ("#EDE6EC", 0.6), ("#E3EAF8", 0.9))
 
@@ -44,15 +48,18 @@ def mat(farbe, rau=0.85):
     return _ZMAT[farbe]
 
 
-def _stelle_mat(name, nr, milch=False):
+def _stelle_mat(name, nr, milch=False, an=1.0):
     hexf, glut = (MILCHGLAS if milch and name == "@fenster" else ZEITFARBEN[name])[nr]
+    farbe = lin(hexf)
+    if an < 1.0:
+        farbe, glut = tuple(an * a + (1.0 - an) * b for a, b in zip(farbe, lin(DUNKEL))), glut * an
     m = _ZMAT[name]
     p = m.node_tree.nodes.get("Principled BSDF")
-    p.inputs["Base Color"].default_value = lin(hexf)
-    p.inputs["Emission Color"].default_value = lin(hexf)
+    p.inputs["Base Color"].default_value = farbe
+    p.inputs["Emission Color"].default_value = farbe
     p.inputs["Emission Strength"].default_value = glut
     p.inputs["Roughness"].default_value = 0.6
-    m.diffuse_color = lin(hexf)
+    m.diffuse_color = farbe
 
 
 def stelle_zeit(zeit):
@@ -64,6 +71,13 @@ def milchfenster(zeit):
     """Nach stelle_zeit: nur die Scheiben ueberschreiben (wetter "fenster")."""
     if "@fenster" in _ZMAT:
         _stelle_mat("@fenster", ZEIT_NR[zeit], True)
+
+
+def lichter_dimmen(zeit, an, milch=False):
+    """Nach stelle_zeit und milchfenster: AUSSCHALTBAR auf den Anteil `an` (1 = wie gestellt, 0 = aus)."""
+    for name in AUSSCHALTBAR:
+        if name in _ZMAT:
+            _stelle_mat(name, ZEIT_NR[zeit], milch, an)
 
 
 # ---------- Grundformen (Mesh-Cache) ----------
@@ -800,7 +814,7 @@ def req_letter():
 
 def req_lantern():
     kegel((0, 0, 0.04), 0.17, 0.08, "#39404F")
-    glas = kugel((0, 0, 0.27), (0.13, 0.13, 0.19), "@laterne")
+    glas = kugel((0, 0, 0.27), (0.13, 0.13, 0.19), "@flamme")
     if OPTIK["glas"]:
         glas.visible_shadow = False   # sonst verschattet das Glas das eigene Punktlicht
     for x in (-0.14, 0.14):
@@ -847,7 +861,7 @@ def req_cake():
         h = (0.09, 0.13, 0.07, 0.11, 0.08, 0.12, 0.1)[i]
         kegel((x, y, 0.47 + h / 2), 0.022, h, ("#5BA8D9", "#F2D244", "#8FCB7A")[i % 3], seg=8)
         kugel((x + 0.02, y - 0.012, 0.47 + h * 0.7), (0.012, 0.012, 0.028), "#FFF6E5", seg=8)
-        kugel((x, y, 0.47 + h + 0.035), (0.022, 0.022, 0.04), "@laterne", seg=8)
+        kugel((x, y, 0.47 + h + 0.035), (0.022, 0.022, 0.04), "@flamme", seg=8)
 
 
 def req_phone():
