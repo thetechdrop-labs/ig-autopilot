@@ -1437,6 +1437,7 @@ STADT_GELB = (255, 218, 10, 255)
 STADT_WORT_Y = 560      # ein Wort, fett, gelb, im oberen Drittel
 STADT_KOPF_Y = 270      # Serienzeile, knapp unter dem oberen Sicherheitsrand (220)
 STADT_KARTE_S = 1.5     # Schlusskarte "Follow for Part N" in den letzten Sekunden
+STADT_KARTE_GESPROCHEN_S = 1.7   # mit gesprochenem Schlusssatz: ab seinem Einsatz, mindestens so lang
 STADT_KARTE_Y = STADT_WORT_Y   # an der Stelle des Untertitels, darunter liegen die Gesichter
 STADT_KARTE_H = 90      # halbe Hoehe der Karte
 STADT_MORGEN = "Follow for a new story every day"   # stille Schlusszeile bei Einzelfolgen, letztem Teil und Emma
@@ -1482,6 +1483,15 @@ def _zeilen(text, f, breite):
         else:
             zeilen.append(wort)
     return zeilen
+
+
+def stadt_dauer(segs, dauer):
+    """Ein gesprochener Schlusssatz haelt die Karte mindestens STADT_KARTE_GESPROCHEN_S: sonst Ende entsprechend spaeter."""
+    s = segs[-1]
+    if s["art"] == "outro" and s.get("woerter"):
+        dauer = max(dauer, s["start"] + STADT_KARTE_GESPROCHEN_S)
+        s["dauer"] = dauer - s["start"]
+    return dauer
 
 
 def stadt_kopfzeile(folge):
@@ -1545,6 +1555,8 @@ class StadtRenderer(DreidRenderer):
         # Karte und Untertitel teilen sich den Platz: die Karte wartet, bis der letzte Satz der Geschichte zu Ende ist
         outro = next((s.get("start") for s in segmente if s["art"] == "outro"), None)
         self.karte_ab = max(gesamt - STADT_KARTE_S, outro or 0)
+        if any(s["art"] == "outro" and s.get("woerter") for s in segmente):
+            self.karte_ab = outro   # Karte und Stimme gleichzeitig
         if self.karte:   # der gesprochene Schlusssatz steht schon auf der Karte
             self.story_woerter = story_woerter([s for s in segmente if s["art"] != "outro"])
 
@@ -1717,6 +1729,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         raise ReelFehler(f"Reel {gesamt:.1f}s länger als {max_dauer:.0f}s")
     dauer = max(gesamt, MIN_DAUER + 0.3)
     if folge:
+        dauer = stadt_dauer(segs, dauer)
         musik, bett = stadt_ton.klangbett(folge, segs, dauer, wav, arbeit / "klangbett.wav"), {"bett_fertig": True}
     else:
         musik, bett = waehle_musik(Path(root) / "musik", datum_index, arbeit), {}

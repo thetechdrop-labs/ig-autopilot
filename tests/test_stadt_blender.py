@@ -90,10 +90,10 @@ def test_kamera_variiert_deterministisch():
 def test_bruno_nie_von_hinten_wenn_er_spricht():
     def sz(**kw):
         return stadt.normalisiere({"kamera": "wide", "figuren": [figur(aktion="idle"), figur("emma")], **kw})
-    assert stadt.von_hinten(sz(), 1) == 0 and stadt.von_hinten(sz(), 2) is None
-    assert stadt.von_hinten(sz(kamera="over_shoulder", sprecher="emma"), 0) == 0
+    assert stadt.von_hinten(sz()) is None   # in der Totalen zeigt er sein Gesicht
+    assert stadt.von_hinten(sz(kamera="over_shoulder", sprecher="emma")) == 0
     for kam in ("wide", "over_shoulder"):
-        assert stadt.von_hinten(sz(kamera=kam, sprecher="bruno"), 1) is None
+        assert stadt.von_hinten(sz(kamera=kam, sprecher="bruno")) is None
 
 
 def test_sprecher_bleibt_im_blickfeld():
@@ -470,3 +470,25 @@ def test_starre_figur_bewegt_sich_nicht_und_blinzelt_nur_auf_wunsch():
     wach = [haltung(t, starr=True) for t in zeiten]
     assert all(x[0] == fest[0][0] for x in wach) and len({x[1] for x in wach}) > 1
     assert haltung(0.2)[0] != haltung(1.0)[0]
+
+
+def test_ohne_tuch_nur_mit_spiegel_und_bruno():
+    def feld(**kw):
+        return stadt.normalisiere({"figuren": [figur()], "requisiten": ["mirror"], **kw}).get("ohne_tuch")
+    assert feld(ohne_tuch=True) is True
+    assert feld() is None and feld(ohne_tuch="ja") is None and feld(ohne_tuch=True, requisiten=[]) is None
+    assert feld(ohne_tuch=True, figuren=[figur("max")]) is None
+
+
+@pytest.mark.parametrize("kw, kahl", [({}, False), ({"spiegel": True}, False), ({"spiegel": True, "ohne_tuch": True}, True),
+                                      ({"band": True}, True)])
+def test_halstuch_auch_im_spiegel(kw, kahl):
+    from types import SimpleNamespace as N
+
+    def teil():
+        return N(location=N(x=0.0, y=0.0, z=0.0), rotation_euler=None, scale=None, hide_render=False)
+    tuch, linie = teil(), teil()
+    f = {"koerper": teil(), "beine": [], "arme": [], "kopf": teil(), "kopf_z": 1.06, "p": {}, "augen": [], "brauen": [],
+         "mund": None, "ohren": [], "schwanz": None, "halstuch": [tuch], "linie": [linie], **kw}
+    stadt_figuren.bewege(f, 0.0, "neutral", "idle", False, 0.0)
+    assert (tuch.hide_render, linie.hide_render) == (kahl, not kahl)

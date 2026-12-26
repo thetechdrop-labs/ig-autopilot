@@ -238,6 +238,9 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: {k} {s[k]!r} ist keine Figur dieser Szene")
     if isinstance(s.get("schlaeft"), list) and s.get("sprecher") is not None and s["sprecher"] in s["schlaeft"]:
         f.append(f"szene {i}: sprecher {s['sprecher']!r} schlaeft in dieser Szene und kann nicht sprechen")
+    if "ohne_tuch" in s and not (isinstance(s["ohne_tuch"], bool) and isinstance(s.get("requisiten"), list)
+                                 and "mirror" in s["requisiten"] and "bruno" in da):
+        f.append(f"szene {i}: ohne_tuch muss true oder false sein, nur mit requisit mirror und figur bruno")
     if "figuren" in s:
         if not isinstance(fg, list) or len(fg) > MAX_FIGUREN or not all(isinstance(x, dict) for x in fg):
             f.append(f"szene {i}: figuren muss eine Liste aus 0 bis {MAX_FIGUREN} Objekten sein")
@@ -718,7 +721,9 @@ def folge_schema(welt, serie):
         "blinzelt": {**wahl(ids), "description": "optional: the character of this scene whose clear blink must be seen"},
         "starr": {"type": "array", "items": wahl(ids + ["menge"]),
                   "description": "optional: characters of this scene standing frozen like statues; menge = the extras"},
-        "sahne": {**wahl(ids), "description": "optional: the character of this scene with a dab of cream on the nose"}}}
+        "sahne": {**wahl(ids), "description": "optional: the character of this scene with a dab of cream on the nose"},
+        "ohne_tuch": {"type": "boolean", "description": "optional, only with mirror and bruno: his reflection lacks the neckerchief, "
+                                                        "only when the sentence says so"}}}
     mn, mx = LAENGEN[serie]["szenen"]
     return {"type": "object", "required": ["hinweise", "wendung", "bogen", "titel", "szenen", "caption", "hashtags"], "properties": {
         "hinweise": {"type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "string"},
@@ -837,6 +842,8 @@ def _baue_folge(d, plan, vorgaenger):
                 s.pop("aufschrift", None)
             if isinstance(s, dict) and s.get("wetter") in ("klar", "", None):
                 s.pop("wetter", None)
+            if isinstance(s, dict) and s.get("ohne_tuch") in (False, None):
+                s.pop("ohne_tuch", None)
             for k in FIGURENFELDER if isinstance(s, dict) else ():
                 if s.get(k, 0) in ([], "", None):
                     s.pop(k, None)
