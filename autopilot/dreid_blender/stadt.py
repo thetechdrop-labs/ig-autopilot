@@ -92,14 +92,15 @@ def variante(i, kamera):
     return dg, 0.0 if kamera in ("detail", "over_shoulder", "low", "high") else dh
 
 
-def von_hinten(szene, i):
-    """Index von Bruno, wenn er in dieser Szene von hinten zu sehen ist, sonst None. Nie, wenn sein Mund sich bewegt."""
+def von_hinten(szene):
+    """Index von Bruno, wenn er in dieser Szene von hinten zu sehen ist, sonst None: nur als Zuhoerer bei over_shoulder, nie mit bewegtem
+    Mund. In der Totalen zeigt er sein Gesicht, von hinten nur mit der Aktion turn_away."""
     if len(szene["figuren"]) > 2 or (szene["kamera"] == "over_shoulder" and len(szene["figuren"]) < 2):
         return None
     for k, f in enumerate(szene["figuren"]):
         if (f["id"] == "bruno" and szene["sprecher"] != "bruno" and f["aktion"] not in ("talk", "walk", "hold")
                 and f["id"] not in szene.get("schlaeft", ())):   # Schlafende zeigen das Gesicht
-            if szene["kamera"] == "over_shoulder" or (szene["kamera"] == "wide" and i % 2):
+            if szene["kamera"] == "over_shoulder":
                 return k
     return None
 
@@ -251,6 +252,8 @@ def normalisiere(szene):
     elif wetter != "klar":   # ohne das Feld bleibt die Szene wie bisher
         out["wetter"] = wetter
     out.update(neu)
+    if s.get("ohne_tuch") is True and "mirror" in req and "bruno" in da:   # nur so fehlt im Spiegel das Halstuch
+        out["ohne_tuch"] = True
     if out["kamera"] == "above":
         if (out["set"] != "square" or len(figuren) > 1 or out["sprecher"] or "mirror" in req
                 or any(k in out for k in ("handlungen", "halsbaender", "schild", "leerer_tisch"))):
@@ -647,7 +650,7 @@ def stellung(s, i, lt, innen):
     kam, figs = s["kamera"], s["figuren"]
     spiegeln = "mirror" in s["requisiten"] and bool(figs)
     fi = fokus_index(s)
-    hinten = None if spiegeln else von_hinten(s, i)
+    hinten = None if spiegeln else von_hinten(s)
     dg, dh = variante(i, kam)
     kam_gier = 0.0 if spiegeln or eigene_kamera(s) else (KAMERAS[kam][3] + dg) * (0.7 if innen else 1.0)
     sitz = None if spiegeln or kam == "detail" else sitzer(s)
@@ -1862,7 +1865,7 @@ def main():
             fig["halter"].scale = (g, g, g)
             fig["lt"] = lt
             fig["sitzt"] = k == sitz and "sinken" not in fig["tat"]
-            fig["spiegel"] = spiegeln
+            fig["spiegel"], fig["ohne_tuch"] = spiegeln, s.get("ohne_tuch", False)
             fig["nick_max"] = 0.2 if kam in ("high", "above") else 1.0
             for o in fig.get("sahne", ()):
                 o.hide_render = s.get("sahne") != f["id"]

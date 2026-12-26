@@ -386,3 +386,37 @@ def test_film_beginnt_bei_drei_figuren_mit_der_gruppe():
     assert stadt.regie(auftrag((gruppe, 3.0), (szene(fig()), 3.0)))[1][0]["art"] == "basis"
     paar = szene(fig("bruno"), fig("mum", platz="rechts"))
     assert stadt.regie(auftrag((paar, 3.0), (szene(fig()), 3.0)))[1][0]["art"] != "basis"
+
+
+def pausen_nach_raffen(tmp_path, vortraege, pausen, faktor=1.2):
+    segs, pfad, _ = tonspur(tmp_path, pausen)
+    for s, v in zip(segs, vortraege):
+        s["szene"] = {} if v is None else {"vortrag": {"pause_vor": v}}
+    stadt_stimme.raffe(segs, pfad, faktor, 0.35)
+    return [(b - c) / SR for c, b in stadt_stimme._stille(lies(pfad), SR)]
+
+
+@pytest.mark.parametrize("faktor", [1.0, 1.2])
+def test_raffen_haelt_geplante_pausen(tmp_path, faktor):
+    # je ein Paar direkt nacheinander, die letzte vor dem letzten Satz; die erste ist zu knapp eingebaut fuer den Faktor
+    soll = (0.7, 0.8, 0.5)
+    pausen = pausen_nach_raffen(tmp_path, (None, *soll, 0.3, 0.8), (0.1, 0.72, 0.85, 1.1, 0.9, 0.85), faktor)
+    for p, ist in zip((*soll, None, 0.8), pausen):
+        if p:
+            assert 0.9 * p <= ist <= 1.15 * p, (p, ist)
+    assert pausen[3] == pytest.approx(0.35, abs=0.04)
+
+
+@pytest.mark.parametrize("wert", [0, 0.45, None, "0.8", True])
+def test_raffen_ohne_geplante_pause_wie_bisher(tmp_path, wert):
+    pausen = pausen_nach_raffen(tmp_path, (None, wert, None), (0.1, 0.9, 0.9))
+    assert pausen == pytest.approx([0.35, 0.6], abs=0.04)
+
+
+def test_schlusszeile_bewegt_keinen_mund(tmp_path):
+    segs, pfad, t = tonspur(tmp_path, (0.1, 0.4))
+    segs[0]["szene"], segs[1] = {}, {**segs[1], "art": "outro", "szene": None}
+    cfg = {"render_fps": 30, "aufloesung": [720, 1280], "samples": 16}
+    job = dreid.job_aus("stadt", segs, t, pfad, None, cfg, tmp_path, "EEVEE", {})
+    ab = int(segs[1]["start"] * dreid.RMS_HZ)
+    assert max(job["rms"][:ab]) > 0.5 and not any(job["rms"][ab:]) and len(job["rms"]) > ab

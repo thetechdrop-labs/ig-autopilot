@@ -272,6 +272,9 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
     if art == "stadt":   # jedes seg mit Szenen-Dict (Outro: None, letzte Szene halten), Job mit serie/folge/titel
         for j, s in zip(job["segs"], segs):
             j["szene"] = loese_handlungen(s.get("szene"), j["woerter"], j["start"], j["start"] + j["dauer"])
+            if s.get("art") == "outro":   # die Schlusszeile spricht der Erzaehler: niemand im stehenden Bild bewegt den Mund
+                ab = int(j["start"] * RMS_HZ)
+                job["rms"] = job["rms"][:ab] + [0.0] * len(job["rms"][ab:])
         job.update({k: (folge or {}).get(k) for k in ("serie", "folge", "titel")})
         if cfg.get("tempo"):   # Schnitte und Fahrt plant stadt.regie allein aus diesem Auftrag
             job["tempo"] = {k: cfg["tempo"][k] for k in ("max_s", "erster_s", "fahrt", "ruhe")}

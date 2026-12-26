@@ -5,6 +5,7 @@ import zipfile
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from autopilot import reel, stadt_stimme as s, stadt_vorrat
 from autopilot.konfig import ROOT
@@ -214,3 +215,31 @@ def test_workflow_kette_und_stimm_job():
             if "checkout" in x.get("uses", "") and name != "schreiben":
                 assert x["with"]["persist-credentials"] is False
     assert [n for n, j in jobs.items() if "ANTHROPIC" in json.dumps(j)] == ["schreiben"]
+
+
+@pytest.mark.parametrize("ohne_ton", [False, True])
+def test_schlusszeile_wird_mitgesprochen(tmp_path, ohne_ton):
+    f = town("a01", 1, bogen="sock", teil=1, teile=3)
+    n, gh = len(f["szenen"]), offen(f)
+    assert s.lauf("a01", ROOT, tmp_path, gh, modelle(stumm_bei=(n + 1,) if ohne_ton else ())) == 0
+    with zipfile.ZipFile(tmp_path / "stimme-a01.zip") as z:
+        assert (f"a01_{n + 1:02d}.wav" in z.namelist()) is not ohne_ton
+        assert len(json.loads(z.read("werte.json"))) == n
+    assert s.entpacke(tmp_path / "stimme-a01.zip", f, tmp_path / "aus")
+
+
+def test_ohne_part_next_keine_schlusszeile(tmp_path):
+    f = emma()
+    assert s.lauf("e01", ROOT, tmp_path, offen(f), modelle()) == 0
+    assert not (tmp_path / f"e01_{len(f['szenen']) + 1:02d}.wav").exists()
+
+
+@pytest.mark.parametrize("gesprochen", [True, False])
+def test_karte_laeuft_mit_der_schlusszeile(tmp_path, gesprochen):
+    outro = {"art": "outro", "start": 5.0, "dauer": 1.5, "woerter": [("Follow", 5.0, 5.4)] if gesprochen else []}
+    segs = [{"art": "intro", "start": 0.0, "dauer": 5.0, "woerter": [], "szene": {}}, outro]
+    Image.new("RGB", (72, 128)).save(tmp_path / "f_0000.png")
+    dauer = reel.stadt_dauer(segs, 6.5)
+    assert dauer == pytest.approx(6.7 if gesprochen else 6.5) and outro["dauer"] == pytest.approx(dauer - 5.0)
+    r = reel.StadtRenderer(segs, dauer, tmp_path, 1, {"serie": "town", "schluss": "part_next", "teil": 1, "teile": 3})
+    assert r.karte_ab == pytest.approx(5.0)

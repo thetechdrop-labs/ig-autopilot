@@ -281,7 +281,7 @@ def baue_figur(name, wurzel=None, farbe=None):
     # Kleidung und Zubehoer
     halstuch, linie = [], []
     if "halstuch" in ex:
-        # fuer den Spiegel: Hals mit duenner kahler Linie statt Halstuch
+        # fuer ohne_tuch im Spiegel und fuers Halsband: Hals mit duenner kahler Linie statt Halstuch
         linie = [kegel((0, -0.01, 1.07), 0.27, 0.2, f, 0.27, koerper, seg=32),
                  bogen((0, -0.01, 1.07), 0.276, 0.012, 0, 360, "#FFE6CC", koerper, (math.pi / 2, 0, 0))]
         halstuch = [bogen((0, -0.01, 1.07), 0.31, 0.075, 0, 360, "#E0303A", koerper, (math.pi / 2, 0, 0)),
@@ -465,10 +465,11 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
                 o_.hide_render = wert != mund or not linie
     if f.get("zunge"):
         f["zunge"].hide_render = schlaf or ausdruck == "sad"
+    kahl = bool(f.get("band") or f.get("spiegel") and f.get("ohne_tuch"))
     for o_ in f.get("halstuch") or []:
-        o_.hide_render = bool(f.get("spiegel") or f.get("band"))
+        o_.hide_render = kahl
     for o_ in f.get("linie") or []:
-        o_.hide_render = not (f.get("spiegel") or f.get("band"))
+        o_.hide_render = not kahl
     for o_ in f.get("pfoten") or []:
         o_.scale = PFOTE
     for o, sitz, sx in f["ohren"]:

@@ -117,8 +117,8 @@ def test_schlaefer_haelt_nichts_und_dreht_sich_nicht_weg(monkeypatch):
     s = stadt.normalisiere({"kamera": "wide", "figuren": [fig("bruno", "look_left"), {**fig("emma", "hold", "rechts"), "schaut": "bruno"}],
                             "schlaeft": ["bruno", "emma"]})
     assert [(f["aktion"], f.get("schaut")) for f in s["figuren"]] == [("idle", None)] * 2
-    assert stadt.von_hinten(s, 1) is None and stadt.von_hinten({**s, "schlaeft": []}, 1) == 0
-    assert stadt.von_hinten({**s, "kamera": "over_shoulder"}, 0) is None
+    ueber = {**s, "kamera": "over_shoulder"}
+    assert stadt.von_hinten(ueber) is None and stadt.von_hinten({**ueber, "schlaeft": []}) == 0
 
 
 def test_von_oben_bleiben_die_geschlossenen_augen_zu_sehen(monkeypatch):
