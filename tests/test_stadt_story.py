@@ -206,7 +206,7 @@ def test_als_drehbuch_durch_segmente_aus(folge):
 
 
 def test_outro_part_next_nur_bei_schluss_part_next():
-    assert stadt_story.als_drehbuch(fixtur())["outro"] == {"bild": "Part *2* tomorrow", "sprech": "Part two tomorrow."}
+    assert stadt_story.als_drehbuch(fixtur())["outro"] == {"bild": "Follow for Part *2*", "sprech": "Follow for part two."}
     assert "outro" not in stadt_story.als_drehbuch(emma())
     with pytest.raises(StadtFehler):
         stadt_story.als_drehbuch({"szenen": []})
