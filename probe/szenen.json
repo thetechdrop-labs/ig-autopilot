@@ -1,12 +1,68 @@
 [
-{"name": "q1", "dauer": 3.0, "szene": {"set": "square", "zeit": "nacht", "figuren": [{"id": "bruno", "ausdruck": "sad", "aktion": "idle", "platz": "links"}, {"id": "stranger", "ausdruck": "neutral", "aktion": "idle", "platz": "hinten"}], "menge": false, "requisiten": ["cake"], "kamera": "medium", "sprecher": null}},
-{"name": "q2", "dauer": 3.0, "szene": {"set": "square", "zeit": "abend", "figuren": [{"id": "bruno", "ausdruck": "neutral", "aktion": "turn_away", "platz": "links"}, {"id": "shopkeeper", "ausdruck": "neutral", "aktion": "turn_away", "platz": "rechts"}, {"id": "teacher", "ausdruck": "neutral", "aktion": "turn_away", "platz": "hinten"}], "menge": false, "requisiten": ["bell", "box"], "kamera": "wide", "sprecher": null}},
-{"name": "q3", "dauer": 3.0, "szene": {"set": "square", "zeit": "abend", "figuren": [{"id": "bruno", "ausdruck": "suspicious", "aktion": "look_down", "platz": "mitte"}, {"id": "shopkeeper", "ausdruck": "neutral", "aktion": "look_down", "platz": "links"}, {"id": "teacher", "ausdruck": "neutral", "aktion": "look_down", "platz": "rechts"}], "menge": false, "requisiten": [], "kamera": "wide", "sprecher": null}},
-{"name": "q4", "dauer": 3.0, "szene": {"set": "kitchen", "zeit": "abend", "figuren": [{"id": "bruno", "ausdruck": "sad", "aktion": "look_right", "platz": "links"}, {"id": "mum", "ausdruck": "neutral", "aktion": "turn_away", "platz": "rechts"}], "menge": false, "requisiten": ["cake"], "kamera": "wide", "sprecher": null}},
-{"name": "q5", "dauer": 3.0, "szene": {"set": "kitchen", "zeit": "tag", "figuren": [{"id": "bruno", "ausdruck": "sad", "aktion": "talk", "platz": "mitte"}], "menge": false, "requisiten": ["cake"], "kamera": "close", "sprecher": "bruno"}},
-{"name": "q6", "dauer": 3.0, "szene": {"set": "square", "zeit": "abend", "figuren": [{"id": "bruno", "ausdruck": "scared", "aktion": "hold", "platz": "mitte"}], "menge": false, "requisiten": ["mirror"], "kamera": "close", "sprecher": null}},
-{"name": "q7", "dauer": 3.0, "szene": {"set": "kitchen", "zeit": "abend", "figuren": [{"id": "bruno", "ausdruck": "scared", "aktion": "idle", "platz": "mitte"}], "menge": false, "requisiten": ["box"], "kamera": "medium", "sprecher": null}},
-{"name": "q8", "dauer": 3.0, "szene": {"set": "square", "zeit": "abend", "figuren": [{"id": "bruno", "ausdruck": "scared", "aktion": "look_down", "platz": "mitte"}], "menge": false, "requisiten": ["box"], "kamera": "wide", "sprecher": null}},
-{"name": "q9", "dauer": 3.0, "szene": {"set": "square", "zeit": "abend", "figuren": [{"id": "bruno", "ausdruck": "scared", "aktion": "idle", "platz": "mitte"}, {"id": "max", "ausdruck": "neutral", "aktion": "turn_away", "platz": "rechts"}, {"id": "teacher", "ausdruck": "neutral", "aktion": "turn_away", "platz": "hinten"}], "menge": false, "requisiten": ["bell"], "kamera": "medium", "sprecher": null}},
-{"name": "q10", "dauer": 3.0, "szene": {"set": "square", "zeit": "abend", "figuren": [{"id": "bruno", "ausdruck": "sad", "aktion": "look_left", "platz": "mitte"}], "menge": true, "requisiten": [], "kamera": "wide", "sprecher": null}}
+ {
+  "name": "r1",
+  "dauer": 3.0,
+  "szene": {
+   "set": "square",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "sad",
+     "aktion": "idle",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "cake"
+   ],
+   "kamera": "medium",
+   "sprecher": null
+  }
+ },
+ {
+  "name": "r2",
+  "dauer": 3.0,
+  "szene": {
+   "set": "square",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "sad",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "cake"
+   ],
+   "kamera": "medium",
+   "sprecher": null
+  }
+ },
+ {
+  "name": "r3",
+  "dauer": 3.0,
+  "szene": {
+   "set": "square",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "sad",
+     "aktion": "look_down",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "cake"
+   ],
+   "kamera": "medium",
+   "sprecher": null
+  }
+ }
 ]
