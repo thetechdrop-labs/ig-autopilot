@@ -297,7 +297,7 @@ def test_config_und_workflow():
     text = (ROOT / ".github" / "workflows" / "youtube.yml").read_text(encoding="utf-8")
     d = yaml.safe_load(text)
     on = d.get("on", d.get(True))
-    assert list(on) == ["schedule"] and len(on["schedule"]) == 3
+    assert set(on) == {"schedule", "repository_dispatch"} and len(on["schedule"]) == 3   # nie von Hand
     assert d["permissions"] == {"contents": "write"}
     job = d["jobs"]["youtube"]
     assert job["if"] == "vars.YOUTUBE_AN == 'ja'"
@@ -311,6 +311,24 @@ def test_config_und_workflow():
 
 
 # ---------- lokale Anmeldung ----------
+def test_post_lauf_stoesst_upload_erst_nach_gesichertem_log_an():
+    ordner = ROOT / ".github" / "workflows"
+    y = yaml.safe_load((ordner / "youtube.yml").read_text(encoding="utf-8"))
+    assert y[True]["repository_dispatch"]["types"] == ["youtube"]
+    assert len(y[True]["schedule"]) == 3                       # Reserve bleibt
+    assert y["concurrency"] == {"group": "youtube", "cancel-in-progress": False}
+    assert y["jobs"]["youtube"]["if"] == "vars.YOUTUBE_AN == 'ja'"
+    schritte = yaml.safe_load((ordner / "post.yml").read_text(encoding="utf-8"))["jobs"]["post"]["steps"]
+    assert [s.get("name") for s in schritte[-3:]] == ["Lauf", "Log sichern", "YouTube anstossen"]
+    s = schritte[-1]
+    assert s["continue-on-error"] is True                       # stoert den Instagram-Lauf nie
+    for teil in ("success()", "env.MODUS == 'echt'", "github.event_name != 'workflow_dispatch'",
+                 "vars.STADT_AN == 'ja'", "vars.YOUTUBE_AN == 'ja'"):
+        assert teil in s["if"]
+    assert "||" not in s["if"] and s["run"].endswith("-f event_type=youtube")
+    assert "secrets." not in str(s)
+
+
 def lade_anmelden():
     spec = importlib.util.spec_from_file_location("youtube_anmelden", ROOT / "lokal" / "youtube_anmelden.py")
     m = importlib.util.module_from_spec(spec)
