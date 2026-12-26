@@ -217,7 +217,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: aufschrift wird in einer Spiegel-Szene mit Figur nicht gezeichnet")
     fg = s.get("figuren")
     da = [x.get("id") for x in fg if isinstance(x, dict)] if isinstance(fg, list) else []
-    for k, dazu in (("schlaeft", []), ("starr", ["menge"])):
+    for k, dazu in (("schlaeft", ["menge"] if s.get("menge") is True else []), ("starr", ["menge"])):
         if k in s and not (isinstance(s[k], list) and all(isinstance(x, str) and x in da + dazu for x in s[k])):
             f.append(f"szene {i}: {k} muss eine Liste von Figuren dieser Szene sein" + (" (oder menge)" if dazu else ""))
     for k in ("blinzelt", "sahne"):
@@ -697,8 +697,9 @@ def folge_schema(welt, serie):
                    "description": "optional: nebel = thick fog; fenster = the house windows are milky white (only set house_front)"},
         "sprecher": {"type": ["string", "null"], "enum": ids + [None],
                      "description": "whose mouth moves; null = narrator off screen"},
-        "schlaeft": {"type": "array", "items": wahl(ids),
-                     "description": "optional: characters of this scene who are asleep (eyes closed, head down); never the sprecher"},
+        "schlaeft": {"type": "array", "items": wahl(ids + ["menge"]),
+                     "description": "optional: characters of this scene who are asleep (eyes closed, head down); never the sprecher; "
+                                    "menge = the extras, only when menge is true"},
         "blinzelt": {**wahl(ids), "description": "optional: the character of this scene whose clear blink must be seen"},
         "starr": {"type": "array", "items": wahl(ids + ["menge"]),
                   "description": "optional: characters of this scene standing frozen like statues; menge = the extras"},
