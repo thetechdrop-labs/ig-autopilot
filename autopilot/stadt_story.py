@@ -207,6 +207,19 @@ def _pruefe_szene(i, s, welt):
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":
             f.append(f"szene {i}: wetter fenster gibt es nur bei set house_front")
+    if s.get("kamera") == "above":   # wie dreid_blender/stadt.py
+        fg, req, auf = s.get("figuren"), s.get("requisiten"), s.get("aufschrift")
+        if (s.get("set") != "square" or isinstance(fg, list) and len(fg) > 1 or s.get("sprecher") is not None
+                or isinstance(req, list) and "mirror" in req
+                or isinstance(auf, dict) and isinstance(auf.get("collar"), (list, dict)) or s.get("handlungen") or s.get("leerer_tisch")):
+            f.append(f"szene {i}: kamera above nur bei set square, hoechstens eine Figur, ohne sprecher, mirror und handlungen")
+    for k in ("fenster_offen", "winkel"):
+        if k in s and s.get("kamera") != "above":
+            f.append(f"szene {i}: {k} gibt es nur bei kamera above")
+    if "fenster_offen" in s and not isinstance(s["fenster_offen"], bool):
+        f.append(f"szene {i}: fenster_offen muss true oder false sein")
+    if "winkel" in s and not (isinstance(s["winkel"], (int, float)) and not isinstance(s["winkel"], bool) and 45 <= s["winkel"] <= 60):
+        f.append(f"szene {i}: winkel muss eine Zahl von 45 bis 60 sein")
     if "aufschrift" in s:
         a, req = s["aufschrift"], s.get("requisiten")
         if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and len(v) <= MAX_AUFSCHRIFT for r, v in a.items()):
@@ -692,7 +705,9 @@ def folge_schema(welt, serie):
         "aufschrift": {"type": "object", "additionalProperties": False,
                        "properties": {r: {"type": "string", "maxLength": MAX_AUFSCHRIFT} for r in werte["requisiten"]},
                        "description": "optional: exact text visible on a prop of this scene, whenever the sentence mentions something written"},
-        "kamera": wahl(werte["kamera"]),
+        "kamera": {**wahl(werte["kamera"]), "description": "above = bird's-eye view of the whole town square; only "
+                   "set square, at most one figure, never with sprecher or mirror"},
+        "fenster_offen": {"type": "boolean", "description": "optional, only with kamera above: one bright open window, the view moves closer to that house"},
         "wetter": {"type": "string", "enum": list(WETTER),
                    "description": "optional: nebel = thick fog; fenster = the house windows are milky white (only set house_front)"},
         "sprecher": {"type": ["string", "null"], "enum": ids + [None],
