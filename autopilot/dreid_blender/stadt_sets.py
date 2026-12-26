@@ -487,8 +487,34 @@ def set_house_front():
     wolken(6)
 
 
+KUPPE_EBEN = 0.6   # so weit (Anteil des Halbmessers) ist die Kuppe oben eben: dort stehen Figuren, Menge und Requisiten auf z = 0
+
+
+def huegel_hoehe(x, y):
+    """Hoehe der Kuppe (Mitte (0, 2), Halbmesser 9, Hang 5 tief): oben eben, dann ohne Knick abfallend."""
+    r = math.hypot(x, y - 2) / 9
+    return -5 + 5 * math.sqrt(max(0.0, 1 - (max(0.0, r - KUPPE_EBEN) / (1 - KUPPE_EBEN)) ** 2))
+
+
+def _kuppe(farbe, ringe=24, teile=96):
+    def f(bm):
+        mitte = bm.verts.new((0, 2, 0))
+        innen = []
+        for k in range(ringe):   # am Rand dichter, dort faellt der Hang steil
+            rr = KUPPE_EBEN + (1 - KUPPE_EBEN) * math.sin(math.pi / 2 * k / (ringe - 1))
+            ring = []
+            for n in range(teile):
+                x, y = 9 * rr * math.cos(math.tau * n / teile), 2 + 9 * rr * math.sin(math.tau * n / teile)
+                ring.append(bm.verts.new((x, y, huegel_hoehe(x, y))))
+            for n in range(teile):
+                m = (n + 1) % teile
+                bm.faces.new((innen[n], ring[n], ring[m], innen[m]) if innen else (mitte, ring[n], ring[m]))
+            innen = ring
+    _obj(_mesh(("kuppe", farbe), f, farbe), (0, 0, 0))
+
+
 def set_hilltop():
-    kugel((0, 2, -5.0), (9, 9, 5.0), "#8CCB62", seg=48)
+    _kuppe("#8CCB62")
     kasten((0, 30, -4.2), (90, 70, 0.3), "#79B86A", 0.0)
     r = random.Random(9)
     for i in range(20):
@@ -497,11 +523,11 @@ def set_hilltop():
              r.uniform(-0.4, 0.4), fachwerk=False, dachh=1.0, z=-4.1)
     for i in range(90):
         x, y = r.uniform(-4, 4), r.uniform(-4, 4)
-        z = -5 + 5 * math.sqrt(max(0.0, 1 - (x / 9) ** 2 - ((y - 2) / 9) ** 2))
+        z = huegel_hoehe(x, y)
         kegel((x, y, z + 0.06), 0.05, 0.2, "#70B04C", 0.0, seg=5)
         if i % 4 == 0:
             kugel((x + 0.15, y, z + 0.08), (0.06, 0.06, 0.05), ("#FFFFFF", "#F2D244", "#F59AC0")[i % 3], seg=8)
-    baum(3.0, 3.2, 1.25, z=-0.35)
+    baum(3.0, 3.2, 1.25, z=huegel_hoehe(3.0, 3.2))
     for i in range(6):
         kasten((-3.8 + i * 0.6, 3.4, 0.05), (0.14, 0.14, 0.8), "#B5835A", 0.04)
     kasten((-2.3, 3.4, 0.3), (3.2, 0.07, 0.12), "#B5835A", 0.02)

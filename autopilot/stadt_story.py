@@ -39,7 +39,8 @@ KAMERA_ANFANG = ("close", "medium", "low")   # Szene 1 neuer Folgen
 NISCHE = "barkington"
 FELDER = ("id", "serie", "linie", "folge", "bogen", "teil", "teile", "titel", "stimme", "szenen", "schluss", "caption", "hashtags")
 GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROSS (dort nur mit Blender ladbar)
-SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`
+SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`, FIGURENFELDER
+FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender/stadt.py
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
 MAX_AUFSCHRIFT = 24
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
@@ -214,8 +215,17 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: aufschrift nennt ein Requisit, das nicht in der Szene ist")
         elif a and "mirror" in req and s.get("figuren"):   # der Renderer zeigt dann nur den Rahmen
             f.append(f"szene {i}: aufschrift wird in einer Spiegel-Szene mit Figur nicht gezeichnet")
+    fg = s.get("figuren")
+    da = [x.get("id") for x in fg if isinstance(x, dict)] if isinstance(fg, list) else []
+    for k, dazu in (("schlaeft", []), ("starr", ["menge"])):
+        if k in s and not (isinstance(s[k], list) and all(isinstance(x, str) and x in da + dazu for x in s[k])):
+            f.append(f"szene {i}: {k} muss eine Liste von Figuren dieser Szene sein" + (" (oder menge)" if dazu else ""))
+    for k in ("blinzelt", "sahne"):
+        if k in s and not (isinstance(s[k], str) and s[k] in da):
+            f.append(f"szene {i}: {k} {s[k]!r} ist keine Figur dieser Szene")
+    if isinstance(s.get("schlaeft"), list) and s.get("sprecher") is not None and s["sprecher"] in s["schlaeft"]:
+        f.append(f"szene {i}: sprecher {s['sprecher']!r} schlaeft in dieser Szene und kann nicht sprechen")
     if "figuren" in s:
-        fg = s["figuren"]
         if not isinstance(fg, list) or len(fg) > MAX_FIGUREN or not all(isinstance(x, dict) for x in fg):
             f.append(f"szene {i}: figuren muss eine Liste aus 0 bis {MAX_FIGUREN} Objekten sein")
         else:
@@ -504,6 +514,36 @@ def _gedaechtnis_block(fertige):
     return kopf + "".join(zeilen) if zeilen else ""
 
 
+# Schlaf und Lidschlag im Satz: nur "Name (Hilfswort) Verb" direkt hintereinander zaehlt, im Zweifel kein Fehler
+_NAMEN = {"mum": ("mum", "my mother"), "max": ("max", "my boyfriend")}   # sonst die id; "the mayor" trifft ueber "mayor"
+_ARTIKEL = r"(?:(?:the|my|our) )?"
+_HILFSWORT = (r"(?:(?:is|are|was|were|am|has|have|had|been|fell|falls|fallen|lies|lay|just|still|already|finally|now|"
+              r"fast|sound|all|both|then|quietly|softly|only|also) )*")
+_SCHLAEFT = r"(?:asleep|sleeps|slept|snores|snored|(?:sleeping|snoring)(?! (?:bag|pill|cap|mask|spot|place)))"
+_BLINZELT = r"(?:blinks|blinked|blinking)"
+_UNSICHER = re.compile(r"\b(?:never|not|no|nobody|neither|nor|without|until|before|when|thought|thinks?|wish(?:ed)?|hoped?|"
+                       r"pretend\w*|supposed|though)\b|n't\b")   # im selben Teilsatz vor dem Namen
+_BEDINGT = re.compile(r"\b(?:if|unless|whether|whenever)\b")    # irgendwo im Satz vor dem Namen
+_NICHT_SUBJEKT = re.compile(r"(?:'s|\b(?:behind|beside|near|to|with|of|at|on|under|by|for|from|about|than|like|around))\s*$")
+_SATZBEGINN = re.compile(r"\s*(?:(?:and|but|so|then|now|tonight)\s+)*")
+
+
+def _erzaehlt(saetze, fid, verb):
+    """Sagt einer der Saetze (kleingeschrieben, ohne Fragen), dass die Figur `fid` das tut?"""
+    name = r"\b" + _ARTIKEL + "(?:" + "|".join(map(re.escape, _NAMEN.get(fid, (fid,)))) + r")\b"
+    und = r"(?P<und> and " + _ARTIKEL + r"\w+(?! (?:is|was|has|falls|lies|sleeps|snores|blinks)\b))?"   # "Max and Emma are"
+    muster = name + und + r"(?:'s(?=(?: \w+)? asleep))? " + _HILFSWORT + verb + r"\b(?!,? (?:no longer|not|never)\b)"
+    for satz in saetze:
+        for m in re.finditer(muster, satz):
+            davor = satz[:m.start()]
+            teil = re.split(r"[.,;:!?\"\u201c\u201d]", davor)[-1]
+            if _UNSICHER.search(teil) or _BEDINGT.search(davor) or _NICHT_SUBJEKT.search(teil):
+                continue
+            if not m["und"] or _SATZBEGINN.fullmatch(teil):
+                return True
+    return False
+
+
 def _sichtbar_fehler(szenen):
     """Saetze, die etwas erzaehlen, das im Bild fehlen wird."""
     f = []
@@ -514,6 +554,15 @@ def _sichtbar_fehler(szenen):
         for wort in (m.group().lower() for m in _UNSICHTBAR.finditer(satz)):
             if not (s.get("set") == "kitchen" and wort.startswith(("cup", "mug"))):   # Becher auf dem Kuechentisch
                 f.append(f"szene {i}: '{wort}' kann der Szenenbau nicht zeigen, Satz ohne dieses Ding schreiben")
+        fg = s.get("figuren")
+        da = [x["id"] for x in fg if isinstance(x, dict) and isinstance(x.get("id"), str)] if isinstance(fg, list) else []
+        saetze = [t for t in re.split(r"(?<=[.!?])[\"'\u201d)]*\s+", _flach(satz)) if not _FRAGE_AM_ENDE.search(t)]
+        zu = s["schlaeft"] if isinstance(s.get("schlaeft"), list) else []
+        f += [f"szene {i}: {x!r} schlaeft laut Satz und ist im Bild, aber schlaeft nennt die Figur nicht"
+              for x in da if x not in zu and _erzaehlt(saetze, x, _SCHLAEFT)]
+        wer = [x for x in da if _erzaehlt(saetze, x, _BLINZELT)]
+        if wer and s.get("blinzelt") not in wer:   # nur ein Lidschlag je Szene moeglich
+            f.append(f"szene {i}: {wer[0]!r} blinzelt laut Satz und ist im Bild, aber blinzelt nennt die Figur nicht")
         m = None if nebel else _NEBEL.search(satz)
         if m:
             f.append(f"szene {i}: '{m.group().lower()}' im Satz, aber keine Szene hat wetter nebel oder fenster")
@@ -647,7 +696,13 @@ def folge_schema(welt, serie):
         "wetter": {"type": "string", "enum": list(WETTER),
                    "description": "optional: nebel = thick fog; fenster = the house windows are milky white (only set house_front)"},
         "sprecher": {"type": ["string", "null"], "enum": ids + [None],
-                     "description": "whose mouth moves; null = narrator off screen"}}}
+                     "description": "whose mouth moves; null = narrator off screen"},
+        "schlaeft": {"type": "array", "items": wahl(ids),
+                     "description": "optional: characters of this scene who are asleep (eyes closed, head down); never the sprecher"},
+        "blinzelt": {**wahl(ids), "description": "optional: the character of this scene whose clear blink must be seen"},
+        "starr": {"type": "array", "items": wahl(ids + ["menge"]),
+                  "description": "optional: characters of this scene standing frozen like statues; menge = the extras"},
+        "sahne": {**wahl(ids), "description": "optional: the character of this scene with a dab of cream on the nose"}}}
     mn, mx = LAENGEN[serie]["szenen"]
     return {"type": "object", "required": ["hinweise", "wendung", "bogen", "titel", "szenen", "caption", "hashtags"], "properties": {
         "hinweise": {"type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "string"},
@@ -695,6 +750,8 @@ def _prompt(welt, plan, vorgaenger):
     muster += " The conflict is on the table in the second sentence at the latest."
     muster += " A detail shot without characters shows exactly one prop, the one the sentence is about."
     muster += " When a sentence names fog that the viewer should see, set wetter in that scene."
+    muster += (" When a sentence tells that a character in the picture sleeps, blinks, stands frozen or has cream on the nose, "
+               "set schlaeft, blinzelt, starr or sahne in that scene, otherwise leave them out. A sleeping character is never the sprecher.")
     muster += (" Only narrate as visible what exists as a set, a prop or wetter: never a blanket, paw prints, footprints, rain, snow, "
                "a puddle, an umbrella or a chair, and no fog unless a scene sets wetter. If the starting idea names such a thing, change it.")
     muster += (" Direct the narration with vortrag in every scene so it sounds suspenseful: mostly normal tempo and pauses of 0.2 to 0.35; "
@@ -764,6 +821,9 @@ def _baue_folge(d, plan, vorgaenger):
                 s.pop("aufschrift", None)
             if isinstance(s, dict) and s.get("wetter") in ("klar", "", None):
                 s.pop("wetter", None)
+            for k in FIGURENFELDER if isinstance(s, dict) else ():
+                if s.get(k, 0) in ([], "", None):
+                    s.pop(k, None)
     glatt = lambda x: " ".join(x.split()) if isinstance(x, str) else x   # Zeilenumbrueche und Doppelleerzeichen des Modells
     d = {**d, "titel": glatt(d.get("titel")), "caption": glatt(d.get("caption"))}
     folge = {k: plan[k] for k in ("id", "serie", "linie", "folge", "teil", "teile", "schluss")}
