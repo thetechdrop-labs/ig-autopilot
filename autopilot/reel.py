@@ -1436,10 +1436,12 @@ def story_an_segmente(dreh, segs):
 STADT_GELB = (255, 218, 10, 255)
 STADT_WORT_Y = 560      # ein Wort, fett, gelb, im oberen Drittel
 STADT_KOPF_Y = 270      # Serienzeile, knapp unter dem oberen Sicherheitsrand (220)
-STADT_KARTE_S = 1.5     # Schlusskarte "Part N tomorrow" in den letzten Sekunden
+STADT_KARTE_S = 1.5     # Schlusskarte "Follow for Part N" in den letzten Sekunden
 STADT_KARTE_Y = STADT_WORT_Y   # an der Stelle des Untertitels, darunter liegen die Gesichter
 STADT_KARTE_H = 90      # halbe Hoehe der Karte
-STADT_MORGEN_Y = 392    # stille Schlusszeile "New story tomorrow": zwischen Serienzeile und Untertitel, dort liegt nie ein Gesicht
+STADT_MORGEN = "Follow for a new story every day"   # stille Schlusszeile bei Einzelfolgen, letztem Teil und Emma
+STADT_MORGEN_S = 2.2    # etwas laenger als die Karte: sieben Woerter
+STADT_MORGEN_Y = 392    # Lage der Schlusszeile: zwischen Serienzeile und Untertitel, dort liegt nie ein Gesicht
 STADT_ZOOM = 0.08       # langsamer Zoom je Szene, abwechselnd hinein und heraus
 STADT_ZOOM_VOLL = 0.045   # bei mehr als 2 Figuren oder Aufschriften: Raender knapp, weniger Zoom
 STADT_SPRUNG = 0.13     # zusaetzlicher Bildsprung in langen Szenen mit hoechstens einer Figur (wirkt wie ein Schnitt)
@@ -1535,11 +1537,11 @@ class StadtRenderer(DreidRenderer):
         self.folge = folge
         self.emma = folge.get("serie") == "emma"
         self.kopf = stadt_kopfzeile(folge)
-        self.morgen_ab = gesamt - STADT_KARTE_S
+        self.morgen_ab = gesamt - STADT_MORGEN_S
         self._ton, self._bild_ok = {}, True
         self.sprung = [None if self.ruhig else self._sprungzeit(s) for s in segmente]
         teil = naechster_teil(folge)
-        self.karte = f"Part {teil} tomorrow" if teil else None
+        self.karte = f"Follow for Part {teil}" if teil else None
         # Karte und Untertitel teilen sich den Platz: die Karte wartet, bis der letzte Satz der Geschichte zu Ende ist
         outro = next((s.get("start") for s in segmente if s["art"] == "outro"), None)
         self.karte_ab = max(gesamt - STADT_KARTE_S, outro or 0)
@@ -1626,8 +1628,8 @@ class StadtRenderer(DreidRenderer):
                                                           fill=(24, 22, 32, 225))
             self._setze(img, self.karte, STADT_KARTE_Y, 100)
         elif not self.karte and t >= self.morgen_ab:
-            ImageDraw.Draw(img, "RGBA").rounded_rectangle((170, STADT_MORGEN_Y - 58, W - 170, STADT_MORGEN_Y + 58), radius=40, fill=(24, 22, 32, 225))
-            self._setze(img, "New story tomorrow", STADT_MORGEN_Y, 66)
+            ImageDraw.Draw(img, "RGBA").rounded_rectangle((70, STADT_MORGEN_Y - 50, W - 70, STADT_MORGEN_Y + 50), radius=40, fill=(24, 22, 32, 225))
+            self._setze(img, STADT_MORGEN, STADT_MORGEN_Y, 50)
         return img
 
     def cover(self, ziel):

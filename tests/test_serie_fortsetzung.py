@@ -100,7 +100,7 @@ def test_stille_schlusszeile_ohne_fortsetzung(tmp_path, monkeypatch, folge, erwa
     r = renderer(tmp_path, monkeypatch, folge)
     gesetzt = []
     monkeypatch.setattr(r, "_setze", lambda img, text, *a: gesetzt.append(text))
-    r.frame(6.0)
-    assert "New story tomorrow" not in gesetzt
+    r.frame(5.5)
+    assert reel.STADT_MORGEN not in gesetzt
     r.frame(7.5)
-    assert ("New story tomorrow" in gesetzt) is erwartet
+    assert (reel.STADT_MORGEN in gesetzt) is erwartet

@@ -407,9 +407,9 @@ def als_drehbuch(folge):
             "szenen": [{"bildtext": s, "sprechertext": s} for s in sz],
             "caption": folge["caption"], "hashtags": list(folge["hashtags"]), "stadt": folge,
         }
-        if folge["schluss"] == "part_next":   # sonst kein Schlusssatz: nie "tomorrow" ohne fertigen naechsten Teil
+        if folge["schluss"] == "part_next":   # sonst kein Schlusssatz: nie "Part N" ohne fertigen naechsten Teil
             nr = folge["teil"] + 1
-            dreh["outro"] = {"bild": f"Part *{nr}* tomorrow", "sprech": f"Part {_ZAHLWORT.get(nr, nr)} tomorrow."}
+            dreh["outro"] = {"bild": f"Follow for Part *{nr}*", "sprech": f"Follow for part {_ZAHLWORT.get(nr, nr)}."}
         return dreh
     except (KeyError, TypeError, AttributeError, IndexError) as e:
         raise StadtFehler(f"Folge nicht umwandelbar: {type(e).__name__}: {str(e)[:60]}") from e
