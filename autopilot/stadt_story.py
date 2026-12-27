@@ -32,7 +32,7 @@ MAX_SATZ_SCHNITT = 11
 MAX_WOERTER_TITEL = 5
 MAX_FIGUREN = 4
 STILE = ("block",)   # Szenenfeld stil, wie dreid_blender/stadt.py
-BLOCK_MENSCHEN = ("kid", "mother", "neighbour")   # nur mit stil block, wie dreid_blender/stadt_block.py
+BLOCK_MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor")   # nur mit stil block, wie dreid_blender/stadt_block.py
 BLOCK_FIGUREN = (*BLOCK_MENSCHEN, "bruno", "emma", "max")
 BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")
 BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
@@ -58,6 +58,9 @@ DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahint
 DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
                  "alle_laternen", "menge")
 MAX_AUFSCHRIFT = 24
+MAX_TAFEL = 40   # nur requisit board (Regeltafel), wie dreid_blender/stadt.py
+TAFEL_SETS = ("house_front", "kitchen", "cellar")
+TAFEL_OHNE = ("umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch", "dahinter")
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
 TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig", "genervt", "trocken", "dringend")
 TEMPI = ("langsam", "normal", "schnell")
@@ -338,7 +341,7 @@ def _pruefe_szene(i, s, welt):
         if nicht:
             f.append(f"szene {i}: stil block: {', '.join(nicht)} noch nicht gebaut")
     else:
-        f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN]
+        f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN and x not in figuren_ids]
     if "vortrag" in s:
         f += _pruefe_vortrag(i, s)
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
@@ -357,7 +360,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: requisiten muss eine Liste sein")
         else:
             for r in s["requisiten"]:
-                erlaubt("requisiten", r, werte["requisiten"])
+                erlaubt("requisiten", r, [*werte["requisiten"], "board"])
     if "wetter" in s:
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":
@@ -448,7 +451,7 @@ def _pruefe_szene(i, s, welt):
         f.append(f"szene {i}: winkel muss eine Zahl von 45 bis 60 sein")
     if "aufschrift" in s:
         a, req = s["aufschrift"], s.get("requisiten")
-        if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and _text(v.removeprefix("=")) and len(v.removeprefix("=")) <= MAX_AUFSCHRIFT
+        if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and _text(v.removeprefix("=")) and len(v.removeprefix("=")) <= (MAX_TAFEL if r == "board" else MAX_AUFSCHRIFT)
                                               for r, v in a.items()):
             f.append(f"szene {i}: aufschrift muss {{requisit: text}} sein, Text 1 bis {MAX_AUFSCHRIFT} Zeichen")
         elif any(v.startswith("=") and (r not in ("letter", "photo") or v[1:].startswith(("~", "="))) for r, v in a.items()):
@@ -457,6 +460,19 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: aufschrift nennt ein Requisit, das nicht in der Szene ist")
         elif a and "mirror" in req and s.get("figuren"):   # der Renderer zeigt dann nur den Rahmen
             f.append(f"szene {i}: aufschrift wird in einer Spiegel-Szene mit Figur nicht gezeichnet")
+    req = s.get("requisiten")
+    if isinstance(req, list) and "board" in req:
+        roh = s["aufschrift"].get("board") if isinstance(s.get("aufschrift"), dict) else None
+        text = " ".join(roh.split()) if isinstance(roh, str) else ""
+        nicht = [k for k in TAFEL_OHNE if k in s] + (["menge"] if s.get("menge") is True else [])
+        if s.get("set") not in TAFEL_SETS:
+            f.append(f"szene {i}: board: nur in den Sets {', '.join(TAFEL_SETS)}")
+        elif not text or len(text) > MAX_TAFEL or text[0] in "~=":
+            f.append(f"szene {i}: board: braucht aufschrift mit 1 bis {MAX_TAFEL} Zeichen, ohne Vorzeichen")
+        elif any(r != "board" and not str(r).startswith("door_") for r in req):
+            f.append(f"szene {i}: board: nur zusammen mit door_closed oder door_open")
+        elif nicht:
+            f.append(f"szene {i}: board: nicht zusammen mit {', '.join(nicht)}")
     fg = s.get("figuren")
     da = [x.get("id") for x in fg if isinstance(x, dict)] if isinstance(fg, list) else []
     for k, dazu in (("schlaeft", ["menge"] if s.get("menge") is True else []), ("starr", ["menge"])):

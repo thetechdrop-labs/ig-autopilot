@@ -21,7 +21,7 @@ AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 LICHTER_AUS_S = 0.25   # so lange dauert das Ausgehen (Szenenfeld lichter_aus), es endet am genannten Anteil
 AKTIONEN = ("idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold", "look_up")
 PLAETZE = {"links": (-0.82, 0.1), "mitte": (0.0, -0.1), "rechts": (0.82, 0.1), "hinten": (0.2, 1.7)}
-REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup")
+REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board")
 HANDLUNGEN = ("laeuten", "husten", "sinken", "kratzen", "schreiben", "anlegen", "klatschen", "tragen")
 # Kamera: (sichtbare Hoehe am Motiv, Linse, Kamerahoehe ueber Ziel, Gieren, Ziel im Bild von oben, Blende fuer Unschaerfe)
 KAMERAS = {
@@ -56,6 +56,11 @@ class _Masse(dict):
         return block.MASSE[fid][self.spalte]
 
 
+BLOCK_WEIT = 1.1
+BLOCK_KUECHE_ABEND = ("#F4CBA0", 1.35, 1.45)   # Raumlicht: Farbe und Faktor, Faktor der Lampen
+# Blockkueche mit mehreren Figuren: Koepfe nebeneinander und unter den Untertiteln, Fuesse ueber dem unteren Rand (Arme duerfen den
+# Bildrand beruehren). NAH_HALB = halbe Kopfbreite samt Ohren und Haaren bei Groesse 1; Faktoren darauf: Abstand, Rand aussen (Fahrt)
+NAH_HALB, NAH_ABSTAND, NAH_RAND, NAH_KOPF, NAH_FUSS = 0.7, 1.09, 1.08, 0.345, 0.86
 BLOCK_NAH = 1.15   # Nahaufnahme einer Blockfigur: so viel mehr Bildhoehe
 STILE = ("block",)   # Szenenfeld stil; ohne das Feld die runden Figuren
 BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")   # noch nicht fuer Blockfiguren gebaut
@@ -104,6 +109,12 @@ SITZ_Z = 0.68      # Sitzflaeche des Sofas
 STAPEL_SKALA, TASSE_AUF_BRIEF = 1.5, (0.18, 0.30)
 BRIEF_DICK, BRIEF_FALZ, BRIEF_SCHILD = 0.02, 0.036, 0.088   # ueber der Briefmitte: Rueckseite, Falzlinien, Schild der Aufschrift
 MAX_TEXT = 24
+MAX_TAFEL = 40   # nur requisit board (Regeltafel)
+# Tafel: Sets mit Tuerplatz und ihre Tiefe (vor Vordach, Schraenken, Treppengelaender); x der Tafelmitte, Tuer daneben (ausser am Haus)
+TAFEL_SETS = {"house_front": 2.4, "kitchen": 2.2, "cellar": 1.6}
+TAFEL_X, TAFEL_TUER_X, TAFEL_TUER_GR = 0.95, -1.0, 0.9
+TAFEL_OHNE = ("umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch", "dahinter")
+BLOCK_GIER = 0.3   # stil block: so weit dreht sich der Rumpf hoechstens von der Kamera weg (Kopf zusaetzlich stadt_block.KOPF_GIER)
 WAND_X = 4.1       # Seitenwaende der Innenraeume bei 4.45
 MENGE_ORTE = ((-2.3, 2.0), (2.1, 2.4), (-1.2, 3.0), (1.1, 2.9), (-3.1, 3.6), (3.0, 3.8), (0.1, 3.0), (-1.9, 4.6), (1.9, 4.9))
 # schlafende Menge geht mit: moegliche Wege (lang zuerst) und Tempo, Halbmesser eines Statisten je Groesse 1
@@ -206,9 +217,10 @@ def _aufschrift(roh, requisiten):
         if durch and r not in ("letter", "photo"):
             warne(f"aufschrift: durchgestrichen nur bei letter und photo, nicht {r}")
             durch = False
-        if len(rein) > MAX_TEXT:
+        grenze = MAX_TAFEL if r == "board" else MAX_TEXT
+        if len(rein) > grenze:
             warne(f"aufschrift gekuerzt ({r}): {len(rein)} Zeichen")
-            rein = rein[:MAX_TEXT].rstrip()
+            rein = rein[:grenze].rstrip()
         if rein:
             out[r] = ("~" if ritz else "=" if durch else "") + rein
     return out
@@ -369,6 +381,8 @@ def lichter_an(s, lt, dauer):
 
 def welt_name(s):
     """Welche Kulisse die Szene zeigt: das Set, mit Feld einsam die Waldfassung der Haustuer."""
+    if s.get("stil") and s["set"] == "kitchen":
+        return "kitchen_warm"   # eigene Kulisse fuer Blockszenen
     return s["set"] + "_einsam" if s.get("einsam") else s["set"]
 
 
@@ -520,6 +534,21 @@ def versteck_fehler(s, wer):
     return None
 
 
+def tafel_fehler(s, setname, req):
+    """Regeln fuer requisit board (wie stadt_story)."""
+    a = s.get("aufschrift")
+    roh = a.get("board") if isinstance(a, dict) else None
+    text = " ".join("".join(c for c in roh if c.isprintable()).split()) if isinstance(roh, str) else ""
+    if setname not in TAFEL_SETS:
+        return f"nur in den Sets {', '.join(TAFEL_SETS)}"
+    if not text or len(text) > MAX_TAFEL or text[0] in "~=":
+        return f"braucht aufschrift mit 1 bis {MAX_TAFEL} Zeichen, ohne Vorzeichen"
+    if any(r != "board" and not r.startswith("door_") for r in req):
+        return "nur zusammen mit door_closed oder door_open"
+    nicht = [k for k in TAFEL_OHNE if k in s] + (["menge"] if s.get("menge") is True else [])
+    return f"nicht zusammen mit {', '.join(nicht)}" if nicht else None
+
+
 def normalisiere(szene):
     """Szenen-Dict pruefen und auf bekannte Werte bringen (Rueckfall square/idle/neutral/medium)."""
     s = szene if isinstance(szene, dict) else {}
@@ -529,7 +558,7 @@ def normalisiere(szene):
     figuren, da = [], set()
     for f in s.get("figuren") if isinstance(s.get("figuren"), list) else []:
         fid = f.get("id") if isinstance(f, dict) else None
-        if fid in block.MENSCHEN and not stil:
+        if fid in block.MENSCHEN and fid not in FIGUREN and not stil:
             raise ValueError(f"{fid}: nur mit stil block")
         if stil and fid in FIGUREN and fid not in block.FIGUREN:
             raise ValueError(f"stil block: keine Blockfigur fuer {fid!r}")
@@ -575,6 +604,10 @@ def normalisiere(szene):
     elif wetter != "klar":   # ohne das Feld bleibt die Szene wie bisher
         out["wetter"] = wetter
     out.update(neu)
+    if "board" in req:
+        fehler = tafel_fehler(s, out["set"], req)
+        if fehler:
+            raise ValueError(f"board: {fehler}")
     if stil:
         out["stil"] = stil
         nicht = [k for k in BLOCK_OHNE if k in s] + [h["art"] for h in out.get("handlungen") or [] if h["art"] in BLOCK_OHNE_HANDLUNG]
@@ -1438,6 +1471,10 @@ def stellung(s, i, lt, innen):
     dg, dh = variante(i, kam)
     kam_gier = 0.0 if spiegeln or eigene_kamera(s) else (KAMERAS[kam][3] + dg) * (0.7 if innen else 1.0)
     kam_gier = nummer_frei(s, kam_gier)
+    if "board" in s["requisiten"]:
+        return tafel_stellung(s)
+    if nah_stellbar(s):
+        return reihe_stellung(s, [kopf_halb(f["id"]) for f in s["figuren"]], NAH_ABSTAND, 0.0)
     if s.get("hinter_sofa"):
         return versteck_stellung(s, max(-0.15, min(0.15, kam_gier)))
     if s.get("umriss"):
@@ -1500,8 +1537,133 @@ def stellung(s, i, lt, innen):
         if f.get("schaut") and not spiegeln:   # die ganze Szene genau auf diese Figur
             x, y, _ = lage[[g["id"] for g in figs].index(f["schaut"])]
             lage[k][2] = math.atan2(x - lage[k][0], lage[k][1] - y)
+    if s.get("stil"):   # Blockfiguren: Dreiviertelansicht, beide Augen sichtbar
+        for k, f in enumerate(figs):
+            if f["id"] == s["sprecher"] or f["aktion"] != "turn_away" and not (kam == "over_shoulder" and len(lage) == 2 and k == zu):
+                lage[k][2] = nah_zur_kamera(lage[k][2], kam_gier)
     return {"figs": figs, "plan": plan, "lage": lage, "hoch": hoch, "fi": fi, "hinten": hinten, "zu": zu if len(lage) == 2 else None,
             "sitz": sitz, "spiegeln": spiegeln, "kam_gier": kam_gier, "dh": dh}
+
+
+def nah_zur_kamera(gier, kam_gier):
+    rel = (gier - kam_gier + math.pi) % math.tau - math.pi
+    return kam_gier + max(-BLOCK_GIER, min(BLOCK_GIER, rel))
+
+
+def nah_stellbar(s):
+    """Blockkueche, mehrere Figuren, nichts Besonderes: groesser ins Bild als mit den Plaetzen der runden Figuren."""
+    figs, req = s["figuren"], s["requisiten"]
+    haelt = any(f["aktion"] == "hold" for f in figs)
+    return bool(s.get("stil") and s["set"] == "kitchen" and s["kamera"] in ("medium", "wide") and 2 <= len(figs) <= 3
+                and all(r.startswith("door_") for r in req[1 if haelt else 0:]) and not any(f["aktion"] == "walk" for f in figs)
+                and not s.get("menge") and not any(s.get(k) for k in (*TAFEL_OHNE, "schild", "schlaeft")))
+
+
+def kopf_halb(fid):
+    """Halbe Kopfbreite einer Blockfigur in Metern."""
+    return NAH_HALB * GROESSE[fid]
+
+
+def reihe_stellung(s, breit, abstand, y):
+    """Figuren in der Reihenfolge ihrer Plaetze nebeneinander, Abstand = abstand * (breit links + breit rechts); Kamera frontal."""
+    figs = s["figuren"]
+    reihe = sorted(range(len(figs)), key=lambda k: PLAETZE[figs[k]["platz"]][0])
+    x, orte = 0.0, {}
+    for a, b in zip([None, *reihe], reihe):
+        x += 0.0 if a is None else abstand * (breit[a] + breit[b])
+        orte[b] = x
+    xs = [orte[k] - x / 2 for k in range(len(figs))]
+    lage = [[u, y, max(-0.2, min(0.2, -0.12 * u))] for u in xs]
+    for k, f in enumerate(figs):
+        if f.get("schaut"):
+            zx, zy, _ = lage[[g["id"] for g in figs].index(f["schaut"])]
+            lage[k][2] = math.atan2(zx - lage[k][0], lage[k][1] - zy)
+        if f["aktion"] == "turn_away" and f["id"] != s["sprecher"]:
+            lage[k][2] = math.pi
+        elif s.get("stil"):
+            lage[k][2] = nah_zur_kamera(lage[k][2], 0.0)
+    return {"figs": figs, "plan": [{"u": u, "d": y, "hoch": 0.0} for u in xs], "lage": lage, "hoch": [0.0] * len(figs), "fi": fokus_index(s),
+            "hinten": None, "zu": None, "sitz": None, "spiegeln": False, "kam_gier": 0.0, "dh": 0.0, "nah": True}
+
+
+def nah_ausschnitt(s, st):
+    """So nah, dass alle Figuren ganz im Bild sind: Scheitel bei NAH_KOPF, Fuesse bei NAH_FUSS."""
+    linse, kam_h = 55, 0.35
+    teile = [(x, y, kopf_halb(f["id"]) * NAH_RAND, OBEN[f["id"]] * GROESSE[f["id"]]) for f, (x, y, _) in zip(st["figs"], st["lage"])]
+    links, rechts = min(x - b for x, _, b, _ in teile), max(x + b for x, _, b, _ in teile)
+    y, hoch = teile[0][1], max(o for *_, o in teile)
+    ziel = [(links + rechts) / 2, y, hoch / 2]
+    hoehe = max(hoch / (NAH_FUSS - NAH_KOPF), (rechts - links) / (BREITE * 0.97))
+    for _ in range(30):
+        cp = kamera_ort(ziel, hoehe, linse, kam_h, 0.0)
+        ziel_f = 0.6
+        ziel_f += NAH_FUSS - bildpunkt(cp, ziel, linse, ziel_f, (ziel[0], y - 0.3, 0.0))[1]
+        if all(bildpunkt(cp, ziel, linse, ziel_f, (x, y - 0.45, o))[1] >= NAH_KOPF - 0.01 for x, _, _, o in teile):
+            break
+        hoehe *= 1.03
+    return {"ziel": ziel, "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": KAMERAS[s["kamera"]][5], "dh": 0.0}
+
+
+def tafel_stellung(s):
+    """Szene mit Regeltafel: Kamera frontal, Tafel oben rechts neben der Tuer, die Figuren vorn darunter."""
+    figs = s["figuren"]
+    y = TAFEL_SETS[s["set"]] - 1.0
+    breit = [HALB[f["id"]] * GROESSE[f["id"]] for f in figs]
+    xs = [TAFEL_X] if len(figs) == 1 else []
+    if len(figs) > 1:   # nebeneinander, ohne sich zu beruehren
+        links = -(2 * sum(breit) + 0.1 * (len(figs) - 1)) / 2 + 0.2
+        for b in breit:
+            xs.append(links + b)
+            links += 2 * b + 0.1
+    lage = [[x, y, max(-0.2, min(0.2, -0.12 * x))] for x in xs]
+    plan = [{"u": x, "d": y, "hoch": 0.0} for x in xs]
+    return {"figs": figs, "plan": plan, "lage": lage, "hoch": [0.0] * len(figs), "fi": fokus_index(s), "hinten": None, "zu": None,
+            "sitz": None, "spiegeln": False, "kam_gier": 0.0, "dh": 0.0, "tafel": True}
+
+
+def tafel_ecken(s, z):
+    """Ecken (x, y, z) der Tafel samt Nagel; z = Tafelmitte."""
+    _, _, _, b, h, _ = sets.AUFSCHRIFT_ORT["board"]
+    return [(TAFEL_X + q * (b / 2 + 0.1), TAFEL_SETS[s["set"]] - 0.08, z + dz) for q in (-1, 1) for dz in (-h / 2 - 0.09, sets.TAFEL_NAGEL + 0.06)]
+
+
+def tafel_ausschnitt(s, st):
+    """Tafel unter den Untertiteln (Rahmenoberkante bei 0,30), Figuren darunter ganz im Bild, keine vor der Tafel.
+    Kamera detail: nur die Tafel gross."""
+    _, _, _, b, h, _ = sets.AUFSCHRIFT_ORT["board"]
+    by, linse, kam_h = TAFEL_SETS[s["set"]], 55, 0.15
+    rahmen_oben = h / 2 + 0.09
+    if s["kamera"] == "detail":
+        hoehe = (b + 0.2) / (BREITE * 0.94)
+        z = max(2.6, max((OBEN[f["id"]] * GROESSE[f["id"]] + 0.9 for f in st["figs"]), default=0.0))
+        return {"ziel": [TAFEL_X, by, z], "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": 0.54, "blende": None, "dh": 0.0,
+                "tafel_z": z}
+    teile = [(x, y, HALB[f["id"]] * GROESSE[f["id"]], OBEN[f["id"]] * GROESSE[f["id"]]) for f, (x, y, _) in zip(st["figs"], st["lage"])]
+    tuer = []   # aeussere Punkte der Tuer: am Haus die Haustuer, sonst die freie Tuer neben der Tafel
+    if any(r.startswith("door_") for r in s["requisiten"]):
+        tx, ty, g, hoch = (-0.43, 2.9, 0.56, 0.24) if s["set"] == "house_front" else (TAFEL_TUER_X, by, TAFEL_TUER_GR, 0.0)
+        tuer = [(tx + q * 0.78 * g, ty, hoch + dz * g) for q in (-1, 1) for dz in (0.0, 2.67)]
+    z = max([2.0 if s["set"] == "house_front" else 2.3] + [o * 1.05 + h / 2 + 0.1 for *_, o in teile])
+    weit = 1.0
+    for _ in range(40):
+        ecken = tafel_ecken(s, z)
+        alle = ecken + tuer + [(x + q * halb, y, dz) for x, y, halb, o in teile for q in (-1, 1) for dz in (0.0, o)]
+        cx = (min(p[0] for p in alle) + max(p[0] for p in alle)) / 2
+        hoehe = max((z + rahmen_oben) / 0.66, (max(p[0] for p in alle) - min(p[0] for p in alle)) * 1.06 / BREITE) * weit
+        ziel = [cx, by, (z + rahmen_oben) / 2]
+        cp = kamera_ort(ziel, hoehe, linse, kam_h, 0.0)
+        ziel_f = 0.6
+        ziel_f += 0.3 - bildpunkt(cp, ziel, linse, ziel_f, (TAFEL_X, by - 0.08, z + rahmen_oben))[1]
+        bild = lambda p: bildpunkt(cp, ziel, linse, ziel_f, p)
+        unten = max(bild(p)[1] for p in ecken)
+        koepfe = min((bild((x, y, o))[1] for x, y, _, o in teile), default=1.0)
+        if koepfe < unten + 0.015:   # eine Figur ragt in die Tafel: Tafel hoeher
+            z += 0.15
+        elif any(not (0.02 <= bild(p)[0] <= 0.98 and bild(p)[1] <= 0.96) for p in alle):
+            weit *= 1.05
+        else:
+            break
+    return {"ziel": ziel, "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": None, "dh": 0.0, "tafel_z": z}
 
 
 def gang_richtung(s):
@@ -1650,6 +1812,10 @@ def tuer_platz(s, i, innen):
 
 def grundausschnitt(s, st, innen):
     """Bildausschnitt der Szenenkamera: ziel, hoehe, linse, kam_h, ziel_f, blende, dh (Schilder und Detail-Motiv kommen in main dazu)."""
+    if st.get("tafel"):
+        return tafel_ausschnitt(s, st)
+    if st.get("nah"):
+        return nah_ausschnitt(s, st)
     if s["kamera"] == "above":
         return aufsicht(s)
     if st.get("versteck") is not None:
@@ -1672,6 +1838,8 @@ def grundausschnitt(s, st, innen):
         dh = 0.0
         z_, hoehe, ziel_f = rahmen(kam, figs, [(x, y, h) for (x, y, _), h in zip(lage, hoch)], st["kam_gier"], kam_h)
         ziel = list(z_)
+        if s.get("stil") and len(lage) > 1:   # Blockarme und -huete stehen weiter aus als HALB
+            hoehe *= BLOCK_WEIT
     elif fi is not None:
         fx, fy, _ = lage[fi]
         g = GROESSE[figs[fi]["id"]]
@@ -1835,7 +2003,7 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     st = stellung(s, i, 0.0, innen)
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
-    if st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
+    if st.get("tafel") or st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
         if s.get("naeher"):   # die Kamera steht, sonst wirkt die Silhouette kleiner
             return [("basis", 1.0, 0.0, None, basis)] * n
         return [("basis", 1.06 if k % 2 else 1.0, 0.0, None, (1.06 if k % 2 else 1.0) * basis) for k in range(n)]
@@ -2547,7 +2715,8 @@ def main():
         if wn not in welten:
             sets.AKT["lichter"] = []
             col, w = _sammlung(sc, "set_" + wn, len(welten) * 200.0)
-            (sets.set_house_front_einsam if wn != n else sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
+            sets.AKT["warm"] = wn.endswith("_warm")
+            (sets.set_house_front_einsam if wn.endswith("_einsam") else sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
             welten[wn] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
         kader, bau, vor = (bloecke, block.baue_figur, "block_") if s.get("stil") else (leute, figuren.baue_figur, "fig_")
         for f in s["figuren"]:
@@ -2706,11 +2875,16 @@ def main():
         sd.color, sd.energy = lin(sf)[:3], se * (0.6 if innen else 1.0)
         so.rotation_euler = (math.radians(neig), 0, math.radians(gier))
         fd.color, fd.energy = lin(ff)[:3], fe
+        lampen = 1.0
+        if welt_set == "kitchen_warm" and zeit == "abend":   # Blockkueche: warmes, helleres Abendlicht
+            farbe, raum, lampen = BLOCK_KUECHE_ABEND
+            umgebung.inputs["Color"].default_value = lin(farbe)
+            umgebung.inputs["Strength"].default_value = amb[1] * 0.8 * raum   # 0.8 = Innenraum wie oben
         if welt_set == "cellar":
             sd.energy *= 0.45
             umgebung.inputs["Strength"].default_value = 0.3
         for d, e, ist_innen in welten[welt_set]["lichter"]:
-            d.energy = e * ({"tag": 0.4, "abend": 0.75, "nacht": 0.85} if ist_innen else {"tag": 0.0, "abend": 0.6, "nacht": 1.3})[zeit] * an * lampe
+            d.energy = e * ({"tag": 0.4, "abend": 0.75, "nacht": 0.85} if ist_innen else {"tag": 0.0, "abend": 0.6, "nacht": 1.3})[zeit] * an * lampe * lampen
         lw = licht_werte(zeit, optik)
         ad.energy, fd.energy = lw["gesicht"], lw["aufheller"]
         if lw["gesicht_schatten"]:
@@ -2892,7 +3066,12 @@ def main():
             gross = r in sets.GROSS
             d["w"].rotation_euler = (0, 0, 0)
             d["w"].scale = (1, 1, 1)
-            if r in paar:   # der Brief liegt flach, die Tasse steht darauf
+            if st.get("tafel") and r == "board":
+                ort = (TAFEL_X, TAFEL_SETS[s["set"]], grundausschnitt(s, st, innen)["tafel_z"])
+            elif st.get("tafel") and s["set"] != "house_front":   # freie Tuer neben der Tafel
+                ort = (TAFEL_TUER_X, TAFEL_SETS[s["set"]], 0.0)
+                d["w"].scale = (TAFEL_TUER_GR, 1, TAFEL_TUER_GR)
+            elif r in paar:   # der Brief liegt flach, die Tasse steht darauf
                 if stapel is None:
                     if detail and s["requisiten"][0] in paar and not viele_bild(s):
                         sockel_col.hide_render = False
@@ -3034,7 +3213,7 @@ def main():
                 if len(figs) == 2 and not (text and kam in ("close", "medium", "over_shoulder")) and not detail:
                     fx, fy = welt_xy(sum(us0) / 2, -0.8, kam_gier)   # nicht der Platz dieses Bilds: die Figuren koennen gehen
                 fest.append((fx, fy, 0.5 if r in paar or r == "cake" and innen else MASSE[r][0] * d["w"].scale[0]))
-                if text:
+                if text and r != "board":
                     fest_schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, (fx, fy, ort[2]), d["w"].scale[0],
                                                       d["w"].rotation_euler[2], liegt=r == "letter" and bool(paar)))
             elif s.get("viele") and gross and r != "sofa" and text:
@@ -3044,7 +3223,7 @@ def main():
                 ld.energy = glut_watt(stand["laterne"] * teil * (flamme if r == "lantern" else 1.0), ort,
                                       [(x, y, kader[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                       licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
-            if text:
+            if text and r != "board":   # die Tafel rahmt tafel_ausschnitt selbst
                 schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
                                              liegt=r == "letter" and bool(paar)))
         for k in () if spiegeln else zweite_halter(s):
