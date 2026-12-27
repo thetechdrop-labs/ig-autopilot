@@ -48,7 +48,10 @@ def oeffentlich(job, ohne=()):
                     "szene": {"satz": PLATZHALTER, **{k: s["szene"][k] for k in SZENE_FELDER if k in s["szene"]}} if s["szene"] else None}
                    for s in job["segs"]]
     for n in ohne:
-        out["segs"][n - 1]["szene"].pop("aufschrift", None)
+        szene = out["segs"][n - 1]["szene"]
+        szene.pop("aufschrift", None)
+        if "board" in szene.get("requisiten", ()):   # ohne Text ist die Tafel kein gueltiger Auftrag
+            szene["aufschrift"] = {"board": PLATZHALTER}
     return out
 
 

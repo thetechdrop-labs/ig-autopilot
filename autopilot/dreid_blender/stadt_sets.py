@@ -1,5 +1,6 @@
 """Barkington: geteilte Grundformen (Meshes werden instanziert, spart Speicher), Sets und Requisiten.
 Figuren und Kamera blicken: Kamera bei -y, Set baut nach +y."""
+import itertools
 import math
 import os
 import random
@@ -694,11 +695,12 @@ def set_bedroom():
 
 
 def set_kitchen():
-    _raum("#C8E8D2", "#E5C290", "#B8DCC4")
+    warm = AKT.get("warm")   # Blockszenen: warme Wand statt Mint, das am Abend grau wirkt
+    _raum(*(("#F7D39B", "#E5C290", "#EFC48C") if warm else ("#C8E8D2", "#E5C290", "#B8DCC4")))
     punktlicht((1.4, -1.0, 3.2), 90, "#FFC27A", innen=True, radius=0.9, schatten=False)
     for i in range(16):
         for j in range(2):
-            kasten((-3.75 + i * 0.5, 3.48, 1.45 + j * 0.42), (0.46, 0.04, 0.38), "#F2FBF8", 0.02)
+            kasten((-3.75 + i * 0.5, 3.48, 1.45 + j * 0.42), (0.46, 0.04, 0.38), "#FFEBD0" if warm else "#F2FBF8", 0.02)
     for i in range(6):
         x = -3.6 + i * 1.22
         kasten((x, 3.0, 0.55), (1.18, 0.85, 1.08), "#FFF1D6", 0.06)
@@ -1003,6 +1005,38 @@ def req_door_closed():
     _tuer(False)
 
 
+def req_board():
+    """Haengende Holztafel, Ursprung = Tafelmitte; die Schrift kommt von aufschrift("board")."""
+    b, h = AUFSCHRIFT_ORT["board"][3:5]
+    kasten((0, 0, 0), (b + 0.16, 0.08, h + 0.16), "#8A5A36", 0.03)
+    for s in (-1, 1):
+        kasten((0, -0.045, s * (h / 2 + 0.035)), (b + 0.2, 0.05, 0.11), "#A8713F", 0.02)
+        strang((s * b * 0.32, 0.0, h / 2 + 0.08), (0.0, 0.0, TAFEL_NAGEL), 0.012, "#3A2B26")
+        kugel((s * (b / 2 + 0.02), -0.08, h / 2 + 0.035), (0.035, 0.025, 0.035), "#D9B36A", seg=8)
+    kugel((0, -0.02, TAFEL_NAGEL), (0.06, 0.05, 0.06), "#D9B36A", seg=10)
+
+
+TAFEL_NAGEL = 1.1                                       # Aufhaengepunkt ueber der Tafelmitte
+TAFEL_SCHRIFT = (0.92, 0.88, 0.8)                       # Anteil der Breite und Hoehe fuer die Schrift, Buchstaben schmaler
+ZEICHEN_B, ZEICHEN_H, ZEILE_H = 0.602, 0.729, 1.11      # DejaVu Sans Mono je Schriftgrad: Vorschub, Versalhoehe, Zeilenabstand
+
+
+def buchstaben_hoehe(zeilen):
+    """Versalhoehe (Meter, eher knapp gerechnet) der Tafelschrift fuer diese Zeilen."""
+    b, h = AUFSCHRIFT_ORT["board"][3:5]
+    quer = b * TAFEL_SCHRIFT[0] / (TAFEL_SCHRIFT[2] * max(map(len, zeilen)) * ZEICHEN_B)
+    hoch = h * TAFEL_SCHRIFT[1] / ((len(zeilen) - 1) * ZEILE_H + ZEICHEN_H)
+    return min(quer, hoch) * ZEICHEN_H
+
+
+def tafel_zeilen(text):
+    """Grossbuchstaben in 3 bis 5 Zeilen (weniger Woerter: je Wort eine), so dass die Buchstaben moeglichst gross werden."""
+    w = text.upper().split()
+    moeglich = range(min(3, len(w)), min(5, len(w)) + 1)
+    teilungen = ([" ".join(w[a:b]) for a, b in zip((0, *s), (*s, len(w)))] for n in moeglich for s in itertools.combinations(range(1, len(w)), n - 1))
+    return max(teilungen, key=lambda z: (buchstaben_hoehe(z), -sum(len(x) ** 2 for x in z)))
+
+
 TISCH_Z = 0.42
 
 
@@ -1034,6 +1068,7 @@ AUFSCHRIFT_ORT = {
     "lantern": (0, -0.2, 0.05, 0.34, 0.11, "#FFF6E5"), "sofa": (0, -0.49, 0.32, 0.9, 0.25, "#FFF6E5"),
     "cup": (0, -0.125, 0.11, 0.19, 0.11, "#FFF6E5"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
+    "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
 }
 
 
@@ -1067,7 +1102,10 @@ def aufschrift(req, text, font=None):
     x, y, z, b, h, farbe = aufschrift_ort(req, text)
     ritz, durch = text.startswith("~"), text.startswith("=")
     text = text.lstrip("~=")
-    if len(text) > 12 and " " in text:   # zwei Zeilen
+    tafel = req == "board"
+    if tafel:
+        text = "\n".join(tafel_zeilen(text))
+    elif len(text) > 12 and " " in text:   # zwei Zeilen
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
         text, z, h = text[:mitte] + "\n" + text[mitte + 1:], z + h * 0.3, h * 1.6
     kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
@@ -1076,9 +1114,14 @@ def aufschrift(req, text, font=None):
     bpy.context.view_layer.update()
     xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]
     f = min(b * 0.9 / max(max(xs) - min(xs), 1e-3), h * 0.82 / max(max(ys) - min(ys), 1e-3))
-    o.scale = (f, f, f)
+    fx = f
+    if tafel:   # schmalere Buchstaben, dafuer hoeher
+        bb, hh, eng = TAFEL_SCHRIFT
+        f = min(b * bb / (eng * max(max(xs) - min(xs), 1e-3)), h * hh / max(max(ys) - min(ys), 1e-3))
+        fx = f * eng
+    o.scale = (fx, f, f)
     for dx in () if ritz else (-0.012, 0.012):   # fett durch Versatz; curve.offset liesse die Buchstaben zulaufen
-        _obj(c, (x + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (f, f, f), name="text")
+        _obj(c, (x + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (fx, f, f), name="text")
     if durch:   # je Zeile ein leicht schraeger Strich vor der Schrift, etwas ueber die Wortbreite hinaus
         breite, zeilen = (max(xs) - min(xs)) * f * STRICH_UEBER, text.count("\n") + 1
         for n in range(zeilen):
@@ -1093,8 +1136,8 @@ def aufschrift(req, text, font=None):
 
 
 REQ_BAUER = {n: globals()["req_" + n] for n in ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
-                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup")}
-GROSS = ("door_open", "door_closed", "sofa")   # stehen am Platz, werden nie in der Pfote gehalten
+                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board")}
+GROSS = ("door_open", "door_closed", "sofa", "board")   # stehen am Platz, werden nie in der Pfote gehalten
 
 
 # ---------- Handlungen: Halsbandreihen, Schild mit zwei Zeilen, Schluessel, Halsband am Hals, Glockengestell ----------

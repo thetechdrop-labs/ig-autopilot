@@ -1,33 +1,151 @@
 [
  {
-  "name": "p601",
+  "name": "p611",
   "dauer": 3.0,
   "szene": {
-   "set": "street",
-   "zeit": "abend",
+   "set": "house_front",
+   "zeit": "tag",
    "stil": "block",
    "figuren": [
     {
      "id": "kid",
-     "ausdruck": "scared",
-     "aktion": "look_right",
-     "platz": "links"
+     "ausdruck": "neutral",
+     "aktion": "look_up",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "door_open",
+    "board"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "aufschrift": {
+    "board": "THE LONGEST SAMPLE TEXT LINES UP HERE"
+   }
+  }
+ },
+ {
+  "name": "p612",
+  "dauer": 3.0,
+  "szene": {
+   "set": "house_front",
+   "zeit": "tag",
+   "stil": "block",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "board"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "aufschrift": {
+    "board": "THE LONGEST SAMPLE TEXT LINES UP HERE"
+   }
+  }
+ },
+ {
+  "name": "p613",
+  "dauer": 3.0,
+  "szene": {
+   "set": "cellar",
+   "zeit": "tag",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "happy",
+     "aktion": "look_up",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "door_closed",
+    "board"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "aufschrift": {
+    "board": "THE LONGEST SAMPLE TEXT LINES UP HERE"
+   }
+  }
+ },
+ {
+  "name": "p614",
+  "dauer": 3.0,
+  "szene": {
+   "set": "square",
+   "zeit": "tag",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links",
+     "schaut": "brother_a"
     },
     {
-     "id": "mother",
-     "ausdruck": "suspicious",
+     "id": "brother_a",
+     "ausdruck": "happy",
      "aktion": "idle",
-     "platz": "rechts"
+     "platz": "mitte"
+    },
+    {
+     "id": "brother_b",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts",
+     "schaut": "brother_a"
+    },
+    {
+     "id": "teen",
+     "ausdruck": "happy",
+     "aktion": "walk",
+     "platz": "hinten"
     }
    ],
    "menge": false,
    "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "reihe": true
+  }
+ },
+ {
+  "name": "p615",
+  "dauer": 3.0,
+  "szene": {
+   "set": "square",
+   "zeit": "tag",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "teen",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "links",
+     "schaut": "town_mayor"
+    },
+    {
+     "id": "town_mayor",
+     "ausdruck": "suspicious",
+     "aktion": "hold",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "key"
+   ],
    "kamera": "medium",
    "sprecher": null
   }
  },
  {
-  "name": "p602",
+  "name": "p616",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
@@ -55,28 +173,36 @@
   }
  },
  {
-  "name": "p603",
+  "name": "p617",
   "dauer": 3.0,
   "szene": {
-   "set": "bedroom",
-   "zeit": "abend",
+   "set": "kitchen",
+   "zeit": "nacht",
    "stil": "block",
    "figuren": [
     {
      "id": "kid",
-     "ausdruck": "scared",
+     "ausdruck": "neutral",
      "aktion": "idle",
-     "platz": "mitte"
+     "platz": "links"
+    },
+    {
+     "id": "granddad",
+     "ausdruck": "happy",
+     "aktion": "hold",
+     "platz": "rechts"
     }
    ],
    "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": "kid"
+   "requisiten": [
+    "lantern"
+   ],
+   "kamera": "medium",
+   "sprecher": null
   }
  },
  {
-  "name": "p604",
+  "name": "p618",
   "dauer": 3.0,
   "szene": {
    "set": "street",
@@ -84,77 +210,17 @@
    "stil": "block",
    "figuren": [
     {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "emma",
+     "id": "mother",
      "ausdruck": "suspicious",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null
-  }
- },
- {
-  "name": "p605",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "abend",
-   "stil": "block",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "mitte"
-    },
-    {
-     "id": "emma",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "max",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "wide",
-   "sprecher": null,
-   "reihe": true
-  }
- },
- {
-  "name": "p606",
-  "dauer": 3.0,
-  "szene": {
-   "set": "house_front",
-   "zeit": "abend",
-   "stil": "block",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "sad",
-     "aktion": "idle",
+     "aktion": "look_left",
      "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [],
    "kamera": "close",
-   "sprecher": null
+   "sprecher": null,
+   "lichter_aus": 0.5
   }
  }
 ]
