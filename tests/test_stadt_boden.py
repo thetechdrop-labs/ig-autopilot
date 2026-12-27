@@ -161,3 +161,25 @@ def test_aufsicht_trifft_boden(monkeypatch, winkel, fenster):
     teile = flaechen(monkeypatch, "square") + flaechen(monkeypatch, "square", stadt_sets.aufsicht_kulisse)
     a = stadt.aufsicht({"winkel": winkel, "fenster_offen": fenster})
     pruefe("square", teile, [("above", stadt.kamera_ort(a["ziel"], a["hoehe"], a["linse"], a["kam_h"], 0.0), a["ziel"], a["linse"], a["ziel_f"])])
+
+
+@pytest.mark.parametrize("welt", ["square", "street", "house_front", "forest_edge"])
+def test_pflaster_laeuft_ohne_bruch_nach_vorn(monkeypatch, welt):
+    """Am Uebergang teilen sich beide Pflaster die Ecken: jede vordere Platte trifft hinten auf die Fuge der naechsten."""
+    teile, echt = [], stadt_sets.pflaster
+
+    def pflaster(*a, **k):
+        reihe = echt(*a, **k)
+        teile.append((a[2] if len(a) > 2 else k["bereich"], a[3], k.get("anschluss"), reihe))
+        return reihe
+    monkeypatch.setattr(stadt_sets, "pflaster", pflaster)
+    platten = []
+    monkeypatch.setattr(stadt_sets, "flaeche", lambda pts, fl, *a, **k: platten.append(pts) if k.get("key", ("",))[0] == "pflaster" else None)
+    flaechen(monkeypatch, welt)
+    (hinten, zelle, _, reihe), (vorn, _, anschluss, _) = teile
+    assert sorted(anschluss.values()) == sorted(reihe) and vorn[3] == hinten[2]
+    for i, ecke in anschluss.items():   # gleiche Spalte in beiden Pflastern
+        assert abs(vorn[0] + i * zelle - ecke[0]) <= 0.26 * zelle and abs(ecke[1] - hinten[2]) <= 0.26 * zelle
+    mitte = [sum(p[0] for p in q) / 4 for q in (platten[0][n:n + 4] for n in range(0, len(platten[0]), 4)) if min(p[1] for p in q) < hinten[2] + 0.3 * zelle]
+    davor = [sum(p[0] for p in q) / 4 for q in (platten[1][n:n + 4] for n in range(0, len(platten[1]), 4)) if max(p[1] for p in q) > hinten[2] - 0.35 * zelle]
+    assert mitte and all(min(abs(m - d) for d in davor) < 0.3 * zelle for m in mitte)
