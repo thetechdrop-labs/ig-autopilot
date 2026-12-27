@@ -65,6 +65,7 @@ AUF_GROSS, AUF_ANTEIL = 1.35, 0.45
 # Feld umriss: Silhouette in der offenen, warm leuchtenden Haustuer; Tuer (x, y), so gross gezogen, dass die Figur hineinpasst
 UMRISS_TUER, UMRISS_TIEFE = (-0.43, 2.0), 0.6
 UMRISS_KAMERAS = ("wide", "medium")
+NAEHER, NAEHER_GANG = 1.5, 0.5   # Feld naeher: am Ende so viel hoeher im Bild; Tempo der Gehbewegung
 TUER_LAMPE = 1.35   # einsames Haus mit leuchtender Tuer: die vorhandene Tuerlampe heller, fuer Licht auf den Stufen
 # Feld hinter_sofa: eine kleine Figur steht geduckt hinter der Rueckenlehne (Masse wie req_sofa am Platz y = SOFA_Y)
 SOFA_Y, SOFA_LEHNE, SOFA_OBEN = 1.0, (1.23, 1.53), 1.3
@@ -554,6 +555,10 @@ def normalisiere(szene):
         if fehler:
             raise ValueError(f"umriss: {fehler}")
         out["umriss"] = roh
+    if "naeher" in s:
+        if s["naeher"] is not True or "umriss" not in out:
+            raise ValueError("naeher: nur true und nur zusammen mit umriss")
+        out["naeher"] = True
     if s.get("ohne_tuch") is True and "mirror" in req and "bruno" in da:   # nur so fehlt im Spiegel das Halstuch
         out["ohne_tuch"] = True
     if out["kamera"] == "above":
@@ -706,8 +711,9 @@ def umriss_tuer(fid):
     return max(1.0, 2 * HALB[fid] * g * 1.45 / 1.18), UMRISS_TIEFE, max(1.0, OBEN[fid] * g * 1.12 / 2.48)
 
 
-def umriss_stellung(s, kam_gier):
-    """Wie stellung, mit Feld umriss: die Silhouette mittig vor der Tuer, eine weitere Figur links vorn."""
+def umriss_stellung(s, kam_gier, lt=0.0):
+    """Wie stellung, mit Feld umriss: die Silhouette mittig vor der Tuer, eine weitere Figur links vorn.
+    Mit Feld naeher kommt die Silhouette ueber die Szene auf die Kamera zu (weg = Anfang, Ende)."""
     figs = s["figuren"]
     u = [f["id"] for f in figs].index(s["umriss"])
     g = GROESSE[s["umriss"]]
@@ -715,15 +721,37 @@ def umriss_stellung(s, kam_gier):
     lage[u] = [UMRISS_TUER[0], UMRISS_TUER[1] - UMRISS_TIEFE * g, kam_gier]
     for k, f in enumerate(figs):
         if k != u:
-            breit = HALB[s["umriss"]] * g + HALB[f["id"]] * GROESSE[f["id"]]
+            breit = HALB[s["umriss"]] * g * (NAEHER if s.get("naeher") else 1.0) + HALB[f["id"]] * GROESSE[f["id"]]
             lage[k] = [UMRISS_TUER[0] - breit - 0.2, lage[u][1] - 0.7, kam_gier + 0.35]   # etwas vor der Silhouette, zur Tuer gedreht
             if f["id"] == s["sprecher"]:
                 lage[k][2] = blickfeld(lage[k][2], kam_gier, 0.35)
             if f.get("schaut"):
                 lage[k][2] = math.atan2(lage[u][0] - lage[k][0], lage[k][1] - lage[u][1])
     plan = [{"u": p[0], "d": 0.0, "hoch": 0.0} for p in lage]
-    return {"figs": figs, "plan": plan, "lage": lage, "hoch": [0.0] * len(figs), "fi": u, "hinten": None, "zu": None, "sitz": None,
-            "spiegeln": False, "kam_gier": kam_gier, "dh": 0.0, "umriss": u}
+    st = {"figs": figs, "plan": plan, "lage": lage, "hoch": [0.0] * len(figs), "fi": u, "hinten": None, "zu": None, "sitz": None,
+          "spiegeln": False, "kam_gier": kam_gier, "dh": 0.0, "umriss": u}
+    if s.get("naeher"):
+        anfang, ende = st["weg"] = naeher_weg(s, st)
+        a = min(1.0, max(0.0, lt / max(s["t1"] - s["t0"], 0.5)))
+        lage[u] = [anfang[0] + a * (ende[0] - anfang[0]), anfang[1] + a * (ende[1] - anfang[1]), kam_gier]
+    return st
+
+
+def naeher_weg(s, st):
+    """(Anfang, Ende) der Silhouette: auf dem Sehstrahl zur Kamera, am Ende 1/NAEHER so weit weg. Die Kamera steht und zeigt
+    beide Orte, darum wechselweise bestimmt."""
+    x, y = st["lage"][st["umriss"]][:2]
+    ende = (x, y)
+    for _ in range(12):
+        st["weg"] = ((x, y), ende)
+        a = umriss_ausschnitt(s, st)
+        cp = kamera_ort(a["ziel"], a["hoehe"], a["linse"], a["kam_h"], st["kam_gier"])
+        dx, dy = cp[0] - x, cp[1] - y
+        blick = [z - c for z, c in zip(a["ziel"], cp)]
+        weit = tiefe(cp, a["ziel"], (x, y, KOPF_Z * GROESSE[s["umriss"]]))
+        w = (1 - 1 / NAEHER) * weit * math.hypot(*blick) / -(dx * blick[0] + dy * blick[1])
+        ende = (x + w * dx, y + w * dy)
+    return (x, y), ende
 
 
 def umriss_dinge(s):
@@ -748,10 +776,11 @@ def umriss_ausschnitt(s, st):
     sx, _, sz = umriss_tuer(s["umriss"])
     oben = [(UMRISS_TUER[0] + q * 0.78 * sx, UMRISS_TUER[1], 2.67 * sz) for q in (-1, 1)]
     rest = [(UMRISS_TUER[0] + q * 0.78 * sx, UMRISS_TUER[1], 0.0) for q in (-1, 1)]
-    for f, (x, y, _) in zip(st["figs"], st["lage"]):
+    for k, (f, (x, y, _)) in enumerate(zip(st["figs"], st["lage"])):
         g, halb = GROESSE[f["id"]], HALB[f["id"]] * GROESSE[f["id"]] * 1.25   # mit Ohren und Armen
-        oben += [(x + q * halb, y, OBEN[f["id"]] * g) for q in (-1, 1)]
-        rest += [(x + q * halb, y, 0.0) for q in (-1, 1)]
+        for x, y in st["weg"] if k == st["umriss"] and "weg" in st else ((x, y),):   # naeher: Anfang und Ende im Bild
+            oben += [(x + q * halb, y, OBEN[f["id"]] * g) for q in (-1, 1)]
+            rest += [(x + q * halb, y, 0.0) for q in (-1, 1)]
     for r, (x, y) in umriss_dinge(s).items():
         hb, _, h = MASSE[r]
         rest += [(x + q * hb * 1.3, y, z) for q in (-1, 1) for z in (0.0, h * 1.3 + (sets.TISCH_Z if r in ("cake", "cup") else 0.0))]
@@ -1342,7 +1371,7 @@ def stellung(s, i, lt, innen):
     if s.get("hinter_sofa"):
         return versteck_stellung(s, max(-0.15, min(0.15, kam_gier)))
     if s.get("umriss"):
-        return umriss_stellung(s, max(-0.15, min(0.15, kam_gier)))
+        return umriss_stellung(s, max(-0.15, min(0.15, kam_gier)), lt)
     if s.get("im_bett"):   # fast von vorn: die Figur im Bett liegt entlang der Tiefe
         return bett_stellung(s, max(-0.15, min(0.15, kam_gier)))
     sitz = None if spiegeln or kam == "detail" else sitzer(s)
@@ -1735,6 +1764,8 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
     if st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
+        if s.get("naeher"):   # die Kamera steht, sonst wirkt die Silhouette kleiner
+            return [("basis", 1.0, 0.0, None, basis)] * n
         return [("basis", 1.06 if k % 2 else 1.0, 0.0, None, (1.06 if k % 2 else 1.0) * basis) for k in range(n)]
     if st.get("bett") is not None:   # Schnitte aufs Gesicht gehen nur auf die Figur im Bett
         k_ = st["bett"]
@@ -1975,7 +2006,7 @@ def regie(job):
                 fahrt = "heran" if fahrt == "links" else "zurueck"
             out.append({"szene": i, "t0": t0, "t1": t1, "art": art, "kamera": AUSSCHNITTE[art][7] if art in AUSSCHNITTE else s["kamera"],
                         "faktor": faktor, "gier": gier, "fokus": fokus, "fahrt": fahrt, "eng": eng,
-                        "hub": min(0.12, 0.05 * tp["fahrt"] * (t1 - t0)), "h": h})
+                        "hub": 0.0 if s.get("naeher") else min(0.12, 0.05 * tp["fahrt"] * (t1 - t0)), "h": h})
             vorher = h
     return szenen, out
 
@@ -2688,7 +2719,9 @@ def main():
                 o.hide_render = not schlaf
             if schlaf:
                 fig["tat"].pop("klatschen", None)
-            figuren.bewege(fig, t, f["ausdruck"], "idle" if spiegeln or f.get("schaut") else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
+            geht = s.get("naeher") and s["umriss"] == f["id"]   # schwerer Gang in halbem Tempo
+            figuren.bewege(fig, t * NAEHER_GANG if geht else t, f["ausdruck"],
+                           "walk" if geht else "idle" if spiegeln or f.get("schaut") else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
                            starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
                            lidschlag=1.0 if schlaf else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
                            **({"schlaf": True} if schlaf else {}))

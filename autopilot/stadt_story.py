@@ -368,6 +368,8 @@ def _pruefe_szene(i, s, welt):
         f += _pruefe_bett(i, s, roh, ids, liste)
     if "umriss" in s:
         f += _pruefe_umriss(i, s, roh, ids, liste)
+    if "naeher" in s and (s["naeher"] is not True or "umriss" not in s):   # wie dreid_blender/stadt.py
+        f.append(f"szene {i}: naeher: nur true und nur zusammen mit umriss")
     if "hinter_sofa" in s:
         f += _pruefe_versteck(i, s, roh, ids, liste)
     if "reihe" in s:   # wie dreid_blender/stadt.py
