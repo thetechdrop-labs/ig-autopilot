@@ -1,0 +1,61 @@
+name: youtube-gesamt
+# Uploads the one combined film. Started by hand: push to branch youtube-gesamt. The log entry goes to the default branch,
+# so pushing this branch again can never upload twice.
+on:
+  push:
+    branches: [youtube-gesamt]
+
+concurrency:
+  group: youtube   # never together with the normal upload run
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # draft release stadt-vorrat needs write access; commit of the log
+
+jobs:
+  youtube:
+    if: vars.YOUTUBE_AN == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ZIEL: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Aktuelles Log holen
+        run: |
+          git fetch origin "$ZIEL"
+          git show "origin/$ZIEL:log/youtube.jsonl" > log/youtube.jsonl
+          cp log/youtube.jsonl "$RUNNER_TEMP/vorher.jsonl"
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YOUTUBE_AN: ${{ vars.YOUTUBE_AN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python -m autopilot.youtube --gesamt gesamt-a01-a03
+      - name: Log sichern
+        if: ${{ always() }}
+        run: |
+          test -f "$RUNNER_TEMP/vorher.jsonl" || exit 0
+          tail -n +"$(( $(wc -l < "$RUNNER_TEMP/vorher.jsonl") + 1 ))" log/youtube.jsonl > "$RUNNER_TEMP/neu.jsonl"
+          test -s "$RUNNER_TEMP/neu.jsonl" || exit 0
+          git config user.name ig-autopilot
+          git config user.email ig-autopilot@users.noreply.github.com
+          for i in 1 2 3 4; do
+            git fetch origin "$ZIEL"
+            git checkout -f --detach "origin/$ZIEL"
+            cat "$RUNNER_TEMP/neu.jsonl" >> log/youtube.jsonl
+            git commit -m "log youtube $(date -u +%F)" log/youtube.jsonl
+            git push origin "HEAD:$ZIEL" && exit 0
+            sleep 5
+          done
+          exit 1

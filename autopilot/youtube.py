@@ -3,6 +3,7 @@
 CLI: python -m autopilot.youtube (.github/workflows/youtube.yml). Ohne YOUTUBE_AN=ja oder ohne die drei Secrets passiert nichts.
 YouTube Data API v3, Resumable Upload: https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
 Log-Ausgaben sind oeffentlich: nie Titel/Texte, Tokens, Sitzungs-URLs oder Googles Meldungstext, nur Status und `reason`."""
+import argparse
 import json
 import logging
 import os
@@ -287,7 +288,51 @@ def _lade_folge(gh, namen, fid, ordner):
     return folge, mp4
 
 
-def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.sleep):
+def _meta(cfg, titel_, text):
+    return {"snippet": {"title": titel_, "description": text, "categoryId": str(cfg.get("categoryId") or "1"),
+                        "defaultLanguage": "en", "defaultAudioLanguage": "en"},
+            "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True,
+                       "containsSyntheticMedia": True}}   # Bilder und Stimme sind erzeugt
+
+
+GESAMT = re.compile(r"gesamt-[abe]\d{2,}-[abe]\d{2,}")
+
+
+def _lade_gesamt(name, root, env, session, gh, stempel, sleep):
+    """Genau den Gesamtfilm `name` (autopilot.stadt_gesamt), hoechstens einmal. Jeder Fehlschlag ist rot: Start ist Handarbeit."""
+    if not GESAMT.fullmatch(name):
+        print("::error::YouTube: kein Name eines Gesamtfilms")
+        return 1
+    eintraege = [e for e in pruefen.lese_log(root / "log" / "youtube.jsonl") if e.get("folge_id") == name]
+    if any(e.get("video_id") for e in eintraege) or (eintraege and eintraege[-1].get("fehler") == "unklar"):
+        print(f"YouTube: {name} schon hochgeladen oder Ausgang unklar (im Studio pruefen), kein Upload")
+        return 0
+    cfg = lade_config(root / "config.yaml", overlay=False).get("youtube") or {}
+    session = session or requests.Session()
+    token = zugriffstoken(env, session)
+    gh = gh or stadt_vorrat.Gh(root, env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            folge, mp4 = _lade_folge(gh, gh.liste(), name, tmp)
+            eigen = eigener_titel(folge)
+            if not eigen:
+                raise UploadFehler("titel_fehlt")
+            vid = lade_hoch(session, token, _meta(cfg, eigen, beschreibung(folge.get("beschreibung"))), mp4,
+                            lambda: _schreibe(root, name, fehler="unklar", zeit=stempel), sleep)
+    except Unklar:
+        _schreibe(root, name, fehler="unklar", zeit=stempel)
+        print(f"::error::YouTube: {name}: Ausgang unklar, wird nicht erneut hochgeladen (im Studio pruefen)", flush=True)
+        return 1
+    except (Kontingent, UploadFehler) as e:
+        _schreibe(root, name, fehler=str(e), zeit=stempel)
+        print(f"::error::YouTube: {name}: {e}", flush=True)
+        return 1
+    _schreibe(root, name, video_id=vid, zeit=stempel)
+    print(f"YouTube: {name} hochgeladen, video_id {vid}", flush=True)
+    return 0
+
+
+def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.sleep, gesamt=None):
     env = os.environ if env is None else env
     root = Path(root)
     if env.get("YOUTUBE_AN") != "ja":
@@ -302,6 +347,8 @@ def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.slee
     stempel = jetzt.strftime("%Y-%m-%dT%H:%M:%SZ")
     rc = 0
     try:
+        if gesamt is not None:
+            return _lade_gesamt(gesamt, root, env, session, gh, stempel, sleep)
         offen = kandidaten(pruefen.lese_log(root / "log" / "posts.jsonl"),
                            pruefen.lese_log(root / "log" / "youtube.jsonl"), jetzt)
         if not offen:
@@ -321,12 +368,7 @@ def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.slee
                 with tempfile.TemporaryDirectory() as tmp:
                     folge, mp4 = _lade_folge(gh, namen, fid, tmp)
                     versucht += 1
-                    meta = {"snippet": {"title": titel(folge), "description": beschreibung(p.get("caption")),
-                                        "categoryId": str(cfg.get("categoryId") or "1"),
-                                        "defaultLanguage": "en", "defaultAudioLanguage": "en"},
-                            "status": {"privacyStatus": "public",
-                                       "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True,
-                                       "containsSyntheticMedia": True}}   # Bilder und Stimme sind erzeugt
+                    meta = _meta(cfg, titel(folge), beschreibung(p.get("caption")))
                     vid = lade_hoch(session, token, meta, mp4,
                                     lambda: _schreibe(root, fid, fehler="unklar", zeit=stempel), sleep)
                 _schreibe(root, fid, video_id=vid, zeit=stempel)
@@ -353,5 +395,11 @@ def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.slee
     return rc
 
 
+def cli(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m autopilot.youtube")
+    ap.add_argument("--gesamt", help="nur diesen Gesamtfilm hochladen, z. B. gesamt-a01-a03")
+    return main(gesamt=ap.parse_args(argv).gesamt)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

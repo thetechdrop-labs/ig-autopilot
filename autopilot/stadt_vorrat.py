@@ -453,8 +453,11 @@ def _film_ohne_schrift(renderer, plan, bett, arbeit, satz):
         renderer.frame = renderer._grundbild
         reel.rendere(renderer, plan["dauer"], arbeit / "voice.wav", bett, arbeit / "film.mp4", bett_fertig=True)
         (arbeit / "segs.json").write_text(json.dumps({"dauer": plan["dauer"], "segs": plan["segs"]}, ensure_ascii=False), encoding="utf-8")
-        for name in ("film.mp4", "voice.wav", "segs.json"):   # erst alles fertig, dann ins Paket
+        namen = ("film.mp4", "voice.wav", "segs.json")
+        summen = {name: _sha(arbeit / name) for name in namen}
+        for name in namen:   # erst alles fertig, dann ins Paket
             shutil.copy(arbeit / name, Path(satz) / f"{fid}.{name}")
+        (Path(satz) / f"{fid}.film.sum").write_text(json.dumps(summen), encoding="utf-8")   # prueft stadt_gesamt
     except Exception as e:
         print(f"::warning::{fid}: Film ohne Schrift fehlt ({type(e).__name__})", flush=True)
 
@@ -673,11 +676,12 @@ def teile_auf(bilder, n=MAX_TEILE):
     return teile
 
 
-def _offene(v, raus, max_folgen, neu=""):
+def _offene(v, raus, max_folgen, neu="", nur_pruefen=False):
     """Die naechsten ungerenderten Folgen, reihum je Linie: die Auswahl von `zu_sprechen` und `planen`.
-    `neu` (Variable STADT_NEU, ids mit Leerzeichen): genau diese Folgen neu rendern, auch fertige, nie schon gepostete."""
+    `neu` (Variable STADT_NEU, ids mit Leerzeichen): genau diese Folgen neu rendern, auch fertige, schon gepostete nur
+    mit `nur_pruefen` (STADT_PRUEFEN=ja): dann geht das Ergebnis nur ins Pruefpaket."""
     if neu.split():
-        return [i for i in dict.fromkeys(neu.split()) if i in v.ids and i in v.folgen and i not in raus][:max_folgen]
+        return [i for i in dict.fromkeys(neu.split()) if i in v.ids and i in v.folgen and (nur_pruefen or i not in raus)][:max_folgen]
     rang = []
     for r, linie in enumerate(REIHE):
         tot = v.tote(raus)
@@ -723,7 +727,8 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
             gh.weg(name)
     fehler, plaene, bilder, kaputt, stuecke = [], {}, {}, [], 0
     with tempfile.TemporaryDirectory() as tmp:
-        for fid in _offene(v, gepostet(log_eintraege), max_folgen, (env or {}).get("STADT_NEU") or ""):
+        raus = gepostet(log_eintraege)
+        for fid in _offene(v, raus, max_folgen, (env or {}).get("STADT_NEU") or "", (env or {}).get("STADT_PRUEFEN") == "ja"):
             arbeit = Path(tmp) / fid
             arbeit.mkdir()
             stimmen = _hole_stimme(gh, v.namen, v.folgen[fid], arbeit)
@@ -738,9 +743,11 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
                     break
                 bilder[fid] = frames
                 plaene[fid] = {**p, "folge": v.folgen[fid], "frames": bilder[fid]}
+                if fid in raus:   # schon gepostet: bauen legt nur das Pruefpaket ab, egal wie es gestartet wird
+                    plaene[fid]["nur_pruefen"] = True
             except Exception as e:
                 fehler.append(f"{fid}: Stimme nicht festgelegt ({type(e).__name__})")
-                if not _ist_systemfehler(e):
+                if not _ist_systemfehler(e) and fid not in raus:   # gepostete Folgen bekommen nie eine Fehlermarke
                     kaputt.append(fid)
         if not _systemfehler(kaputt, plaene):
             _zaehle(gh, v.fehler, kaputt)
@@ -813,6 +820,7 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     from . import reel, stadt_ton
     config, cfg = _cfg(root)
     plan = _hole_plan(gh, lauf, fid, arbeit)
+    pruefen_ = bool(plan.get("nur_pruefen")) or os.environ.get("STADT_PRUEFEN") == "ja"
     tars = [f"{ARBEIT}{lauf}-{fid}-{a}.tar" for a, _ in plan["stuecke"]]
     if not tars or any(n not in namen for n in tars):
         marke = rf"{ARBEIT}{re.escape(str(lauf))}-{fid}-\d+\.folge"   # ohne Marke: Runner, Netz oder Zeitlimit
@@ -846,9 +854,18 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
         raise StadtFehler("; ".join(fehler))
     satz = arbeit / "satz"
     _schreibe_satz(satz, folge, mp4, cover, dauer, engine or cfg["engine"], time.time() - t0, ohne)
-    if os.environ.get("STADT_PRUEFEN") == "ja":
+    if pruefen_:
         _film_ohne_schrift(renderer, plan, bett, arbeit, satz)
-    (_zur_pruefung if os.environ.get("STADT_PRUEFEN") == "ja" else _hochladen)(gh, satz, fid)
+    (_zur_pruefung if pruefen_ else _hochladen)(gh, satz, fid)
+
+
+def _nur_pruefen(gh, lauf, fid):
+    """True fuer eine schon gepostete Folge (Merkmal aus `planen`): sie bekommt nie eine Fehlermarke."""
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            return bool(_hole_plan(gh, lauf, fid, Path(tmp)).get("nur_pruefen"))
+        except Exception:
+            return False
 
 
 def bauen(root, env, lauf, *, gh=None):
@@ -866,7 +883,7 @@ def bauen(root, env, lauf, *, gh=None):
                 _baue(gh, root, lauf, fid, namen, Path(tmp))
             except Exception as e:
                 fehler.append(f"{fid}: nicht abgelegt ({type(e).__name__}: {_ohne_text(e)})")
-                if not _ist_systemfehler(e):
+                if not _ist_systemfehler(e) and not _nur_pruefen(gh, lauf, fid):
                     kaputt.append(fid)
                 continue
         fertig.append(fid)
