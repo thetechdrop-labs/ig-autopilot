@@ -1,15 +1,17 @@
 """Gesamtfilm (autopilot/stadt_gesamt.py) und sein Upload: Attrappen fuer gh und HTTP, kuenstliche Teile aus Farbflaechen und Testton."""
 import hashlib
 import json
+import subprocess
 import tarfile
 import wave
 from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 from PIL import Image
 
-from autopilot import dreid, reel, stadt_gesamt, stadt_vorrat, youtube
+from autopilot import dreid, gesamt_log, pruefen, reel, stadt_gesamt, stadt_vorrat, youtube
 from autopilot.konfig import lade_config
 from autopilot.stadt_story import StadtFehler
 from tests.test_stadt_vorrat import ROOT, FakeGh, post, stimm_zip, town
@@ -122,6 +124,44 @@ def test_trockenprobe_drei_teile(pakete, tmp_path, monkeypatch):
     meta = json.loads(gh.d[f"{NAME}.json"])
     assert meta["yt_titel"] == "A neutral title" and "part" not in meta["beschreibung"].lower()
     assert json.loads(gh.d[f"{NAME}.sum"])["sha256"] == hashlib.sha256(gh.d[f"{NAME}.mp4"]).hexdigest()
+
+
+def test_ton_wechselt_an_beiden_naehten_mit_dem_bild(pakete, tmp_path, monkeypatch):
+    """Klangbett stumm, damit nur die Stimmen messbar sind: je Teil sein Ton, Wechsel mit dem Bild."""
+    echt = stadt_gesamt.stadt_ton.klangbett
+
+    def stumm(folge, segmente, dauer, wav, ziel, **kw):
+        echt(folge, segmente, dauer, wav, ziel, **kw)
+        with wave.open(str(ziel), "rb") as w:
+            p = w.getparams()
+        with wave.open(str(ziel), "wb") as w:
+            w.setparams(p)
+            w.writeframes(b"\0" * (p.nframes * p.nchannels * p.sampwidth))
+        return Path(ziel)
+    monkeypatch.setattr(stadt_gesamt.stadt_ton, "klangbett", stumm)
+    monkeypatch.setattr(reel, "MIN_DAUER", 8.0)
+    gh = entwurf(pakete)
+    stadt_gesamt.gesamt(ROOT, {}, IDS, gh=gh)
+    film = tmp_path / "g.mp4"
+    film.write_bytes(gh.d[f"{NAME}.mp4"])
+
+    def roh(*args):
+        return subprocess.run([reel.ffmpeg_exe(), "-v", "error", "-i", str(film), *args, "-"], capture_output=True, check=True).stdout
+    klang = np.frombuffer(roh("-ac", "1", "-ar", "24000", "-f", "s16le"), np.int16).astype(float)
+
+    def hz(t):   # Fenster 50 ms
+        x = klang[int(t * 24000):int(t * 24000) + 1200] * np.hanning(1200)
+        return int(np.argmax(np.abs(np.fft.rfft(x, 24000))))
+    for t, soll in zip((1.5, 2.9, 3.05, 4.7, 6.4, 6.55, 8.5), (300, 300, 400, 400, 400, 500, 500)):
+        assert abs(hz(t) - soll) <= 10, (t, hz(t), soll)
+    bild = np.frombuffer(roh("-vf", "crop=8:8:536:1500,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24"), np.uint8)
+    farbe = bild.reshape(-1, 3).argmax(axis=1)
+    bildwechsel = [i / 30 for i in range(1, len(farbe)) if farbe[i] != farbe[i - 1]]
+    zeiten = np.arange(0.5, 10.4, 0.01)
+    toene = [hz(t) for t in zeiten]
+    tonwechsel = [zeiten[i] + 0.025 for i in range(1, len(toene)) if abs(toene[i] - toene[i - 1]) > 50]
+    assert len(farbe) == 315 and bildwechsel == pytest.approx([3.0, 6.5])
+    assert tonwechsel == pytest.approx(bildwechsel, abs=0.04)
 
 
 def test_fuege_naehte_auf_ganzen_bildern_und_klaenge_wandern():
@@ -262,7 +302,8 @@ def test_fehlerfall_gepostete_folge_bekommt_nie_eine_fehlermarke(klein, monkeypa
     fertig, fehler = stadt_vorrat.bauen(ROOT, env, "7", gh=gh)
     assert not fertig and len(fehler) == 3
     monkeypatch.setattr(stadt_vorrat, "stimme_festlegen", kaputt)
-    assert len(stadt_vorrat.planen(ROOT, env, LOG, "8", gh=gh, max_folgen=3)[1]) == 3
+    with pytest.raises(StadtFehler, match="a01 Fehler, a02 Fehler, a03 Fehler"):
+        stadt_vorrat.planen(ROOT, env, LOG, "8", gh=gh, max_folgen=3)
     assert not [n for n in gh.d if n.endswith(".fehler")]
 
 
@@ -282,6 +323,37 @@ def test_fehlerfall_gesamt_dateien_stoeren_den_vorrat_nicht(tmp_path):
         assert all(gh.d[n] == b for n, b in extra.items()) and not set(extra) & set(gh.geloescht + gh.hochgeladen)
         return ergebnis
     assert bild(True) == bild(False)
+
+
+def starte_planen(monkeypatch, gh, log, **env):
+    """`python -m autopilot.stadt_vorrat planen` mit Attrappen; Rueckgabe Exit-Code."""
+    monkeypatch.setattr(stadt_vorrat, "Gh", lambda *a: gh)
+    monkeypatch.setattr(pruefen, "lese_log", lambda pfad: log)
+    for n in ("STADT_NEU", "STADT_PRUEFEN", "STADT_MAX_FOLGEN", "GITHUB_OUTPUT"):
+        monkeypatch.delenv(n, raising=False)
+    for n, w in {"STADT_NEU": " ".join(IDS), **env}.items():
+        monkeypatch.setenv(n, w)
+    return stadt_vorrat.main(["planen"])
+
+
+@pytest.mark.parametrize("wie,meldung", [("stimme", "nicht im Plan (a01 Stimme)"), ("grenze", "nicht im Plan (a03 Grenze)"),
+                                         ("json", "nicht im Plan (a02 json fehlt)")])
+def test_fehlerfall_pruefen_planen_rot_wenn_eine_folge_fehlt(klein, monkeypatch, capsys, wie, meldung):
+    gh = gepostet_entwurf()
+    if wie == "stimme":
+        gh.d["stimme-a01.zip"] = stimm_zip(reihe()[0], summe="0" * 64)
+    if wie == "json":
+        del gh.d["a02.json"]
+    assert starte_planen(monkeypatch, gh, LOG, STADT_PRUEFEN="ja", STADT_MAX_FOLGEN="2" if wie == "grenze" else "3") == 1
+    aus = capsys.readouterr().out
+    assert meldung in aus and "teile=" not in aus and not gh.hochgeladen
+
+
+def test_planen_ohne_pruefen_bleibt_gruen(klein, monkeypatch, capsys):
+    gh = gepostet_entwurf()
+    gh.d["stimme-a01.zip"] = stimm_zip(reihe()[0], summe="0" * 64)
+    assert starte_planen(monkeypatch, gh, [], STADT_MAX_FOLGEN="3") == 0
+    assert "teile=[{" in capsys.readouterr().out and [n for n in gh.hochgeladen if n.endswith("-a02.zip")]
 
 
 # ---------- YouTube ----------
@@ -309,30 +381,58 @@ def root(tmp_path):
     return tmp_path
 
 
-def hoch(root, s, gh=None, name=NAME):
-    return youtube.main(root, ENV, s, gh or Ablage(), JETZT, lambda _: None, gesamt=name)
+LAUF = {**ENV, "GITHUB_RUN_ID": "100", "GITHUB_RUN_ATTEMPT": "1", "ZIEL": "main"}
 
 
-def test_fehlerfall_upload_zweimal_nur_einer(root):
+def merke(root, lauf="100", versuch="1", **mehr):
+    e = {"folge_id": NAME, "video_id": None, "zeit": None, "fehler": "unklar", "lauf": lauf, "versuch": versuch, **mehr}
+    with open(root / "log" / "youtube.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(e) + "\n")
+
+
+def hoch(root, s, gh=None, name=NAME, env=LAUF):
+    return youtube.main(root, env, s, gh or Ablage(), JETZT, lambda _: None, gesamt=name)
+
+
+def test_fehlerfall_eigener_vormerk_genau_ein_upload(root):
     s = Sitzung()
-    assert hoch(root, s) == 0 and hoch(root, s) == 0
+    merke(root)
+    assert hoch(root, s) == 0 and hoch(root, s) == 1
     assert s.koerper == [VIDEO] and len(s.meta) == 1
     assert s.meta[0]["snippet"]["title"] == "A neutral title" and s.meta[0]["snippet"]["description"] == "A quiet street.\n\n#street"
-    assert yt_log(root)[-1]["video_id"] == "vid1"
+    assert yt_log(root)[-1]["video_id"] == "vid1" and yt_log(root)[-1]["lauf"] == "100"
+
+
+@pytest.mark.parametrize("eintraege", [[], [{"lauf": "99"}], [{"versuch": "2"}], [{"video_id": "v", "fehler": None}, {}],
+                                       [{"gesendet": True}]],
+                         ids=["kein_vormerk", "anderer_lauf", "anderer_versuch", "fertig", "schon_gesendet"])
+def test_fehlerfall_fremder_eintrag_kein_upload(root, eintraege):
+    for e in eintraege:
+        merke(root, **e)
+    s = Sitzung()
+    assert hoch(root, s) == 1 and not s.aufrufe
 
 
 def test_fehlerfall_unklar_nie_erneut(root):
+    merke(root)
     s = Sitzung(puts=[Antwort(500, {})], status=[Antwort(500, {})])
     assert hoch(root, s) == 1
     assert yt_log(root)[-1]["fehler"] == "unklar"
     zweite = Sitzung()
-    assert hoch(root, zweite) == 0 and not zweite.aufrufe
+    assert hoch(root, zweite) == 1 and not zweite.aufrufe
 
 
-def test_upload_falsche_pruefsumme_oder_name(root):
+@pytest.mark.parametrize("was,fehler", [("summe", "pruefsumme"), ("token", "vor_upload"), ("schalter", "kein_zugang")])
+def test_upload_sauber_gescheitert_gibt_den_vormerk_frei(root, was, fehler):
+    merke(root)
+    s = Sitzung(token=Antwort(400, {"error": "invalid_grant"}) if was == "token" else None)
+    assert hoch(root, s, Ablage(summe="0" * 64) if was == "summe" else None,
+                env={**LAUF, "YOUTUBE_AN": "nein"} if was == "schalter" else LAUF) == 1 and not s.meta
+    assert yt_log(root)[-1]["fehler"] == fehler and not gesamt_log.gesperrt(yt_log(root))
+
+
+def test_upload_falscher_name(root):
     s = Sitzung()
-    assert hoch(root, s, Ablage(summe="0" * 64)) == 1 and not s.meta
-    assert yt_log(root)[-1]["fehler"] == "pruefsumme"
     assert hoch(root, s, name="a01") == 1 and hoch(root, s, name="") == 1 and not s.meta and SITZUNG not in s.aufrufe
 
 
@@ -340,5 +440,97 @@ def test_fehlerfall_normaler_lauf_hat_dieselben_kandidaten(root):
     posts = [post(i, datum="2026-12-22", slot="14:10") for i in IDS]
     normal = [{"folge_id": "a01", "video_id": "v", "zeit": None, "fehler": None}]
     ohne = youtube.kandidaten(posts, normal, JETZT)
+    merke(root)
     hoch(root, Sitzung())
     assert youtube.kandidaten(posts, normal + yt_log(root), JETZT) == ohne and [p["folge_id"] for p in ohne] == ["a02", "a03"]
+
+
+# ---------- Log auf dem Standard-Branch: echtes git gegen ein lokales Bare-Repo ----------
+def git(ort, *args):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=ort, check=True,
+                          capture_output=True, text=True).stdout
+
+
+@pytest.fixture
+def repos(tmp_path):
+    """(Bare-Repo, Klon auf dem Branch youtube-gesamt wie im Workflow)."""
+    bare, klon = tmp_path / "fern.git", tmp_path / "klon"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
+    git(tmp_path, "clone", "-q", str(bare), str(klon))
+    (klon / "log").mkdir()
+    (klon / "log" / "youtube.jsonl").write_text('{"folge_id": "a01", "video_id": "v"}\n')
+    (klon / "config.yaml").write_text("youtube:\n  categoryId: '1'\n")
+    git(klon, "add", ".")
+    git(klon, "commit", "-q", "-m", "start")
+    git(klon, "push", "-q", "origin", "HEAD:main")
+    git(klon, "checkout", "-q", "-b", "youtube-gesamt")
+    return bare, klon
+
+
+def fern(bare):
+    zeilen = git(bare, "show", "main:log/youtube.jsonl").splitlines()
+    assert zeilen[0] == '{"folge_id": "a01", "video_id": "v"}'
+    return [json.loads(z) for z in zeilen[1:]]
+
+
+def stoere(monkeypatch, befehl, mal, danach=False):
+    """git `befehl` scheitert `mal`-mal; `danach`: erst ausfuehren, dann den Fehler melden."""
+    echt, rest = gesamt_log._git, [mal]
+
+    def falsch(repo, *args, **kw):
+        if args[0] == befehl and rest[0]:
+            rest[0] -= 1
+            if danach:
+                echt(repo, *args, **kw)
+            raise subprocess.CalledProcessError(1, args)
+        return echt(repo, *args, **kw)
+    monkeypatch.setattr(gesamt_log, "_git", falsch)
+
+
+def log_lauf(befehl, klon, env=LAUF):
+    return gesamt_log.main([befehl, NAME], env, klon, lambda _: None)
+
+
+@pytest.mark.parametrize("befehl,danach", [("fetch", False), ("push", False), ("push", True), ("commit-tree", False)])
+def test_fehlerfall_ein_git_fehler_zweiter_versuch_genau_ein_eintrag(repos, monkeypatch, befehl, danach):
+    bare, klon = repos
+    stoere(monkeypatch, befehl, 1, danach)
+    assert log_lauf("vormerken", klon) == 0
+    assert [(e["fehler"], e["lauf"], e["versuch"]) for e in fern(bare)] == [("unklar", "100", "1")]
+
+
+def test_fehlerfall_push_viermal_rot_und_kein_upload(repos, monkeypatch, capsys):
+    bare, klon = repos
+    stoere(monkeypatch, "push", 4)
+    assert log_lauf("vormerken", klon) == 1
+    assert capsys.readouterr().out.count("gescheitert") == 4 and fern(bare) == []
+    s = Sitzung()
+    assert hoch(klon, s) == 1 and not s.aufrufe
+    assert log_lauf("sichern", klon) == 0 and fern(bare) == []
+
+
+def test_ganzer_lauf_und_zweiter_lauf_gesperrt(repos, monkeypatch):
+    bare, klon = repos
+    s = Sitzung()
+    assert log_lauf("vormerken", klon) == 0 and hoch(klon, s) == 0
+    stoere(monkeypatch, "fetch", 1)
+    assert log_lauf("sichern", klon) == 0 and log_lauf("sichern", klon) == 0
+    assert [(e["video_id"], e.get("gesendet")) for e in fern(bare)] == [(None, None), (None, True), ("vid1", None)]
+    assert git(klon, "branch", "--show-current").strip() == "youtube-gesamt"
+    for env in ({**LAUF, "GITHUB_RUN_ID": "101"}, {**LAUF, "GITHUB_RUN_ATTEMPT": "2"}, LAUF):
+        assert log_lauf("vormerken", klon, env) == 1
+    assert len(fern(bare)) == 3 and len(s.meta) == 1
+
+
+def test_runner_tot_nach_upload_bleibt_gesperrt(repos):
+    bare, klon = repos
+    assert log_lauf("vormerken", klon) == 0
+    assert log_lauf("vormerken", klon, {**LAUF, "GITHUB_RUN_ATTEMPT": "2"}) == 1 and len(fern(bare)) == 1
+
+
+def test_workflow_merkt_vor_dem_upload_vor():
+    schritte = yaml.safe_load((ROOT / ".github/workflows/youtube-gesamt.yml").read_text())["jobs"]["youtube"]["steps"]
+    befehle = [(s.get("run", ""), s.get("if")) for s in schritte][-3:]
+    assert [b[0].split("autopilot.")[1] for b in befehle] == [f"gesamt_log vormerken {NAME}", f"youtube --gesamt {NAME}",
+                                                              f"gesamt_log sichern {NAME}"]
+    assert [b[1] for b in befehle] == [None, None, "${{ always() }}"]

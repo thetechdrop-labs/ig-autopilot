@@ -1,6 +1,8 @@
 name: youtube-gesamt
-# Uploads the one combined film. Started by hand: push to branch youtube-gesamt. The log entry goes to the default branch,
-# so pushing this branch again can never upload twice.
+# Uploads the one combined film. Started by hand: push to branch youtube-gesamt. Before the upload the log on the default
+# branch gets an "unklar" line with this run's id and attempt; without that push nothing is uploaded. A finished upload or a line
+# of another run or attempt stops the run. If a run dies after the mark: check YouTube Studio, and only if the video is not there,
+# remove that line on the default branch.
 on:
   push:
     branches: [youtube-gesamt]
@@ -29,11 +31,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Aktuelles Log holen
-        run: |
-          git fetch origin "$ZIEL"
-          git show "origin/$ZIEL:log/youtube.jsonl" > log/youtube.jsonl
-          cp log/youtube.jsonl "$RUNNER_TEMP/vorher.jsonl"
+      - name: Vormerken
+        run: python -m autopilot.gesamt_log vormerken gesamt-a01-a03
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,18 +43,4 @@ jobs:
         run: python -m autopilot.youtube --gesamt gesamt-a01-a03
       - name: Log sichern
         if: ${{ always() }}
-        run: |
-          test -f "$RUNNER_TEMP/vorher.jsonl" || exit 0
-          tail -n +"$(( $(wc -l < "$RUNNER_TEMP/vorher.jsonl") + 1 ))" log/youtube.jsonl > "$RUNNER_TEMP/neu.jsonl"
-          test -s "$RUNNER_TEMP/neu.jsonl" || exit 0
-          git config user.name ig-autopilot
-          git config user.email ig-autopilot@users.noreply.github.com
-          for i in 1 2 3 4; do
-            git fetch origin "$ZIEL"
-            git checkout -f --detach "origin/$ZIEL"
-            cat "$RUNNER_TEMP/neu.jsonl" >> log/youtube.jsonl
-            git commit -m "log youtube $(date -u +%F)" log/youtube.jsonl
-            git push origin "HEAD:$ZIEL" && exit 0
-            sleep 5
-          done
-          exit 1
+        run: python -m autopilot.gesamt_log sichern gesamt-a01-a03

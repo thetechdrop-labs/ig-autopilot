@@ -717,7 +717,8 @@ def zu_sprechen(root, env, log_eintraege, *, gh=None, max_folgen=MAX_JE_LAUF):
 
 
 def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
-    """Fuer ungerenderte Folgen Stimme festlegen, als arbeit-<lauf>-<id>.zip ablegen. Rueckgabe (Matrix-Eintraege, Fehlertexte)."""
+    """Fuer ungerenderte Folgen Stimme festlegen, als arbeit-<lauf>-<id>.zip ablegen. Rueckgabe (Matrix-Eintraege, Fehlertexte).
+    Mit STADT_PRUEFEN=ja muss jede Folge aus STADT_NEU im Plan landen, sonst StadtFehler und kein Plan."""
     root = Path(root)
     gh = gh or Gh(root, env)
     config, cfg = _cfg(root)
@@ -725,15 +726,17 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
     for name in v.namen:
         if name.startswith(ARBEIT) and not name.startswith(PRUEF):   # Reste frueherer Laeufe (concurrency: kein zweiter Lauf aktiv)
             gh.weg(name)
-    fehler, plaene, bilder, kaputt, stuecke = [], {}, {}, [], 0
+    fehler, plaene, bilder, kaputt, stuecke, grund = [], {}, {}, [], 0, {}
+    neu, pruefen_ = (env or {}).get("STADT_NEU") or "", (env or {}).get("STADT_PRUEFEN") == "ja"
     with tempfile.TemporaryDirectory() as tmp:
         raus = gepostet(log_eintraege)
-        for fid in _offene(v, raus, max_folgen, (env or {}).get("STADT_NEU") or "", (env or {}).get("STADT_PRUEFEN") == "ja"):
+        for fid in _offene(v, raus, max_folgen, neu, pruefen_):
             arbeit = Path(tmp) / fid
             arbeit.mkdir()
             stimmen = _hole_stimme(gh, v.namen, v.folgen[fid], arbeit)
             if stimmen is None:   # nie Kokoro als Ersatz und kein Fehlerzaehler: der naechste Lauf spricht neu
                 fehler.append(f"{fid}: uebersprungen, Stimme fehlt oder passt nicht zur Folge")
+                grund[fid] = "Stimme"
                 continue
             try:
                 p = stimme_festlegen(v.folgen[fid], config, env, arbeit, root, stimmen=stimmen)
@@ -747,10 +750,16 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
                     plaene[fid]["nur_pruefen"] = True
             except Exception as e:
                 fehler.append(f"{fid}: Stimme nicht festgelegt ({type(e).__name__})")
+                grund[fid] = "Fehler"
                 if not _ist_systemfehler(e) and fid not in raus:   # gepostete Folgen bekommen nie eine Fehlermarke
                     kaputt.append(fid)
         if not _systemfehler(kaputt, plaene):
             _zaehle(gh, v.fehler, kaputt)
+        fehlt = [i for i in dict.fromkeys(neu.split()) if i not in plaene] if pruefen_ else []
+        if fehlt:   # kein Doppelpunkt: main kuerzt die Meldung dort
+            warum = {i: "json fehlt" if i not in v.ids else "json ungueltig" if i not in v.folgen else grund.get(i, "Grenze")
+                     for i in fehlt}
+            raise StadtFehler(f"nicht im Plan ({', '.join(f'{i if ID.fullmatch(i) else chr(63)} {w}' for i, w in warum.items())})")
         teile = teile_auf(bilder)
         for fid, p in list(plaene.items()):
             p["stuecke"] = sorted((a, b) for t in teile for i, a, b in t if i == fid)
