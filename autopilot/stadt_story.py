@@ -31,6 +31,11 @@ MAX_WOERTER_ERSTER_SATZ = 14
 MAX_SATZ_SCHNITT = 11
 MAX_WOERTER_TITEL = 5
 MAX_FIGUREN = 4
+STILE = ("block",)   # Szenenfeld stil, wie dreid_blender/stadt.py
+BLOCK_MENSCHEN = ("kid", "mother", "neighbour")   # nur mit stil block, wie dreid_blender/stadt_block.py
+BLOCK_FIGUREN = (*BLOCK_MENSCHEN, "bruno", "emma", "max")
+BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")
+BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
 # nur fuer Folgen von Hand, wie dreid_blender/stadt.py: nicht in content/barkington.json, damit Schema und Prompt des Autors gleich bleiben
 ZUSATZ_FIGUREN = ("elder", "giant")
 RIESE_NEBEN = ("bruno", "emma", "pup_a", "pup_b", "stranger", "elder")
@@ -321,6 +326,19 @@ def _pruefe_szene(i, s, welt):
         if wert not in liste:
             f.append(f"szene {i}: {feld} {wert!r} nicht erlaubt ({', '.join(liste)})")
 
+    stil, fg_roh = s.get("stil"), s.get("figuren")
+    ids_roh = [x.get("id") for x in fg_roh if isinstance(x, dict)] if isinstance(fg_roh, list) else []
+    if stil is not None and stil not in STILE:
+        f.append(f"szene {i}: stil: {str(stil)[:40]!r} unbekannt (nur {', '.join(STILE)})")
+    elif stil:
+        figuren_ids = [*figuren_ids, *BLOCK_MENSCHEN]
+        f += [f"szene {i}: stil block: keine Blockfigur fuer {x!r}" for x in ids_roh if x in figuren_ids and x not in BLOCK_FIGUREN]
+        arten = [h.get("art") for h in s.get("handlungen") or [] if isinstance(h, dict)] if isinstance(s.get("handlungen"), list) else []
+        nicht = [k for k in BLOCK_OHNE if k in s] + [a for a in arten if a in BLOCK_OHNE_HANDLUNG]
+        if nicht:
+            f.append(f"szene {i}: stil block: {', '.join(nicht)} noch nicht gebaut")
+    else:
+        f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN]
     if "vortrag" in s:
         f += _pruefe_vortrag(i, s)
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):

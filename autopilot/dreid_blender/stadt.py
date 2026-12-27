@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mg  # noqa: E402
 import stadt_figuren as figuren  # noqa: E402
+import stadt_block as block  # noqa: E402
 import stadt_sets as sets  # noqa: E402
 from mg import bpy, lin  # noqa: E402
 
@@ -45,13 +46,27 @@ AUFSICHT_GROSS, AUFSICHT_PFOTE = 1.6, (0.62, -0.75, 0.53)
 # Dunkler Rand: je Tageszeit (Faktor auf Sonne, Aufheller und Himmelslicht, Watt des Scheinwerfers von oben); sein Kegel: (Hoehe, Halbmesser)
 AUFSICHT_LICHT = {"tag": (1.0, 0.0), "abend": (0.6, 3000.0), "nacht": (0.35, 6000.0)}
 AUFSICHT_KEGEL = (20.0, 8.5)
+class _Masse(dict):
+    """Masse je Figur; die Menschen (nur stil "block") stehen in stadt_block.MASSE und zaehlen nicht zu FIGUREN."""
+    def __init__(self, spalte, werte):
+        super().__init__(werte)
+        self.spalte = spalte
+
+    def __missing__(self, fid):
+        return block.MASSE[fid][self.spalte]
+
+
+BLOCK_NAH = 1.15   # Nahaufnahme einer Blockfigur: so viel mehr Bildhoehe
+STILE = ("block",)   # Szenenfeld stil; ohne das Feld die runden Figuren
+BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")   # noch nicht fuer Blockfiguren gebaut
+BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
 # Figurenmasse bei Groesse 1: Groesse, halbe Kopfbreite mit Ohren, hoechster Punkt (Ohren, Hut)
-GROESSE = {"bruno": 1.0, "mum": 1.32, "emma": 1.02, "max": 1.26, "mayor": 1.4, "teacher": 1.25, "shopkeeper": 1.3, "pup_a": 0.72,
-           "pup_b": 0.72, "stranger": 1.0, "elder": 1.08, "giant": 2.0}
-HALB = {"bruno": 0.8, "mum": 0.82, "emma": 0.74, "max": 0.82, "mayor": 0.76, "teacher": 0.74, "shopkeeper": 0.74, "pup_a": 0.8,
-        "pup_b": 0.74, "stranger": 0.8, "elder": 0.8, "giant": 0.8}
-OBEN = {"bruno": 2.15, "mum": 2.15, "emma": 2.4, "max": 2.35, "mayor": 2.62, "teacher": 2.95, "shopkeeper": 2.45, "pup_a": 2.15,
-        "pup_b": 2.4, "stranger": 2.45, "elder": 2.3, "giant": 2.7}
+GROESSE = _Masse(0, {"bruno": 1.0, "mum": 1.32, "emma": 1.02, "max": 1.26, "mayor": 1.4, "teacher": 1.25, "shopkeeper": 1.3, "pup_a": 0.72,
+           "pup_b": 0.72, "stranger": 1.0, "elder": 1.08, "giant": 2.0})
+HALB = _Masse(1, {"bruno": 0.8, "mum": 0.82, "emma": 0.74, "max": 0.82, "mayor": 0.76, "teacher": 0.74, "shopkeeper": 0.74, "pup_a": 0.8,
+        "pup_b": 0.74, "stranger": 0.8, "elder": 0.8, "giant": 0.8})
+OBEN = _Masse(2, {"bruno": 2.15, "mum": 2.15, "emma": 2.4, "max": 2.35, "mayor": 2.62, "teacher": 2.95, "shopkeeper": 2.45, "pup_a": 2.15,
+        "pup_b": 2.4, "stranger": 2.45, "elder": 2.3, "giant": 2.7})
 GANG = {"elder": 0.65}   # Faktor auf den Weg beim Gehen (wie STECKBRIEF gang)
 # Der sehr grosse Schlaefer "giant": allein oder hinten auf dem Boden, davor hoechstens zwei kleine Figuren; die Kamera zeigt ihn immer ganz
 RIESE_NEBEN = tuple(n for n, g in GROESSE.items() if g < 1.1)
@@ -508,10 +523,17 @@ def versteck_fehler(s, wer):
 def normalisiere(szene):
     """Szenen-Dict pruefen und auf bekannte Werte bringen (Rueckfall square/idle/neutral/medium)."""
     s = szene if isinstance(szene, dict) else {}
+    stil = s.get("stil")
+    if stil is not None and stil not in STILE:
+        raise ValueError(f"stil: {str(stil)[:40]!r} unbekannt (nur {', '.join(STILE)})")
     figuren, da = [], set()
     for f in s.get("figuren") if isinstance(s.get("figuren"), list) else []:
         fid = f.get("id") if isinstance(f, dict) else None
-        if fid not in FIGUREN or fid in da:
+        if fid in block.MENSCHEN and not stil:
+            raise ValueError(f"{fid}: nur mit stil block")
+        if stil and fid in FIGUREN and fid not in block.FIGUREN:
+            raise ValueError(f"stil block: keine Blockfigur fuer {fid!r}")
+        if (fid not in FIGUREN and fid not in block.MENSCHEN) or fid in da:
             warne(f"Figur uebersprungen: {str(fid)[:40]!r}")
             continue
         if len(figuren) == 4:
@@ -553,6 +575,11 @@ def normalisiere(szene):
     elif wetter != "klar":   # ohne das Feld bleibt die Szene wie bisher
         out["wetter"] = wetter
     out.update(neu)
+    if stil:
+        out["stil"] = stil
+        nicht = [k for k in BLOCK_OHNE if k in s] + [h["art"] for h in out.get("handlungen") or [] if h["art"] in BLOCK_OHNE_HANDLUNG]
+        if nicht:
+            raise ValueError(f"stil block: {', '.join(nicht)} noch nicht gebaut")
     fehler = riese_fehler(out)
     if fehler:
         raise ValueError(f"giant: {fehler}")
@@ -1651,6 +1678,8 @@ def grundausschnitt(s, st, innen):
         ziel = [fx, fy, {"close": 1.56, "over_shoulder": 1.4}.get(kam, 1.22) * g + hoch[fi]]
         if kam in ("close", "medium", "over_shoulder"):
             hoehe *= max(0.85, g) if kam == "close" else max(1.0, 0.4 + 0.6 * g)
+            if s.get("stil") and kam == "close":   # der Wuerfelkopf ist breiter: sonst sind Ohren und Haare angeschnitten
+                hoehe *= BLOCK_NAH
         elif g > 1.0:
             hoehe *= 0.5 + 0.5 * g
         if hoch[fi]:
@@ -2307,9 +2336,9 @@ def _sammlung(sc, name, ox=0.0):
     return col, w
 
 
-def _menge(sc, setname, schlaeft=False):
-    """Statisten im Hintergrund, je Set einmal; schlaeft: mit Lidstrichen fuer eine Szene, in der die Menge schlaeft."""
-    col, w = _sammlung(sc, "menge_" + setname)
+def _menge(sc, setname, schlaeft=False, stil=None):
+    """Statisten im Hintergrund, je Set und Stil einmal; schlaeft: mit Lidstrichen fuer eine Szene, in der die Menge schlaeft."""
+    col, w = _sammlung(sc, ("blockmenge_" if stil else "menge_") + setname)
     r = random.Random(17)
     innen = setname in sets.INNEN
     leute = []
@@ -2320,7 +2349,10 @@ def _menge(sc, setname, schlaeft=False):
                 continue
         n = r.choice(("pup_a", "pup_b", "bruno", "emma", "teacher", "shopkeeper"))
         farbe = r.choice(("#D9A066", "#9AA4B8", "#E8D3B0", "#B5715A", "#C9B8E0", "#8FB59A"))
-        f = figuren.baue_figur(n, w, farbe)
+        if stil:   # Blockstadt: nur die drei Blockhunde
+            f = block.baue_figur(("bruno", "emma", "max")[i % 3], w, farbe)
+        else:
+            f = figuren.baue_figur(n, w, farbe)
         if schlaeft:
             f["striche"] = figuren.schlafstriche(f)
         g = r.uniform(0.62, 0.78)
@@ -2509,6 +2541,7 @@ def main():
     nur_kante = bool(optik.get("nur_kante"))
     sets.OPTIK = {"rund": bool(optik.get("nah")), "glas": bool(optik.get("licht")) and not nur_kante}   # vor dem ersten Mesh
     welten, leute, dinge, mengen = {}, {}, {}, {}
+    bloecke, blockmengen = {}, {}   # Blockfassungen (stil): neben den runden, gleiche id
     for s in szenen:
         n, wn = s["set"], welt_name(s)
         if wn not in welten:
@@ -2516,15 +2549,16 @@ def main():
             col, w = _sammlung(sc, "set_" + wn, len(welten) * 200.0)
             (sets.set_house_front_einsam if wn != n else sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
             welten[wn] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
+        kader, bau, vor = (bloecke, block.baue_figur, "block_") if s.get("stil") else (leute, figuren.baue_figur, "fig_")
         for f in s["figuren"]:
-            if f["id"] not in leute:
-                col, w = _sammlung(sc, "fig_" + f["id"])
-                leute[f["id"]] = {"col": col, **figuren.baue_figur(f["id"], w)}
-                leute[f["id"]]["halter"] = w
+            if f["id"] not in kader:
+                col, w = _sammlung(sc, vor + f["id"])
+                kader[f["id"]] = {"col": col, **bau(f["id"], w)}
+                kader[f["id"]]["halter"] = w
                 if any(q.get("sahne") == f["id"] for q in szenen):   # gleich nach der Figur: in ihre Sammlung
-                    leute[f["id"]]["sahne"] = figuren.klecks(leute[f["id"]])
+                    kader[f["id"]]["sahne"] = figuren.klecks(kader[f["id"]])
                 if any(f["id"] in q.get("schlaeft", ()) for q in szenen):
-                    leute[f["id"]]["striche"] = figuren.schlafstriche(leute[f["id"]])
+                    kader[f["id"]]["striche"] = figuren.schlafstriche(kader[f["id"]])
         u = s.get("umriss")
         if u and "~" + u not in leute:   # Silhouette als eigene Figur, die normale behaelt ihre Farben
             col, w = _sammlung(sc, "umriss_" + u)
@@ -2543,8 +2577,10 @@ def main():
                 col, w = _sammlung(sc, "req_" + name)
                 sets.REQ_BAUER[s["requisiten"][0]]()
                 dinge[name] = {"col": col, "w": w}
-        if s["menge"] and n not in mengen:
-            mengen[n] = _menge(sc, n, any(q["set"] == n and "menge" in q.get("schlaeft", ()) for q in szenen))
+        gruppen = blockmengen if s.get("stil") else mengen
+        if s["menge"] and n not in gruppen:
+            schlaeft = any(q["set"] == n and "menge" in q.get("schlaeft", ()) for q in szenen)
+            gruppen[n] = _menge(sc, n, schlaeft, s.get("stil"))
     streu_cols, streu, lichter_viele, kisten, glut_offen = {}, {}, [], [], None
     for art in dict.fromkeys(s["viele"] for s in szenen if s.get("viele")):
         streu_cols[art] = []
@@ -2616,7 +2652,7 @@ def main():
         strahler = bpy.data.objects.new("aufsicht", sl)
         sc.collection.objects.link(strahler)
     alle = [x[0] for x in extra.values()] + list(kiste.values()) + tuerlicht
-    alle += [x["col"] for g in (welten, leute, dinge, mengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
+    alle += [x["col"] for g in (welten, leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
     alle += [c for c, _ in podeste] + list(schriften.values())
     alle += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + ([licht_col] if lichter_viele else [])
     umgestellt = any(s.get("alle_laternen") or handlung(s, "laeuten") and handlung(s, "klatschen")
@@ -2627,7 +2663,7 @@ def main():
     if optik.get("licht") and not wb:
         kd, ko = sonne("kante", 5, False)
         if optik["licht"] != "ohne_linking":
-            empfaenger = [x["col"] for g in (leute, dinge, mengen) for x in g.values()] + list(schriften.values()) + [x[0] for x in extra.values()]
+            empfaenger = [x["col"] for g in (leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + list(schriften.values()) + [x[0] for x in extra.values()]
             empfaenger += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe]
             if not _kante_binden(ko, empfaenger):
                 warne("Light Linking nicht verfuegbar, Kantenlicht ohne Linking und schwaecher")
@@ -2702,6 +2738,7 @@ def main():
         lt, dauer = t - s["t0"], max(s["t1"] - s["t0"], 0.5)
         anteil = min(1.0, max(0.0, lt / dauer))
         ws = welten[welt_name(s)]
+        kader, gruppen = (bloecke, blockmengen) if s.get("stil") else (leute, mengen)
         ox = ws["ox"]
         licht_stellen(s["zeit"], welt_name(s), s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above",
                       lichter_an(s, lt, dauer), TUER_LAMPE if s.get("einsam") and tuer_leuchtet(s) else 1.0)
@@ -2740,7 +2777,7 @@ def main():
                           s.get("zuletzt") if e and e.get("fokus") is not None else None)
         weg = ohne_podest(s, st, e)
         for k, (f, (x, y, gier)) in enumerate(zip(figs, lage)):
-            fig = leute[("~" if s.get("umriss") == f["id"] else "") + f["id"]]
+            fig = kader[("~" if s.get("umriss") == f["id"] else "") + f["id"]]
             fig["col"].hide_render = not sichtbar or k in weg
             fig["tat"], fig["band"] = figur_tat(s, f, st, k, t), f["id"] in s.get("traegt", ())
             fig["laterne"] = bool(s.get("alle_laternen"))
@@ -2775,11 +2812,11 @@ def main():
                 w.location, w.rotation_euler = (ox + x, y, 0), (0, 0, kam_gier)
                 w.scale = (1.7 * HALB[f["id"]] * g, 1.0, hoch[k])
         if spiegeln:
-            g = leute[figs[0]["id"]]["gr"]
+            g = kader[figs[0]["id"]]["gr"]
             spiegel_col.hide_render = False
             spiegel.location, spiegel.scale = (ox, 0, 0), (g, g, g)
         if s["menge"]:
-            me = mengen[s["set"]]
+            me = gruppen[s["set"]]
             me["col"].hide_render = spiegeln
             mx, my = welt_xy(0.0, 1.1 if any(p["d"] > 1.0 for p in plan) else 0.0, kam_gier)
             me["w"].location = (ox + mx, my, 0)
@@ -2904,7 +2941,7 @@ def main():
                 d["w"].scale = (1, 1, SOFA_TIEF if handlung(s, "sinken") else 1)
             elif n == 0 and haelt is not None and not gross and r != s.get("offen"):   # offen steht: der Deckel lehnt an
                 x, y, gier = lage[haelt]
-                g = leute[figs[haelt]["id"]]["gr"]
+                g = kader[figs[haelt]["id"]]["gr"]
                 lx, ly = 0.47 * g, -0.62 * g
                 if text and len(figs) == 1:   # ganz im Bild: vor die Brust
                     lx, ly = 0.12 * g, -0.78 * g
@@ -3005,7 +3042,7 @@ def main():
             if r in glut:
                 ld, teil = glut[r]
                 ld.energy = glut_watt(stand["laterne"] * teil * (flamme if r == "lantern" else 1.0), ort,
-                                      [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
+                                      [(x, y, kader[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                       licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
             if text:
                 schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
@@ -3014,7 +3051,7 @@ def main():
             d = dinge[f"{s['requisiten'][0]}+{k}"]
             d["col"].hide_render = k in weg
             x, y, gier = lage[k]
-            g = leute[figs[k]["id"]]["gr"]
+            g = kader[figs[k]["id"]]["gr"]
             lx, ly = 0.47 * g, -0.62 * g
             ort = (x + lx * math.cos(gier) - ly * math.sin(gier), y + lx * math.sin(gier) + ly * math.cos(gier), 0.73 * g + hoch[k])
             d["w"].location, d["w"].rotation_euler, d["w"].scale = (ox + ort[0], ort[1], ort[2]), (0, 0, gier), (1, 1, 1)
@@ -3052,7 +3089,7 @@ def main():
                 if r in glut:
                     ld, teil = glut[r]
                     ld.energy = glut_watt(stand["laterne"] * teil * (flamme if r == "lantern" else 1.0), ort,
-                                          [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
+                                          [(x, y, kader[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                           licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
         hoch_karton = 0.0
         if oben:   # nebeneinander auf dem Deckel, gedreht wie der Karton
@@ -3075,7 +3112,7 @@ def main():
                     ld, teil = glut[r]
                     ort = (wx - ox, wy, wz)
                     ld.energy = glut_watt(stand["laterne"] * teil * (flamme if r == "lantern" else 1.0), ort,
-                                          [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
+                                          [(x, y, kader[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                           licht_ort(r, ort, dreh, d["w"].scale))
         if s.get("offen"):
             zu, auf = dinge["gift"], dinge["gift+offen"]
@@ -3083,7 +3120,7 @@ def main():
             if not auf["col"].hide_render:
                 x, y, z = zu["w"].location
                 glut_offen.energy = glut_watt(OFFEN_W, (x - ox, y),
-                                              [(x_, y_, leute[f["id"]]["gr"], h) for f, (x_, y_, _), h in zip(figs, lage, hoch)],
+                                              [(x_, y_, kader[f["id"]]["gr"], h) for f, (x_, y_, _), h in zip(figs, lage, hoch)],
                                               (x - ox, y, z + 0.62))
         for col in tuerlicht:   # nie ohne ihre Tuer (Spiegelbild)
             col.hide_render = not tuer_leuchtet(s) or dinge["door_open"]["col"].hide_render
@@ -3110,7 +3147,7 @@ def main():
                         x, y = (sum(p[k] for p in teil) / len(teil) for k in (0, 1))
                         lo.location = (ox + x, y, 1.6)
                         ld.energy = glut_watt(VIELE_W[s["zeit"]], (x, y),
-                                              [(x_, y_, leute[f["id"]]["gr"], h) for f, (x_, y_, _), h in zip(figs, lage, hoch)],
+                                              [(x_, y_, kader[f["id"]]["gr"], h) for f, (x_, y_, _), h in zip(figs, lage, hoch)],
                                               (x, y, 1.6))
         # Kamera
         if motiv:
@@ -3133,7 +3170,7 @@ def main():
             licht_ziel = vz
         cam.location = cp
         if nebel:
-            koepfe = [(ox + x, y, hoch[k] + 1.2 * leute[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage))]
+            koepfe = [(ox + x, y, hoch[k] + 1.2 * kader[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage))]
             klar = nebel_punkte(koepfe, gestellt, (ox + motiv[0], motiv[1], motiv[2]) if motiv else None, tuple(vz))
             _nebel_stellen(nebel, nebel_werte(s, innen, max(math.dist(tuple(cp), p) for p in klar)))
         cam.rotation_euler = (vz - cp).to_track_quat("-Z", "Y").to_euler()
