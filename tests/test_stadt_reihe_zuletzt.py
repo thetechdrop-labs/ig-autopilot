@@ -132,6 +132,15 @@ def test_reihe_koepfe_und_fuesse_im_bild(monkeypatch, figuren, kamera, ort, weit
     assert geprueft
 
 
+def test_reihe_mit_weit_faehrt_nicht_weg():
+    """Weiter weg waere das Ende des Bodens zu sehen: gleiche Groesse, nur ein anderer Winkel."""
+    s = bild(DREI, kamera="wide", reihe=True, weit=True)
+    einst = stadt.regie(auftrag([s, s], sekunden=6.0))[1]
+    teile = [e for e in einst if e["szene"] == 1]
+    assert len(teile) > 1 and all(e["art"] == "basis" and 1.0 <= e["faktor"] <= 1.1 for e in teile)
+    assert all(a["gier"] != b["gier"] for a, b in zip(teile, teile[1:]))
+
+
 # ---------- zuletzt: Einstellungen und Sichtbarkeit ----------
 BESETZUNG = [(ZWEI, "max", None), (ZWEI, "emma", "max"), (DREI, "max", "mayor"), (DREI, "emma", None),
              (VIER, "bruno", "mum"), (VIER, "max", None),

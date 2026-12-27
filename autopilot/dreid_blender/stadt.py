@@ -1271,6 +1271,8 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     basis = grundausschnitt(s, st, innen)["hoehe"]
     if s["aufschrift"] or s.get("weit") or st["spiegeln"] or (s["kamera"] == "detail" and s["requisiten"]) or not st["figs"]:
         # Schild und Spiegel ganz im Bild: nur weiter weg, nie seitlich; sonst zwei Ausschnitte desselben Motivs
+        if s.get("reihe") and s.get("weit") and not s["aufschrift"]:   # Gruppe bleibt ganz im Bild; weiter weg endet der Boden: nur anderer Winkel
+            return [("basis", 1.08 if k % 2 else 1.0, seite * 0.2 if k % 2 else 0.0, None, (1.08 if k % 2 else 1.0) * basis) for k in range(n)]
         fest = bool(s["aufschrift"]) or bool(s.get("weit")) or st["spiegeln"]
         eng, fern = (0.8, 1.1) if viele_bild(s) else (1.0, 1.4) if fest else (1.0, 1.6) if s["kamera"] == "detail" and s["requisiten"] else (0.68, 1.1)
         h = [eng * basis, fern * basis]

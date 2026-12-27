@@ -30,6 +30,7 @@ TAG = "stadt-vorrat"
 ENDUNGEN = ("json", "mp4", "jpg", "sum")   # Reihenfolge beim Hochladen: sum zuletzt
 ID = re.compile(r"[abe]\d{2,}")
 ARBEIT = "arbeit-"                          # Zwischenstaende des Workflows, nur diese werden je geloescht
+PRUEF = ARBEIT + "pruef-"                    # fertige Folgen, die auf eine Pruefung warten: bleiben, bis eine neue Fassung sie ersetzt
 REIHE = ("A", "E", "B")                     # Sendereihenfolge eines Tages
 MIN_UNGEPOSTET = 3                          # je Linie, sonst wird nachgeschrieben
 MIN_FOLGEN, MIN_EINZEL = 6, 2               # darunter wird der Lauf rot
@@ -691,7 +692,7 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
     config, cfg = _cfg(root)
     v = Vorrat(gh, cfg["max_dauer"])
     for name in v.namen:
-        if name.startswith(ARBEIT):   # Reste frueherer Laeufe (concurrency: kein zweiter Lauf aktiv)
+        if name.startswith(ARBEIT) and not name.startswith(PRUEF):   # Reste frueherer Laeufe (concurrency: kein zweiter Lauf aktiv)
             gh.weg(name)
     fehler, plaene, bilder, kaputt, stuecke = [], {}, {}, [], 0
     with tempfile.TemporaryDirectory() as tmp:

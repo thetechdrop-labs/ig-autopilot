@@ -333,6 +333,7 @@ def test_fehlerfall_matrix_teil_scheitert_andere_folge_laeuft_bis_zum_post(tmp_p
 
     gh = FakeGh().lege(e("e01", 1), ohne=("mp4", "jpg", "sum")).lege(e("e02", 2), ohne=("mp4", "jpg", "sum"))
     gh.d["arbeit-alt-e09.zip"] = b"rest"
+    gh.d["arbeit-pruef-e09.tar"] = b"wartet"   # eine Folge, die auf ihre Pruefung wartet, ist kein Rest
     matrix, fehler = stadt_vorrat.planen(ROOT, {}, [], "7", gh=gh)
     assert fehler == [] and dreid.rendere_bilder is original and gh.geloescht == ["arbeit-alt-e09.zip"]
     assert 1 < len(matrix) <= 16 and "satz" not in json.dumps(matrix)
@@ -342,6 +343,7 @@ def test_fehlerfall_matrix_teil_scheitert_andere_folge_laeuft_bis_zum_post(tmp_p
     assert fertig == ["e02"] and len(fehler) == 1 and "e01" in fehler[0], fehler
     assert "e02.sum" in gh.d and not any(n in gh.d for n in ("e01.mp4", "e01.sum"))
     assert not any(n.startswith("arbeit-7-e02") for n in gh.d)
+    assert gh.d["arbeit-pruef-e09.tar"] == b"wartet"
 
     # echtes stadt_vorrat durch den echten Slot-Aufrufer (P3): Feldnamen, Typen, Pruefsumme, ffprobe
     monkeypatch.setattr(stadt_vorrat, "Gh", lambda root, env=None: gh)
