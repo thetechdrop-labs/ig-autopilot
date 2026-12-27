@@ -65,6 +65,7 @@ AUF_GROSS, AUF_ANTEIL = 1.35, 0.45
 # Feld umriss: Silhouette in der offenen, warm leuchtenden Haustuer; Tuer (x, y), so gross gezogen, dass die Figur hineinpasst
 UMRISS_TUER, UMRISS_TIEFE = (-0.43, 2.0), 0.6
 UMRISS_KAMERAS = ("wide", "medium")
+TUER_LAMPE = 1.35   # einsames Haus mit leuchtender Tuer: die vorhandene Tuerlampe heller, fuer Licht auf den Stufen
 # Feld hinter_sofa: eine kleine Figur steht geduckt hinter der Rueckenlehne (Masse wie req_sofa am Platz y = SOFA_Y)
 SOFA_Y, SOFA_LEHNE, SOFA_OBEN = 1.0, (1.23, 1.53), 1.3
 VERSTECK_FIGUREN, VERSTECK_AKTIONEN, VERSTECK_KAMERAS = ("pup_a", "pup_b", "bruno"), ("idle", "look_left", "look_right"), ("wide", "medium", "low")
@@ -321,6 +322,11 @@ def lichter_an(s, lt, dauer):
 def welt_name(s):
     """Welche Kulisse die Szene zeigt: das Set, mit Feld einsam die Waldfassung der Haustuer."""
     return s["set"] + "_einsam" if s.get("einsam") else s["set"]
+
+
+def tuer_leuchtet(s):
+    """Ob die offene Haustuer warm leuchtet: hinter der Silhouette (umriss) und am einsamen Haus bei Nacht."""
+    return bool(s.get("umriss") or s.get("einsam") and s["zeit"] == "nacht" and "door_open" in s["requisiten"])
 
 
 def flamme_an(s, lt, dauer):
@@ -2508,7 +2514,7 @@ def main():
     spiegel_col, spiegel = _sammlung(sc, "spiegel")
     sets.spiegelrahmen()
     tuerlicht = []
-    if any(s.get("umriss") for s in szenen):
+    if any(tuer_leuchtet(s) for s in szenen):
         col, w = _sammlung(sc, "tuerlicht")
         w.parent = dinge["door_open"]["w"]
         sets.kasten((0, 0.105, 1.24), (1.18, 0.006, 2.48), "@tuerlicht", 0.0)   # leuchtet knapp vor dem dunklen Grund der Tuer
@@ -2570,11 +2576,12 @@ def main():
         else:
             nebel = _nebel_bauen(welt, himmel_mix)
 
-    def licht_stellen(zeit, welt_set, innen, milch, oben=False, an=1.0):
+    def licht_stellen(zeit, welt_set, innen, milch, oben=False, an=1.0, lampe=1.0):
         if (stand["zeit"] == zeit and stand["set"] == welt_set and stand["milch"] == milch and stand.get("oben") == oben
-                and stand.get("an") == an):
+                and stand.get("an") == an and stand.get("lampe") == lampe):
             return
         stand["zeit"], stand["set"], stand["milch"], stand["oben"], stand["an"] = zeit, welt_set, milch, oben, an
+        stand["lampe"] = lampe
         h, m, z, amb, (sf, se, neig, gier), (ff, fe), bel = HIMMEL[zeit]
         for el, f in zip(rampe.elements, (h, m, z)):
             el.color = lin(f)
@@ -2593,7 +2600,7 @@ def main():
             sd.energy *= 0.45
             umgebung.inputs["Strength"].default_value = 0.3
         for d, e, ist_innen in welten[welt_set]["lichter"]:
-            d.energy = e * ({"tag": 0.4, "abend": 0.75, "nacht": 0.85} if ist_innen else {"tag": 0.0, "abend": 0.6, "nacht": 1.3})[zeit] * an
+            d.energy = e * ({"tag": 0.4, "abend": 0.75, "nacht": 0.85} if ist_innen else {"tag": 0.0, "abend": 0.6, "nacht": 1.3})[zeit] * an * lampe
         lw = licht_werte(zeit, optik)
         ad.energy, fd.energy = lw["gesicht"], lw["aufheller"]
         if lw["gesicht_schatten"]:
@@ -2623,7 +2630,7 @@ def main():
         ws = welten[welt_name(s)]
         ox = ws["ox"]
         licht_stellen(s["zeit"], welt_name(s), s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above",
-                      lichter_an(s, lt, dauer))
+                      lichter_an(s, lt, dauer), TUER_LAMPE if s.get("einsam") and tuer_leuchtet(s) else 1.0)
         flamme = flamme_an(s, lt, dauer)
         if mit_flamme:   # jedes Bild: licht_stellen setzt das Glas nur bei Wechsel zurueck
             sets.stelle_flamme(s["zeit"], flamme)
@@ -2756,8 +2763,6 @@ def main():
         us0 = [x * math.cos(kam_gier) + y * math.sin(kam_gier) for x, y, _ in st0["lage"]]
         tisch_frei = s["set"] in sets.INNEN and "cake" not in s["requisiten"]   # es gibt nur einen Tisch, der Kuchen hat Vorrang
         am_bett = bett_dinge(s) if s.get("im_bett") else umriss_dinge(s) if s.get("umriss") else versteck_dinge(s) if s.get("hinter_sofa") else {}
-        for col in tuerlicht:
-            col.hide_render = not s.get("umriss")
         for n, r in enumerate(s["requisiten"]):
             if spiegeln:
                 break   # nur der Rahmen
@@ -3004,6 +3009,8 @@ def main():
                 glut_offen.energy = glut_watt(OFFEN_W, (x - ox, y),
                                               [(x_, y_, leute[f["id"]]["gr"], h) for f, (x_, y_, _), h in zip(figs, lage, hoch)],
                                               (x - ox, y, z + 0.62))
+        for col in tuerlicht:   # nie ohne ihre Tuer (Spiegelbild)
+            col.hide_render = not tuer_leuchtet(s) or dinge["door_open"]["col"].hide_render
         if s.get("viele") and not spiegeln:
             if i not in streu:
                 streu[i] = viele_orte(s, i, innen, einst, weiten, fest, fest_schilder)
