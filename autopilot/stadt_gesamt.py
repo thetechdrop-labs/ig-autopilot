@@ -1,6 +1,7 @@
-"""Gesamtfilm aus den Teilen eines Bogens, nur fuer YouTube: python -m autopilot.stadt_gesamt <id> <id> ...  (Titel: GESAMT_TITEL)
+"""Gesamtfilm aus den Teilen eines Bogens, nur fuer YouTube: python -m autopilot.stadt_gesamt <id> <id> ...
 
-Eingabe je Teil ist arbeit-pruef-<id>.tar (Film ohne Schrift, Stimme, Segmente). Ergebnis: gesamt-<erste>-<letzte>.{json,mp4,jpg,sum}
+Eingabe je Teil ist arbeit-pruef-<id>.tar (Film ohne Schrift, Stimme, Segmente), der YouTube-Titel steht in
+gesamt-<erste>-<letzte>.titel.json {"yt_titel": ...} im Entwurf (von Hand hochgeladen). Ergebnis: gesamt-<erste>-<letzte>.{json,mp4,jpg,sum}
 im Entwurf. Die Namen sind keine Folgen-IDs und kein Zwischenstand: Vorrat, Slot und Aufraeumen sehen sie nie.
 Log-Ausgaben sind oeffentlich: nie Titel oder Geschichtentext."""
 import argparse
@@ -29,6 +30,22 @@ _TEIL_WORT = re.compile(r"#part\w*|\bparts?\s*(?:\d+|one|two|three|four|five)\b"
 
 def name_fuer(ids):
     return f"gesamt-{ids[0]}-{ids[-1]}"
+
+
+def lade_titel(gh, namen, name, ordner):
+    """yt_titel aus <name>.titel.json im Entwurf; sonst StadtFehler, ohne den Titel zu nennen."""
+    datei = f"{name}.titel.json"
+    if datei not in namen:
+        raise StadtFehler(f"{datei} fehlt im Entwurf")
+    gh.lade([datei], ordner)
+    try:
+        roh = json.loads((Path(ordner) / datei).read_text(encoding="utf-8"))["yt_titel"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise StadtFehler(f"{datei} ist unlesbar oder ohne yt_titel") from None
+    titel = youtube.eigener_titel({"yt_titel": roh})
+    if not titel or _TEIL_WORT.search(titel):
+        raise StadtFehler(f"{datei}: Titel leer, laenger als 100 Zeichen oder mit Teil-Hinweis")
+    return titel
 
 
 def lade_teil(gh, namen, fid, ordner):
@@ -195,18 +212,16 @@ def beschreibung(folge):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(zeilen)).strip()
 
 
-def gesamt(root, env, ids, titel, *, gh=None):
+def gesamt(root, env, ids, *, gh=None):
     """Baut den Film und legt ihn im Entwurf ab. Rueckgabe (Name, Dauer)."""
     root = Path(root)
     if len(set(ids)) != len(ids) or len(ids) < 2 or not all(stadt_vorrat.ID.fullmatch(i) for i in ids):
         raise StadtFehler("mindestens zwei verschiedene Folgen-IDs noetig")
-    titel = youtube.eigener_titel({"yt_titel": titel})
-    if not titel or _TEIL_WORT.search(titel):
-        raise StadtFehler("Titel fehlt (GESAMT_TITEL), ist laenger als 100 Zeichen oder nennt einen Teil")
     gh = gh or stadt_vorrat.Gh(root, env)
     config = lade_config(root / "config.yaml")
     namen, name = gh.liste(), name_fuer(ids)
     with tempfile.TemporaryDirectory() as tmp:
+        titel = lade_titel(gh, namen, name, tmp)   # zuerst: ohne Titel wird nichts gebaut
         teile = [lade_teil(gh, namen, fid, Path(tmp) / fid) for fid in ids]
         pruefe_reihe(teile)
         mp4, cover, dauer = baue(teile, name, tmp, config)
@@ -224,13 +239,12 @@ def gesamt(root, env, ids, titel, *, gh=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m autopilot.stadt_gesamt")
     ap.add_argument("ids", nargs="+", help="Folgen-IDs in Teil-Reihenfolge")
-    ap.add_argument("--titel", default=os.environ.get("GESAMT_TITEL", ""), help="YouTube-Titel")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s")
     for leise in ("autopilot.stadt_story", "autopilot.texte"):    # ihre Meldungen koennen Drehbuchtext enthalten
         logging.getLogger(leise).disabled = True
     try:
-        name, dauer = gesamt(ROOT, os.environ, a.ids, a.titel)
+        name, dauer = gesamt(ROOT, os.environ, a.ids)
     except StadtFehler as e:
         print(f"::error::StadtFehler: {e}", flush=True)
         return 1

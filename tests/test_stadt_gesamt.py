@@ -79,9 +79,13 @@ def pakete(tmp_path_factory):
     return out
 
 
+TITELDATEI = f"{NAME}.titel.json"
+
+
 def entwurf(pakete):
     gh = FakeGh()
     gh.d.update(pakete)
+    gh.d[TITELDATEI] = json.dumps({"yt_titel": "A neutral title"}).encode()
     return gh
 
 
@@ -98,7 +102,7 @@ def test_trockenprobe_drei_teile(pakete, tmp_path, monkeypatch):
         return gesehen["r"]
     monkeypatch.setattr(stadt_gesamt, "renderer_fuer", merke)
     monkeypatch.setattr(reel, "MIN_DAUER", 8.0)   # die Kurzprobe liegt unter der Mindestlaenge einer Folge
-    name, dauer = stadt_gesamt.gesamt(ROOT, {}, IDS, "A neutral title", gh=gh)
+    name, dauer = stadt_gesamt.gesamt(ROOT, {}, IDS, gh=gh)
     assert name == NAME and dauer == pytest.approx(3.0 + 3.5 + 4.0, abs=1 / 30)
     assert gh.hochgeladen == [f"{NAME}.{e}" for e in ("json", "mp4", "jpg", "sum")]
     film = tmp_path / "gesamt.mp4"
@@ -150,7 +154,7 @@ def test_fehlerfall_teil_fehlt_oder_pruefsumme_falsch(pakete, tmp_path, wie, mel
         stadt_vorrat._zur_pruefung(gh, tmp_path / "p", "a02")
         gh.hochgeladen.clear()
     with pytest.raises(StadtFehler, match=meldung) as f:
-        stadt_gesamt.gesamt(ROOT, {}, IDS, "A neutral title", gh=gh)
+        stadt_gesamt.gesamt(ROOT, {}, IDS, gh=gh)
     assert not any(s["satz"] in str(f.value) for s in reihe()[1]["szenen"])
     assert not gh.hochgeladen
 
@@ -160,15 +164,36 @@ def test_fehlerfall_zu_lang_abbruch_vor_dem_rendern(pakete, monkeypatch):
     monkeypatch.setattr(stadt_gesamt, "MAX_S", 10.0)
     monkeypatch.setattr(reel, "rendere", lambda *a, **k: pytest.fail("gerendert"))
     with pytest.raises(StadtFehler, match="laenger als 10 s"):
-        stadt_gesamt.gesamt(ROOT, {}, IDS, "A neutral title", gh=gh)
+        stadt_gesamt.gesamt(ROOT, {}, IDS, gh=gh)
     assert not gh.hochgeladen
 
 
-def test_reihenfolge_und_titel_werden_geprueft(pakete):
-    for ids, titel, meldung in ((["a02", "a01", "a03"], "T", "Teil 1 bis n"), (IDS, "", "Titel"), (IDS, "T Part 1", "Titel"),
-                                (["a01", "../x"], "T", "Folgen-IDs")):
+def test_reihenfolge_und_ids_werden_geprueft(pakete):
+    for ids, meldung in ((["a02", "a01", "a03"], "Teil 1 bis n"), (["a01", "../x"], "Folgen-IDs")):
+        gh = entwurf(pakete)
+        gh.d[f"gesamt-{ids[0]}-{ids[-1]}.titel.json"] = gh.d[TITELDATEI]
         with pytest.raises(StadtFehler, match=meldung):
-            stadt_gesamt.gesamt(ROOT, {}, ids, titel, gh=entwurf(pakete))
+            stadt_gesamt.gesamt(ROOT, {}, ids, gh=gh)
+
+
+@pytest.mark.parametrize("inhalt", [None, b"Secretword", b'["Secretword"]', b'{"titel": "Secretword"}', b'{"yt_titel": " "}',
+                                    b'{"yt_titel": 7}', json.dumps({"yt_titel": "Secretword " * 10}).encode(),
+                                    b'{"yt_titel": "Secretword Part 1"}'],
+                         ids=["fehlt", "kein_json", "liste", "ohne_feld", "leer", "zahl", "zu_lang", "teil"])
+def test_fehlerfall_titeldatei_fehlt_oder_ungueltig(pakete, monkeypatch, capsys, inhalt):
+    gh = entwurf(pakete)
+    if inhalt is None:
+        del gh.d[TITELDATEI]
+    else:
+        gh.d[TITELDATEI] = inhalt
+    vorher = dict(gh.d)
+    monkeypatch.setattr(stadt_vorrat, "Gh", lambda *a: gh)
+    monkeypatch.setattr(stadt_gesamt, "baue", lambda *a: pytest.fail("zusammengesetzt"))
+    monkeypatch.setattr(stadt_gesamt, "lade_teil", lambda *a: pytest.fail("Teil geladen"))
+    assert stadt_gesamt.main(IDS) == 1
+    aus = capsys.readouterr()
+    assert f"::error::StadtFehler: {TITELDATEI}" in aus.out and "Secretword" not in aus.out + aus.err
+    assert gh.d == vorher and not gh.hochgeladen
 
 
 # ---------- Vorrat ----------
@@ -247,7 +272,7 @@ def test_fehlerfall_gesamt_dateien_stoeren_den_vorrat_nicht(tmp_path):
         for f in reihe():
             gh.lege(f)
         gh.lege(town("a04", 4)).lege(town("a05", 5), ohne=("mp4", "jpg", "sum"))
-        extra = {f"{NAME}.{e}": b"{}" for e in ("json", "mp4", "jpg", "sum")} if mit else {}
+        extra = {f"{NAME}.{e}": b"{}" for e in ("json", "mp4", "jpg", "sum", "titel.json")} if mit else {}
         gh.d.update(extra)
         log = LOG
         slot = stadt_vorrat.naechste_folge(ROOT, {}, "A", log, tmp_path / str(mit), gh=gh)
