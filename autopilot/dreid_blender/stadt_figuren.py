@@ -451,6 +451,10 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         elif ausdruck == "scared":
             rx, ry = -0.9 + 0.04 * math.sin(t * 22), sx * 0.3
         a.rotation_euler, a.scale = (rx, ry, 0), (1.0, 1.0, 1.0)
+    bett = f.get("bett")
+    if bett:   # Beine waagrecht unter der Decke
+        for b in f["beine"]:
+            b.rotation_euler, b.scale = (bett["kipp"] - 1.45, 0, 0), (1.0, 1.0, bett["bein"])
     gier = {"look_left": -0.75, "look_right": 0.75}.get(aktion, 0.0)
     nick = {"look_down": 0.42, "look_up": BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
     nick = min(nick, f.get("nick_max", 1.0))
@@ -469,6 +473,9 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         f["kopf"].location.z += KOPF_MITTE * (1.0 - math.cos(kipp))
     if schlaf:   # vom ersten Bild an gesenkt; in der Aufsicht (nick_max) weniger tief, sonst sind die Augen weg
         f["kopf"].rotation_euler = (min(SCHLAF_NICK, f.get("nick_max", 1.0)) + 0.015 * atem, SCHLAF_SEITE, 0.0)
+    if bett:   # der Kopf richtet sich gegen die Kipplage auf, damit das Gesicht zur Kamera zeigt
+        nick_x, seite, dreh = f["kopf"].rotation_euler
+        f["kopf"].rotation_euler = (bett["nick"] + (0.015 * atem if schlaf else nick_x), seite, dreh)
     p = (t_lid + nr * 1.13 + 0.6) % 3.4
     blinz = math.sin((p - 3.2) / 0.18 * math.pi) if 3.2 <= p <= 3.38 and blinzelt else 0.0
     if lidschlag is not None:
@@ -513,6 +520,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     if f["schwanz"]:
         tempo, weite = {"happy": (11.0, 0.55), "sad": (1.5, 0.08), "scared": (18.0, 0.07), "suspicious": (2.5, 0.15)}.get(ausdruck, (4.0, 0.25))
         f["schwanz"].rotation_euler = (-0.7 if ausdruck in ("sad", "scared") else 0.0, 0, 0.0 if schlaf else weite * math.sin(t * tempo + nr))
+        f["schwanz"].scale = (0.001,) * 3 if bett else (1.0, 1.0, 1.0)   # im Bett steckte er in Matratze oder Kopfteil
     if f.get("tat"):
         _handeln(f, f["tat"])
 
