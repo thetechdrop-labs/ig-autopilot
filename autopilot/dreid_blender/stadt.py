@@ -74,7 +74,7 @@ VERSTECK_NEIGUNG = {"wide": 0.14, "medium": 0.07, "low": -0.04}   # Sehstrahl fa
 BETT_X, BETT_KANTE, BETT_DECKE, BETT_FUSS = 2.1, 0.75, 1.05, 1.35   # Mitte, linke Kante, Oberkante und Fussende der Decke
 BETT_KOPFTEIL, BETT_WAND = (3.19, 1.8), 3.47   # Vorderseite und Oberkante des Kopfteils; Wand
 BETT_KIPP, BETT_KOPF = 0.52, 0.15              # Oberkoerper 30 Grad nach hinten; so weit bleibt der Kopf zurueckgelehnt
-BETT_BEIN = 0.5                                # Beine unter der Decke verkuerzt, sonst ragen grosse Fuesse aus dem Bett
+BETT_NACH = {"mayor": 0.19, "shopkeeper": 0.07}   # dicke Figuren weiter zurueck, sonst steht der Bauch vor Decke und Matratze
 BETT_AKTIONEN, BETT_KAMERAS = ("idle", "talk", "look_left", "look_right"), ("wide", "medium", "close", "low")
 BETT_STEHT_Y = (1.7, 1.0)                      # Tiefe der Stehenden: die naechste am Bett, die zweite weiter vorn
 BETT_ABSTAND = 10.0                            # weiter zurueck endet der Boden des Zimmers; dann kuerzere Brennweite
@@ -639,7 +639,7 @@ def bett_huefte(fid):
              (hals * s + 0.52 * ks, hals * c + 0.52 * kc, 0.62),                 # Kopf
              (hals * s + (OBEN[fid] - 1.21) * ks, hals * c + (OBEN[fid] - 1.21) * kc, 0.3)]   # Ohren und Hut
     y = min((BETT_KOPFTEIL[0] if z + g * (dz - r) < BETT_KOPFTEIL[1] else BETT_WAND) - g * (dy + r) for dy, dz, r in teile)
-    return y - 0.02, z
+    return y - 0.02 + BETT_NACH.get(fid, 0.0), z
 
 
 def bett_gesicht_ort(fid):
@@ -2668,7 +2668,7 @@ def main():
             im_bett = k == st.get("bett")
             fig["halter"].rotation_euler = (-BETT_KIPP if im_bett else 0, 0, gier)
             fig["halter"].scale = (g, g, g)
-            fig["bett"] = {"nick": BETT_KIPP - BETT_KOPF, "kipp": BETT_KIPP, "bein": BETT_BEIN} if im_bett else None
+            fig["bett"] = {"nick": BETT_KIPP - BETT_KOPF, "kipp": BETT_KIPP} if im_bett else None
             fig["ohren_hoch"] = s.get("hinter_sofa") == f["id"]
             fig["lt"] = lt
             fig["sitzt"] = k == sitz and "sinken" not in fig["tat"]
