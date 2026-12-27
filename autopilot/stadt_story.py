@@ -125,14 +125,14 @@ def _text(x):
 
 def _lesbar(text):
     """Wie der Zuschauer liest: gespiegeltes N als N, ohne das "~" fuer eingeritzt."""
-    return text.replace("\u0418", "N").replace("\u0438", "n").lstrip("~")
+    return text.replace("\u0418", "N").replace("\u0438", "n").lstrip("~=")
 
 
 def _aufschriften(szene):
     a = szene.get("aufschrift") if isinstance(szene, dict) else None
     n = szene.get("nummer_dann") if isinstance(szene, dict) else None
     dann = [n["text"]] if isinstance(n, dict) and isinstance(n.get("text"), str) else []
-    return ([v for v in a.values() if isinstance(v, str)] if isinstance(a, dict) else []) + dann
+    return ([v.removeprefix("=") for v in a.values() if isinstance(v, str)] if isinstance(a, dict) else []) + dann
 
 
 def _flach(text):
@@ -234,6 +234,30 @@ def _pruefe_bett(i, s, roh, ids, liste):
     return [f"szene {i}: im_bett: {grund}"] if grund else []
 
 
+def _pruefe_umriss(i, s, roh, ids, liste):
+    """Regeln des Felds umriss, wie umriss_fehler in dreid_blender/stadt.py."""
+    wer, auf = s["umriss"], s.get("aufschrift")
+    grund = None
+    if wer not in ids:
+        grund = "muss eine Figur dieser Szene sein"
+    elif s.get("set") != "house_front" or s.get("zeit") != "nacht" or "door_open" not in liste:
+        grund = "nur house_front bei nacht mit door_open"
+    elif len(roh) > 2:
+        grund = "neben der Silhouette hoechstens eine weitere Figur"
+    elif s.get("kamera") not in ("wide", "medium"):
+        grund = "nur kamera wide, medium"
+    elif any(isinstance(x, dict) and x.get("aktion") == "walk" for x in roh):
+        grund = "alle stehen, ohne walk"
+    elif s.get("sprecher") == wer:
+        grund = "die Silhouette ist nie sprecher"
+    elif (any(k in s for k in ("reihe", "auf", "im_bett", "zuletzt")) or s.get("handlungen") or s.get("leerer_tisch") or s.get("alle_laternen")
+          or s.get("menge") or isinstance(auf, dict) and isinstance(auf.get("collar"), list)):
+        grund = "ohne reihe, handlungen, Halsbandreihen, leerer_tisch, alle_laternen, auf, im_bett, zuletzt und menge"
+    elif {"mirror", "sofa", "door_closed"} & set(liste):
+        grund = "nicht mit mirror, sofa oder door_closed"
+    return [f"szene {i}: umriss: {grund}"] if grund else []
+
+
 def _pruefe_szene(i, s, welt):
     f = []
     if not isinstance(s, dict):
@@ -303,6 +327,8 @@ def _pruefe_szene(i, s, welt):
         f += _pruefe_riese(i, s, roh, ids, liste)
     if "im_bett" in s:
         f += _pruefe_bett(i, s, roh, ids, liste)
+    if "umriss" in s:
+        f += _pruefe_umriss(i, s, roh, ids, liste)
     if "reihe" in s:   # wie dreid_blender/stadt.py
         if (s["reihe"] is not True or len(roh) not in (3, 4) or len(set(ids)) != len(roh) or "mirror" in liste or "sofa" in liste
                 or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
@@ -332,8 +358,11 @@ def _pruefe_szene(i, s, welt):
         f.append(f"szene {i}: winkel muss eine Zahl von 45 bis 60 sein")
     if "aufschrift" in s:
         a, req = s["aufschrift"], s.get("requisiten")
-        if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and len(v) <= MAX_AUFSCHRIFT for r, v in a.items()):
+        if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and _text(v.removeprefix("=")) and len(v.removeprefix("=")) <= MAX_AUFSCHRIFT
+                                              for r, v in a.items()):
             f.append(f"szene {i}: aufschrift muss {{requisit: text}} sein, Text 1 bis {MAX_AUFSCHRIFT} Zeichen")
+        elif any(v.startswith("=") and (r not in ("letter", "photo") or v[1:].startswith(("~", "="))) for r, v in a.items()):
+            f.append(f'szene {i}: aufschrift mit "=" (durchgestrichen) nur bei letter und photo, ohne weiteres Vorzeichen')
         elif not isinstance(req, list) or any(r not in req for r in a):
             f.append(f"szene {i}: aufschrift nennt ein Requisit, das nicht in der Szene ist")
         elif a and "mirror" in req and s.get("figuren"):   # der Renderer zeigt dann nur den Rahmen
