@@ -30,3 +30,6 @@
 | stoff.wav | `cloth/rustle` | 0 | `earshot make "clothing rustling" --sound cloth/rustle` |
 | fenster_auf.wav | `window/open` | 0 | `earshot make "a window opened" --sound window/open` |
 | schalter.wav | `switch/lamp` | 0 | `earshot make "a lamp switch" --sound switch/lamp` |
+
+Ausnahme, nicht aus earshot: `niesen.wav` ist eine CC0-1.0-Aufnahme (Freesound 150231, https://freesound.org/people/domvoice/sounds/150231),
+Ausschnitt 0,14 bis 0,92 s, Tonhoehe und Tempo mal 1,15, plus 1 dB, Fade 3 ms / 30 ms, 44,1 kHz mono 16 bit.
