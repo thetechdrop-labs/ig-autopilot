@@ -16,6 +16,7 @@ _MESH, _ZMAT, _ZMAT_UMRISS = {}, {}, {}
 # config.stadt.optik, von stadt.main je Lauf gesetzt: rund = feinere Grundformen (Nr. 3), glas = Laternenglas laesst ihr Licht durch (Nr. 2)
 OPTIK = {"rund": False, "glas": False}
 RUND_MIN = 20   # auch kleine Kugeln (Nieten, Gluehbirne): das Kantenlicht zeigt sonst jede Ecke
+VORN = -40.0    # so weit nach vorn reichen Boeden und Wege: die weiteste Kamera steht davor, die Bildunterkante trifft immer Boden
 
 # Materialien, die von der Tageszeit abhaengen: (Farbe, Glut) je tag/abend/nacht
 ZEITFARBEN = {
@@ -417,8 +418,15 @@ def pflaster(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=
     flaeche(pts, fl, farbe, key=("pflaster", bereich, zelle, seed), dicke=0.012)
 
 
+def pflaster_vorn(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=0.85, seed=5, seite=0):
+    """pflaster() samt Fortsetzung in ganzen Zellen bis VORN (dort je Seite um `seite` breiter); die Platten im Bereich bleiben."""
+    pflaster(farbe, fuge, bereich, zelle, seed)
+    x0, x1, y0, _ = bereich
+    pflaster(farbe, fuge, (x0 - seite, x1 + seite, y0 - math.ceil((y0 - VORN) / zelle) * zelle - 0.001, y0), zelle, seed + 100)
+
+
 def wiese(farbe="#86C55F", seed=4, blumen=70):
-    kasten((0, 12, -0.12), (60, 60, 0.2), farbe, 0.0)
+    kasten((0, (VORN + 42) / 2, -0.12), (60, 42 - VORN, 0.2), farbe, 0.0)
     r = random.Random(seed)
     for i in range(blumen):
         x, y = r.uniform(-7, 7), r.uniform(-4, 9)
@@ -458,7 +466,7 @@ def marktstand(x, y, gier=0.0):
 
 # ---------- Sets ----------
 def set_square():
-    pflaster()
+    pflaster_vorn(seite=15)   # weit zurueck steht die Kamera auch schraeg
     for args in ((-6.3, 6.5, 2.7, 2.6, "#FFE3B8", "#C8584A", 0.5), (-3.35, 9.2, 2.8, 2.9, "#BFE0EE", "#4E6E9E", 0.18), (-0.35, 10.6, 2.7, 2.4, "#FFF1D6", "#D9704A", 0.0),
                  (2.65, 9.6, 2.9, 2.8, "#F7C6C0", "#7A4E78", -0.15), (5.6, 7.2, 2.6, 2.5, "#CFE7BE", "#3F7F74", -0.45), (-8.2, 2.6, 2.6, 2.4, "#F2D98C", "#8A5A9E", 0.9),
                  (7.8, 3.0, 2.6, 2.7, "#C9C4EC", "#B5503F", -0.9)):
@@ -482,12 +490,13 @@ def set_square():
 
 
 def set_street():
-    pflaster()
-    kasten((0, 3, 0.015), (3.4, 30, 0.03), "#8F93A6", 0.0)
-    for i in range(14):
+    pflaster_vorn(seite=15)   # weit zurueck steht die Kamera auch schraeg
+    y, lang = (VORN + 18) / 2, 18 - VORN   # Strasse und Gehwege
+    kasten((0, y, 0.015), (3.4, lang, 0.03), "#8F93A6", 0.0)
+    for i in range(-19, 14):
         kasten((0, -7 + i * 1.7, 0.035), (0.14, 0.8, 0.02), "#FFF6E5", 0.0)
     for s in (-1, 1):
-        kasten((s * 1.82, 3, 0.06), (0.22, 30, 0.14), "#D8D2C8", 0.05)
+        kasten((s * 1.82, y, 0.06), (0.22, lang, 0.14), "#D8D2C8", 0.05)
     farben = (("#FFE3B8", "#C8584A"), ("#BFE0EE", "#4E6E9E"), ("#F7C6C0", "#7A4E78"), ("#CFE7BE", "#3F7F74"), ("#FFF1D6", "#D9704A"), ("#C9C4EC", "#B5503F"))
     for i in range(6):
         s = -1 if i % 2 else 1
@@ -513,9 +522,10 @@ WALD_SEITE = ((-2.7, 4.2, 1.25, 1), (-3.7, 3.1, 1.1, 0), (-4.7, 4.2, 1.4, 1), (-
 def set_house_front_einsam():
     """Feld einsam: kleines Haus im Wald; Tuer, Stufen und Lampe wie set_house_front."""
     wiese("#74AE55", seed=12, blumen=70)
-    r = random.Random(23)
-    for i in range(12):   # schmaler Trampelpfad bis vor die Stufen
-        kasten((-0.43 + r.uniform(-0.12, 0.12), -8.4 + i * 0.92, -0.012), (0.58 + r.uniform(-0.1, 0.1), 1.1, 0.02), "#B79468", 0.01)
+    r, davor = random.Random(23), random.Random(24)   # eigener Zufall vorn: Pfad und Baeume im Bild bleiben
+    for i in range(-34, 12):   # schmaler Trampelpfad von VORN bis vor die Stufen
+        z = davor if i < 0 else r
+        kasten((-0.43 + z.uniform(-0.12, 0.12), -8.4 + i * 0.92, -0.012), (0.58 + z.uniform(-0.1, 0.1), 1.1, 0.02), "#B79468", 0.01)
     haus(0.21, 3.2, 3.2, 2.6, "#FFE3B8", "#8E5A3C", 0.0, dachh=1.35)   # x: die Haustuer bleibt bei -0.43
     for i, (d, h) in enumerate(((0.95, 0.12), (0.6, 0.24))):
         kasten((-0.43, 3.0 - d / 2, h / 2), (1.5 - i * 0.2, d, h), "#C9BFB2", 0.04)
@@ -534,7 +544,7 @@ def set_house_front_einsam():
 
 def set_house_front():
     wiese(blumen=60)
-    pflaster(bereich=(-1.6, 1.6, -9, 3), zelle=0.55)
+    pflaster_vorn(bereich=(-1.6, 1.6, -9, 3), zelle=0.55)
     haus(0.45, 3.2, 4.4, 3.0, "#FFE3B8", "#C8584A", 0.0, dachh=2.0)
     for i, (d, h) in enumerate(((0.95, 0.12), (0.6, 0.24))):
         kasten((-0.43, 3.0 - d / 2, h / 2), (1.5 - i * 0.2, d, h), "#C9BFB2", 0.04)
@@ -584,7 +594,7 @@ def _kuppe(farbe, ringe=24, teile=96):
 
 def set_hilltop():
     _kuppe("#8CCB62")
-    kasten((0, 30, -4.2), (90, 70, 0.3), "#79B86A", 0.0)
+    kasten((0, (VORN + 65) / 2, -4.2), (90, 65 - VORN, 0.3), "#79B86A", 0.0)
     r = random.Random(9)
     for i in range(20):
         x, y = -10 + (i % 7) * 3.2 + r.uniform(-0.8, 0.8), 17 + (i // 7) * 4 + r.uniform(-1, 1)
@@ -606,7 +616,7 @@ def set_hilltop():
 
 def set_forest_edge():
     wiese("#74AE55", seed=12, blumen=80)
-    pflaster("#CDAE83", "#B79468", bereich=(-1.3, 1.3, -9, 7), zelle=0.6)
+    pflaster_vorn("#CDAE83", "#B79468", bereich=(-1.3, 1.3, -9, 7), zelle=0.6)
     r = random.Random(21)
     for reihe, (y, s) in enumerate(((6.0, 1.25), (8.2, 1.6), (11.0, 2.0), (14.0, 2.3))):
         for i in range(11):
@@ -627,9 +637,10 @@ def set_forest_edge():
 
 
 def _raum(wand, boden, seite=None):
-    kasten((0, -2.5, -0.15), (13, 16, 0.3), boden, 0.0)
+    y, lang = (VORN + 5.5) / 2, 5.5 - VORN   # Boden und Dielenfugen
+    kasten((0, y, -0.15), (13, lang, 0.3), boden, 0.0)
     for i in range(17):
-        kasten((-6 + i * 0.75, -2.5, 0.002), (0.02, 16, 0.004), "#8C6A4C", 0.0)
+        kasten((-6 + i * 0.75, y, 0.002), (0.02, lang, 0.004), "#8C6A4C", 0.0)
     kasten((0, 3.7, 7.0), (13, 0.4, 14), wand, 0.0)
     for s in (-1, 1):
         kasten((s * 4.6, -2.5, 7.0), (0.3, 16, 14), seite or wand, 0.0)

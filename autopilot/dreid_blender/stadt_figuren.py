@@ -461,9 +461,9 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
             rx, ry = -0.9 + 0.04 * math.sin(t * 22), sx * 0.3
         a.rotation_euler, a.scale = (rx, ry, 0), (1.0, 1.0, 1.0)
     bett = f.get("bett")
-    if bett:   # Beine waagrecht unter der Decke
+    if bett:   # die Beine waeren vor Decke und Matratze zu sehen: im Bett ganz weg
         for b in f["beine"]:
-            b.rotation_euler, b.scale = (bett["kipp"] - 1.45, 0, 0), (1.0, 1.0, bett["bein"])
+            b.rotation_euler, b.scale = (0.0, 0.0, 0.0), (0.001,) * 3
     gier = {"look_left": -0.75, "look_right": 0.75}.get(aktion, 0.0)
     nick = {"look_down": 0.42, "look_up": BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
     nick = min(nick, f.get("nick_max", 1.0))
@@ -526,6 +526,9 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     for o, sitz, sx in f["ohren"]:
         schwung = 0.05 * ruhe * math.sin(ph * 1.7 - 0.8) + (0.22 * math.sin(t * 16.0 + nr - 1.2) if laeuft else 0.0)
         o.rotation_euler = (sitz[0] + (0.14 * math.sin(t * 8 + nr - 1.0) if laeuft else 0.0), sitz[1] - sx * schwung + sx * ohr_haengt, sitz[2])
+    if f.get("ohren_hoch") and f["p"]["ohren"] in ("schlapp", "lang"):   # hinter dem Sofa: ein Haengeohr aufgestellt, sonst sieht man keins
+        for o, sitz, sx in f["ohren"][:1]:
+            o.rotation_euler = (sitz[0], sitz[1] - sx * 2.09, sitz[2])
     if f["schwanz"]:
         tempo, weite = {"happy": (11.0, 0.55), "sad": (1.5, 0.08), "scared": (18.0, 0.07), "suspicious": (2.5, 0.15)}.get(ausdruck, (4.0, 0.25))
         f["schwanz"].rotation_euler = (-0.7 if ausdruck in ("sad", "scared") else 0.0, 0, 0.0 if schlaf else weite * math.sin(t * tempo + nr))
