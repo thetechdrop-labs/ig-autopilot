@@ -158,7 +158,7 @@ def _schildtext(text):
 
 
 def _handlungsfelder(s, da):
-    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, viele, offen); Fehler brechen den Auftrag ab."""
+    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, viele, offen, weit); Fehler brechen den Auftrag ab."""
     out = {}
     req = s["requisiten"] if isinstance(s.get("requisiten"), list) else []
     if "viele" in s:
@@ -174,6 +174,10 @@ def _handlungsfelder(s, da):
         if s["offen"] != "gift" or "gift" not in req:
             raise ValueError(f"offen muss gift sein und gift in requisiten stehen, nicht {s['offen']!r}")
         out["offen"] = "gift"
+    if "weit" in s:   # Kamera bleibt auf dem Ganzen: kein Schnitt auf ein Gesicht, das Requisit bleibt im Bild
+        if s["weit"] is not True or not req:
+            raise ValueError("weit muss true sein und braucht ein Requisit")
+        out["weit"] = True
     for h in s.get("handlungen") or []:
         art, wer, zeiten = h.get("art"), h.get("wer"), (h.get("t0"), h.get("t1"))
         if art not in HANDLUNGEN:
@@ -1209,9 +1213,9 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     st = stellung(s, i, 0.0, innen)
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
-    if s["aufschrift"] or st["spiegeln"] or (s["kamera"] == "detail" and s["requisiten"]) or not st["figs"]:
+    if s["aufschrift"] or s.get("weit") or st["spiegeln"] or (s["kamera"] == "detail" and s["requisiten"]) or not st["figs"]:
         # Schild und Spiegel ganz im Bild: nur weiter weg, nie seitlich; sonst zwei Ausschnitte desselben Motivs
-        fest = bool(s["aufschrift"]) or st["spiegeln"]
+        fest = bool(s["aufschrift"]) or bool(s.get("weit")) or st["spiegeln"]
         eng, fern = (0.8, 1.1) if viele_bild(s) else (1.0, 1.4) if fest else (1.0, 1.6) if s["kamera"] == "detail" and s["requisiten"] else (0.68, 1.1)
         h = [eng * basis, fern * basis]
         k0 = 0 if n == 1 or film_anfang or vorher is None or max(h[0], vorher) / min(h[0], vorher) >= KONTRAST else 1   # einmal immer gross
@@ -1418,7 +1422,7 @@ def regie(job):
             t0, t1 = zeiten[k], zeiten[k + 1]
             fahrt = FAHRTEN[(len(out) - eigene) % 4]
             gruppe = len(s["figuren"]) > 1 and s["kamera"] != "detail"
-            eng = art == "basis" and (bool(s["aufschrift"]) or gruppe or ("mirror" in s["requisiten"] and bool(s["figuren"])))   # nie naeher als basis
+            eng = art == "basis" and (bool(s["aufschrift"]) or bool(s.get("weit")) or gruppe or ("mirror" in s["requisiten"] and bool(s["figuren"])))   # nie naeher als basis
             if eng and fahrt in ("links", "rechts"):
                 fahrt = "heran" if fahrt == "links" else "zurueck"
             out.append({"szene": i, "t0": t0, "t1": t1, "art": art, "kamera": AUSSCHNITTE[art][7] if art in AUSSCHNITTE else s["kamera"],
