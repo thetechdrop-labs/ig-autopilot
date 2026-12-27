@@ -24,8 +24,9 @@ jobs:
       contents: write   # Entwuerfe sind nur mit Schreibrecht sichtbar
     strategy:
       fail-fast: false
+      max-parallel: 17   # 3 Plaetze bleiben fuer die Post-Laeufe
       matrix:
-        id: ["b13", "a14", "a17", "b17", "e16", "e17", "e18", "e19", "e20", "a18", "a19", "a20", "a21", "b18"]
+        id: ["b13", "a14", "a17", "b17", "e16", "e17", "e18", "e19", "e20", "a18", "a19", "a20", "a21", "b18", "a22", "a23", "a24", "a25", "b19", "b20"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
