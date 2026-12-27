@@ -401,12 +401,15 @@ def huegel(tief=34.0, z=0.0):
         baum(x, tief - 5 + r.uniform(-1, 2), r.uniform(0.8, 1.3), r.randrange(2), z=z + 0.2)
 
 
-def pflaster(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=0.85, seed=5):
+def pflaster(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=0.85, seed=5, anschluss=None):
+    """anschluss: {Spalte: Ecke} legt die hintere Eckenreihe fest. Zurueck: die vordere Eckenreihe, fuer ein Pflaster davor."""
     x0, x1, y0, y1 = bereich
     kasten(((x0 + x1) / 2, (y0 + y1) / 2, -0.1), (x1 - x0, y1 - y0, 0.18), fuge, 0.0)
     r = random.Random(seed)
     nx, ny = int((x1 - x0) / zelle), int((y1 - y0) / zelle)
     ecke = [[(x0 + i * zelle + r.uniform(-0.25, 0.25) * zelle, y0 + j * zelle + r.uniform(-0.25, 0.25) * zelle) for j in range(ny + 1)] for i in range(nx + 1)]
+    for i, e in (anschluss or {}).items():
+        ecke[i][ny] = e
     pts, fl = [], []
     for i in range(nx):
         for j in range(ny):
@@ -416,13 +419,15 @@ def pflaster(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=
             pts += [(cx + (px - cx) * 0.92, cy + (py - cy) * 0.92, 0.0) for px, py in q]
             fl.append((n, n + 1, n + 2, n + 3))
     flaeche(pts, fl, farbe, key=("pflaster", bereich, zelle, seed), dicke=0.012)
+    return [spalte[0] for spalte in ecke]
 
 
 def pflaster_vorn(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=0.85, seed=5, seite=0):
-    """pflaster() samt Fortsetzung in ganzen Zellen bis VORN (dort je Seite um `seite` breiter); die Platten im Bereich bleiben."""
-    pflaster(farbe, fuge, bereich, zelle, seed)
+    """pflaster() samt Fortsetzung in ganzen Zellen bis VORN (dort je Seite um `seite` Zellen breiter); die Platten im Bereich bleiben."""
+    reihe = pflaster(farbe, fuge, bereich, zelle, seed) or []
     x0, x1, y0, _ = bereich
-    pflaster(farbe, fuge, (x0 - seite, x1 + seite, y0 - math.ceil((y0 - VORN) / zelle) * zelle - 0.001, y0), zelle, seed + 100)
+    pflaster(farbe, fuge, (x0 - seite * zelle, x1 + seite * zelle, y0 - math.ceil((y0 - VORN) / zelle) * zelle - 0.001, y0), zelle, seed + 100,
+             anschluss={i + seite: e for i, e in enumerate(reihe)})
 
 
 def wiese(farbe="#86C55F", seed=4, blumen=70):
@@ -466,7 +471,7 @@ def marktstand(x, y, gier=0.0):
 
 # ---------- Sets ----------
 def set_square():
-    pflaster_vorn(seite=15)   # weit zurueck steht die Kamera auch schraeg
+    pflaster_vorn(seite=18)   # weit zurueck steht die Kamera auch schraeg
     for args in ((-6.3, 6.5, 2.7, 2.6, "#FFE3B8", "#C8584A", 0.5), (-3.35, 9.2, 2.8, 2.9, "#BFE0EE", "#4E6E9E", 0.18), (-0.35, 10.6, 2.7, 2.4, "#FFF1D6", "#D9704A", 0.0),
                  (2.65, 9.6, 2.9, 2.8, "#F7C6C0", "#7A4E78", -0.15), (5.6, 7.2, 2.6, 2.5, "#CFE7BE", "#3F7F74", -0.45), (-8.2, 2.6, 2.6, 2.4, "#F2D98C", "#8A5A9E", 0.9),
                  (7.8, 3.0, 2.6, 2.7, "#C9C4EC", "#B5503F", -0.9)):
@@ -490,7 +495,7 @@ def set_square():
 
 
 def set_street():
-    pflaster_vorn(seite=15)   # weit zurueck steht die Kamera auch schraeg
+    pflaster_vorn(seite=18)   # weit zurueck steht die Kamera auch schraeg
     y, lang = (VORN + 18) / 2, 18 - VORN   # Strasse und Gehwege
     kasten((0, y, 0.015), (3.4, lang, 0.03), "#8F93A6", 0.0)
     for i in range(-19, 14):
