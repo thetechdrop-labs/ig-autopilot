@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 from . import beat, breitentest, pruefen, texte
 from .konfig import ROOT
+from .stadt_ids import grenze
 
 log = logging.getLogger(__name__)
 
@@ -1666,7 +1667,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         from . import dreid as dreid_modul
         if dreid == "stadt":   # Serie: eigene Höchstdauer (config.stadt, 80 s), MAX_DAUER bleibt für alle anderen
             folge, scfg = dreh["stadt"], dreid_modul.stadt_config(config)
-            max_dauer = float(scfg["max_dauer"])
+            max_dauer = float(grenze(folge.get("id"), "max_dauer", scfg["max_dauer"]))
         else:
             max_dauer = min(max_dauer, float(dreid_modul.dreid_config(config)["max_dauer"]))
         design = {**(design or lade_designs(config).get("glow") or {}), "look": "glow"}

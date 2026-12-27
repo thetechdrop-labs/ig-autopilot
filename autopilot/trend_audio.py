@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from .instagram import AUTH_SPERR_CODES, RETRY_CODES
+from .stadt_ids import BUCHSTABEN
 
 SUCHEN = [None, "Numbers Temporex", "Temporex", "Numbers", "Numbers slowed", "Numbers instrumental",
           "creepy music box", "eerie", "suspense", "dark ambient", "horror lullaby", "mystery", "small town mystery",
@@ -98,17 +99,18 @@ def lauf(client, root, datum):
 
 def waehle(config, env, folge):
     """{"audio_id", "titel", "audio_volume"} für diese Folge oder None: jede zweite Folge jeder Linie, Songs reihum.
+    Testfolgen (c, d, k, r) zaehlen wie a und e: gerade Nummern bekommen den Song.
     Massgeblich ist die Zahl der Id: a und e gerade, b ungerade. So sind Song, Linie und Uhrzeit in der Auswertung getrennt."""
     try:
         if not an(env):
             return None
         liste = ((config.get("stadt") or {}).get("trend_audio") or {}).get(folge.get("serie")) or []
         liste = [x for x in liste if isinstance(x, dict) and AUDIO_ID.fullmatch(str(x.get("id") or ""))]
-        m = re.fullmatch(r"([abe])(\d{2,4})", str(folge.get("id") or ""))
+        m = re.fullmatch(rf"([{BUCHSTABEN}])(\d{{2,4}})", str(folge.get("id") or ""))
         if not liste or not m or int(m[2]) < 1 or int(m[2]) % 2 != (m[1] == "b"):
             return None
         nummer = int(m[2])
-        x = liste[(nummer // 2 - 1 if m[1] == "e" else nummer - 1) % len(liste)]
+        x = liste[(nummer - 1 if m[1] in "ab" else nummer // 2 - 1) % len(liste)]
         vol = x.get("volumen")
         if not (isinstance(vol, int) and not isinstance(vol, bool) and 1 <= vol <= 100):
             vol = STANDARD_VOLUMEN

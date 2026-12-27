@@ -71,7 +71,7 @@ jobs:
     needs: schreiben
     if: ${{ !cancelled() && needs.schreiben.result == 'success' && needs.schreiben.outputs.folgen != '' && needs.schreiben.outputs.folgen != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90   # gemessen 10 bis 34 Minuten je Folge
+    timeout-minutes: 150   # gemessen 10 bis 34 Minuten je Folge; lange Testfolgen (d) brauchen ein Vielfaches
     permissions:
       contents: write   # Entwuerfe sind nur mit Schreibrecht sichtbar
     strategy:

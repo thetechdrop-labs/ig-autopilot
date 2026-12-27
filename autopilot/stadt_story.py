@@ -14,6 +14,7 @@ from pathlib import Path
 from . import pruefen, texte
 from .dreid import DreidFehler
 from .dreid_story import woerter
+from .stadt_ids import BUCHSTABEN, ID, TEST_LINIE, grenze, ist_test_eintrag, linie_von
 from .konfig import lade_config
 
 log = logging.getLogger(__name__)
@@ -21,7 +22,7 @@ log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 WELT_PFAD = "content/barkington.json"
 SERIEN = ("town", "emma")
-LINIEN = {"A": "town", "B": "town", "E": "emma"}
+LINIEN = {"A": "town", "B": "town", "E": "emma", TEST_LINIE: "town"}   # T: Testfolgen, nie automatisch geschrieben
 SCHLUSS = ("part_next", "none")
 LAENGEN = {"town": {"woerter": (130, 210), "szenen": (16, 22), "ziel": "150-185 words in 17-21 scenes"},
            "emma": {"woerter": (65, 78), "szenen": (7, 12), "ziel": "68-75 words in 8-11 scenes"}}
@@ -484,12 +485,13 @@ def _pruefe_bogen(d):
 
 
 def _pruefe_klaenge(d):
+    hoechstens = grenze(d.get("id"), "klaenge", MAX_KLAENGE)
     if "klaenge" not in d:
         return []
     kl, sz = d["klaenge"], d.get("szenen")
     if not isinstance(kl, list):
         return ["klaenge: Liste erwartet"]
-    f = [f"klaenge: hoechstens {MAX_KLAENGE} je Folge"] if len(kl) > MAX_KLAENGE else []
+    f = [f"klaenge: hoechstens {hoechstens} je Folge"] if len(kl) > hoechstens else []
     sz, je = sz if isinstance(sz, list) else [], {}
     for i, k in enumerate(kl, 1):
         if not isinstance(k, dict) or set(k) != {"szene", "klang", "wann"}:
@@ -525,8 +527,8 @@ def _pruefe(d, welt):
         f.append(f"linie {linie!r} nicht erlaubt ({', '.join(LINIEN)})")
     elif serie in SERIEN and LINIEN[linie] != serie:
         f.append(f"linie {linie} passt nicht zur serie {serie}")
-    if not (isinstance(d.get("id"), str) and re.fullmatch(r"[abe]\d{2,}", d["id"])
-            and isinstance(linie, str) and d["id"][0] == linie.lower()):
+    if not (isinstance(d.get("id"), str) and ID.fullmatch(d["id"])
+            and isinstance(linie, str) and linie_von(d["id"]) == linie):
         f.append("id: Linienbuchstabe klein plus mindestens zweistellige Nummer erwartet (z. B. a01)")
     if not (_int(d.get("folge")) and d["folge"] >= 1):
         f.append("folge: ganze Zahl ab 1 erwartet")
@@ -550,7 +552,7 @@ def _pruefe(d, welt):
         saetze_alle = [s["satz"] for s in sz if isinstance(s, dict) and isinstance(s.get("satz"), str)]
         n = sum(woerter(t) for t in saetze_alle)
         if serie in SERIEN:
-            (szmin, szmax), (wmin, wmax) = LAENGEN[serie]["szenen"], LAENGEN[serie]["woerter"]
+            (szmin, szmax), (wmin, wmax) = (grenze(d.get("id"), k, LAENGEN[serie][k]) for k in ("szenen", "woerter"))
             if not szmin <= len(sz) <= szmax:
                 f.append(f"szenen: {len(sz)} Szenen, erwartet {szmin}-{szmax}")
             if not wmin <= n <= wmax:
@@ -848,16 +850,22 @@ def _urteil(cl, modell, welt, folge, plan, root, versuch):
     return [f"Modell-Pruefung abgelehnt: {grund if grund in _GRUENDE else 'unlesbar'}"]
 
 
+def _ohne_test(vorgaenger):
+    """Testfolgen gehoeren nie ins Gedaechtnis oder in die Zaehlung der Schreibautomatik."""
+    return [v for v in vorgaenger if not (isinstance(v, dict) and ist_test_eintrag(v))]
+
+
 def _plane(linie, vorgaenger, welt):
     """Aus den frueheren Folgen: id, Folgennummer, Bogen, Teil und die Vorgaenger des Bogens (vor jedem API-Aufruf)."""
-    if linie not in LINIEN:
-        raise StadtFehler(f"linie {linie!r} nicht erlaubt ({', '.join(LINIEN)})")
+    if linie not in LINIEN or linie == TEST_LINIE:
+        raise StadtFehler(f"linie {linie!r} nicht erlaubt ({', '.join(x for x in LINIEN if x != TEST_LINIE)})")
     if not isinstance(vorgaenger, list) or not all(isinstance(v, dict) for v in vorgaenger):
         raise StadtFehler("vorgaenger: Liste von Folgen erwartet")
+    vorgaenger = _ohne_test(vorgaenger)
     serie = LINIEN[linie]
     eigene = sorted((v for v in vorgaenger if v.get("linie") == linie), key=_nummer)
     letzte = eigene[-1] if eigene else None
-    ids = [int(m.group(1)) for v in eigene for m in [re.fullmatch(r"[abe](\d+)", str(v.get("id")))] if m]
+    ids = [int(m.group(1)) for v in eigene for m in [re.fullmatch(rf"[{BUCHSTABEN}](\d+)", str(v.get("id")))] if m]
     plan = {"id": f"{linie.lower()}{max(ids, default=0) + 1:02d}", "serie": serie, "linie": linie,
             "folge": max((_nummer(v) for v in vorgaenger if v.get("serie") == serie), default=0) + 1,
             "bogen": None, "teil": 1, "teile": 1, "bogen_teile": [], "bauplan": None, "geschichten": [], "ohne_except": False}
@@ -1089,6 +1097,7 @@ def schreibe_folge(root, linie, vorgaenger, *, client=None):
     root = Path(root)
     welt = lade_welt(root)
     plan = _plane(linie, vorgaenger, welt)
+    vorgaenger = _ohne_test(vorgaenger)
     try:
         config = lade_config(root / "config.yaml") if (root / "config.yaml").is_file() else {}
     except Exception:

@@ -4,10 +4,13 @@ import re
 import struct
 from pathlib import Path
 
+from . import stadt_ids
+
 HARTE_TAGESGRENZE = 7
 TEST_TAGESGRENZE = 14     # nur im Breitentest (run.py übergibt test=True), sonst gilt HARTE_TAGESGRENZE
 TEST_TAGESGRENZE_DREID = 16   # Breitentest mit DREID_AN=ja (2 zusätzliche 3D-Slots)
 SERIE_NISCHE = "barkington"
+TEST_LINIE_TAGESGRENZE = 1
 SERIE_TAGESGRENZE = 3     # Serie: nur Serienposts zählen, alte Posts am Umschalttag blockieren nicht
 API_KONTINGENT_MAX = 25   # Rückfall für config api_kontingent_max (Meta erlaubt deutlich mehr)
 KARUSSELL_MASS = (1080, 1350)
@@ -132,13 +135,17 @@ def pruefe_tagesgrenze(datum, eintraege, grenze=HARTE_TAGESGRENZE, weitere_nutzu
 
 
 def pruefe_serie(folge_id, datum, lokal, fremd):
-    """Serienpost: Folge noch nicht raus (auch unklar zählt) und höchstens SERIE_TAGESGRENZE Serienposts am Tag."""
+    """Serienpost: Folge noch nicht raus (auch unklar zählt) und höchstens SERIE_TAGESGRENZE Serienposts am Tag (Testlinie:
+    eigene Grenze TEST_LINIE_TAGESGRENZE)."""
     serie = [[e for e in liste if e.get("nische") == SERIE_NISCHE] for liste in (lokal, fremd)]
     f = []
     if any(e.get("folge_id") == folge_id and (e.get("media_id") or e.get("unklar")) for e in serie[0] + serie[1]):
         f.append(f"Folge {folge_id} schon gepostet")
-    n = max(zaehle_posts(datum, x) for x in serie)
-    if n >= SERIE_TAGESGRENZE:
+    test = stadt_ids.ist_test(folge_id)   # Testlinie und Serie zaehlen getrennt, keine nimmt der anderen den Platz
+    n = max(zaehle_posts(datum, [e for e in x if stadt_ids.ist_test_eintrag(e) == test]) for x in serie)
+    if test and n >= TEST_LINIE_TAGESGRENZE:
+        f.append(f"Tagesgrenze Testlinie {TEST_LINIE_TAGESGRENZE} erreicht ({n} Testposts am {datum})")
+    elif not test and n >= SERIE_TAGESGRENZE:
         f.append(f"Tagesgrenze Serie {SERIE_TAGESGRENZE} erreicht ({n} Serienposts am {datum})")
     return f
 
