@@ -2,7 +2,7 @@ name: youtube-gesamt
 # Uploads the one combined film. Started by hand: push to branch youtube-gesamt. Before the upload the log on the default
 # branch gets an "unklar" line with this run's id and attempt; without that push nothing is uploaded. A finished upload or a line
 # of another run or attempt stops the run. If a run dies after the mark: check YouTube Studio, and only if the video is not there,
-# remove that line on the default branch.
+# remove all lines of that run on the default branch.
 on:
   push:
     branches: [youtube-gesamt]
