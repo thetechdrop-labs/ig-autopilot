@@ -22,6 +22,11 @@ STECKBRIEF = {
     "pup_a": dict(fell="#FBF3E6", hell="#FFFFFF", ohr="#C77B3E", ohren="schlapp", schwanz="wedel", gr=0.72, kleid=None, extra=("fleck", "band_blau"),
                   iris="#2A1A14"),
     "pup_b": dict(fell="#4A3E46", hell="#E8B77A", ohr="#2E2630", ohren="spitz", schwanz="wedel", gr=0.72, kleid=None, extra=("band_gelb",), iris="#20161A"),
+    "elder": dict(fell="#8A7D70", hell="#F3EDE2", ohr="#776B60", ohren="lang", schwanz="wedel", gr=1.08, kleid="#A39488",
+                  extra=("tuch", "dutt", "nickelbrille"), iris="#4A3628", wimpern=True, kopf_z=0.99, kopf_y=-0.07, gang=0.65,
+                  pfote="#F3EDE2", braue="#E8E3DA"),
+    "giant": dict(fell="#7A8EA6", hell="#EEF3F7", ohr="#647890", ohren="rund", schwanz="kurz", gr=2.0, kleid="#8C9DC4",
+                  extra=("buschbrauen", "kurzbart", "schlafmuetze"), iris="#34466A", dick=1.3, pfote="#EEF3F7"),
     "stranger": dict(gr=1.0),   # exakt wie bruno (die Geschichten brauchen den Doppelgaenger)
 }
 # Lidwinkel (Grad; groesser = weiter zu), Brauen-Neigung, Brauen-Hoehe, Mund (+1 Laecheln, -1 traurig, 0 gerade), Grundoeffnung, Augengroesse, Ohren
@@ -203,6 +208,11 @@ def _fremder(w):
                 hut=hut)
 
 
+BRILLE_ALT = "#2F241E"   # dunkel gegen Fell und helle Schnauze
+MUETZE = ((0.0, 0.0, 0.42), (0.04, 0.2, 0.31), (0.2, 0.36, 0.22), (0.44, 0.39, 0.15), (0.64, 0.27, 0.11), (0.73, 0.04, 0.075))   # (x, z, Halbmesser)
+BOMMEL = (0.75, -0.09, 0.12)
+
+
 def baue_figur(name, wurzel=None, farbe=None):
     """Liefert die Teile der Figur; `farbe` ueberschreibt das Fell (Statisten)."""
     p = dict(STECKBRIEF[name])
@@ -221,7 +231,7 @@ def baue_figur(name, wurzel=None, farbe=None):
     for sx in (-1, 1):
         b = leer((sx * 0.19 * dick, 0, 0.42), koerper)
         kegel((0, 0, -0.17), 0.135, 0.36, f, 0.12, b)
-        kugel((0, -0.07, -0.32), (0.175, 0.23, 0.11), f, b)
+        kugel((0, -0.07, -0.32), (0.175, 0.23, 0.11), p.get("pfote", f), b)
         kugel((0, -0.235, -0.33), (0.11, 0.08, 0.075), hell, b, seg=14)
         beine.append(b)
     kugel((0, 0, 0.7), (0.4 * dick, 0.34 * dick, 0.45), kl, koerper)
@@ -237,11 +247,12 @@ def baue_figur(name, wurzel=None, farbe=None):
     for sx in (-1, 1):
         a = leer((sx * 0.36 * dick, -0.02, 0.96), koerper)
         kugel((sx * 0.05, 0, -0.19), (0.115, 0.125, 0.27), kl, a, rot=(0, -sx * 0.22, 0))
-        pfoten.append(kugel((sx * 0.11, -0.02, -0.43), PFOTE, f, a))
+        pfoten.append(kugel((sx * 0.11, -0.02, -0.43), PFOTE, p.get("pfote", f), a))
         arme.append((a, sx))
     schwanz = _schwanz(koerper, p)
-    kopf = leer((0, 0, 1.06), koerper)
-    breit = 0.66 if name == "mayor" else 0.63
+    kopf_z, kopf_y = p.get("kopf_z", 1.06), p.get("kopf_y", 0.0)   # gebeugt: Kopf tiefer und weiter vorn
+    kopf = leer((0, kopf_y, kopf_z), koerper)
+    breit = 0.66 if name in ("mayor", "giant") else 0.63
     kugel((0, 0, 0.52), (breit, 0.54, 0.555), f, kopf, seg=40)
     for sx in (-1, 1):
         kugel((sx * 0.36, -0.17, 0.33), (0.26, 0.27, 0.22), f, kopf)
@@ -261,7 +272,12 @@ def baue_figur(name, wurzel=None, farbe=None):
     brauen = []
     for sx in (-1, 1):
         br = leer((sx * 0.26, -0.5, 0.87), kopf)
-        kugel((0, 0, 0), (0.13, 0.045, 0.036), p["ohr"] if p["ohr"] != f else "#4A3A4E" if name != "teacher" else "#9A8478", br)
+        if "buschbrauen" in ex:   # weiss und dick
+            for dx, dz, r in ((-0.09, -0.01, 0.055), (0.0, 0.012, 0.075), (0.09, -0.01, 0.055)):
+                kugel((dx, 0, dz), (r * 1.3, r * 0.9, r), "#FFFFFF", br, seg=14)
+        else:
+            farbe_br = p.get("braue") or (p["ohr"] if p["ohr"] != f else "#4A3A4E" if name != "teacher" else "#9A8478")
+            kugel((0, 0, 0), (0.13, 0.045, 0.036), farbe_br, br)
         brauen.append((br, sx))
     lach = {}
     for wert in MUNDWERTE:
@@ -330,7 +346,34 @@ def baue_figur(name, wurzel=None, farbe=None):
         if key in ex:
             bogen((0, -0.01, 1.06), 0.3, 0.06, 0, 360, farbe_b, koerper, (math.pi / 2, 0, 0))
             kugel((0, -0.37, 1.0), (0.07, 0.05, 0.07), "#FFF2DC", koerper, seg=10)
-    return dict(wurzel=w, gr=p["gr"], name=name, p=p, koerper=koerper, kopf=kopf, kopf_z=1.06, beine=beine, arme=arme, ohren=ohren,
+    if "tuch" in ex:   # gestricktes Schultertuch: Umhang, Rippen, Zipfel vorn, Fransen
+        tuch, rippe = "#6F668C", "#837AA0"
+        kugel((0, 0.0, 0.95), (0.45, 0.39, 0.17), tuch, koerper)
+        for z, r in ((0.93, 0.425), (1.01, 0.375)):
+            bogen((0, 0.0, z), r, 0.022, 0, 360, rippe, koerper, (math.pi / 2, 0, 0))
+        flaeche([(-0.32, -0.34, 0.95), (0.32, -0.34, 0.95), (0.0, -0.43, 0.62)], [(0, 1, 2)], tuch, koerper, dicke=0.03)
+        for k in range(-3, 4):
+            kugel((0.09 * k, -0.43 + 0.012 * k * k, 0.64 + 0.095 * abs(k)), (0.032, 0.03, 0.045), rippe, koerper, seg=8)
+    if "dutt" in ex:
+        kugel((0, 0.08, 1.1), (0.19, 0.17, 0.14), p.get("braue", p["ohr"]), kopf)
+        bogen((0, 0.08, 1.05), 0.15, 0.025, 0, 360, "#9A97A0", kopf, (math.pi / 2, 0, 0))
+    if "nickelbrille" in ex:
+        for sx in (-1, 1):
+            bogen((sx * 0.255, -0.62, 0.59), 0.19, 0.024, 0, 360, BRILLE_ALT, kopf)
+        strang((-0.07, -0.62, 0.62), (0.07, -0.62, 0.62), 0.02, BRILLE_ALT, kopf)
+    if "kurzbart" in ex:   # unter dem Mund, damit man ihn sprechen sieht
+        kugel((0, -0.43, 0.02), (0.25, 0.15, 0.085), "#FFFFFF", kopf)
+        for sx in (-1, 1):
+            kugel((sx * 0.24, -0.42, 0.08), (0.14, 0.11, 0.09), "#FFFFFF", kopf, rot=(0, sx * -0.5, 0), seg=14)
+    if "schlafmuetze" in ex:   # Streifen als Kegelstuecke entlang MUETZE: der Zipfel haengt seitlich herunter, Bommel am Ende
+        m = leer((0, 0.02, 0.97), kopf, rot=(-0.25, 0.0, 0))   # vorn hoeher: Brauen bleiben frei
+        for k, ((x0, z0, r0), (x1, z1, r1)) in enumerate(zip(MUETZE, MUETZE[1:])):
+            farbe_m = "#FFFFFF" if k % 2 else "#4C6FB0"
+            kegel(((x0 + x1) / 2, 0, (z0 + z1) / 2), r0, math.hypot(x1 - x0, z1 - z0), farbe_m, r1, m, (0, math.atan2(x1 - x0, z1 - z0), 0), seg=32)
+            if k:   # Gelenk fuellen, sonst klafft der Knick
+                kugel((x0, 0, z0), (r0 * 0.97,) * 3, farbe_m, m, seg=16)
+        kugel((BOMMEL[0], 0, BOMMEL[1]), (BOMMEL[2],) * 3, "#FFFFFF", m, seg=14)
+    return dict(wurzel=w, gr=p["gr"], name=name, p=p, koerper=koerper, kopf=kopf, kopf_z=kopf_z, kopf_y=kopf_y, beine=beine, arme=arme, ohren=ohren,
                 schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), lachen=lachen, zunge=zunge, halstuch=halstuch, linie=linie,
                 pfoten=pfoten)
 
@@ -392,7 +435,8 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     lid, neigung, hoch, mund, offen, auge_gr, ohr_haengt = MIMIK.get(ausdruck, MIMIK["neutral"])
     ph = t * 1.3 + nr * 1.9
     laeuft = aktion == "walk"
-    schritt = math.sin(t * 8.0 + nr)
+    gang = f["p"].get("gang", 1.0)   # kleiner als 1: langsamere Schritte
+    schritt = math.sin(t * 8.0 * gang + nr)
     f["koerper"].location.z = (0.07 * abs(schritt)) if laeuft else 0.0
     f["koerper"].location.x = f["koerper"].location.y = 0.0
     f["koerper"].rotation_euler = (0.0, 0.05 * schritt if laeuft else 0.012 * ruhe * math.sin(ph), 0.0)
@@ -416,6 +460,10 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         elif ausdruck == "scared":
             rx, ry = -0.9 + 0.04 * math.sin(t * 22), sx * 0.3
         a.rotation_euler, a.scale = (rx, ry, 0), (1.0, 1.0, 1.0)
+    bett = f.get("bett")
+    if bett:   # Beine waagrecht unter der Decke
+        for b in f["beine"]:
+            b.rotation_euler, b.scale = (bett["kipp"] - 1.45, 0, 0), (1.0, 1.0, bett["bein"])
     gier = {"look_left": -0.75, "look_right": 0.75}.get(aktion, 0.0)
     nick = {"look_down": 0.42, "look_up": BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
     nick = min(nick, f.get("nick_max", 1.0))
@@ -427,13 +475,16 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
                                 0.06 * ruhe * math.sin(ph * 0.7) + (0.08 if ausdruck == "suspicious" else 0.0),
                                 gier * weich + 0.06 * ruhe * math.sin(ph * 0.6 + 1))
     f["kopf"].location.z = f["kopf_z"] + 0.012 * ruhe * math.sin(ph * 2)
-    f["kopf"].location.y = 0.0
+    f["kopf"].location.y = f.get("kopf_y", 0.0)
     if aktion == "look_up" and not f.get("spiegel"):   # um die Kopfmitte drehen: um den Hals taucht der Hinterkopf in Koerper und Halstuch
         kipp = nick * weich
-        f["kopf"].location.y = KOPF_MITTE * math.sin(kipp)
+        f["kopf"].location.y += KOPF_MITTE * math.sin(kipp)
         f["kopf"].location.z += KOPF_MITTE * (1.0 - math.cos(kipp))
     if schlaf:   # vom ersten Bild an gesenkt; in der Aufsicht (nick_max) weniger tief, sonst sind die Augen weg
         f["kopf"].rotation_euler = (min(SCHLAF_NICK, f.get("nick_max", 1.0)) + 0.015 * atem, SCHLAF_SEITE, 0.0)
+    if bett:   # der Kopf richtet sich gegen die Kipplage auf, damit das Gesicht zur Kamera zeigt
+        nick_x, seite, dreh = f["kopf"].rotation_euler
+        f["kopf"].rotation_euler = (bett["nick"] + (0.015 * atem if schlaf else nick_x), seite, dreh)
     p = (t_lid + nr * 1.13 + 0.6) % 3.4
     blinz = math.sin((p - 3.2) / 0.18 * math.pi) if 3.2 <= p <= 3.38 and blinzelt else 0.0
     if lidschlag is not None:
@@ -478,6 +529,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     if f["schwanz"]:
         tempo, weite = {"happy": (11.0, 0.55), "sad": (1.5, 0.08), "scared": (18.0, 0.07), "suspicious": (2.5, 0.15)}.get(ausdruck, (4.0, 0.25))
         f["schwanz"].rotation_euler = (-0.7 if ausdruck in ("sad", "scared") else 0.0, 0, 0.0 if schlaf else weite * math.sin(t * tempo + nr))
+        f["schwanz"].scale = (0.001,) * 3 if bett else (1.0, 1.0, 1.0)   # im Bett steckte er in Matratze oder Kopfteil
     if f.get("tat"):
         _handeln(f, f["tat"])
 
@@ -689,7 +741,7 @@ def _handeln(f, tat):
             _greife(f, sx, (sx * 0.3 * weite, -0.24 * weite, z), frei)
     if halt > 0:
         x, y, z = _dreh_x((-0.04, -0.77, 0.27), nick)
-        _greife(f, -1, (x, y, z + 1.06), halt)
+        _greife(f, -1, (x, y + f.get("kopf_y", 0.0), z + f.get("kopf_z", 1.06)), halt)
     if tat.get("pfote"):
         _greife(f, 1, tat["pfote"])
     kopf.rotation_euler = (nick, kopf.rotation_euler[1] - 0.22 * s, kopf.rotation_euler[2])
