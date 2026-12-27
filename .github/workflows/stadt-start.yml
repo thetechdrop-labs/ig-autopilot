@@ -80,7 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STADT_MAX_FOLGEN: "3"
-          STADT_NEU: "b09 a12 e12"   # next three episodes of January, wait for a check
+          STADT_NEU: "b11 a13 e13"   # next three episodes of January, wait for a check
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
