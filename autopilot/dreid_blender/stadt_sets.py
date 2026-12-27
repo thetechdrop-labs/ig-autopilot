@@ -21,7 +21,7 @@ RUND_MIN = 20   # auch kleine Kugeln (Nieten, Gluehbirne): das Kantenlicht zeigt
 ZEITFARBEN = {
     "@fenster": (("#8FB8D8", 0.0), ("#FFCB7D", 1.3), ("#FFBF55", 2.2)),
     "@laterne": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),
-    "@flamme": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),   # Handlaterne und Kerzen: wie "@laterne", gehen nie mit aus
+    "@flamme": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),   # Handlaterne und Kerzen: wie "@laterne", gehen nie mit aus (nur laterne_aus)
     "@leuchten": (("#FFCC70", 2.0), ("#FFCC70", 2.5), ("#FFB84D", 3.5)),   # viele Laternen, offene Kiste: auch am Tag an
     "@licht0": (("#FF8A5B", 0.25), ("#FF8A5B", 2.0), ("#FF8A5B", 3.5)),
     "@licht1": (("#FFD84A", 0.25), ("#FFD84A", 2.0), ("#FFD84A", 3.5)),
@@ -91,6 +91,12 @@ def milchfenster(zeit):
     """Nach stelle_zeit: nur die Scheiben ueberschreiben (wetter "fenster")."""
     if "@fenster" in _ZMAT:
         _stelle_mat("@fenster", ZEIT_NR[zeit], True)
+
+
+def stelle_flamme(zeit, an):
+    """Nach stelle_zeit: Glas der Handlaterne auf den Anteil `an` (Feld laterne_aus; 0 = aus, dunkel, aber sichtbar)."""
+    if "@flamme" in _ZMAT:
+        _stelle_mat("@flamme", ZEIT_NR[zeit], an=an)
 
 
 def lichter_dimmen(zeit, an, milch=False):

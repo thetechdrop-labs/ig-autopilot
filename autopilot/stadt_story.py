@@ -304,6 +304,16 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: lichter_aus muss eine Zahl von 0 bis 0.95 sein")
         if s.get("set") in INNEN:
             f.append(f"szene {i}: lichter_aus gibt es nur in Aussen-Sets")
+    if "laterne_aus" in s:   # wie dreid_blender/stadt.py
+        ab, req = s["laterne_aus"], s.get("requisiten")
+        if isinstance(ab, bool) or not isinstance(ab, (int, float)) or not 0 <= ab <= 0.95:
+            f.append(f"szene {i}: laterne_aus muss eine Zahl von 0 bis 0.95 sein")
+        if not isinstance(req, list) or "lantern" not in req:
+            f.append(f"szene {i}: laterne_aus nur mit lantern in requisiten")
+        elif "cake" in req:
+            f.append(f"szene {i}: laterne_aus nicht mit cake")
+        if "viele" in s or s.get("alle_laternen") or s.get("leerer_tisch") or s.get("kamera") == "above":
+            f.append(f"szene {i}: laterne_aus nicht mit alle_laternen, viele, leerer_tisch oder kamera above")
     if "viele" in s:   # wie dreid_blender/stadt.py
         v, req = s["viele"], s.get("requisiten")
         if v not in tuple(VIELE_SETS) or not isinstance(req, list) or v not in req or s.get("set") not in VIELE_SETS[v]:
