@@ -200,7 +200,7 @@ ZULETZT_KAMERAS = ("wide", "medium", "close", "low", "high")
 
 
 def _handlungsfelder(s, da):
-    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, viele, offen, weit, nummer_dann, reihe, zuletzt); Fehler brechen den Auftrag ab."""
+    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, laterne_aus, viele, offen, weit, nummer_dann, reihe, zuletzt); Fehler brechen den Auftrag ab."""
     out = {}
     req = s["requisiten"] if isinstance(s.get("requisiten"), list) else []
     if "viele" in s:
@@ -279,6 +279,17 @@ def _handlungsfelder(s, da):
         if s.get("set") in sets.INNEN:
             raise ValueError("lichter_aus gibt es nur in Aussen-Sets")
         out["lichter_aus"] = float(ab)
+    if "laterne_aus" in s:
+        ab = s["laterne_aus"]
+        if isinstance(ab, bool) or not isinstance(ab, (int, float)) or not 0 <= ab <= 0.95:
+            raise ValueError(f"laterne_aus muss eine Zahl von 0 bis 0.95 sein, nicht {ab!r}")
+        if "lantern" not in req:
+            raise ValueError("laterne_aus nur mit lantern in requisiten")
+        if "cake" in req:   # die Kerzen teilen sich das Material "@flamme" mit dem Glas der Laterne
+            raise ValueError("laterne_aus nicht mit cake")
+        if "viele" in s or s.get("alle_laternen") or s.get("leerer_tisch") or s.get("kamera") == "above":
+            raise ValueError("laterne_aus nicht mit alle_laternen, viele, leerer_tisch oder kamera above")
+        out["laterne_aus"] = float(ab)
     return out
 
 
@@ -300,6 +311,18 @@ def lichter_an(s, lt, dauer):
     if "lichter_aus" not in s:
         return 1.0
     return min(1.0, max(0.0, (s["lichter_aus"] * dauer - lt) / LICHTER_AUS_S))
+
+
+def welt_name(s):
+    """Welche Kulisse die Szene zeigt: das Set, mit Feld einsam die Waldfassung der Haustuer."""
+    return s["set"] + "_einsam" if s.get("einsam") else s["set"]
+
+
+def flamme_an(s, lt, dauer):
+    """Wie lichter_an, nur fuer die Handlaterne (Feld laterne_aus)."""
+    if "laterne_aus" not in s:
+        return 1.0
+    return min(1.0, max(0.0, (s["laterne_aus"] * dauer - lt) / LICHTER_AUS_S))
 
 
 def handlung(s, art, wer=None):
@@ -474,6 +497,10 @@ def normalisiere(szene):
         if fehler:
             raise ValueError(f"im_bett: {fehler}")
         out["im_bett"] = roh
+    if "einsam" in s:
+        if s["einsam"] is not True or out["set"] != "house_front":
+            raise ValueError("einsam: nur true und nur im Set house_front")
+        out["einsam"] = True
     if "umriss" in s:
         roh = s["umriss"]
         kam = s.get("kamera", "medium")
@@ -2302,12 +2329,12 @@ def main():
     sets.OPTIK = {"rund": bool(optik.get("nah")), "glas": bool(optik.get("licht")) and not nur_kante}   # vor dem ersten Mesh
     welten, leute, dinge, mengen = {}, {}, {}, {}
     for s in szenen:
-        n = s["set"]
-        if n not in welten:
+        n, wn = s["set"], welt_name(s)
+        if wn not in welten:
             sets.AKT["lichter"] = []
-            col, w = _sammlung(sc, "set_" + n, len(welten) * 200.0)
-            sets.SET_BAUER[n]()
-            welten[n] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
+            col, w = _sammlung(sc, "set_" + wn, len(welten) * 200.0)
+            (sets.set_house_front_einsam if wn != n else sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
+            welten[wn] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
         for f in s["figuren"]:
             if f["id"] not in leute:
                 col, w = _sammlung(sc, "fig_" + f["id"])
@@ -2483,6 +2510,7 @@ def main():
         if wb:
             sc.view_settings.exposure = bel
 
+    mit_flamme = any("laterne_aus" in s for s in szenen)
     plaetze = {}   # je Szene: stelle_requisiten (haengt nur am Auftrag)
 
     def handler(szene_bl, *_):
@@ -2491,10 +2519,13 @@ def main():
         s = szenen[i]
         lt, dauer = t - s["t0"], max(s["t1"] - s["t0"], 0.5)
         anteil = min(1.0, max(0.0, lt / dauer))
-        ws = welten[s["set"]]
+        ws = welten[welt_name(s)]
         ox = ws["ox"]
-        licht_stellen(s["zeit"], s["set"], s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above",
+        licht_stellen(s["zeit"], welt_name(s), s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above",
                       lichter_an(s, lt, dauer))
+        flamme = flamme_an(s, lt, dauer)
+        if mit_flamme:   # jedes Bild: licht_stellen setzt das Glas nur bei Wechsel zurueck
+            sets.stelle_flamme(s["zeit"], flamme)
         for c in alle:
             c.hide_render = True
         ws["col"].hide_render = False
@@ -2790,7 +2821,7 @@ def main():
                 fest_schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, ort, d["w"].scale[0]))
             if r in glut:
                 ld, teil = glut[r]
-                ld.energy = glut_watt(stand["laterne"] * teil, ort,
+                ld.energy = glut_watt(stand["laterne"] * teil * (flamme if r == "lantern" else 1.0), ort,
                                       [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                       licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
             if text:
@@ -2837,7 +2868,7 @@ def main():
                     schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2]))
                 if r in glut:
                     ld, teil = glut[r]
-                    ld.energy = glut_watt(stand["laterne"] * teil, ort,
+                    ld.energy = glut_watt(stand["laterne"] * teil * (flamme if r == "lantern" else 1.0), ort,
                                           [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                           licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
         hoch_karton = 0.0
@@ -2860,7 +2891,7 @@ def main():
                 if r in glut:
                     ld, teil = glut[r]
                     ort = (wx - ox, wy, wz)
-                    ld.energy = glut_watt(stand["laterne"] * teil, ort,
+                    ld.energy = glut_watt(stand["laterne"] * teil * (flamme if r == "lantern" else 1.0), ort,
                                           [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                           licht_ort(r, ort, dreh, d["w"].scale))
         if s.get("offen"):
