@@ -170,8 +170,11 @@ def _schildtext(text):
     return " ".join("".join(c for c in str(text or "").lstrip("~") if c.isprintable()).split())[:MAX_TEXT]
 
 
+ZULETZT_KAMERAS = ("wide", "medium", "close", "low", "high")
+
+
 def _handlungsfelder(s, da):
-    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, viele, offen, weit, nummer_dann); Fehler brechen den Auftrag ab."""
+    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, viele, offen, weit, nummer_dann, reihe, zuletzt); Fehler brechen den Auftrag ab."""
     out = {}
     req = s["requisiten"] if isinstance(s.get("requisiten"), list) else []
     if "viele" in s:
@@ -187,9 +190,23 @@ def _handlungsfelder(s, da):
         if s["offen"] != "gift" or "gift" not in req:
             raise ValueError(f"offen muss gift sein und gift in requisiten stehen, nicht {s['offen']!r}")
         out["offen"] = "gift"
+    figs = s["figuren"] if isinstance(s.get("figuren"), list) else []
+    if "reihe" in s:   # alle nebeneinander in der vorderen Reihe, kein Podest
+        if (s["reihe"] is not True or len(figs) not in (3, 4) or len(da) != len(figs) or "mirror" in req or "sofa" in req
+                or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
+            raise ValueError("reihe muss true sein: nur mit 3 oder 4 Figuren, ohne mirror, sofa und handlungen, nicht bei kamera detail oder above")
+        out["reihe"] = True
+    if "zuletzt" in s:   # diese Figur ist erst in der letzten Einstellung zu sehen
+        z = s["zuletzt"]
+        if (not isinstance(z, str) or z not in da or len(da) < 2 or z == s.get("sprecher") or s.get("kamera") not in ZULETZT_KAMERAS
+                or s.get("aufschrift") or "weit" in s or "reihe" in s or s.get("handlungen") or s.get("leerer_tisch") or "mirror" in req
+                or not any(isinstance(f, dict) and f.get("id") in da - {z} and f.get("aktion") != "turn_away" for f in figs)):
+            raise ValueError("zuletzt muss eine Figur der Szene sein, nicht der sprecher, neben ihr eine Figur ohne turn_away; "
+                             "kamera wide, medium, close, low oder high, ohne aufschrift, weit, reihe, handlungen und mirror")
+        out["zuletzt"] = z
     if "weit" in s:   # Kamera bleibt auf dem Ganzen: kein Schnitt auf ein Gesicht, das Requisit bleibt im Bild
-        if s["weit"] is not True or not req:
-            raise ValueError("weit muss true sein und braucht ein Requisit")
+        if s["weit"] is not True or not (req or s.get("reihe") is True):
+            raise ValueError("weit muss true sein und braucht ein Requisit oder reihe")
         out["weit"] = True
     if "nummer_dann" in s:   # die Hausnummer an der geschlossenen Tuer wechselt in der Szene, die Tafel bleibt gleich gross
         n, auf = s["nummer_dann"], s.get("aufschrift")
@@ -404,7 +421,8 @@ def sitzer(szene):
 
 
 def anordnung(szene):
-    """Je Figur dict(u, d, hoch): vordere Reihe nebeneinander nach Kopfbreite, ab 3 Figuren hintere Reihe auf einem Podest."""
+    """Je Figur dict(u, d, hoch): vordere Reihe nebeneinander nach Kopfbreite, ab 3 Figuren hintere Reihe auf einem Podest (nicht mit
+    Feld reihe: dann stehen alle vorn)."""
     figs = szene["figuren"]
     n = len(figs)
     if not n:
@@ -415,7 +433,7 @@ def anordnung(szene):
     sitz = sitzer(szene)
     wichtig = sorted(range(n), key=lambda k: (figs[k]["aktion"] != "walk", k != sitz, figs[k]["id"] != szene["sprecher"],
                                               figs[k]["platz"] == "hinten", figs[k]["id"] != "bruno", gr[k], k))
-    vorn = sorted(wichtig[:2] if n > 2 else wichtig, key=lambda k: (rang[k], k))
+    vorn = sorted(wichtig[:2] if n > 2 and not szene.get("reihe") else wichtig, key=lambda k: (rang[k], k))
     hinten = sorted((k for k in range(n) if k not in vorn), key=lambda k: (rang[k], k))
     u = [0.0] * n
     for a, b in zip(vorn, vorn[1:]):
@@ -1185,8 +1203,10 @@ def gier_grenzen(hoehe, linse, ziel_x, innen):
 
 
 def handelnder(s, st):
-    """Figur fuer Nahaufnahmen: Sprecher, sonst wer etwas tut, sonst Bruno; nie eine, die der Kamera den Ruecken zeigt."""
-    vorn = [k for k, f in enumerate(st["figs"]) if k not in (st["hinten"], st["zu"]) and f["aktion"] != "turn_away"]
+    """Figur fuer Nahaufnahmen: Sprecher, sonst wer etwas tut, sonst Bruno; nie eine, die der Kamera den Ruecken zeigt, und nie die
+    aus dem Feld zuletzt."""
+    vorn = [k for k, f in enumerate(st["figs"])
+            if k not in (st["hinten"], st["zu"]) and f["aktion"] != "turn_away" and f["id"] != s.get("zuletzt")]
     ids = [f["id"] for f in st["figs"]]
     for k in vorn:
         if ids[k] == s["sprecher"]:
@@ -1206,14 +1226,18 @@ def figur_ausschnitt(art, st, k):
             "ziel_f": ziel_f, "blende": blende, "dh": 0.0}
 
 
-def stoerung(st, k, a, gier):
-    """Wie weit fremde Koepfe in die Nahaufnahme von Figur k ragen (Anteil der Bildbreite); None, wenn einer das Gesicht verdeckt."""
+def stoerung(st, k, a, gier, unsichtbar=None):
+    """Wie weit fremde Koepfe in die Nahaufnahme von Figur k ragen (Anteil der Bildbreite); None, wenn einer das Gesicht verdeckt.
+    Die Figur `unsichtbar` (id) zaehlt nicht."""
     cp = kamera_ort(a["ziel"], a["hoehe"], a["linse"], a["kam_h"], gier)
     bild = []
     for f, (x, y, _), h in zip(st["figs"], st["lage"], st["hoch"]):
         g = GROESSE[f["id"]]
         kopf = (x, y, h + KOPF_Z * g)
         tief = tiefe(cp, a["ziel"], kopf)
+        if f["id"] == unsichtbar:
+            bild.append(None)
+            continue
         if tief < 0.5:
             return None
         px, py = bildpunkt(cp, a["ziel"], a["linse"], a["ziel_f"], kopf)
@@ -1221,7 +1245,7 @@ def stoerung(st, k, a, gier):
     x, y, r, tief = bild[k]
     ragt = 0.0
     for j, b in enumerate(bild):
-        if j != k:
+        if j != k and b:
             if b[3] < tief and math.hypot(b[0] - x, b[1] - y) < 0.85 * (r + b[2]):
                 return None
             ragt += max(0.0, min(BREITE, b[0] + b[2]) - max(0.0, b[0] - b[2])) / BREITE
@@ -1275,11 +1299,18 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
                 sz = stellung(s, i, z - s["t0"], innen)
                 a = figur_ausschnitt(art, sz, fokus)
                 g = max(-GIER_MAX, min(GIER_MAX, st["kam_gier"] + w))
-                ragt += [stoerung(sz, fokus, a, g + r) for r in (-0.08, 0.0, 0.08)] if mehrere else []
+                ragt += [stoerung(sz, fokus, a, g + r, s.get("zuletzt")) for r in (-0.08, 0.0, 0.08)] if mehrere else []
             if None not in ragt:
                 ab = abs((blick - st["kam_gier"] - w + math.pi) % math.tau - math.pi)
                 moeglich.append((max(0.0, ab - 0.45) + 0.02 * rang + max(ragt), w))
         return min(moeglich)[1] if moeglich else None
+
+    if s.get("zuletzt"):   # davor nur die andere Figur, die vorletzte nah, davor im Wechsel; zuletzt alle
+        for k in range(n - 1):
+            art = "halb" if (n - k) % 2 else "nah"
+            g = gier_fuer(art, k)
+            out.append((art, 1.0, 0.0 if g is None else g, fokus, wahl[art]))
+        return out + [("basis", 1.0, 0.0, None, basis)]
 
     for k in range(n):
         erst = film_anfang and k == 0
@@ -1590,7 +1621,7 @@ def glut_watt(watt, ort, figuren, licht=None):
     return watt if not frei else min(watt, LATERNE_NAH * max(min(frei), 0.2) ** 2)
 
 
-# ---------- Nahaufnahmen ohne die Podest-Figur ----------
+# ---------- Nahaufnahmen ohne die Podest-Figur und ohne die Figur aus zuletzt ----------
 def auf_podest(st, k):
     """Steht Figur k in der erhoehten hinteren Reihe?"""
     return st["plan"][k]["d"] > 1.0 and st["hoch"][k] > 0.05
@@ -1598,10 +1629,12 @@ def auf_podest(st, k):
 
 def ohne_podest(s, st, e):
     """Figuren (Index), die in Einstellung e samt Podest fehlen: in der Nahaufnahme einer anderen (e["fokus"]) ragt die erhoehte
-    Figur angeschnitten von oben ins Bild. Nie die Figur der Einstellung und nie, wer spricht; weite Einstellungen zeigen alle."""
+    Figur angeschnitten von oben ins Bild. Nie die Figur der Einstellung und nie, wer spricht; weite Einstellungen zeigen alle.
+    Die Figur aus dem Feld zuletzt fehlt in jeder Einstellung mit Fokus."""
     if not e or e.get("fokus") is None:
         return set()
-    return {k for k, f in enumerate(st["figs"]) if k != e["fokus"] and f["id"] != s["sprecher"] and auf_podest(st, k)}
+    return {k for k, f in enumerate(st["figs"])
+            if f["id"] == s.get("zuletzt") or k != e["fokus"] and f["id"] != s["sprecher"] and auf_podest(st, k)}
 
 
 def kante_an(energie, s):
@@ -1831,8 +1864,9 @@ def klatsch_tat(s, wer, nr, t, haelt=False):
     return {"klatschen": (t - h["t0"], nr, figuren.weich((t - h["t0"]) / figuren.HEBEN + 1.0) * (1.0 - figuren.weich((t - h["t1"]) / 0.15)), haelt)}
 
 
-def _handlung_stellen(h, s, i, t, ox, sockel_col, sockel, sichtbar):
-    """Zusatzteile fuer dieses Bild: jedes Bild alle Werte, nichts aus dem Bild davor."""
+def _handlung_stellen(h, s, i, t, ox, sockel_col, sockel, sichtbar, unsichtbar=None):
+    """Zusatzteile fuer dieses Bild: jedes Bild alle Werte, nichts aus dem Bild davor. unsichtbar = id der Figur, die in diesem Bild
+    fehlt (Feld zuletzt): ihr Halsband und ihre Handlaterne fehlen mit ihr."""
     if s.get("halsbaender"):
         col, w = h["reihen", i]
         col.hide_render, w.location = False, (ox, 0, 0)
@@ -1864,13 +1898,15 @@ def _handlung_stellen(h, s, i, t, ox, sockel_col, sockel, sichtbar):
         col.hide_render, w.location, w.scale = False, (ox, GLOCKE_Y, 0), (KLATSCH_GLOCKE if handlung(s, "klatschen") else 1.0,) * 3
         dreh.rotation_euler = (0, glocke_winkel(t - lt["t0"]), 0)
     for fid, texte in (s.get("traegt") or {}).items() if sichtbar else ():
+        if fid == unsichtbar:
+            continue
         col, ring, haenger = h["band", fid, texte]
         an = handlung(s, "anlegen", fid)
         z, weite = figuren.halsband_lage(fortschritt(an, t) if an else 1.0)
         col.hide_render, ring.location, ring.scale = False, (0, -0.01, z), (weite, weite, 1.0)
         haenger.scale = (1 / weite, 1 / weite, 1.0)
     if s.get("alle_laternen"):
-        for name in ([f["id"] for f in s["figuren"]] if sichtbar else []) + ([("menge", s["set"])] if s["menge"] else []):
+        for name in ([f["id"] for f in s["figuren"] if f["id"] != unsichtbar] if sichtbar else []) + ([("menge", s["set"])] if s["menge"] else []):
             h["laterne", name][0].hide_render = False
 
 
@@ -2123,7 +2159,8 @@ def main():
         rahmen_e = (e or {}).get("rahmen") or {}
         sichtbar = not rahmen_e.get("leer")   # Nahaufnahme der Glocke: ohne die Figuren davor
         sockel.scale = (1, 1, 1)
-        _handlung_stellen(extra, s, i, t, ox, sockel_col, sockel, sichtbar)
+        _handlung_stellen(extra, s, i, t, ox, sockel_col, sockel, sichtbar,
+                          s.get("zuletzt") if e and e.get("fokus") is not None else None)
         weg = ohne_podest(s, st, e)
         for k, (f, (x, y, gier)) in enumerate(zip(figs, lage)):
             fig = leute[f["id"]]
