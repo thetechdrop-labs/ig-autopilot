@@ -19,16 +19,16 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import dreid, pruefen, stadt_story
+from . import dreid, pruefen, stadt_story, takt
 from . import trend_audio
 from .konfig import ROOT, lade_config
+from .stadt_ids import ID, ID_MUSTER, TEST_LINIE, grenze, ist_test, linie_von
 from .stadt_story import LINIEN, StadtFehler
 
 log = logging.getLogger(__name__)
 
 TAG = "stadt-vorrat"
 ENDUNGEN = ("json", "mp4", "jpg", "sum")   # Reihenfolge beim Hochladen: sum zuletzt
-ID = re.compile(r"[abe]\d{2,}")
 ARBEIT = "arbeit-"                          # Zwischenstaende des Workflows, nur diese werden je geloescht
 PRUEF = ARBEIT + "pruef-"                    # fertige Folgen, die auf eine Pruefung warten: bleiben, bis eine neue Fassung sie ersetzt
 REIHE = ("A", "E", "B")                     # Sendereihenfolge eines Tages
@@ -256,7 +256,7 @@ class Vorrat:
                 if not all(f"{fid}.{e}" in self.namen for e in ENDUNGEN):
                     continue
                 s = lies_sum(Path(tmp) / f"{fid}.sum")
-                if not s or s["dauer"] > max_dauer or s.get("bytes", self.namen[f"{fid}.mp4"]) != self.namen[f"{fid}.mp4"]:
+                if not s or s["dauer"] > grenze(fid, "max_dauer", max_dauer) or s.get("bytes", self.namen[f"{fid}.mp4"]) != self.namen[f"{fid}.mp4"]:
                     continue
                 if digest.get(f"{fid}.mp4", "sha256:" + s["sha256"]) != "sha256:" + s["sha256"]:
                     log.warning("Folge %s: Pruefsumme stimmt nicht, wird neu gerendert", fid)
@@ -287,14 +287,16 @@ class Vorrat:
         davor = {self.roh[i].get("teil") for i in raus if i in self.roh and self._bogen(i) == self._bogen(fid)}
         return set(range(1, f["teil"])) <= davor and None not in self.rest(fid, raus)
 
-    def kandidaten(self, linie, raus, ohne=()):
+    def kandidaten(self, linie, raus, ohne=(), reihe=()):
         """[(id, ersatz)]: begonnener Bogen, sonst naechster vollstaendiger Bogen oder Einzelfolge der Linie, danach
-        Einzelfolgen der anderen Linie derselben Serie."""
+        Einzelfolgen der anderen Linie derselben Serie. Testlinie: nur die fertigen Folgen aus `reihe`, in dieser Reihenfolge."""
         boegen = {self._bogen(i) for i in ohne}   # ganzer Bogen: nie ein spaeterer Teil vor dem frueheren
         tot = self.tote(raus) | {i for i in self.ids if i not in raus and self._bogen(i) in boegen}
+        if linie == TEST_LINIE:
+            return [(i, False) for i in reihe if ist_test(i) and i not in raus and i not in tot and self.darf(i, raus)]
         eigene = [i for i in self.ids if i[0] == linie.lower() and i not in raus and i not in tot]
         spielbar = sorted((i for i in eigene if self.darf(i, raus)), key=lambda i: (self.folgen[i]["teil"] == 1, _nummer(i)))
-        fremd = sorted((i for i in self.summen if i[0] != linie.lower() and i not in raus and i not in tot
+        fremd = sorted((i for i in self.summen if i[0] != linie.lower() and not ist_test(i) and i not in raus and i not in tot
                         and self.folgen[i]["teile"] == 1 and self.folgen[i]["serie"] == LINIEN[linie]), key=_nummer)
         return [(i, i != eigene[0] and self.folgen[i]["teil"] == 1) for i in spielbar] + [(i, True) for i in fremd]
 
@@ -327,6 +329,7 @@ def naechste_folge(root, env, linie, log_eintraege, zielordner, *, gh=None):
         if not v.ids:
             raise StadtFehler("Vorrat leer")
         raus, ohne = gepostet(log_eintraege), zurueckgestellt(log_eintraege)
+        reihe = _testreihe(root) if linie == TEST_LINIE else ()
         with tempfile.TemporaryDirectory() as tmp:   # Folgeteil nur zum Pruefen laden, nie nach zielordner
             geprueft = {}
 
@@ -337,7 +340,7 @@ def naechste_folge(root, env, linie, log_eintraege, zielordner, *, gh=None):
                 return geprueft[fid]
 
             while True:
-                wahl = v.kandidaten(linie, raus, ohne)
+                wahl = v.kandidaten(linie, raus, ohne, reihe)
                 if not wahl:
                     raise StadtFehler(f"Linie {linie}: keine postbare Folge im Vorrat")
                 fid, ersatz = wahl[0]
@@ -368,12 +371,30 @@ def naechste_folge(root, env, linie, log_eintraege, zielordner, *, gh=None):
         raise StadtFehler(f"Vorrat: {type(e).__name__}") from e
 
 
+# ---------- Testlinie ----------
+def _testreihe(root):
+    return (takt.stadt_test(_cfg(root)[0]) or {}).get("reihe", [])
+
+
+def test_ausfall(root, env, log_eintraege, *, gh=None):
+    """None, wenn der Testplatz posten darf, sonst der Grund: jede Serienlinie braucht noch eine eigene postbare Folge,
+    und eine Testfolge der Reihe muss fertig sein."""
+    v = Vorrat(gh or Gh(root, env), _cfg(root)[1]["max_dauer"])
+    raus = gepostet(log_eintraege)
+    leer = [linie for linie in REIHE if not v.reichweite(linie, raus)]
+    if leer:
+        return f"Serienlinie {', '.join(leer)} ohne postbare eigene Folge"
+    if not v.kandidaten(TEST_LINIE, raus, reihe=_testreihe(root)):
+        return "keine fertige Testfolge in der Reihe"
+    return None
+
+
 # ---------- Ablage einer fertigen Folge ----------
 def _lokal_fertig(ordner, fid, folge, max_dauer):
     """True, wenn alle vier Dateien zu genau diesen Szenen passen."""
     p = {e: Path(ordner) / f"{fid}.{e}" for e in ENDUNGEN}
     s = lies_sum(p["sum"])
-    if not s or s["dauer"] > max_dauer or not all(x.is_file() and x.stat().st_size for x in p.values()):
+    if not s or s["dauer"] > grenze(fid, "max_dauer", max_dauer) or not all(x.is_file() and x.stat().st_size for x in p.values()):
         return False
     try:
         alt = json.loads(p["json"].read_text(encoding="utf-8"))
@@ -553,13 +574,15 @@ def fuellen(root, env, log_eintraege, *, gh=None, client=None):
     gh = gh or Gh(root, env)
     v = Vorrat(gh, _cfg(root)[1]["max_dauer"])
     raus = gepostet(log_eintraege)
-    fehlt = sorted(raus - set(v.roh))
+    fehlt = sorted(i for i in raus - set(v.roh) if not ist_test(i))
     if fehlt:   # ohne die geposteten Folgen stimmen Nummer und Wiederholungspruefung nicht
         raise StadtFehler(f"fruehere Folgen fehlen oder sind unlesbar im Vorrat ({', '.join(fehlt)}): nichts geschrieben")
     tot = v.tote(raus)
     vorgaenger = []
     for i in v.ids:   # unlesbare belegen nur ihre Nummer; ein toter Bogen wird nicht fortgesetzt
-        d = v.roh.get(i) or {"id": i, "linie": i[0].upper(), "serie": LINIEN.get(i[0].upper()), "folge": 0}
+        if ist_test(i):
+            continue
+        d = v.roh.get(i) or {"id": i, "linie": linie_von(i), "serie": LINIEN.get(linie_von(i)), "folge": 0}
         vorgaenger.append({**d, "teile": d.get("teil")} if i in tot else d)
     offen = {linie: 0 for linie in REIHE}
     neu, fehler, gesperrt = [], [], set()
@@ -649,8 +672,11 @@ def teile_auf(bilder, n=MAX_TEILE):
     return teile
 
 
-def _offene(v, raus, max_folgen):
-    """Die naechsten ungerenderten Folgen, reihum je Linie: die Auswahl von `zu_sprechen` und `planen`."""
+def _offene(v, raus, max_folgen, neu=""):
+    """Die naechsten ungerenderten Folgen, reihum je Linie: die Auswahl von `zu_sprechen` und `planen`. Testfolgen nie von selbst.
+    `neu` (Variable STADT_NEU, ids mit Leerzeichen): genau diese Folgen rendern, auch fertige, nie schon gepostete."""
+    if neu.split():
+        return [i for i in dict.fromkeys(neu.split()) if i in v.ids and i in v.folgen and i not in raus][:max_folgen]
     rang = []
     for r, linie in enumerate(REIHE):
         tot = v.tote(raus)
@@ -678,7 +704,7 @@ def zu_sprechen(root, env, log_eintraege, *, gh=None, max_folgen=MAX_JE_LAUF):
     gh = gh or Gh(root, env)
     v = Vorrat(gh, _cfg(root)[1]["max_dauer"])
     out = []
-    for fid in _offene(v, gepostet(log_eintraege), max_folgen):
+    for fid in _offene(v, gepostet(log_eintraege), max_folgen, (env or {}).get("STADT_NEU") or ""):
         with tempfile.TemporaryDirectory() as tmp:
             if _hole_stimme(gh, v.namen, v.folgen[fid], tmp) is None:
                 out.append(fid)
@@ -696,7 +722,7 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
             gh.weg(name)
     fehler, plaene, bilder, kaputt, stuecke = [], {}, {}, [], 0
     with tempfile.TemporaryDirectory() as tmp:
-        for fid in _offene(v, gepostet(log_eintraege), max_folgen):
+        for fid in _offene(v, gepostet(log_eintraege), max_folgen, (env or {}).get("STADT_NEU") or ""):
             arbeit = Path(tmp) / fid
             arbeit.mkdir()
             stimmen = _hole_stimme(gh, v.namen, v.folgen[fid], arbeit)
@@ -746,7 +772,7 @@ def bilder(root, env, lauf, stuecke, *, gh=None):
     config, cfg = _cfg(root)
     (bw, bh), fehler = cfg["aufloesung"], []
     for text in stuecke.split():
-        m = re.fullmatch(r"([abe]\d{2,}):(\d+)-(\d+)", text)
+        m = re.fullmatch(rf"({ID_MUSTER}):(\d+)-(\d+)", text)
         if not m or int(m.group(3)) < int(m.group(2)):
             fehler.append(f"Stueck unlesbar: {text[:40]!r}")
             continue
@@ -814,7 +840,7 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     ohne = tonspur_ohne(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit, arbeit / "ohne.m4a")
     reel.rendere(renderer, dauer, arbeit / "voice.wav", bett, mp4, bett_fertig=True)
     renderer.cover(cover)
-    fehler = reel.pruefe_ausgabe(mp4, float(cfg["max_dauer"]))
+    fehler = reel.pruefe_ausgabe(mp4, float(grenze(fid, "max_dauer", cfg["max_dauer"])))
     if fehler:
         raise StadtFehler("; ".join(fehler))
     satz = arbeit / "satz"
@@ -827,7 +853,7 @@ def bauen(root, env, lauf, *, gh=None):
     root = Path(root)
     gh = gh or Gh(root, env)
     namen = gh.liste()
-    plaene = [m.group(1) for n in namen for m in [re.fullmatch(rf"{ARBEIT}{re.escape(str(lauf))}-([abe]\d{{2,}})\.zip", n)] if m]
+    plaene = [m.group(1) for n in namen for m in [re.fullmatch(rf"{ARBEIT}{re.escape(str(lauf))}-({ID_MUSTER})\.zip", n)] if m]
     fertig, fehler, kaputt = [], [], []
     for fid in sorted(plaene, key=_nummer):
         with tempfile.TemporaryDirectory() as tmp:

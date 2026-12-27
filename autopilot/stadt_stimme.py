@@ -19,6 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .stadt_ids import ID_MUSTER
+
 SR = 24000
 MAX_DATEI = 20_000_000                     # Bytes je Datei im ZIP (eine Szene hat unter 1 MB)
 SPRECHER = {"town": "Aiden", "emma": "Serena"}
@@ -305,7 +307,7 @@ def lauf(fid, root, ordner, gh, lade_modelle):
     from . import stadt_story
     start, ordner = time.time(), Path(ordner)
     try:
-        if not re.fullmatch(r"[abe]\d{2,}", fid):
+        if not re.fullmatch(ID_MUSTER, fid):
             raise SystemExit("ungueltige Folgen-ID")
         name, namen = f"stimme-{fid}.zip", gh.liste()
         gh.lade([f"{fid}.json"] + ([name] if name in namen else []), ordner)

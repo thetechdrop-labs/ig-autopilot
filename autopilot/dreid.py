@@ -20,6 +20,7 @@ from array import array
 from pathlib import Path
 
 from .konfig import ROOT
+from .stadt_ids import grenze
 
 log = logging.getLogger(__name__)
 
@@ -278,6 +279,7 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
         job.update({k: (folge or {}).get(k) for k in ("serie", "folge", "titel")})
         if cfg.get("tempo"):   # Schnitte und Fahrt plant stadt.regie allein aus diesem Auftrag
             job["tempo"] = {k: cfg["tempo"][k] for k in ("max_s", "erster_s", "fahrt", "ruhe")}
+            job["tempo"]["max_s"] = grenze((folge or {}).get("id"), "tempo_max_s", job["tempo"]["max_s"])
         if cfg.get("optik"):
             job["optik"] = dict(cfg["optik"])
     return job

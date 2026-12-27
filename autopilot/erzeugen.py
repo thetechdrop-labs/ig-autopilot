@@ -725,7 +725,7 @@ def stadt_caption(folge):
 def _erzeuge_post_stadt(config, root, env, linie, eintraege, outdir):
     """Nächste Folge der Linie aus dem Vorrat (`stadt_vorrat.naechste_folge`, Import erst hier). Prüfsumme (`sha256` im Ergebnis
     oder in der Folge, Pflicht) und `reel.pruefe_ausgabe` mit config.stadt.max_dauer; jeder Fehler geht an den Aufrufer."""
-    from . import dreid, stadt_vorrat, trend_audio
+    from . import dreid, stadt_ids, stadt_vorrat, trend_audio
     ziel = Path(outdir or Path(root) / "out" / "stadt")
     ziel.mkdir(parents=True, exist_ok=True)
     res = stadt_vorrat.naechste_folge(Path(root), env, linie, eintraege, ziel)
@@ -737,7 +737,8 @@ def _erzeuge_post_stadt(config, root, env, linie, eintraege, outdir):
         raise ValueError("Prüfsumme fehlt (sha256)")
     if not mp4.is_file() or hashlib.sha256(mp4.read_bytes()).hexdigest() != str(soll).lower():
         raise ValueError("Prüfsumme des Videos stimmt nicht")
-    fehler = reel.pruefe_ausgabe(mp4, float(dreid.stadt_config(config)["max_dauer"]))
+    max_dauer = float(stadt_ids.grenze(folge["id"], "max_dauer", dreid.stadt_config(config)["max_dauer"]))
+    fehler = reel.pruefe_ausgabe(mp4, max_dauer)
     if fehler:
         raise ValueError("; ".join(fehler))
     saetze = reel.saetze(str(((folge.get("szenen") or [{}])[0]).get("satz") or ""))
@@ -751,7 +752,7 @@ def _erzeuge_post_stadt(config, root, env, linie, eintraege, outdir):
         try:
             if res.get("ohne"):
                 datei = reel.ton_tauschen(mp4, res["ohne"], mp4.with_name(f"{mp4.stem}.song.mp4"))
-                if not reel.pruefe_ausgabe(datei, float(dreid.stadt_config(config)["max_dauer"])):
+                if not reel.pruefe_ausgabe(datei, max_dauer):
                     song["datei"] = datei
         except Exception as e:
             print(f"::warning::Song-Fassung nicht gebaut ({type(e).__name__})", flush=True)

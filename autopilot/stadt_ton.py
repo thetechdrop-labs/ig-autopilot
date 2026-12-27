@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .stadt_ids import ID_MUSTER
 from . import reel, stadt_story
 
 log = logging.getLogger(__name__)
@@ -67,7 +68,7 @@ def gain_db(v):
 def wav_pfade(ordner, folge, segmente):
     """Je gesprochenem Segment eine Datei; fehlt eine, Fehler vor jeder Verarbeitung (nie halb gemischte Stimmen)."""
     fid = str(folge.get("id"))
-    if not re.fullmatch(r"[abe]\d{2,}", fid):
+    if not re.fullmatch(ID_MUSTER, fid):
         raise reel.ReelFehler("stimmen: unzulaessige Folgen-ID")
     ordner = Path(ordner)
     if not ordner.is_dir():
