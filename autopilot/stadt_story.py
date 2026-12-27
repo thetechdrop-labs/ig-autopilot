@@ -126,7 +126,9 @@ def _lesbar(text):
 
 def _aufschriften(szene):
     a = szene.get("aufschrift") if isinstance(szene, dict) else None
-    return [v for v in a.values() if isinstance(v, str)] if isinstance(a, dict) else []
+    n = szene.get("nummer_dann") if isinstance(szene, dict) else None
+    dann = [n["text"]] if isinstance(n, dict) and isinstance(n.get("text"), str) else []
+    return ([v for v in a.values() if isinstance(v, str)] if isinstance(a, dict) else []) + dann
 
 
 def _flach(text):
@@ -230,6 +232,13 @@ def _pruefe_szene(i, s, welt):
         f.append(f"szene {i}: offen muss gift sein, nur mit requisit gift")
     if "weit" in s and not (s["weit"] is True and isinstance(s.get("requisiten"), list) and s["requisiten"]):
         f.append(f"szene {i}: weit muss true sein und braucht ein Requisit")
+    if "nummer_dann" in s:   # wie dreid_blender/stadt.py
+        n, auf = s["nummer_dann"], s.get("aufschrift")
+        texte = (auf.get("door_closed") if isinstance(auf, dict) else None, n.get("text") if isinstance(n, dict) else None)
+        ab = n.get("ab") if isinstance(n, dict) else None
+        if (not all(isinstance(t, str) and re.fullmatch(r"~?[A-Za-z0-9]{1,2}", t) for t in texte) or set(n) != {"text", "ab"}
+                or isinstance(ab, bool) or not isinstance(ab, (int, float)) or not 0.05 <= ab <= 0.95):
+            f.append(f"szene {i}: nummer_dann muss {{text, ab}} sein (1 bis 2 Zeichen, 0.05 bis 0.95), nur mit Hausnummer an door_closed")
     for k in ("fenster_offen", "winkel"):
         if k in s and s.get("kamera") != "above":
             f.append(f"szene {i}: {k} gibt es nur bei kamera above")

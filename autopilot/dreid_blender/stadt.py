@@ -3,6 +3,7 @@ Aufruf wie figur.py: blender -b --factory-startup --python stadt.py -- job.json.
 import math
 import os
 import random
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -170,7 +171,7 @@ def _schildtext(text):
 
 
 def _handlungsfelder(s, da):
-    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, viele, offen, weit); Fehler brechen den Auftrag ab."""
+    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, viele, offen, weit, nummer_dann); Fehler brechen den Auftrag ab."""
     out = {}
     req = s["requisiten"] if isinstance(s.get("requisiten"), list) else []
     if "viele" in s:
@@ -190,6 +191,11 @@ def _handlungsfelder(s, da):
         if s["weit"] is not True or not req:
             raise ValueError("weit muss true sein und braucht ein Requisit")
         out["weit"] = True
+    if "nummer_dann" in s:   # die Hausnummer an der geschlossenen Tuer wechselt in der Szene, die Tafel bleibt gleich gross
+        n, auf = s["nummer_dann"], s.get("aufschrift")
+        if not nummer_wechsel_ok(n, auf.get("door_closed") if isinstance(auf, dict) else None) or "door_closed" not in req:
+            raise ValueError("nummer_dann braucht text (1 bis 2 Zeichen) und ab (0.05 bis 0.95), dazu eine Hausnummer an door_closed")
+        out["nummer_dann"] = {"text": n["text"], "ab": float(n["ab"])}
     for h in s.get("handlungen") or []:
         art, wer, zeiten = h.get("art"), h.get("wer"), (h.get("t0"), h.get("t1"))
         if art not in HANDLUNGEN:
@@ -221,6 +227,19 @@ def _handlungsfelder(s, da):
             raise ValueError("lichter_aus gibt es nur in Aussen-Sets")
         out["lichter_aus"] = float(ab)
     return out
+
+
+def nummer_wechsel_ok(n, vorher):
+    """Feld nummer_dann: {text, ab}; beide Texte sind Hausnummern (1 bis 2 Zeichen, "~" vorn = eingeritzt)."""
+    kurz = [isinstance(t, str) and re.fullmatch(r"~?[A-Za-z0-9]{1,2}", t) for t in (vorher, n.get("text") if isinstance(n, dict) else None)]
+    ab = n.get("ab") if isinstance(n, dict) else None
+    return all(kurz) and set(n) == {"text", "ab"} and isinstance(ab, (int, float)) and not isinstance(ab, bool) and 0.05 <= ab <= 0.95
+
+
+def schild_text(s, r, lt, dauer):
+    """Aufschrift des Requisits in diesem Bild; mit nummer_dann ab dem genannten Anteil der Szene die zweite Hausnummer."""
+    n = s.get("nummer_dann")
+    return n["text"] if n and r == "door_closed" and lt >= n["ab"] * dauer else s["aufschrift"].get(r)
 
 
 def lichter_an(s, lt, dauer):
@@ -1968,7 +1987,7 @@ def main():
     sets.spiegelrahmen()
     schriften = {}
     for s in szenen:
-        for r, text in s["aufschrift"].items():
+        for r, text in [*s["aufschrift"].items(), *([("door_closed", s["nummer_dann"]["text"])] if "nummer_dann" in s else [])]:
             if (r, text) not in schriften:
                 col, w = _sammlung(sc, f"schrift{len(schriften)}")
                 w.parent = dinge[r]["w"]
@@ -2208,7 +2227,7 @@ def main():
                 continue   # die Gruppe ersetzt das einzelne Stueck
             d = dinge[r]
             d["col"].hide_render = False
-            text = s["aufschrift"].get(r)
+            text = schild_text(s, r, lt, dauer)
             if text:
                 schriften[(r, text)].hide_render = False
             gross = r in sets.GROSS
