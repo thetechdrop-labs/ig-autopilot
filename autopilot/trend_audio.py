@@ -12,8 +12,9 @@ from pathlib import Path
 
 from .instagram import AUTH_SPERR_CODES, RETRY_CODES
 
-SUCHEN = [None, "creepy music box", "eerie", "suspense", "dark ambient", "horror lullaby", "mystery", "small town mystery",
-          "quirky comedy", "playful pizzicato"]   # None: Trend-Liste; die letzten zwei: komische Reihe
+SUCHEN = [None, "Numbers Temporex", "Temporex", "Numbers", "Numbers slowed", "Numbers instrumental",
+          "creepy music box", "eerie", "suspense", "dark ambient", "horror lullaby", "mystery", "small town mystery",
+          "quirky comedy", "playful pizzicato"]   # None: Trend-Liste; danach Erkennungsmusik des Genres; die letzten zwei: komische Reihe
 ARTEN = ("music", "original_sound")
 MAX_EINTRAEGE, JE_SUCHE = 200, 10
 STANDARD_VOLUMEN = 18
