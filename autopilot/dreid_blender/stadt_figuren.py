@@ -461,9 +461,9 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
             rx, ry = -0.9 + 0.04 * math.sin(t * 22), sx * 0.3
         a.rotation_euler, a.scale = (rx, ry, 0), (1.0, 1.0, 1.0)
     bett = f.get("bett")
-    if bett:   # Beine waagrecht unter der Decke
+    if bett:   # die Beine waeren vor Decke und Matratze zu sehen: im Bett ganz weg
         for b in f["beine"]:
-            b.rotation_euler, b.scale = (bett["kipp"] - 1.45, 0, 0), (1.0, 1.0, bett["bein"])
+            b.rotation_euler, b.scale = (0.0, 0.0, 0.0), (0.001,) * 3
     gier = {"look_left": -0.75, "look_right": 0.75}.get(aktion, 0.0)
     nick = {"look_down": 0.42, "look_up": BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
     nick = min(nick, f.get("nick_max", 1.0))
