@@ -22,10 +22,11 @@ STECKBRIEF = {
     "pup_a": dict(fell="#FBF3E6", hell="#FFFFFF", ohr="#C77B3E", ohren="schlapp", schwanz="wedel", gr=0.72, kleid=None, extra=("fleck", "band_blau"),
                   iris="#2A1A14"),
     "pup_b": dict(fell="#4A3E46", hell="#E8B77A", ohr="#2E2630", ohren="spitz", schwanz="wedel", gr=0.72, kleid=None, extra=("band_gelb",), iris="#20161A"),
-    "elder": dict(fell="#C2B4A2", hell="#EEE6DA", ohr="#BDBAB6", ohren="lang", schwanz="wedel", gr=1.08, kleid="#A39488",
-                  extra=("tuch", "dutt", "nickelbrille"), iris="#4A3628", wimpern=True, kopf_z=0.99, kopf_y=-0.07, gang=0.65),
-    "giant": dict(fell="#C6D5E0", hell="#EEF3F7", ohr="#AEC1D0", ohren="rund", schwanz="kurz", gr=2.0, kleid="#8C9DC4",
-                  extra=("buschbrauen", "kurzbart", "schlafmuetze"), iris="#34466A", dick=1.3),
+    "elder": dict(fell="#8A7D70", hell="#F3EDE2", ohr="#776B60", ohren="lang", schwanz="wedel", gr=1.08, kleid="#A39488",
+                  extra=("tuch", "dutt", "nickelbrille"), iris="#4A3628", wimpern=True, kopf_z=0.99, kopf_y=-0.07, gang=0.65,
+                  pfote="#F3EDE2", braue="#E8E3DA"),
+    "giant": dict(fell="#7A8EA6", hell="#EEF3F7", ohr="#647890", ohren="rund", schwanz="kurz", gr=2.0, kleid="#8C9DC4",
+                  extra=("buschbrauen", "kurzbart", "schlafmuetze"), iris="#34466A", dick=1.3, pfote="#EEF3F7"),
     "stranger": dict(gr=1.0),   # exakt wie bruno (die Geschichten brauchen den Doppelgaenger)
 }
 # Lidwinkel (Grad; groesser = weiter zu), Brauen-Neigung, Brauen-Hoehe, Mund (+1 Laecheln, -1 traurig, 0 gerade), Grundoeffnung, Augengroesse, Ohren
@@ -207,6 +208,11 @@ def _fremder(w):
                 hut=hut)
 
 
+BRILLE_ALT = "#2F241E"   # dunkel gegen Fell und helle Schnauze
+MUETZE = ((0.0, 0.0, 0.42), (0.04, 0.2, 0.31), (0.2, 0.36, 0.22), (0.44, 0.39, 0.15), (0.64, 0.27, 0.11), (0.73, 0.04, 0.075))   # (x, z, Halbmesser)
+BOMMEL = (0.75, -0.09, 0.12)
+
+
 def baue_figur(name, wurzel=None, farbe=None):
     """Liefert die Teile der Figur; `farbe` ueberschreibt das Fell (Statisten)."""
     p = dict(STECKBRIEF[name])
@@ -225,7 +231,7 @@ def baue_figur(name, wurzel=None, farbe=None):
     for sx in (-1, 1):
         b = leer((sx * 0.19 * dick, 0, 0.42), koerper)
         kegel((0, 0, -0.17), 0.135, 0.36, f, 0.12, b)
-        kugel((0, -0.07, -0.32), (0.175, 0.23, 0.11), f, b)
+        kugel((0, -0.07, -0.32), (0.175, 0.23, 0.11), p.get("pfote", f), b)
         kugel((0, -0.235, -0.33), (0.11, 0.08, 0.075), hell, b, seg=14)
         beine.append(b)
     kugel((0, 0, 0.7), (0.4 * dick, 0.34 * dick, 0.45), kl, koerper)
@@ -241,7 +247,7 @@ def baue_figur(name, wurzel=None, farbe=None):
     for sx in (-1, 1):
         a = leer((sx * 0.36 * dick, -0.02, 0.96), koerper)
         kugel((sx * 0.05, 0, -0.19), (0.115, 0.125, 0.27), kl, a, rot=(0, -sx * 0.22, 0))
-        pfoten.append(kugel((sx * 0.11, -0.02, -0.43), PFOTE, f, a))
+        pfoten.append(kugel((sx * 0.11, -0.02, -0.43), PFOTE, p.get("pfote", f), a))
         arme.append((a, sx))
     schwanz = _schwanz(koerper, p)
     kopf_z, kopf_y = p.get("kopf_z", 1.06), p.get("kopf_y", 0.0)   # gebeugt: Kopf tiefer und weiter vorn
@@ -270,7 +276,8 @@ def baue_figur(name, wurzel=None, farbe=None):
             for dx, dz, r in ((-0.09, -0.01, 0.055), (0.0, 0.012, 0.075), (0.09, -0.01, 0.055)):
                 kugel((dx, 0, dz), (r * 1.3, r * 0.9, r), "#FFFFFF", br, seg=14)
         else:
-            kugel((0, 0, 0), (0.13, 0.045, 0.036), p["ohr"] if p["ohr"] != f else "#4A3A4E" if name != "teacher" else "#9A8478", br)
+            farbe_br = p.get("braue") or (p["ohr"] if p["ohr"] != f else "#4A3A4E" if name != "teacher" else "#9A8478")
+            kugel((0, 0, 0), (0.13, 0.045, 0.036), farbe_br, br)
         brauen.append((br, sx))
     lach = {}
     for wert in MUNDWERTE:
@@ -348,22 +355,24 @@ def baue_figur(name, wurzel=None, farbe=None):
         for k in range(-3, 4):
             kugel((0.09 * k, -0.43 + 0.012 * k * k, 0.64 + 0.095 * abs(k)), (0.032, 0.03, 0.045), rippe, koerper, seg=8)
     if "dutt" in ex:
-        kugel((0, 0.08, 1.1), (0.19, 0.17, 0.14), p["ohr"], kopf)
+        kugel((0, 0.08, 1.1), (0.19, 0.17, 0.14), p.get("braue", p["ohr"]), kopf)
         bogen((0, 0.08, 1.05), 0.15, 0.025, 0, 360, "#9A97A0", kopf, (math.pi / 2, 0, 0))
     if "nickelbrille" in ex:
         for sx in (-1, 1):
-            bogen((sx * 0.255, -0.62, 0.59), 0.185, 0.009, 0, 360, "#8A7A62", kopf)
-        strang((-0.07, -0.62, 0.62), (0.07, -0.62, 0.62), 0.008, "#8A7A62", kopf)
+            bogen((sx * 0.255, -0.62, 0.59), 0.19, 0.024, 0, 360, BRILLE_ALT, kopf)
+        strang((-0.07, -0.62, 0.62), (0.07, -0.62, 0.62), 0.02, BRILLE_ALT, kopf)
     if "kurzbart" in ex:   # unter dem Mund, damit man ihn sprechen sieht
         kugel((0, -0.43, 0.02), (0.25, 0.15, 0.085), "#FFFFFF", kopf)
         for sx in (-1, 1):
             kugel((sx * 0.24, -0.42, 0.08), (0.14, 0.11, 0.09), "#FFFFFF", kopf, rot=(0, sx * -0.5, 0), seg=14)
-    if "schlafmuetze" in ex:   # Streifen als gestapelte Kegel, Bommel oben
-        m = leer((0, 0.02, 0.97), kopf, rot=(-0.25, 0.2, 0))   # vorn hoeher: Brauen bleiben frei
-        radien = (0.42, 0.35, 0.27, 0.19, 0.1)
-        for k, (unten, oben) in enumerate(zip(radien, radien[1:])):
-            kegel((0, 0, 0.065 + 0.12 * k), unten, 0.13, "#FFFFFF" if k % 2 else "#4C6FB0", oben, m, seg=32)
-        kugel((0, 0, 0.52), (0.11, 0.11, 0.11), "#FFFFFF", m, seg=14)
+    if "schlafmuetze" in ex:   # Streifen als Kegelstuecke entlang MUETZE: der Zipfel haengt seitlich herunter, Bommel am Ende
+        m = leer((0, 0.02, 0.97), kopf, rot=(-0.25, 0.0, 0))   # vorn hoeher: Brauen bleiben frei
+        for k, ((x0, z0, r0), (x1, z1, r1)) in enumerate(zip(MUETZE, MUETZE[1:])):
+            farbe_m = "#FFFFFF" if k % 2 else "#4C6FB0"
+            kegel(((x0 + x1) / 2, 0, (z0 + z1) / 2), r0, math.hypot(x1 - x0, z1 - z0), farbe_m, r1, m, (0, math.atan2(x1 - x0, z1 - z0), 0), seg=32)
+            if k:   # Gelenk fuellen, sonst klafft der Knick
+                kugel((x0, 0, z0), (r0 * 0.97,) * 3, farbe_m, m, seg=16)
+        kugel((BOMMEL[0], 0, BOMMEL[1]), (BOMMEL[2],) * 3, "#FFFFFF", m, seg=14)
     return dict(wurzel=w, gr=p["gr"], name=name, p=p, koerper=koerper, kopf=kopf, kopf_z=kopf_z, kopf_y=kopf_y, beine=beine, arme=arme, ohren=ohren,
                 schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), lachen=lachen, zunge=zunge, halstuch=halstuch, linie=linie,
                 pfoten=pfoten)

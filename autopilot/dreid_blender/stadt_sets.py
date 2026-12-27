@@ -12,7 +12,7 @@ if bpy is not None:
     from mathutils import Matrix, Vector
 
 AKT = {"col": None, "wurzel": None, "lichter": None}
-_MESH, _ZMAT = {}, {}
+_MESH, _ZMAT, _ZMAT_UMRISS = {}, {}, {}
 # config.stadt.optik, von stadt.main je Lauf gesetzt: rund = feinere Grundformen (Nr. 3), glas = Laternenglas laesst ihr Licht durch (Nr. 2)
 OPTIK = {"rund": False, "glas": False}
 RUND_MIN = 20   # auch kleine Kugeln (Nieten, Gluehbirne): das Kantenlicht zeigt sonst jede Ecke
@@ -27,6 +27,7 @@ ZEITFARBEN = {
     "@licht1": (("#FFD84A", 0.25), ("#FFD84A", 2.0), ("#FFD84A", 3.5)),
     "@licht2": (("#FF7FB0", 0.25), ("#FF7FB0", 2.0), ("#FF7FB0", 3.5)),
     "@licht3": (("#5FD0E8", 0.25), ("#5FD0E8", 2.0), ("#5FD0E8", 3.5)),
+    "@tuerlicht": (("#FFC266", 1.5), ("#FFBC5E", 1.6), ("#FFB452", 1.7)),
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
@@ -38,7 +39,25 @@ DUNKEL = "#39404F"
 MILCHGLAS = (("#EEF2F3", 0.25), ("#EDE6EC", 0.6), ("#E3EAF8", 0.9))
 
 
+UMRISS = "#09070C"   # Silhouette (AKT["ton"]): eine Farbe fuer alles, nur leuchtend, ohne Glanz und Licht
+
+
+def _umriss_mat():
+    if "umriss" not in _ZMAT_UMRISS:
+        m = bpy.data.materials.new("umriss")
+        m.use_nodes = True
+        p = m.node_tree.nodes.get("Principled BSDF")
+        for name, wert in (("Base Color", (0.0, 0.0, 0.0, 1.0)), ("Specular IOR Level", 0.0), ("Roughness", 1.0),
+                           ("Emission Color", lin(UMRISS)), ("Emission Strength", 1.0)):
+            p.inputs[name].default_value = wert
+        m.diffuse_color = lin(UMRISS)
+        _ZMAT_UMRISS["umriss"] = m
+    return _ZMAT_UMRISS["umriss"]
+
+
 def mat(farbe, rau=0.85):
+    if AKT.get("ton"):
+        return _umriss_mat()
     if not farbe.startswith("@"):
         return figur.matte(farbe, rau)
     if farbe not in _ZMAT:
@@ -95,6 +114,8 @@ def _obj(me, pos, rot=None, skala=None, eltern=None, name="o"):
 
 
 def _mesh(key, fuellen, farbe, glatt=True, rau=0.85, scharf=None):
+    if AKT.get("ton"):   # eigene Meshes, die normalen Figuren behalten ihre Farben
+        key = ("umriss", key)
     if key not in _MESH:
         bm = bmesh.new()
         fuellen(bm)
@@ -222,7 +243,7 @@ def schwanz(punkte, radien, farbe, spitze=None, ab=0, eltern=None, seg=16):
             flaeche_neu((ende, ecken[-1][1][j], ecken[-1][1][(j + 1) % seg]), len(punkte) - 1)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     k = ("sw", tuple(tuple(round(c, 4) for c in p) for p in punkte), tuple(round(r, 4) for r in radien), farbe, spitze, ab, seg)
-    neu = k not in _MESH
+    neu = (("umriss", k) if AKT.get("ton") else k) not in _MESH
     me = _mesh(k, f, farbe)
     if neu and spitze != farbe:
         me.materials.append(mat(spitze))
@@ -972,7 +993,7 @@ HAUSNUMMER_ORT = (0, -0.14, 1.45, 0.66, 0.62, "#FFF6E5")   # ein oder zwei Zeich
 
 def aufschrift_ort(req, text):
     """Eintrag aus AUFSCHRIFT_ORT; eine kurze Hausnummer an der geschlossenen Tuer bekommt die grosse Tafel."""
-    return HAUSNUMMER_ORT if req == "door_closed" and 0 < len(text.lstrip("~")) <= 2 else AUFSCHRIFT_ORT[req]
+    return HAUSNUMMER_ORT if req == "door_closed" and 0 < len(text.lstrip("~=")) <= 2 else AUFSCHRIFT_ORT[req]
 
 
 def _textkurve(text, farbe, font=None):
@@ -989,11 +1010,14 @@ def _textkurve(text, farbe, font=None):
     return c
 
 
+STRICH_FARBE, STRICH_UEBER, STRICH_DICKE = "#D81E26", 1.14, 0.19   # "=": Farbe, Laenge je Wortbreite, Dicke je Schildhoehe
+
+
 def aufschrift(req, text, font=None):
-    """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern."""
+    """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern. "=" vorn: rot durchgestrichen."""
     x, y, z, b, h, farbe = aufschrift_ort(req, text)
-    ritz = text.startswith("~")
-    text = text.lstrip("~")
+    ritz, durch = text.startswith("~"), text.startswith("=")
+    text = text.lstrip("~=")
     if len(text) > 12 and " " in text:   # zwei Zeilen
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
         text, z, h = text[:mitte] + "\n" + text[mitte + 1:], z + h * 0.3, h * 1.6
@@ -1006,6 +1030,12 @@ def aufschrift(req, text, font=None):
     o.scale = (f, f, f)
     for dx in () if ritz else (-0.012, 0.012):   # fett durch Versatz; curve.offset liesse die Buchstaben zulaufen
         _obj(c, (x + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (f, f, f), name="text")
+    if durch:   # je Zeile ein leicht schraeger Strich vor der Schrift, etwas ueber die Wortbreite hinaus
+        breite, zeilen = (max(xs) - min(xs)) * f * STRICH_UEBER, text.count("\n") + 1
+        for n in range(zeilen):
+            hoch = z + ((zeilen - 1) / 2 - n) * 0.95 * f
+            kasten((x, y - 0.03, hoch), (breite, 0.01, h * STRICH_DICKE / zeilen ** 0.5), STRICH_FARBE, 0.0,
+                   rot=(0, -math.atan2(h * 0.3 / zeilen, breite), 0))
     if ritz:   # Kratzer quer durch die Schrift
         r = random.Random(len(text))
         for _ in range(5):
