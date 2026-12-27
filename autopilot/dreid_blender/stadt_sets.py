@@ -505,6 +505,33 @@ def set_street():
     wolken(4)
 
 
+# Baeume um das einsame Haus (x, y, Groesse, Art): seitlich erst hinter der Hausfront, nie zwischen Kamera und Tuer
+WALD_SEITE = ((-2.7, 4.2, 1.25, 1), (-3.7, 3.1, 1.1, 0), (-4.7, 4.2, 1.4, 1), (-5.9, 2.9, 1.3, 1),
+              (3.2, 4.4, 1.3, 1), (4.2, 3.2, 1.05, 0), (5.3, 4.3, 1.45, 1), (6.4, 2.9, 1.2, 1))
+
+
+def set_house_front_einsam():
+    """Feld einsam: kleines Haus im Wald; Tuer, Stufen und Lampe wie set_house_front."""
+    wiese("#74AE55", seed=12, blumen=70)
+    r = random.Random(23)
+    for i in range(12):   # schmaler Trampelpfad bis vor die Stufen
+        kasten((-0.43 + r.uniform(-0.12, 0.12), -8.4 + i * 0.92, -0.012), (0.58 + r.uniform(-0.1, 0.1), 1.1, 0.02), "#B79468", 0.01)
+    haus(0.21, 3.2, 3.2, 2.6, "#FFE3B8", "#8E5A3C", 0.0, dachh=1.35)   # x: die Haustuer bleibt bei -0.43
+    for i, (d, h) in enumerate(((0.95, 0.12), (0.6, 0.24))):
+        kasten((-0.43, 3.0 - d / 2, h / 2), (1.5 - i * 0.2, d, h), "#C9BFB2", 0.04)
+    kugel((0.22, 3.0, 1.45), (0.11, 0.11, 0.15), "@laterne", seg=12)
+    punktlicht((0.22, 2.55, 1.45), 60)
+    for reihe, (y, s) in enumerate(((6.6, 1.2), (8.4, 1.6), (11.0, 2.0), (14.0, 2.3))):
+        for i in range(11):
+            baum(-9 + i * 1.8 + r.uniform(-0.5, 0.5), y + r.uniform(-0.5, 0.5), s * r.uniform(0.85, 1.2), 0 if r.random() < 0.2 else 1)
+    for x, y, s, art in WALD_SEITE:
+        baum(x, y, s, art)
+    busch(-2.2, 3.5, 1.0, "#4C9448")
+    busch(2.6, 3.6, 1.2)
+    huegel(32)
+    wolken(13)
+
+
 def set_house_front():
     wiese(blumen=60)
     pflaster(bereich=(-1.6, 1.6, -9, 3), zelle=0.55)

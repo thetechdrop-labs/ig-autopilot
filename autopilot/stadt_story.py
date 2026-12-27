@@ -304,6 +304,8 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: lichter_aus muss eine Zahl von 0 bis 0.95 sein")
         if s.get("set") in INNEN:
             f.append(f"szene {i}: lichter_aus gibt es nur in Aussen-Sets")
+    if "einsam" in s and (s["einsam"] is not True or s.get("set") != "house_front"):   # wie dreid_blender/stadt.py
+        f.append(f"szene {i}: einsam: nur true und nur im Set house_front")
     if "laterne_aus" in s:   # wie dreid_blender/stadt.py
         ab, req = s["laterne_aus"], s.get("requisiten")
         if isinstance(ab, bool) or not isinstance(ab, (int, float)) or not 0 <= ab <= 0.95:

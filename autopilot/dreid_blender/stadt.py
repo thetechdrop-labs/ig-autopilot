@@ -313,6 +313,11 @@ def lichter_an(s, lt, dauer):
     return min(1.0, max(0.0, (s["lichter_aus"] * dauer - lt) / LICHTER_AUS_S))
 
 
+def welt_name(s):
+    """Welche Kulisse die Szene zeigt: das Set, mit Feld einsam die Waldfassung der Haustuer."""
+    return s["set"] + "_einsam" if s.get("einsam") else s["set"]
+
+
 def flamme_an(s, lt, dauer):
     """Wie lichter_an, nur fuer die Handlaterne (Feld laterne_aus)."""
     if "laterne_aus" not in s:
@@ -492,6 +497,10 @@ def normalisiere(szene):
         if fehler:
             raise ValueError(f"im_bett: {fehler}")
         out["im_bett"] = roh
+    if "einsam" in s:
+        if s["einsam"] is not True or out["set"] != "house_front":
+            raise ValueError("einsam: nur true und nur im Set house_front")
+        out["einsam"] = True
     if "umriss" in s:
         roh = s["umriss"]
         kam = s.get("kamera", "medium")
@@ -2320,12 +2329,12 @@ def main():
     sets.OPTIK = {"rund": bool(optik.get("nah")), "glas": bool(optik.get("licht")) and not nur_kante}   # vor dem ersten Mesh
     welten, leute, dinge, mengen = {}, {}, {}, {}
     for s in szenen:
-        n = s["set"]
-        if n not in welten:
+        n, wn = s["set"], welt_name(s)
+        if wn not in welten:
             sets.AKT["lichter"] = []
-            col, w = _sammlung(sc, "set_" + n, len(welten) * 200.0)
-            sets.SET_BAUER[n]()
-            welten[n] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
+            col, w = _sammlung(sc, "set_" + wn, len(welten) * 200.0)
+            (sets.set_house_front_einsam if wn != n else sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
+            welten[wn] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
         for f in s["figuren"]:
             if f["id"] not in leute:
                 col, w = _sammlung(sc, "fig_" + f["id"])
@@ -2510,9 +2519,9 @@ def main():
         s = szenen[i]
         lt, dauer = t - s["t0"], max(s["t1"] - s["t0"], 0.5)
         anteil = min(1.0, max(0.0, lt / dauer))
-        ws = welten[s["set"]]
+        ws = welten[welt_name(s)]
         ox = ws["ox"]
-        licht_stellen(s["zeit"], s["set"], s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above",
+        licht_stellen(s["zeit"], welt_name(s), s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above",
                       lichter_an(s, lt, dauer))
         flamme = flamme_an(s, lt, dauer)
         if mit_flamme:   # jedes Bild: licht_stellen setzt das Glas nur bei Wechsel zurueck
