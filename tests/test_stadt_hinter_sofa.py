@@ -104,6 +104,8 @@ def test_nur_ohren_und_stirn_ueber_der_lehne(monkeypatch, wer, kamera, andere):
         for ohr, _, _ in f["ohren"]:
             p = [q for t in teile if unter(t, [ohr]) and hasattr(t, "achsen") for q in punkte(t, halter)]
             spitzen.append(max(p, key=lambda q: q[2]))
+        if f["p"]["ohren"] in ("schlapp", "lang"):   # genau ein Haengeohr steht hoch, das andere haengt
+            assert spitzen.pop()[2] < spitzen[0][2] - 0.2
         for p in spitzen:
             assert p[2] > sofa[2] + 0.15 and sichtbar(cam, p, sofa), p
             x, y = bildort(stadt, b, p)
