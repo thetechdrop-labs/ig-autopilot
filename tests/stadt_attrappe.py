@@ -41,7 +41,7 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
     bpy.data.objects.new = neu
     echt = __import__("stadt_sets")
     sets = N(INNEN=echt.INNEN, GROSS=echt.GROSS, AUFSCHRIFT_ORT=echt.AUFSCHRIFT_ORT, aufschrift_ort=echt.aufschrift_ort, TISCH_Z=echt.TISCH_Z, AKT={}, SET_BAUER=defaultdict(lambda: lambda: None),
-             REQ_BAUER=defaultdict(lambda: lambda: None), kasten=lambda *a, **k: None, tisch=lambda: None, spiegelrahmen=lambda: None,
+             REQ_BAUER=defaultdict(lambda: lambda: None), set_house_front_einsam=lambda: None, kasten=lambda *a, **k: None, tisch=lambda: None, spiegelrahmen=lambda: None,
              aufschrift=lambda *a, **k: None, stelle_zeit=lambda z: None,
              stelle_flamme=lambda z, an: flamme.append(an), leer=lambda ort: _an(Ding(), ort))
     sammlungen, flamme = {}, []
