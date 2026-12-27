@@ -64,7 +64,7 @@ KLAENGE = {
     "tuer_knarren": "a door creaks", "klopfen": "knocking on a door", "schloss": "a key turns in a lock",
     "schluessel": "keys jingle", "glocke": "a bell rings once", "wind": "wind in the trees",
     "wind_fenster": "wind howls at a window", "grillen": "crickets at night", "bellen": "a small dog yaps",
-    "husten": "a cough", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
+    "husten": "a cough", "niesen": "a sneeze", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
     "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch"}
 MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
 _WANN_WORT = "wort:"
