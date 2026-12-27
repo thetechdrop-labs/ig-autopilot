@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       max-parallel: 17   # 3 Plaetze bleiben fuer die Post-Laeufe
       matrix:
-        id: ["b13", "a14", "a17", "b17", "e16", "e17", "e18", "e19", "e20", "a18", "a19", "a20", "a21", "b18", "a22", "a23", "a24", "a25", "b19", "b20"]
+        id: ["a15", "b14", "b15", "a16", "b16", "e21", "e22", "e23", "e24", "e25", "b21", "b22", "b23", "b24", "b25"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -80,8 +80,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          STADT_MAX_FOLGEN: "4"
-          STADT_NEU: "b13 a14 a17 b17"   # next four episodes of January, wait for a check
+          STADT_MAX_FOLGEN: "5"
+          STADT_NEU: "a15 b14 b15 a16 b16"   # next five episodes of January, wait for a check
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
