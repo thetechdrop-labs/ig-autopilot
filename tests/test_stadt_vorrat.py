@@ -702,3 +702,84 @@ def test_zur_pruefung_laesst_den_vorrat_unberuehrt(tmp_path):
                 hoch.append((pfad.name, sorted(t.getnames())))
     stadt_vorrat._zur_pruefung(Entwurf(), satz, "b04")
     assert hoch == [("arbeit-pruef-b04.tar", ["b04.jpg", "b04.json", "b04.mp4", "b04.ohne.m4a", "b04.sum"])]
+
+
+class _Leinwand:
+    """Renderer-Attrappe: merkt sich, welches Bild `rendere` bekommt."""
+    def frame(self, t):
+        return "mit Schrift"
+
+    def _grundbild(self, t):
+        return "ohne Schrift"
+
+
+def _film(tmp_path, monkeypatch, rendere):
+    from autopilot import reel
+    arbeit, satz = tmp_path / "arbeit", tmp_path / "satz"
+    arbeit.mkdir(), satz.mkdir()
+    (arbeit / "voice.wav").write_bytes(b"wav")
+    monkeypatch.setattr(reel, "rendere", rendere)
+    plan = {"dauer": 3.0, "folge": {"id": "a14"}, "segs": [{"start": 0, "sprech": "x"}]}
+    stadt_vorrat._film_ohne_schrift(_Leinwand(), plan, "bett", arbeit, satz)
+    return satz
+
+
+def test_film_ohne_schrift_liegt_nur_im_paket(tmp_path, monkeypatch):
+    def rendere(r, dauer, wav, bett, ziel, bett_fertig=False):
+        assert bett == "bett" and bett_fertig and dauer == 3.0
+        ziel.write_text(r.frame(0))
+    satz = _film(tmp_path, monkeypatch, rendere)
+    assert (satz / "a14.film.mp4").read_text() == "ohne Schrift"
+    assert (satz / "a14.voice.wav").read_bytes() == b"wav"
+    assert json.loads((satz / "a14.segs.json").read_text())["segs"][0]["sprech"] == "x"
+
+
+def test_film_ohne_schrift_scheitert_ohne_folgen(tmp_path, monkeypatch, capsys):
+    def rendere(r, dauer, wav, bett, ziel, bett_fertig=False):
+        ziel.write_text("halb")
+        raise RuntimeError("ffmpeg")
+    assert list(_film(tmp_path, monkeypatch, rendere).iterdir()) == []   # nie ein halber Film im Paket
+    assert "::warning::a14" in capsys.readouterr().out
+
+
+def test_vorrat_und_slot_sehen_den_film_nie(tmp_path):
+    """Selbst wenn die Zusatzdateien im Entwurf laegen: keine neue Folge, dieselbe Auswahl, kein Zusatz beim Ablegen."""
+    gh = FakeGh().lege(town("a01", 1))
+    vorher = sorted(stadt_vorrat.Vorrat(gh, 80).ids)
+    for e in ("film.mp4", "voice.wav", "segs.json"):
+        gh.d[f"a01.{e}"] = b"{}"
+        gh.d[f"a09.{e}"] = b"{}"
+    v = stadt_vorrat.Vorrat(gh, 80)
+    assert sorted(v.ids) == vorher == ["a01"]
+    assert hole(gh, tmp_path)["folge"]["id"] == "a01"
+    assert not list((tmp_path / "ziel").glob("*film*"))
+
+
+def test_pruefpaket_mit_echtem_film(tmp_path, monkeypatch):
+    """planen -> bilder -> bauen mit STADT_PRUEFEN: beide Filme gleich lang, der zweite zeigt nur das nackte Bild."""
+    config = lade_config(ROOT / "config.yaml")
+    config["stadt"] = {**config["stadt"], "render_fps": 2, "aufloesung": [72, 128]}
+    monkeypatch.setattr(stadt_vorrat, "_cfg", lambda root: (config, dreid.stadt_config(config)))
+    monkeypatch.setenv("STADT_PRUEFEN", "ja")
+
+    def lauf(art, job, cfg, arbeit, ordner, frames, bw, bh, t0, engine):
+        for i in range(job["von"], job["bis"] + 1):
+            Image.new("RGB", (bw, bh), (90, 160, 220)).save(Path(ordner) / f"f_{i:04d}.png")
+        (Path(ordner) / "info.json").write_text('{"engine": "BLENDER_EEVEE_NEXT"}')
+        return sorted(Path(ordner).glob("f_*.png"))
+    monkeypatch.setattr(dreid, "_lauf", lauf)
+    gh = FakeGh().lege(e("e02", 2), ohne=("mp4", "jpg", "sum"))
+    matrix, _ = stadt_vorrat.planen(ROOT, {}, [], "7", gh=gh)
+    assert not [f for t in matrix for f in stadt_vorrat.bilder(ROOT, {}, "7", t["stuecke"], gh=gh)]
+    assert stadt_vorrat.bauen(ROOT, {}, "7", gh=gh) == (["e02"], [])
+    assert not any("film" in n or "segs" in n for n in gh.d) and "e02.mp4" not in gh.d   # Entwurf unberuehrt
+    with tarfile.open(fileobj=io.BytesIO(gh.d["arbeit-pruef-e02.tar"])) as t:
+        t.extractall(tmp_path, filter="data")
+
+    def streuung(name):
+        roh = subprocess.run([reel.ffmpeg_exe(), "-v", "error", "-ss", "1", "-i", str(tmp_path / name), "-frames:v", "1", "-f", "rawvideo",
+                              "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+        return float(np.std(np.frombuffer(roh, "uint8")))
+    assert streuung("e02.film.mp4") < 1 < 5 < streuung("e02.mp4")   # einfarbig gegen Schrift
+    assert not reel.pruefe_ausgabe(tmp_path / "e02.film.mp4", 80)
+    assert json.loads((tmp_path / "e02.segs.json").read_text())["segs"][0]["woerter"]

@@ -444,6 +444,21 @@ def rendern(root, folgen_ordner, aus, env=None):
     return neu, da, schlecht
 
 
+def _film_ohne_schrift(renderer, plan, bett, arbeit, satz):
+    """Nur im Pruefpaket: <id>.film.mp4 (dasselbe Bild ohne Untertitel, Kopfzeile und Karte), dazu Stimme und Segmente mit
+    Wortzeiten. Kein Name aus ENDUNGEN, darum fuer Vorrat und Slot unsichtbar. Freiwillig: ein Fehler kostet nie die Folge."""
+    from . import reel
+    arbeit, fid = Path(arbeit), plan["folge"]["id"]
+    try:
+        renderer.frame = renderer._grundbild
+        reel.rendere(renderer, plan["dauer"], arbeit / "voice.wav", bett, arbeit / "film.mp4", bett_fertig=True)
+        (arbeit / "segs.json").write_text(json.dumps({"dauer": plan["dauer"], "segs": plan["segs"]}, ensure_ascii=False), encoding="utf-8")
+        for name in ("film.mp4", "voice.wav", "segs.json"):   # erst alles fertig, dann ins Paket
+            shutil.copy(arbeit / name, Path(satz) / f"{fid}.{name}")
+    except Exception as e:
+        print(f"::warning::{fid}: Film ohne Schrift fehlt ({type(e).__name__})", flush=True)
+
+
 def _zur_pruefung(gh, ordner, fid):
     """Startlauf mit STADT_PRUEFEN: der Satz wartet als arbeit-pruef-<id>.tar, die Folge im Vorrat bleibt unberuehrt."""
     paket = Path(ordner).parent / f"{ARBEIT}pruef-{fid}.tar"
@@ -831,6 +846,8 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
         raise StadtFehler("; ".join(fehler))
     satz = arbeit / "satz"
     _schreibe_satz(satz, folge, mp4, cover, dauer, engine or cfg["engine"], time.time() - t0, ohne)
+    if os.environ.get("STADT_PRUEFEN") == "ja":
+        _film_ohne_schrift(renderer, plan, bett, arbeit, satz)
     (_zur_pruefung if os.environ.get("STADT_PRUEFEN") == "ja" else _hochladen)(gh, satz, fid)
 
 
