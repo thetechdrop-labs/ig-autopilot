@@ -258,6 +258,33 @@ def _pruefe_umriss(i, s, roh, ids, liste):
     return [f"szene {i}: umriss: {grund}"] if grund else []
 
 
+def _pruefe_versteck(i, s, roh, ids, liste):
+    """Regeln des Felds hinter_sofa, wie versteck_fehler in dreid_blender/stadt.py."""
+    wer, auf = s["hinter_sofa"], s.get("aufschrift")
+    aktion = {x["id"]: x.get("aktion") for x in roh if isinstance(x, dict) and x.get("id") in ids}
+    grund = None
+    if wer not in ids or wer not in ("pup_a", "pup_b", "bruno"):
+        grund = "muss eine kleine Figur dieser Szene sein (pup_a, pup_b, bruno)"
+    elif s.get("set") not in INNEN or "sofa" not in liste:
+        grund = "nur in Innen-Sets mit sofa in requisiten"
+    elif any(isinstance(r, str) and (r.startswith("door_") or r == "mirror") for r in liste):
+        grund = "nicht mit Tuer oder mirror"
+    elif len(roh) > 3:
+        grund = "neben der versteckten Figur hoechstens zwei weitere"
+    elif s.get("sprecher") == wer:
+        grund = "die versteckte Figur ist nie sprecher"
+    elif aktion[wer] not in ("idle", "look_left", "look_right"):
+        grund = "versteckt nur die Aktionen idle, look_left, look_right"
+    elif "walk" in aktion.values():
+        grund = "die anderen stehen, ohne walk"
+    elif s.get("kamera") not in ("wide", "medium", "low"):
+        grund = "nur kamera wide, medium, low"
+    elif (any(k in s for k in ("reihe", "auf", "umriss", "im_bett", "zuletzt")) or s.get("handlungen") or s.get("leerer_tisch")
+          or s.get("alle_laternen") or s.get("menge") or isinstance(auf, dict) and isinstance(auf.get("collar"), list)):
+        grund = "ohne reihe, handlungen, Halsbandreihen, leerer_tisch, alle_laternen, auf, umriss, im_bett, zuletzt und menge"
+    return [f"szene {i}: hinter_sofa: {grund}"] if grund else []
+
+
 def _pruefe_szene(i, s, welt):
     f = []
     if not isinstance(s, dict):
@@ -341,6 +368,8 @@ def _pruefe_szene(i, s, welt):
         f += _pruefe_bett(i, s, roh, ids, liste)
     if "umriss" in s:
         f += _pruefe_umriss(i, s, roh, ids, liste)
+    if "hinter_sofa" in s:
+        f += _pruefe_versteck(i, s, roh, ids, liste)
     if "reihe" in s:   # wie dreid_blender/stadt.py
         if (s["reihe"] is not True or len(roh) not in (3, 4) or len(set(ids)) != len(roh) or "mirror" in liste or "sofa" in liste
                 or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
