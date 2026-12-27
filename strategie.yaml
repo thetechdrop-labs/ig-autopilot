@@ -1,1 +1,8 @@
-{}
+inhalt:
+  hook_arten:
+  - zahl
+  - fehler
+  saeulen:
+  - tools
+  - claude
+  - prompt
