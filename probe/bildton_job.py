@@ -17,7 +17,7 @@ from autopilot.konfig import lade_config  # noqa: E402
 PLATZHALTER = "Placeholder."
 SZENE_FELDER = ("set", "zeit", "figuren", "menge", "requisiten", "starr", "blinzelt", "aufschrift", "kamera", "sprecher", "wetter", "handlungen",
                 "reihen", "alle_laternen", "leerer_tisch", "ohne_tuch",
-                "viele", "offen")
+                "viele", "offen", "weit", "lichter_aus")
 
 
 def segmente(folge, zeiten):

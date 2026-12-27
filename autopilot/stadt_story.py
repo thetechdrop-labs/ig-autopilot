@@ -228,6 +228,8 @@ def _pruefe_szene(i, s, welt):
                      "und das Requisit muss in requisiten stehen")
     if "offen" in s and not (s["offen"] == "gift" and isinstance(s.get("requisiten"), list) and "gift" in s["requisiten"]):
         f.append(f"szene {i}: offen muss gift sein, nur mit requisit gift")
+    if "weit" in s and not (s["weit"] is True and isinstance(s.get("requisiten"), list) and s["requisiten"]):
+        f.append(f"szene {i}: weit muss true sein und braucht ein Requisit")
     for k in ("fenster_offen", "winkel"):
         if k in s and s.get("kamera") != "above":
             f.append(f"szene {i}: {k} gibt es nur bei kamera above")
