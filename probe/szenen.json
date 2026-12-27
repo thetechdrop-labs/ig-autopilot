@@ -132,7 +132,8 @@
    "menge": false,
    "requisiten": [],
    "kamera": "wide",
-   "sprecher": null
+   "sprecher": null,
+   "reihe": true
   }
  },
  {
