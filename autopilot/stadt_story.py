@@ -48,6 +48,9 @@ FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
 INNEN = ("school", "bedroom", "kitchen", "cellar")   # wie dreid_blender/stadt_sets.py
 VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN}   # wie dreid_blender/stadt.py
+DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahinter, wie dreid_blender/stadt.py
+DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
+                 "alle_laternen", "menge")
 MAX_AUFSCHRIFT = 24
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
 TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig", "genervt", "trocken", "dringend")
@@ -61,7 +64,7 @@ KLAENGE = {
     "tuer_knarren": "a door creaks", "klopfen": "knocking on a door", "schloss": "a key turns in a lock",
     "schluessel": "keys jingle", "glocke": "a bell rings once", "wind": "wind in the trees",
     "wind_fenster": "wind howls at a window", "grillen": "crickets at night", "bellen": "a small dog yaps",
-    "husten": "a cough", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
+    "husten": "a cough", "niesen": "a sneeze", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
     "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch"}
 MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
 _WANN_WORT = "wort:"
@@ -258,6 +261,27 @@ def _pruefe_umriss(i, s, roh, ids, liste):
     return [f"szene {i}: umriss: {grund}"] if grund else []
 
 
+def _dahinter_fehler(s, ids, dinge):
+    """Regeln des Felds dahinter, wie dahinter_fehler in dreid_blender/stadt.py."""
+    v = s["dahinter"]
+    roh = s["figuren"] if isinstance(s.get("figuren"), list) else []
+    figs = {f["id"]: f for f in roh if isinstance(f, dict) and isinstance(f.get("id"), str) and f["id"] in ids}
+    if not isinstance(v, dict) or set(v) != {"wer", "hinter"} or v["wer"] == v["hinter"] or any(x not in list(figs) for x in v.values()):
+        return "braucht wer und hinter, zwei verschiedene Figuren der Szene"
+    if len(figs) not in (2, 3) or len(roh) != len(figs) or "giant" in figs:
+        return "nur mit 2 oder 3 Figuren, ohne giant"
+    if v["wer"] == s.get("sprecher") or figs[v["wer"]].get("aktion") not in ("idle", "look_left", "look_right", "look_down"):
+        return "wer ist nicht der sprecher und steht nur da (idle, look_left, look_right, look_down)"
+    if figs[v["hinter"]].get("aktion") == "walk" or s.get("kamera", "medium") not in DAHINTER_KAMERAS:
+        return "die Figur davor geht nicht; nur kamera " + ", ".join(DAHINTER_KAMERAS)
+    if any(s.get(k) for k in DAHINTER_OHNE) or "mirror" in dinge or "sofa" in dinge:
+        return "ohne " + ", ".join(DAHINTER_OHNE) + ", mirror und sofa"
+    auf = s["aufschrift"] if isinstance(s.get("aufschrift"), dict) else {}
+    if not (s.get("weit") is True or any(k in dinge and isinstance(t, str) and t.strip() for k, t in auf.items())):   # sonst schneidet der Film auf ein halb verdecktes Gesicht
+        return "nur mit weit oder aufschrift"
+    return None
+
+
 def _pruefe_versteck(i, s, roh, ids, liste):
     """Regeln des Felds hinter_sofa, wie versteck_fehler in dreid_blender/stadt.py."""
     wer, auf = s["hinter_sofa"], s.get("aufschrift")
@@ -372,6 +396,10 @@ def _pruefe_szene(i, s, welt):
         f.append(f"szene {i}: naeher: nur true und nur zusammen mit umriss")
     if "hinter_sofa" in s:
         f += _pruefe_versteck(i, s, roh, ids, liste)
+    if "dahinter" in s:
+        grund = _dahinter_fehler(s, ids, liste)
+        if grund:
+            f.append(f"szene {i}: dahinter: {grund}")
     if "reihe" in s:   # wie dreid_blender/stadt.py
         if (s["reihe"] is not True or len(roh) not in (3, 4) or len(set(ids)) != len(roh) or "mirror" in liste or "sofa" in liste
                 or s.get("handlungen") or s.get("kamera") in ("detail", "above")):

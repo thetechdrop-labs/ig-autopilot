@@ -206,8 +206,35 @@ def _schildtext(text):
 ZULETZT_KAMERAS = ("wide", "medium", "close", "low", "high")
 
 
+# Eine Figur versteckt sich auf dem Boden halb hinter einer anderen (Feld dahinter): so weit seitlich und so weit dahinter
+DAHINTER_KAMERAS, DAHINTER_U, DAHINTER_D = ("wide", "medium", "low", "high", "tracking"), 0.5, 0.75
+DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
+                 "alle_laternen", "menge")
+
+
+def dahinter_fehler(s, ids, dinge):
+    """Text, was am Feld dahinter {wer, hinter} nicht stimmt, sonst None (dieselben Regeln in stadt_story.py)."""
+    v = s["dahinter"]
+    roh = s["figuren"] if isinstance(s.get("figuren"), list) else []
+    figs = {f["id"]: f for f in roh if isinstance(f, dict) and isinstance(f.get("id"), str) and f["id"] in ids}
+    if not isinstance(v, dict) or set(v) != {"wer", "hinter"} or v["wer"] == v["hinter"] or any(x not in list(figs) for x in v.values()):
+        return "braucht wer und hinter, zwei verschiedene Figuren der Szene"
+    if len(figs) not in (2, 3) or len(roh) != len(figs) or "giant" in figs:
+        return "nur mit 2 oder 3 Figuren, ohne giant"
+    if v["wer"] == s.get("sprecher") or figs[v["wer"]].get("aktion") not in ("idle", "look_left", "look_right", "look_down"):
+        return "wer ist nicht der sprecher und steht nur da (idle, look_left, look_right, look_down)"
+    if figs[v["hinter"]].get("aktion") == "walk" or s.get("kamera", "medium") not in DAHINTER_KAMERAS:
+        return "die Figur davor geht nicht; nur kamera " + ", ".join(DAHINTER_KAMERAS)
+    if any(s.get(k) for k in DAHINTER_OHNE) or "mirror" in dinge or "sofa" in dinge:
+        return "ohne " + ", ".join(DAHINTER_OHNE) + ", mirror und sofa"
+    auf = s["aufschrift"] if isinstance(s.get("aufschrift"), dict) else {}
+    if not (s.get("weit") is True or any(k in dinge and isinstance(t, str) and t.strip() for k, t in auf.items())):   # sonst schneidet der Film auf ein halb verdecktes Gesicht
+        return "nur mit weit oder aufschrift"
+    return None
+
+
 def _handlungsfelder(s, da):
-    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, laterne_aus, viele, offen, weit, nummer_dann, reihe, zuletzt); Fehler brechen den Auftrag ab."""
+    """Nur die neuen Felder der Szene (handlungen, halsbaender, reihen, schild, alle_laternen, leerer_tisch, lichter_aus, laterne_aus, viele, offen, weit, nummer_dann, reihe, zuletzt, dahinter); Fehler brechen den Auftrag ab."""
     out = {}
     req = s["requisiten"] if isinstance(s.get("requisiten"), list) else []
     if "viele" in s:
@@ -247,6 +274,11 @@ def _handlungsfelder(s, da):
             raise ValueError("zuletzt muss eine Figur der Szene sein, nicht der sprecher, neben ihr eine Figur ohne turn_away; "
                              "kamera wide, medium, close, low oder high, ohne aufschrift, weit, reihe, handlungen und mirror")
         out["zuletzt"] = z
+    if "dahinter" in s:
+        fehler = dahinter_fehler(s, da, req)
+        if fehler:
+            raise ValueError(f"dahinter: {fehler}")
+        out["dahinter"] = dict(s["dahinter"])
     if "weit" in s:   # Kamera bleibt auf dem Ganzen: kein Schnitt auf ein Gesicht, das Requisit bleibt im Bild
         if s["weit"] is not True or not (req or s.get("reihe") is True):
             raise ValueError("weit muss true sein und braucht ein Requisit oder reihe")
@@ -908,6 +940,17 @@ def anordnung(szene):
         for k, seite in zip(klein, seiten):
             out[k] = {"u": seite * max(RIESE_U, halb[k] + 0.02), "d": 0.0, "hoch": 0.0}
         return out
+    if szene.get("dahinter"):   # alle auf dem Boden, eine halb verdeckt schraeg hinter ihrer Nachbarin, auf der Seite ohne andere Figur
+        ids = [f["id"] for f in figs]
+        w, h = ids.index(szene["dahinter"]["wer"]), ids.index(szene["dahinter"]["hinter"])
+        vorn = sorted((k for k in range(n) if k != w), key=lambda k: (rang[k], k))
+        u = {vorn[0]: 0.0}
+        for a, b in zip(vorn, vorn[1:]):
+            u[b] = u[a] + halb[a] + halb[b] + 0.04
+        seite = (-1 if vorn[0] == h else 1) if len(vorn) > 1 else (1 if rang[w] > rang[h] else -1)
+        u[w] = u[h] + seite * DAHINTER_U
+        mitte = (min(u[k] - halb[k] for k in u) + max(u[k] + halb[k] for k in u)) / 2
+        return [{"u": u[k] - mitte, "d": DAHINTER_D if k == w else 0.0, "hoch": 0.0} for k in range(n)]
     sitz = sitzer(szene)
     wichtig = sorted(range(n), key=lambda k: (figs[k]["aktion"] != "walk", k != sitz, figs[k]["id"] != szene["sprecher"],
                                               figs[k]["platz"] == "hinten", figs[k]["id"] != "bruno", gr[k], k))
