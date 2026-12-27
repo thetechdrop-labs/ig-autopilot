@@ -30,6 +30,10 @@ MAX_WOERTER_ERSTER_SATZ = 14
 MAX_SATZ_SCHNITT = 11
 MAX_WOERTER_TITEL = 5
 MAX_FIGUREN = 4
+# nur fuer Folgen von Hand, wie dreid_blender/stadt.py: nicht in content/barkington.json, damit Schema und Prompt des Autors gleich bleiben
+ZUSATZ_FIGUREN = ("elder", "giant")
+RIESE_NEBEN = ("bruno", "emma", "pup_a", "pup_b", "stranger", "elder")
+AUF_DINGE = ("lantern", "photo", "letter")
 AEHNLICH_AB = 0.6   # Anteil gemeinsamer Kernwoerter zweier erster Saetze (Schnitt / Vereinigung)
 VERSUCHE = 3
 MAX_TOKENS = 8000
@@ -177,12 +181,36 @@ def _pruefe_vortrag(i, s):
     return f
 
 
+def _pruefe_riese(i, s, roh, ids, liste):
+    """Verbote einer Szene mit dem giant, wie riese_fehler in dreid_blender/stadt.py."""
+    andere = [n for n in ids if n != "giant"]
+    auf = s.get("aufschrift")
+    zu = s["schlaeft"] if isinstance(s.get("schlaeft"), list) else []
+    grund = None
+    if s.get("set") in INNEN:
+        grund = "nur draussen, in keinem Innenraum"
+    elif len(andere) > 2 or any(n not in RIESE_NEBEN for n in andere):
+        grund = f"neben ihm hoechstens zwei kleine Figuren ({', '.join(RIESE_NEBEN)})"
+    elif ("reihe" in s or s.get("handlungen") or s.get("leerer_tisch") or s.get("alle_laternen")
+          or isinstance(auf, dict) and isinstance(auf.get("collar"), (list, dict))):
+        grund = "ohne reihe, handlungen, leerer_tisch, Halsbandreihen und alle_laternen"
+    elif "sofa" in liste or "mirror" in liste:
+        grund = "nicht mit sofa oder mirror"
+    elif any(isinstance(x, dict) and x.get("id") == "giant" and x.get("aktion") == "hold" for x in roh) and "giant" not in zu:
+        grund = "haelt nichts in der Pfote"
+    elif s.get("kamera") == "detail":
+        grund = "nicht bei kamera detail"
+    elif s.get("zuletzt", "giant") != "giant":
+        grund = "zuletzt nur fuer den giant selbst"
+    return [f"szene {i}: giant: {grund}"] if grund else []
+
+
 def _pruefe_szene(i, s, welt):
     f = []
     if not isinstance(s, dict):
         return [f"szene {i}: kein Objekt"]
     f += [f"szene {i}: feld {k!r} fehlt" for k in SZENENFELDER if k not in s]
-    werte, figuren_ids = welt["werte"], list(welt["figuren"])
+    werte, figuren_ids = welt["werte"], [*welt["figuren"], *ZUSATZ_FIGUREN]
 
     def erlaubt(feld, wert, liste):
         if wert not in liste:
@@ -233,6 +261,17 @@ def _pruefe_szene(i, s, welt):
     roh, liste = s.get("figuren"), s.get("requisiten")
     roh, liste = roh if isinstance(roh, list) else [], liste if isinstance(liste, list) else []
     ids = [x["id"] for x in roh if isinstance(x, dict) and x.get("id") in figuren_ids]
+    if "auf" in s:   # wie dreid_blender/stadt.py
+        zu = s["schlaeft"] if isinstance(s.get("schlaeft"), list) else []
+        haelt = any(isinstance(x, dict) and x.get("aktion") == "hold" and x.get("id") in ids and x["id"] not in zu for x in roh)
+        dinge = list(dict.fromkeys(r for r in liste if isinstance(r, str) and r in werte["requisiten"]))
+        oben = [r for k, r in enumerate(dinge) if r in AUF_DINGE and not (haelt and k == 0)]
+        if (s["auf"] != "box" or "box" not in dinge or haelt and dinge[0] == "box" or not 1 <= len(oben) <= 2 or "offen" in s or "viele" in s
+                or "mirror" in liste or "sofa" in liste or s.get("kamera") == "above" or s.get("alle_laternen") and "lantern" in oben):
+            f.append(f"szene {i}: auf muss box sein: box in requisiten, ein oder zwei aus lantern, photo, letter obenauf (nicht in der "
+                     "Pfote), ohne offen, viele, mirror, sofa und kamera above")
+    if "giant" in ids:
+        f += _pruefe_riese(i, s, roh, ids, liste)
     if "reihe" in s:   # wie dreid_blender/stadt.py
         if (s["reihe"] is not True or len(roh) not in (3, 4) or len(set(ids)) != len(roh) or "mirror" in liste or "sofa" in liste
                 or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
