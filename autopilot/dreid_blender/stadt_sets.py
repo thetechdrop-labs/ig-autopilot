@@ -967,6 +967,14 @@ AUFSCHRIFT_ORT = {
 }
 
 
+HAUSNUMMER_ORT = (0, -0.14, 1.45, 0.66, 0.62, "#FFF6E5")   # ein oder zwei Zeichen an der geschlossenen Tuer: grosse Tafel
+
+
+def aufschrift_ort(req, text):
+    """Eintrag aus AUFSCHRIFT_ORT; eine kurze Hausnummer an der geschlossenen Tuer bekommt die grosse Tafel."""
+    return HAUSNUMMER_ORT if req == "door_closed" and 0 < len(text.lstrip("~")) <= 2 else AUFSCHRIFT_ORT[req]
+
+
 def _textkurve(text, farbe, font=None):
     """Schriftobjekt-Daten in SCHILDSCHRIFT, sonst in der Schrift des Auftrags."""
     c = bpy.data.curves.new("t", "FONT")
@@ -983,7 +991,7 @@ def _textkurve(text, farbe, font=None):
 
 def aufschrift(req, text, font=None):
     """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern."""
-    x, y, z, b, h, farbe = AUFSCHRIFT_ORT[req]
+    x, y, z, b, h, farbe = aufschrift_ort(req, text)
     ritz = text.startswith("~")
     text = text.lstrip("~")
     if len(text) > 12 and " " in text:   # zwei Zeilen

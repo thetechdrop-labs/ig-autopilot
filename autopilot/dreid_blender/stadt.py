@@ -2325,17 +2325,17 @@ def main():
                     fx, fy = welt_xy(sum(us0) / 2, -0.8, kam_gier)   # nicht der Platz dieses Bilds: die Figuren koennen gehen
                 fest.append((fx, fy, 0.5 if r in paar or r == "cake" and innen else MASSE[r][0] * d["w"].scale[0]))
                 if text:
-                    fest_schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, (fx, fy, ort[2]), d["w"].scale[0],
+                    fest_schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, (fx, fy, ort[2]), d["w"].scale[0],
                                                       d["w"].rotation_euler[2], liegt=r == "letter" and bool(paar)))
             elif s.get("viele") and gross and r != "sofa" and text:
-                fest_schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, ort, d["w"].scale[0]))
+                fest_schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, ort, d["w"].scale[0]))
             if r in glut:
                 ld, teil = glut[r]
                 ld.energy = glut_watt(stand["laterne"] * teil, ort,
                                       [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                       licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
             if text:
-                schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
+                schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
                                              liegt=r == "letter" and bool(paar)))
         for k in () if spiegeln else zweite_halter(s):
             d = dinge[f"{s['requisiten'][0]}+{k}"]
