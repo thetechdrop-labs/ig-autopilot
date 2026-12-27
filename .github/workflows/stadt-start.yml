@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: ["e13", "a13", "b13"]
+        id: ["a14", "a15", "e15", "b14"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -79,8 +79,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          STADT_MAX_FOLGEN: "3"
-          STADT_NEU: "e13 a13 b13"   # next three episodes of January, wait for a check
+          STADT_MAX_FOLGEN: "4"
+          STADT_NEU: "a14 a15 e15 b14"   # next four episodes of January, wait for a check
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
         id: folgen
