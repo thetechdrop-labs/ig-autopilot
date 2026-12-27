@@ -101,6 +101,18 @@ def variante(i, kamera):
     return dg, 0.0 if kamera in ("detail", "over_shoulder", "low", "high") else dh
 
 
+NUMMER_FREI = (-0.36, 0.46)   # zwischen diesen Winkeln verdeckt eine einzelne Figur die Tafel an der Haustuer
+
+
+def nummer_frei(s, gier):
+    """Steht eine Figur allein vor der beschrifteten Haustuer, schwenkt die Kamera bis zum naeheren Rand, an dem die Tafel frei ist."""
+    links, rechts = NUMMER_FREI
+    if (s["set"] != "house_front" or len(s["figuren"]) != 1 or s["kamera"] in ("detail", "close") or not s["aufschrift"].get("door_closed")
+            or not links < gier < rechts):
+        return gier
+    return links if gier < (links + rechts) / 2 else rechts
+
+
 def von_hinten(szene):
     """Index von Bruno, wenn er in dieser Szene von hinten zu sehen ist, sonst None: nur als Zuhoerer bei over_shoulder, nie mit bewegtem
     Mund. In der Totalen zeigt er sein Gesicht, von hinten nur mit der Aktion turn_away."""
@@ -838,6 +850,7 @@ def stellung(s, i, lt, innen):
     hinten = None if spiegeln else von_hinten(s)
     dg, dh = variante(i, kam)
     kam_gier = 0.0 if spiegeln or eigene_kamera(s) else (KAMERAS[kam][3] + dg) * (0.7 if innen else 1.0)
+    kam_gier = nummer_frei(s, kam_gier)
     sitz = None if spiegeln or kam == "detail" else sitzer(s)
     plan, zu = anordnung(s), None
     sinkt = handlung(s, "sinken") if sitz is not None else None
@@ -2325,17 +2338,17 @@ def main():
                     fx, fy = welt_xy(sum(us0) / 2, -0.8, kam_gier)   # nicht der Platz dieses Bilds: die Figuren koennen gehen
                 fest.append((fx, fy, 0.5 if r in paar or r == "cake" and innen else MASSE[r][0] * d["w"].scale[0]))
                 if text:
-                    fest_schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, (fx, fy, ort[2]), d["w"].scale[0],
+                    fest_schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, (fx, fy, ort[2]), d["w"].scale[0],
                                                       d["w"].rotation_euler[2], liegt=r == "letter" and bool(paar)))
             elif s.get("viele") and gross and r != "sofa" and text:
-                fest_schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, ort, d["w"].scale[0]))
+                fest_schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, ort, d["w"].scale[0]))
             if r in glut:
                 ld, teil = glut[r]
                 ld.energy = glut_watt(stand["laterne"] * teil, ort,
                                       [(x, y, leute[f["id"]]["gr"], h) for f, (x, y, _), h in zip(figs, lage, hoch)] if sichtbar else [],
                                       licht_ort(r, ort, d["w"].rotation_euler[2], d["w"].scale))
             if text:
-                schilder.append(schild_ecken(sets.AUFSCHRIFT_ORT[r], text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
+                schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, d["w"].location, d["w"].scale[0], d["w"].rotation_euler[2],
                                              liegt=r == "letter" and bool(paar)))
         for k in () if spiegeln else zweite_halter(s):
             d = dinge[f"{s['requisiten'][0]}+{k}"]

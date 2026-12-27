@@ -194,7 +194,7 @@ def test_jede_szenenart_hat_gueltige_kameras(monkeypatch, art, nr):
             assert 0.08 <= u <= 0.92 and 0.3 <= v <= 0.9, (art, i, n, u, v)
         for r, text in (s.get("aufschrift") or {}).items():
             ort, dreh, skala = b["orte"]["req_" + r]
-            for p in stadt.schild_ecken(stadt_sets.AUFSCHRIFT_ORT[r], text, ort, skala[0], dreh[2]):
+            for p in stadt.schild_ecken(stadt_sets.aufschrift_ort(r, text), text, ort, skala[0], dreh[2]):
                 u, v = bildort(stadt, b, p)
                 assert 0.03 <= u <= 0.97 and 0.03 <= v <= 0.97, (art, i, u, v)
         if art == "spiegel":   # Rahmen ganz im Bild
