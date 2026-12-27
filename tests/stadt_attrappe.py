@@ -42,11 +42,13 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
     echt = __import__("stadt_sets")
     sets = N(INNEN=echt.INNEN, GROSS=echt.GROSS, AUFSCHRIFT_ORT=echt.AUFSCHRIFT_ORT, aufschrift_ort=echt.aufschrift_ort, TISCH_Z=echt.TISCH_Z, AKT={}, SET_BAUER=defaultdict(lambda: lambda: None),
              REQ_BAUER=defaultdict(lambda: lambda: None), kasten=lambda *a, **k: None, tisch=lambda: None, spiegelrahmen=lambda: None,
-             aufschrift=lambda *a, **k: None, stelle_zeit=lambda z: None, leer=lambda ort: _an(Ding(), ort))
-    sammlungen = {}
+             aufschrift=lambda *a, **k: None, stelle_zeit=lambda z: None,
+             stelle_flamme=lambda z, an: flamme.append(an), leer=lambda ort: _an(Ding(), ort))
+    sammlungen, flamme = {}, []
 
     def sammlung(sc, name, ox=0.0):
         sammlungen[name] = (Ding(name), _an(Ding(name), (ox, 0, 0)))
+        sammlungen[name][0].objects = MagicMock()   # Punktlichter der Requisiten haengen in der Sammlung
         return sammlungen[name]
 
     def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, **kw):
@@ -59,6 +61,7 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
     def rendere(job_):
         for nr in range(job_.get("von", 0), job_.get("bis", job_["frames"] - 1) + 1):
             bewegt.clear()
+            flamme.clear()
             for h in bpy.app.handlers.frame_change_pre:
                 h(N(frame_current=nr))
             c, k = kam["ort"], kam["linse"]
@@ -68,6 +71,8 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
                           "bewegt": list(bewegt),
                           "orte": {n: (tuple(w.location), tuple(w.rotation_euler), tuple(w.scale)) for n, (c_, w) in sammlungen.items()
                                    if not c_.hide_render}}
+            if flamme:   # nur mit Feld laterne_aus: sonst bleibt der Stand wie ohne (Pruefsummen)
+                bilder[nr]["flamme"] = list(flamme)
             if nach_bild:
                 bilder[nr]["mehr"] = nach_bild()
     for name, wert in (("bpy", bpy), ("Vector", V), ("sets", sets), ("figuren", leute or figuren),
