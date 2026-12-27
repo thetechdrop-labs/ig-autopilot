@@ -28,3 +28,14 @@ fazit: Die Reichweite stieg um 337 % (4377 gegenüber 1001), bei 49 statt 29 Pos
 
 verworfen:
 - stimmen: schluessel_pfad ungültig
+
+## 2026-12-27
+
+probiert:
+- Rollback: strategie.yaml auf Stand vor letzter Änderung
+- Rollback: Learned rules auf Stand vor letzter Änderung
+
+gewirkt: Vorwoche 2026-12-20..2026-12-26: 63 Posts, Reichweite 3203, Median 24, saves 7, shares 0; davor 2026-12-13..2026-12-19: 63 Posts, Reichweite 5768, Median 101, saves 15, shares 4; Reichweite gesamt -44 %
+
+verworfen:
+- Wochenreichweite unter 80 % der Vorwoche
