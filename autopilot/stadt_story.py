@@ -205,6 +205,35 @@ def _pruefe_riese(i, s, roh, ids, liste):
     return [f"szene {i}: giant: {grund}"] if grund else []
 
 
+def _pruefe_bett(i, s, roh, ids, liste):
+    """Regeln des Felds im_bett, wie bett_fehler in dreid_blender/stadt.py."""
+    wer, auf = s["im_bett"], s.get("aufschrift")
+    zu = s["schlaeft"] if isinstance(s.get("schlaeft"), list) else []
+    aktion = {x["id"]: x.get("aktion") for x in roh if isinstance(x, dict) and x.get("id") in ids}
+    verboten = ("walk", "turn_away") if wer in zu else ("walk", "turn_away", "look_down", "hold", "look_up")
+    grund = None
+    if wer not in ids or wer == "giant":
+        grund = "muss eine Figur dieser Szene sein, nicht der giant"
+    elif s.get("set") != "bedroom":
+        grund = "nur im Set bedroom"
+    elif len(roh) > 3:
+        grund = "neben der Figur im Bett hoechstens zwei weitere"
+    elif aktion[wer] in verboten:
+        grund = "im Bett nur die Aktionen idle, talk, look_left, look_right"
+    elif "walk" in aktion.values():
+        grund = "die anderen stehen, ohne walk"
+    elif s.get("kamera") not in ("wide", "medium", "close", "low"):
+        grund = "nur kamera wide, medium, close, low"
+    elif (any(k in s for k in ("reihe", "auf")) or s.get("handlungen") or s.get("leerer_tisch") or s.get("alle_laternen") or s.get("menge")
+          or isinstance(auf, dict) and isinstance(auf.get("collar"), list)):
+        grund = "ohne reihe, handlungen, Halsbandreihen, leerer_tisch, alle_laternen, auf und menge"
+    elif "mirror" in liste or "sofa" in liste:
+        grund = "nicht mit mirror oder sofa"
+    elif s.get("zuletzt") == wer:
+        grund = "zuletzt nur fuer eine stehende Figur"
+    return [f"szene {i}: im_bett: {grund}"] if grund else []
+
+
 def _pruefe_szene(i, s, welt):
     f = []
     if not isinstance(s, dict):
@@ -272,6 +301,8 @@ def _pruefe_szene(i, s, welt):
                      "Pfote), ohne offen, viele, mirror, sofa und kamera above")
     if "giant" in ids:
         f += _pruefe_riese(i, s, roh, ids, liste)
+    if "im_bett" in s:
+        f += _pruefe_bett(i, s, roh, ids, liste)
     if "reihe" in s:   # wie dreid_blender/stadt.py
         if (s["reihe"] is not True or len(roh) not in (3, 4) or len(set(ids)) != len(roh) or "mirror" in liste or "sofa" in liste
                 or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
