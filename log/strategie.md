@@ -39,3 +39,18 @@ gewirkt: Vorwoche 2026-12-20..2026-12-26: 63 Posts, Reichweite 3203, Median 24, 
 
 verworfen:
 - Wochenreichweite unter 80 % der Vorwoche
+
+## 2026-12-27
+
+probiert:
+- inhalt.hook_arten = ["zahl", "fehler"] (Hypothese: Ergebnis-Hooks erreichen weniger Menschen (Median 30.5) als zahl (95) und fehler (85.5). Ohne sie steigt der Reichweiten-Median pro Post. Der Rückgang der Vorwoche kam vermutlich aus anderen Gründen, ; Messgröße: reach)
+- inhalt.saeulen = ["tools", "claude", "prompt"] (Hypothese: Die Säule coding erreicht deutlich weniger (Median 35, n=11) als tools (97), claude (99) und prompt (85). Wenn wir sie weglassen, steigt der Reichweiten-Median.; Messgröße: reach)
+- Regel: Contradiction hooks reach more people than stop-mistake hooks. (n=22/14, reach-Median 110 vs 28.5, 2026-12-27)
+- Regel: Reel structure R4 reaches more people than R1. (n=41/55, reach-Median 100 vs 61, 2026-12-27)
+
+gewirkt: Vorwoche 2026-12-20..2026-12-26: 66 Posts, Reichweite 3563, Median 33.5, saves 8, shares 0; davor 2026-12-13..2026-12-19: 63 Posts, Reichweite 5768, Median 101, saves 15, shares 4; Reichweite gesamt -38 %
+
+fazit: Die Reichweite sank um 38 % (3563 gegenüber 5768), der Median fiel von 101 auf 33,5. Saves 8, Shares 0. Der Rollback der letzten Änderung hat die Lage nicht verbessert, die Ursache liegt also wohl nic
+
+verworfen:
+- (nichts)

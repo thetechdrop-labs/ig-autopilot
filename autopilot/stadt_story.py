@@ -230,8 +230,22 @@ def _pruefe_szene(i, s, welt):
                      "und das Requisit muss in requisiten stehen")
     if "offen" in s and not (s["offen"] == "gift" and isinstance(s.get("requisiten"), list) and "gift" in s["requisiten"]):
         f.append(f"szene {i}: offen muss gift sein, nur mit requisit gift")
-    if "weit" in s and not (s["weit"] is True and isinstance(s.get("requisiten"), list) and s["requisiten"]):
-        f.append(f"szene {i}: weit muss true sein und braucht ein Requisit")
+    roh, liste = s.get("figuren"), s.get("requisiten")
+    roh, liste = roh if isinstance(roh, list) else [], liste if isinstance(liste, list) else []
+    ids = [x["id"] for x in roh if isinstance(x, dict) and x.get("id") in figuren_ids]
+    if "reihe" in s:   # wie dreid_blender/stadt.py
+        if (s["reihe"] is not True or len(roh) not in (3, 4) or len(set(ids)) != len(roh) or "mirror" in liste or "sofa" in liste
+                or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
+            f.append(f"szene {i}: reihe muss true sein, nur mit 3 oder 4 Figuren, ohne mirror, sofa und handlungen, nicht bei kamera detail oder above")
+    if "zuletzt" in s:   # wie dreid_blender/stadt.py
+        z = s["zuletzt"]
+        if (z not in ids or len(set(ids)) < 2 or z == s.get("sprecher") or s.get("kamera") not in ("wide", "medium", "close", "low", "high")
+                or s.get("aufschrift") or "weit" in s or "reihe" in s or s.get("handlungen") or s.get("leerer_tisch") or "mirror" in liste
+                or not any(isinstance(x, dict) and x.get("id") in ids and x["id"] != z and x.get("aktion") != "turn_away" for x in roh)):
+            f.append(f"szene {i}: zuletzt muss eine Figur der Szene sein, nicht der sprecher, neben ihr eine Figur ohne turn_away; "
+                     "kamera wide, medium, close, low oder high, ohne aufschrift, weit, reihe, handlungen und mirror")
+    if "weit" in s and not (s["weit"] is True and (liste or s.get("reihe") is True)):
+        f.append(f"szene {i}: weit muss true sein und braucht ein Requisit oder reihe")
     if "nummer_dann" in s:   # wie dreid_blender/stadt.py
         n, auf = s["nummer_dann"], s.get("aufschrift")
         texte = (auf.get("door_closed") if isinstance(auf, dict) else None, n.get("text") if isinstance(n, dict) else None)

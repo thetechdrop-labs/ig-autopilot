@@ -2084,6 +2084,60 @@
       "score_grund": "Rising open-source repo from Anthropic with a clear safety use case, but the trend report only gives a short description.",
       "quelle": "https://github.com/datnguyenquy94/news-radar/issues/1489",
       "version": 2
+    },
+    {
+      "id": "opus-56-aim-for-70-percent-word-limit",
+      "saeule": "prompt",
+      "thema": "Opus 5.6 runs long: ask it to aim for 70% of your word limit",
+      "fakten": "- A guide published 25 Dec 2026 lists 8 copy-ready lines for Claude Opus 5.6, each for one problem, with what it costs and delivers.\n- Problem: the text is always slightly too long. The guide says the model underestimates its own length.\n- The fix line: `If I give you a maximum number of words, aim for about 70 percent of it.`\n- Problem: the design is too plain. Opus 5.6 keeps pages, drawings and 3D images simple unless you ask.\n- Fix line: `Make the design look richer and more polished.` The price: about 15 to 40 percent more tokens and a considerably longer wait.\n- Problem: it keeps looking things up. Fix line: `Search narrowly and read only the part you need. Look wider only if you can't find it.`\n- With that search line, costs fell by 10 to 33 percent. It is advised against for coding, and quality dropped slightly in web research.",
+      "nutzen": "Paste the 70% line into your next prompt that has a word limit, and add the search line when a research task reads too much. Check the result yourself.",
+      "ueberraschung": "The model underestimates its own length, so a 500-word cap can overshoot. The fix is to tell it to aim lower rather than shorter in general.",
+      "teilgrund": "Send it to anyone who writes with a word limit (captions, bios, cover letters) and keeps getting replies that run over.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-29",
+      "viral_score": 7,
+      "score_grund": "Copy-paste lines with concrete numbers (70%, 15 to 40%, 10 to 33%) and a trade-off warning suit a save-and-share list Reel.",
+      "quelle": "https://www.vanoirbeek.com/en/blog/claude-opus-5-6-prompting-guide",
+      "version": 2
+    },
+    {
+      "id": "claude-explainer-video-no-context-line",
+      "saeule": "prompt",
+      "thema": "One line makes Claude's explainer videos clearer: assume the viewer has no context",
+      "fakten": "- Alex Albert's tip for videos made with Opus 5.6 is to add one line to the prompt: `Assume the viewer has no context and will only watch the video quickly once.`\n- In the author's test, Claude made each video twice without the line and twice with it.\n- With the line, Claude's explainer videos swap technical terms for everyday comparisons.\n- In the test, the new cut of a passkeys video ran `63` seconds, down from `77`.\n- It was not perfect: Claude dropped captions and got one small fact wrong.\n- Albert says the line helps Claude with the viewer's \"theory of mind\": it has to picture what the viewer doesn't know yet.\n- To try it: open Claude Code in a folder and choose `Opus 5.6`. Then watch the video once with sound and once without.",
+      "nutzen": "Add the line to your next explainer-video prompt, then watch the result once with sound and once muted to check for missing captions and wrong facts.",
+      "ueberraschung": "The line does not mention length or style, yet the video got 14 seconds shorter and less jargon-heavy. It still dropped captions and had a factual slip.",
+      "teilgrund": "Send it to anyone who makes explainer or tutorial videos for people who are not experts and wants a quick prompt upgrade.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-29",
+      "viral_score": 6,
+      "score_grund": "A single copy-paste line with a clear before/after number (77 to 63 seconds) and an honest caveat is easy to try and share.",
+      "quelle": "https://news.sulat.com/2026/12/25/claude-explainer-video-prompt/",
+      "version": 2
+    },
+    {
+      "id": "dsh-go-agents-on-your-phone",
+      "saeule": "tools",
+      "thema": "dsh-Go: open-source project to run Claude Code, Codex and DeepSeek agents from your phone",
+      "fakten": "- `dsh-Go` is a trending open-source project on GitHub, created by the developer `ccch1mneyyy`.\n- It lets users run AI agents including DeepSeek, Claude Code, Codex and Antigravity on their mobile devices.\n- The page describes it as a way to put these agents and their harness systems in your pocket, with mobile and PC control.\n- The page frames the demand as people wanting to reach powerful AI tools while on the go.\n- The write-up is dated 27 Dec 2026 and the project is listed under GitHub Trending and AI Agents.\n- The page gives no setup steps or benchmarks, so read the repo's own README before installing anything.",
+      "nutzen": "Open the dsh-Go repo, read the README and check which of your agents (Claude Code, Codex) it supports before deciding whether to try it.",
+      "ueberraschung": "One mobile project targets four different coding agents at once, rather than being tied to a single vendor's app.",
+      "teilgrund": "Send it to the friend who starts a long Claude Code or Codex task and then wants to check on it away from their desk.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-29",
+      "viral_score": 6,
+      "score_grund": "A trending open-source repo that bundles several popular agents for mobile use is a timely tools-list item, though details on the page are thin.",
+      "quelle": "https://aitoolly.com/ai-news/article/2026-12-27-dsh-go-put-deepseek-claude-code-and-codex-agents-into-your-pocket-for-mobile-and-pc-control",
+      "version": 2
     }
   ]
 }
