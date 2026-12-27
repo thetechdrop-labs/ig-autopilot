@@ -39,6 +39,24 @@ def test_richtig(figuren, kamera):
     assert "dahinter" not in stadt.normalisiere(bild(figuren))
 
 
+@pytest.mark.parametrize("auf", ["8", {"bell": ""}, {"door_closed": "8"}, {"bell": 8}, None])
+def test_schild_muss_wirklich_im_bild_sein(auf):
+    s = versteck(aufschrift=auf)
+    s.pop("weit")
+    lehnt_ab(s, "dahinter")
+
+
+@pytest.mark.parametrize("figuren", ["fehlt", None, 5, "max", [None, {"id": []}], [{"id": []}, *ZWEI]])
+def test_kaputte_figuren_geben_eine_meldung(figuren):
+    s = versteck()
+    s.pop("figuren")
+    if figuren != "fehlt":
+        s["figuren"] = figuren
+    ids = {"emma", "max"}
+    for pruefe in (stadt.dahinter_fehler, stadt_story._dahinter_fehler):
+        assert isinstance(pruefe(s, ids, ["bell"]), str)
+
+
 def test_schild_statt_weit():
     s = versteck(set="house_front", requisiten=["door_closed"], aufschrift={"door_closed": "8"})
     s.pop("weit")

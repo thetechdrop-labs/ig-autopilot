@@ -264,10 +264,11 @@ def _pruefe_umriss(i, s, roh, ids, liste):
 def _dahinter_fehler(s, ids, dinge):
     """Regeln des Felds dahinter, wie dahinter_fehler in dreid_blender/stadt.py."""
     v = s["dahinter"]
-    figs = {f["id"]: f for f in s["figuren"] if isinstance(f, dict) and f.get("id") in ids}
+    roh = s["figuren"] if isinstance(s.get("figuren"), list) else []
+    figs = {f["id"]: f for f in roh if isinstance(f, dict) and isinstance(f.get("id"), str) and f["id"] in ids}
     if not isinstance(v, dict) or set(v) != {"wer", "hinter"} or v["wer"] == v["hinter"] or any(x not in list(figs) for x in v.values()):
         return "braucht wer und hinter, zwei verschiedene Figuren der Szene"
-    if len(figs) not in (2, 3) or len(s["figuren"]) != len(figs) or "giant" in figs:
+    if len(figs) not in (2, 3) or len(roh) != len(figs) or "giant" in figs:
         return "nur mit 2 oder 3 Figuren, ohne giant"
     if v["wer"] == s.get("sprecher") or figs[v["wer"]].get("aktion") not in ("idle", "look_left", "look_right", "look_down"):
         return "wer ist nicht der sprecher und steht nur da (idle, look_left, look_right, look_down)"
@@ -275,7 +276,8 @@ def _dahinter_fehler(s, ids, dinge):
         return "die Figur davor geht nicht; nur kamera " + ", ".join(DAHINTER_KAMERAS)
     if any(s.get(k) for k in DAHINTER_OHNE) or "mirror" in dinge or "sofa" in dinge:
         return "ohne " + ", ".join(DAHINTER_OHNE) + ", mirror und sofa"
-    if not (s.get("weit") is True or s.get("aufschrift")):   # sonst schneidet der Film auf ein halb verdecktes Gesicht
+    auf = s["aufschrift"] if isinstance(s.get("aufschrift"), dict) else {}
+    if not (s.get("weit") is True or any(k in dinge and isinstance(t, str) and t.strip() for k, t in auf.items())):   # sonst schneidet der Film auf ein halb verdecktes Gesicht
         return "nur mit weit oder aufschrift"
     return None
 
