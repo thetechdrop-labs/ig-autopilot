@@ -1,0 +1,351 @@
+"""Barkington: Blockfiguren (Szenenfeld stil "block"). Eigene Form: breiter Wuerfelkopf, kurzer verjuengter Rumpf, abgesetzte
+Haende, klobige Schuhe, Gesicht aus flachen Platten. Liefert dasselbe Teile-Dict wie stadt_figuren.baue_figur; bewege ruft am Ende
+`stelle` (flache Lider, Brauen, Mund). Alle Teile sind `quader` mit Fase."""
+import math
+
+import stadt_figuren as figuren
+import stadt_sets
+
+MENSCHEN = ("kid", "mother", "neighbour")
+FIGUREN = (*MENSCHEN, "bruno", "emma", "max")
+# nur Menschen: (Groesse, halbe Kopfbreite mit Haaren, hoechster Punkt) bei Groesse 1, wie GROESSE/HALB/OBEN in stadt.py
+MASSE = {"kid": (1.0, 0.9, 2.36), "mother": (1.3, 0.76, 2.4), "neighbour": (1.36, 0.74, 2.15)}
+
+KOPF = (1.14, 0.96, 0.98)   # Breite, Tiefe, Hoehe des Kopfwuerfels
+KOPF_MITTE_Z = 0.52        # wie bei den runden Figuren: die Kamera rechnet damit
+VORN = -KOPF[1] / 2        # Gesichtsflaeche
+AUGE_H, LID_OBEN, LID_Y = 0.30, 0.20, -0.066
+BRAUE_Y = VORN - 0.05
+WEG = (0.001, 0.001, 0.001)
+
+# Haut bzw. Fell, Iris, Groesse, Kopfmassstab, Kleidung, Hose, Schuhe; schwer = Lider liegen so weit auf den Augen
+MENSCH = {
+    "kid": dict(haut="#F2C29C", haar="#7A4526", iris="#3B7FB0", kopf=1.0, kleid="#E4572E", saum="#B23C1E", hose="#3E4C7A",
+                schuh="#2F9C95", braue="#5A321C", schulter=0.35),
+    "mother": dict(haut="#EDB894", haar="#5B2A20", iris="#4E7A3A", kopf=0.9, kleid="#2F8F88", saum="#226B66", hose="#5A4A6A",
+                   schuh="#8A3B3B", braue="#3E1C14", schulter=0.36),
+    "neighbour": dict(haut="#D6C0AA", haar="#B9B7B4", iris="#7C8A8E", kopf=0.9, kleid="#4A5138", saum="#30351F", hose="#2E2B30",
+                      schuh="#1E1B1D", braue="#8E8C89", schulter=0.39, schwer=0.3, kopf_y=-0.06, gang=0.65),
+}
+
+
+def dunkler(farbe, f=0.72):
+    return "#" + "".join(f"{int(int(farbe[i:i + 2], 16) * f):02X}" for i in (1, 3, 5))
+
+
+def quader(pos, groesse, farbe, eltern=None, fase=0.03, rot=None, oben=(1.0, 1.0), unten=(1.0, 1.0), rau=0.8):
+    """Quader mit Fase; oben/unten = Faktor (x, y) auf Deck- bzw. Bodenflaeche (Verjuengung)."""
+    g = tuple(round(v, 3) for v in groesse)
+
+    def fuellen(bm):
+        import bmesh
+        bmesh.ops.create_cube(bm, size=1.0)
+        for v in bm.verts:
+            kx, ky = oben if v.co.z > 0 else unten
+            v.co.x, v.co.y, v.co.z = v.co.x * g[0] * kx, v.co.y * g[1] * ky, v.co.z * g[2]
+        if fase:
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(fase, min(g) * 0.3), segments=3 if fase > 0.08 else 2, profile=0.5,
+                            affect="EDGES", clamp_overlap=True)   # spitze Ohren und Zipfel: die Fase darf sich nicht kreuzen
+    me = stadt_sets._mesh(("block", g, oben, unten, fase, farbe, rau), fuellen, farbe, glatt=False, rau=rau)
+    return stadt_sets._obj(me, pos, rot, None, eltern)
+
+
+# ---------- Gesicht ----------
+def _auge(kopf, sx, iris, wimpern, haut, schiel):
+    g = stadt_sets.leer((sx * 0.265, VORN, 0.6), kopf)
+    quader((0, -0.012, 0), (0.29, 0.03, AUGE_H), "#FFFFFF", g, 0.02, rau=0.3)
+    dx, dz = (0.04, 0.03) if schiel and sx > 0 else (-sx * 0.012, -0.015)
+    i = stadt_sets.leer((dx, -0.03, dz), g)
+    quader((0, 0, 0), (0.17, 0.02, 0.21), iris, i, 0.035, rau=0.25)
+    quader((0, -0.012, 0), (0.095, 0.012, 0.125), "#120C10", i, 0.02, rau=0.25)
+    glanz = []
+    for (x, z), kante in (((-0.04, 0.05), 0.055), ((0.035, -0.055), 0.028)):
+        glanz.append((quader((x, -0.022, z), (kante, 0.01, kante), "#FFFFFF", i, 0.006, rau=0.2), (dx + x, dz + z)))
+    lid = quader((0, LID_Y, LID_OBEN), (0.33, 0.016, 1.0), haut, g, 0.0)
+    strich = quader((0, LID_Y - 0.01, AUGE_H / 2), (0.33, 0.012, 0.032), "#2A1C18", g, 0.005)
+    lid.scale, strich.hide_render = WEG, True
+    if wimpern:
+        quader((sx * 0.175, -0.04, 0.13), (0.09, 0.02, 0.03), "#2A1C18", g, 0.006, (0, -sx * 0.6, 0))
+    pivot = stadt_sets.leer((0, 0, 0), g)   # bewege und _handeln drehen hier wie beim runden Lid; `stelle` liest den Winkel
+    return (g, pivot, [], sx), dict(iris=i, lid=lid, strich=strich, glanz=glanz)
+
+
+def _mund(kopf, y, z):
+    """Mund als klare Form: je Mundwert drei Balken (Mitte und zwei Winkel), dazu offener und lachender Mund."""
+    gruppe = stadt_sets.leer((0, y, z), kopf)
+    linien, farbe = {}, "#4A2018"
+    for wert in figuren.MUNDWERTE:
+        teile = [quader((0, 0, 0), (0.15, 0.026, 0.042), farbe, gruppe, 0.008)]
+        for sx in (-1, 1):
+            teile.append(quader((sx * 0.108, 0, 0.032 * wert), (math.hypot(0.09, 0.064 * wert), 0.026, 0.042), farbe, gruppe, 0.008,
+                                (0, -sx * math.atan2(0.064 * wert, 0.09), 0)))
+        linien[wert] = teile
+    offen = quader((0, y, z), (2.5, 2.0, 3.4), "#4C141E", kopf, 0.22)
+    quader((0, -1.0, 1.15), (1.9, 0.12, 0.8), "#FFFFFF", offen, 0.04)
+    quader((0, -1.0, -1.15), (1.5, 0.12, 0.85), "#E86A7A", offen, 0.04)
+    lachen = quader((0, y, z + 0.02), (2.8, 2.0, 2.2), "#4C141E", kopf, 0.2, unten=(0.55, 1.0))
+    quader((0, -1.0, 0.68), (2.4, 0.12, 0.6), "#FFFFFF", lachen, 0.04)
+    quader((0, -1.0, -0.65), (1.2, 0.12, 0.65), "#E86A7A", lachen, 0.04)
+    offen.scale, lachen.scale = WEG, WEG
+    return (linien, offen), lachen, gruppe
+
+
+def lid_anteil(winkel):
+    """Lidwinkel der runden Figuren (Grad) -> Anteil des flachen Auges, den das Lid bedeckt."""
+    return min(1.0, max(0.0, (winkel + 62.0) / 150.0))
+
+
+def stelle(f, ausdruck):
+    """Nach bewege: flache Lider aus dem Lidwinkel, Brauen auf die Gesichtsflaeche, nie Mundlinie und offener Mund zugleich."""
+    t = f["teile"]
+    for (_, pivot, _, _), a in zip(f["augen"], t["augen"]):
+        winkel, kipp = math.degrees(pivot.rotation_euler[0]), pivot.rotation_euler[1]
+        c = lid_anteil(winkel)
+        if ausdruck != "scared":
+            c = max(c, t["schwer"])
+        unten = AUGE_H / 2 + 0.01 - c * (AUGE_H + 0.03)   # Unterkante des Lids in der Augenmitte
+        lang = LID_OBEN - unten
+        a["lid"].location = (lang / 2 * math.sin(kipp), LID_Y, unten + lang / 2 * math.cos(kipp))
+        a["lid"].scale, a["lid"].rotation_euler = (1.0, 1.0, lang), (0, kipp, 0)
+        a["strich"].location, a["strich"].rotation_euler = (0, LID_Y - 0.01, unten), (0, kipp, 0)
+        a["lid"].hide_render = a["strich"].hide_render = c <= 0.03
+        a["iris"].scale = (0.74,) * 3 if ausdruck == "scared" else (1.0, 1.0, 1.0)
+        for o, (x, z) in a["glanz"]:
+            o.hide_render = z > unten - x * math.tan(kipp)
+    for br, _ in f["brauen"]:
+        br.location.y = BRAUE_Y
+        br.location.z += t["braue_z"]
+        br.rotation_euler = (0, br.rotation_euler[1] * 1.25, 0)
+    linien, offen = f["mund"]
+    auf, lacht = offen.scale[2] > 0.002, f["lachen"].scale[2] > 0.002
+    if auf or lacht:
+        for teile in linien.values():
+            for o in teile:
+                o.hide_render = True
+    if auf and ausdruck == "scared":   # hohes "O" statt breitem Spalt
+        x, y, z = offen.scale
+        offen.scale = (x * 0.7, y, z * 1.6)
+    t["mundgruppe"].rotation_euler = (0, -0.18 if ausdruck == "suspicious" else 0.0, 0)
+    if f.get("zunge") and (auf or lacht or ausdruck in ("scared", "suspicious")):
+        f["zunge"].hide_render = True
+
+
+# ---------- Koerper ----------
+def _glieder(koerper, breit, aermel, hand, hose, schuh, spitze):
+    beine, arme, haende = [], [], []
+    for sx in (-1, 1):
+        b = stadt_sets.leer((sx * 0.19, 0, 0.42), koerper)
+        quader((0, 0, -0.17), (0.23, 0.25, 0.32), hose, b, 0.035)
+        quader((0, -0.07, -0.34), (0.31, 0.44, 0.16), schuh, b, 0.05)
+        quader((0, -0.27, -0.36), (0.3, 0.07, 0.1), spitze, b, 0.02)
+        beine.append(b)
+    for sx in (-1, 1):
+        a = stadt_sets.leer((sx * breit, -0.02, 0.96), koerper)
+        quader((sx * 0.055, 0, -0.16), (0.2, 0.23, 0.38), aermel, a, 0.04, (0, -sx * 0.2, 0), oben=(0.85, 0.85))
+        quader((sx * 0.093, -0.01, -0.325), (0.22, 0.25, 0.07), dunkler(aermel), a, 0.015, (0, -sx * 0.2, 0))   # Buendchen
+        h = quader((sx * 0.11, -0.02, -0.43), (2.0, 2.0, 2.0), hand, a, 0.3)   # Einheitsmass: bewege setzt die Skala PFOTE
+        h.scale = figuren.PFOTE
+        arme.append((a, sx))
+        haende.append(h)
+    return beine, arme, haende
+
+
+def _brauen(kopf, farbe, breit=0.3, dick=0.075):
+    out = []
+    for sx in (-1, 1):
+        br = stadt_sets.leer((sx * 0.265, BRAUE_Y, 0.87), kopf)
+        quader((0, 0, 0), (breit, 0.09, dick), farbe, br, 0.02)
+        out.append((br, sx))
+    return out
+
+
+def _fertig(w, name, p, koerper, kopf, kopf_z, kopf_y, beine, arme, haende, augen, teile, brauen, mundwerk, **mehr):
+    mund, lachen, teile["mundgruppe"] = mundwerk
+    out = dict(wurzel=w, gr=p["gr"], name=name, p=p, koerper=koerper, kopf=kopf, kopf_z=kopf_z, kopf_y=kopf_y, beine=beine, arme=arme,
+               ohren=[], schwanz=None, augen=augen, brauen=brauen, mund=mund, lachen=lachen, zunge=None, halstuch=[], linie=[],
+               pfoten=haende, block=stelle, teile=teile)
+    out.update(mehr)
+    return out
+
+
+def _augen(kopf, iris, haut, wimpern=False, schiel=False):
+    paare = [_auge(kopf, sx, iris, wimpern, haut, schiel) for sx in (-1, 1)]
+    return [a for a, _ in paare], [t for _, t in paare]
+
+
+# ---------- Menschen ----------
+def _haare(name, kopf, f):
+    d = dunkler(f, 0.82)
+    if name == "kid":
+        quader((0, 0.03, 1.035), (1.27, 1.03, 0.19), f, kopf, 0.06)
+        for x, z, b, h, farbe in ((-0.46, 0.95, 0.3, 0.2, f), (-0.17, 1.0, 0.32, 0.14, d), (0.14, 0.97, 0.34, 0.19, f), (0.45, 1.02, 0.3, 0.13, d)):
+            quader((x, VORN - 0.005, z), (b, 0.13, h), farbe, kopf, 0.035)
+        quader((0, 0.45, 0.7), (1.24, 0.2, 0.72), f, kopf, 0.07)
+        for sx in (-1, 1):
+            quader((sx * 0.61, 0.1, 0.82), (0.13, 0.66, 0.38), d, kopf, 0.04)
+        quader((0.2, -0.1, 1.13), (0.42, 0.4, 0.13), f, kopf, 0.04, (0, 0.22, 0.3))
+        quader((-0.24, 0.12, 1.13), (0.36, 0.34, 0.11), d, kopf, 0.035, (0, -0.18, -0.2))
+    elif name == "mother":
+        quader((0, 0.03, 1.045), (1.29, 1.04, 0.18), f, kopf, 0.06)
+        quader((-0.25, VORN - 0.01, 1.0), (0.76, 0.13, 0.17), f, kopf, 0.04, (0, 0.13, 0))
+        quader((0.42, VORN - 0.005, 1.03), (0.36, 0.12, 0.12), d, kopf, 0.035, (0, -0.2, 0))
+        for sx in (-1, 1):
+            quader((sx * 0.63, 0.08, 0.56), (0.15, 0.72, 0.9), f, kopf, 0.055, unten=(1.0, 0.8))
+            quader((sx * 0.64, -0.14, 0.12), (0.17, 0.3, 0.2), d, kopf, 0.05)
+        quader((0, 0.47, 0.57), (1.3, 0.2, 1.0), d, kopf, 0.07)
+        quader((0, 0.34, 1.2), (0.48, 0.42, 0.3), f, kopf, 0.09)
+        quader((0, 0.34, 1.07), (0.34, 0.45, 0.07), "#F2B134", kopf, 0.015)
+    else:   # neighbour: kahler Scheitel, abstehende graue Bueschel, zwei einzelne Straehnen
+        for sx in (-1, 1):
+            quader((sx * 0.62, 0.12, 0.72), (0.14, 0.52, 0.34), f, kopf, 0.035)
+            quader((sx * 0.66, 0.24, 0.9), (0.13, 0.26, 0.18), d, kopf, 0.03, (0, sx * 0.55, 0))
+        quader((0, 0.47, 0.66), (1.22, 0.14, 0.4), f, kopf, 0.04)
+        for x, neig in ((-0.14, 0.5), (0.1, -0.35)):
+            quader((x, -0.05, 1.04), (0.3, 0.05, 0.035), f, kopf, 0.01, (0, neig * 0.35, neig))
+
+
+def _kleidung(name, koerper, m):
+    k, s = m["kleid"], m["saum"]
+    if name == "kid":   # Kapuzenpulli
+        quader((0, 0, 0.71), (0.74, 0.52, 0.66), k, koerper, 0.07, oben=(0.78, 0.82))
+        quader((0, 0, 0.41), (0.77, 0.55, 0.11), s, koerper, 0.025)
+        quader((0, -0.255, 0.58), (0.4, 0.06, 0.18), s, koerper, 0.02, oben=(0.72, 1.0))
+        quader((0, 0.27, 0.95), (0.62, 0.24, 0.3), s, koerper, 0.07)
+        for sx in (-1, 1):
+            quader((sx * 0.09, -0.245, 0.87), (0.035, 0.035, 0.24), "#FFF2DC", koerper, 0.008)
+    elif name == "mother":   # Strickjacke ueber einem Kleid mit ausgestelltem Saum
+        quader((0, 0, 0.82), (0.68, 0.48, 0.56), k, koerper, 0.06, oben=(0.86, 0.86))
+        quader((0, 0, 0.45), (0.92, 0.66, 0.34), "#F2B134", koerper, 0.05, oben=(0.72, 0.72))
+        quader((0, 0, 0.29), (0.93, 0.67, 0.055), "#C9861F", koerper, 0.015)
+        quader((0, 0, 0.58), (0.72, 0.52, 0.09), s, koerper, 0.02)
+        quader((0, -0.235, 0.87), (0.2, 0.03, 0.42), "#FFF2DC", koerper, 0.01, unten=(0.35, 1.0))
+        for sx in (-1, 1):
+            quader((sx * 0.13, -0.24, 0.97), (0.09, 0.05, 0.27), s, koerper, 0.012, (0, sx * 0.42, 0))
+    else:   # langer Mantel mit Kragen und Knoepfen
+        quader((0, 0, 0.72), (0.82, 0.56, 0.76), k, koerper, 0.05, oben=(0.8, 0.82))
+        quader((0, 0, 0.34), (0.9, 0.62, 0.22), k, koerper, 0.03, oben=(0.9, 0.9))
+        quader((0, 0, 0.24), (0.93, 0.65, 0.06), s, koerper, 0.012)
+        quader((0, -0.29, 0.62), (0.03, 0.03, 0.8), s, koerper, 0.006)
+        quader((0, -0.25, 0.97), (0.14, 0.05, 0.22), "#8E2F2F", koerper, 0.012, unten=(0.5, 1.0))
+        for sx in (-1, 1):
+            quader((sx * 0.17, -0.24, 0.96), (0.14, 0.07, 0.34), s, koerper, 0.015, (0, sx * 0.34, 0))
+            quader((sx * 0.29, -0.2, 1.12), (0.14, 0.2, 0.2), s, koerper, 0.025, (0, sx * 0.3, 0))   # hochgestellter Kragen
+        for z in (0.45, 0.62, 0.79):
+            quader((0.09, -0.3, z), (0.065, 0.04, 0.065), "#C9B37A", koerper, 0.015)
+
+
+def _mensch(name, w):
+    m = MENSCH[name]
+    haut, sk = m["haut"], m["kopf"]
+    p = dict(fell=haut, ohren="keine", gr=MASSE[name][0], gang=m.get("gang", 1.0))
+    koerper = stadt_sets.leer((0, 0, 0), w)
+    beine, arme, haende = _glieder(koerper, m["schulter"], m["kleid"], haut, m["hose"], m["schuh"], "#FFF6E5" if name == "kid" else dunkler(m["schuh"]))
+    _kleidung(name, koerper, m)
+    quader((0, 0, 1.08), (0.3, 0.28, 0.16), dunkler(haut, 0.9), koerper, 0.02)
+    kopf_z, kopf_y = 1.06 + KOPF_MITTE_Z * (1.0 - sk), m.get("kopf_y", 0.0)   # kleinerer Kopf, gleiche Kopfmitte: die Kamera rechnet damit
+    kopf = stadt_sets.leer((0, kopf_y, kopf_z), koerper)
+    kopf.scale = (sk, sk, sk)
+    quader((0, 0, KOPF_MITTE_Z), KOPF, haut, kopf, 0.13)
+    for sx in (-1, 1):
+        quader((sx * 0.59, 0.03, 0.5), (0.1, 0.18, 0.22), dunkler(haut, 0.93), kopf, 0.03)   # Ohren
+        if name != "neighbour":
+            quader((sx * 0.39, VORN - 0.004, 0.32), (0.17, 0.016, 0.085), "#EE9188", kopf, 0.006)
+    alt = name == "neighbour"
+    nase_b, nase_h = (0.18, 0.23) if alt else (0.13, 0.13)
+    quader((0, VORN - 0.05, 0.42 if alt else 0.39), (nase_b, 0.13 if alt else 0.1, nase_h), dunkler(haut, 0.9), kopf, 0.025,
+           oben=(0.7, 0.6) if alt else (0.85, 0.85))
+    augen, atl = _augen(kopf, m["iris"], haut, wimpern=name == "mother")
+    brauen = _brauen(kopf, m["braue"], 0.35 if alt else 0.3, 0.11 if alt else 0.075 if name == "kid" else 0.055)
+    mundwerk = _mund(kopf, VORN - 0.006, 0.17 if alt else 0.19)
+    if alt:   # eckige Brille und Falten
+        for sx in (-1, 1):
+            for dx, dz, b, h in ((0, 0.18, 0.39, 0.03), (0, -0.18, 0.39, 0.03), (-0.19, 0, 0.03, 0.38), (0.19, 0, 0.03, 0.38)):
+                quader((sx * 0.265 + dx, VORN - 0.082, 0.6 + dz), (b, 0.02, h), "#2B2622", kopf, 0.005)
+            quader((sx * 0.23, VORN - 0.004, 0.24), (0.025, 0.012, 0.17), dunkler(haut, 0.74), kopf, 0.004, (0, -sx * 0.5, 0))
+        quader((0, VORN - 0.082, 0.62), (0.15, 0.02, 0.03), "#2B2622", kopf, 0.005)
+    _haare(name, kopf, m["haar"])
+    teile = dict(augen=atl, schwer=m.get("schwer", 0.0), braue_z=-0.015)
+    return _fertig(w, name, p, koerper, kopf, kopf_z, kopf_y, beine, arme, haende, augen, teile, brauen, mundwerk,
+                   klecks_ort=(VORN - 0.11, 0.43))
+
+
+# ---------- Hunde ----------
+def _hund(name, w, farbe=None):
+    """Aus dem Steckbrief der runden Figur: Fellfarbe, Ohren, Schwanz und Zubehoer; `farbe` faerbt Statisten um."""
+    p = dict(figuren.STECKBRIEF[name])
+    if farbe:
+        p.update(fell=farbe, ohr=farbe, extra=())
+        p.pop("lid", None)
+    f, hell, ex = p["fell"], p["hell"], p["extra"]
+    kl, pfote = p["kleid"], p.get("pfote", p["fell"])
+    koerper = stadt_sets.leer((0, 0, 0), w)
+    beine, arme, haende = _glieder(koerper, 0.35, kl or f, pfote, f, dunkler(pfote, 0.86), hell)
+    quader((0, 0, 0.71), (0.74, 0.52, 0.66), kl or f, koerper, 0.07, oben=(0.76, 0.82))
+    if kl:
+        quader((0, 0, 0.4), (0.8, 0.57, 0.11), dunkler(kl), koerper, 0.025)
+    else:
+        quader((0, -0.25, 0.66), (0.42, 0.06, 0.46), hell, koerper, 0.025, oben=(0.7, 1.0))
+    quader((0, 0, 1.07), (0.34, 0.3, 0.14), f, koerper, 0.03)
+
+    schwanz = stadt_sets.leer((0, 0.27, 0.55), koerper)
+    if p["schwanz"] == "lang":
+        bahn = ((0.04, 0.06, 0.0), (0.2, 0.12, 0.08), (0.36, 0.16, 0.22), (0.45, 0.19, 0.42), (0.43, 0.21, 0.62), (0.38, 0.22, 0.8))
+    else:
+        bahn = ((0.02, 0.06, 0.0), (0.16, 0.13, 0.07), (0.3, 0.18, 0.18), (0.41, 0.21, 0.33))
+    for i, ort in enumerate(bahn):
+        kante = 0.19 - 0.012 * i
+        quader(ort, (kante, kante, kante), hell if i == len(bahn) - 1 else f, schwanz, 0.035)
+
+    kopf = stadt_sets.leer((0, 0, 1.06), koerper)
+    quader((0, 0, KOPF_MITTE_Z), KOPF, f, kopf, 0.14)
+    quader((0, VORN - 0.09, 0.235), (0.58, 0.22, 0.34), hell, kopf, 0.055, oben=(0.86, 0.9))
+    quader((0, VORN - 0.21, 0.375), (0.21, 0.1, 0.12), "#E0707E" if name == "emma" else "#2B1B18", kopf, 0.028, unten=(0.6, 1.0))
+    quader((-0.045, VORN - 0.264, 0.405), (0.045, 0.012, 0.025), "#FFFFFF", kopf, 0.004)
+    augen, atl = _augen(kopf, p["iris"], f, schiel=bool(p.get("schiel")))
+    brauen = _brauen(kopf, p["ohr"] if p["ohr"] != f else "#4A3A4E")
+    mundwerk = _mund(kopf, VORN - 0.205, 0.19)
+
+    ohren = []
+    for sx in (-1, 1):
+        if p["ohren"] == "spitz":
+            o = stadt_sets.leer((sx * 0.37, 0.0, 0.94), kopf, rot=(0, sx * 0.22, 0))
+            quader((0, 0, 0.15), (0.38, 0.18, 0.36), p["ohr"], o, 0.03, oben=(0.14, 0.6))
+            quader((0, -0.095, 0.11), (0.2, 0.03, 0.23), "#F2A7B4", o, 0.006, oben=(0.14, 1.0))
+        else:
+            o = stadt_sets.leer((sx * 0.535, 0.02, 0.92), kopf)
+            quader((sx * 0.075, -0.04, -0.23), (0.22, 0.36, 0.56), p["ohr"], o, 0.07, (0, -sx * 0.1, 0), oben=(0.75, 0.75))
+        ohren.append((o, tuple(o.rotation_euler), sx))
+
+    zunge, halstuch, linie = None, [], []
+    if "zunge" in ex:
+        zunge = quader((0.07, VORN - 0.215, 0.11), (0.12, 0.05, 0.15), "#F2808C", kopf, 0.025)
+    if "halstuch" in ex:
+        rot = "#E0303A"
+        linie = [quader((0, 0, 1.05), (0.4, 0.36, 0.035), "#FFE6CC", koerper, 0.008)]
+        halstuch = [quader((0, 0, 1.035), (0.64, 0.54, 0.13), rot, koerper, 0.035),
+                    quader((0, -0.3, 0.84), (0.56, 0.05, 0.34), rot, koerper, 0.01, unten=(0.06, 1.0)),
+                    quader((0.24, -0.29, 1.02), (0.14, 0.12, 0.13), "#B5222E", koerper, 0.03)]
+    if "schleife" in ex:
+        for sx in (-1, 1):
+            quader((0.36 + sx * 0.11, VORN - 0.02, 1.02), (0.18, 0.09, 0.19), "#D9506A", kopf, 0.025,
+                   (0, sx * 0.15, 0), oben=(1.0 if sx > 0 else 0.7, 1.0))
+        quader((0.36, VORN - 0.055, 1.02), (0.09, 0.08, 0.1), "#B5304A", kopf, 0.02)
+    if "schnurr" in ex:
+        for sx in (-1, 1):
+            for z, neig in ((0.23, -0.1), (0.3, 0.12)):
+                quader((sx * 0.46, VORN - 0.16, z), (0.36, 0.014, 0.014), "#FFFFFF", kopf, 0.0, (0, -sx * neig, 0))
+    if "kappe" in ex:
+        quader((0.03, 0.05, 1.085), (0.82, 0.74, 0.19), "#3C7FD0", kopf, 0.07, (0, 0.07, 0), oben=(0.82, 0.82))
+        quader((0.03, VORN - 0.09, 1.055), (0.66, 0.28, 0.055), "#2F63A8", kopf, 0.015, (0, 0.07, 0))
+        quader((0.04, 0.05, 1.2), (0.13, 0.13, 0.06), "#F2C14E", kopf, 0.02)
+    teile = dict(augen=atl, schwer=0.0, braue_z=-0.015)
+    return _fertig(w, name, p, koerper, kopf, 1.06, 0.0, beine, arme, haende, augen, teile, brauen, mundwerk,
+                   ohren=ohren, schwanz=schwanz, zunge=zunge, halstuch=halstuch, linie=linie, klecks_ort=(VORN - 0.25, 0.45))
+
+
+def baue_figur(name, wurzel=None, farbe=None):
+    """Teile der Blockfigur wie stadt_figuren.baue_figur; `farbe` ueberschreibt das Fell (Statisten, nur Hunde)."""
+    if name not in FIGUREN:
+        raise ValueError(f"stil block: keine Blockfigur fuer {name!r}")
+    w = stadt_sets.leer((0, 0, 0), wurzel)
+    return _mensch(name, w) if name in MENSCHEN else _hund(name, w, farbe)

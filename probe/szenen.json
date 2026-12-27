@@ -1,8 +1,159 @@
 [
-{"name": "a04_15", "szene": {"satz": "Placeholder.", "set": "cellar", "zeit": "nacht", "figuren": [{"id": "mum", "ausdruck": "happy", "aktion": "walk", "platz": "mitte"}, {"id": "bruno", "ausdruck": "neutral", "aktion": "walk", "platz": "links"}], "menge": false, "requisiten": ["lantern"], "kamera": "tracking", "sprecher": null}},
-{"name": "b02_42", "szene": {"satz": "Placeholder.", "set": "forest_edge", "zeit": "nacht", "figuren": [{"id": "bruno", "ausdruck": "scared", "aktion": "talk", "platz": "mitte"}], "menge": false, "requisiten": [], "kamera": "close", "sprecher": "bruno"}},
-{"name": "b02_30", "szene": {"satz": "Placeholder.", "set": "forest_edge", "zeit": "nacht", "figuren": [], "menge": false, "requisiten": ["cake"], "kamera": "detail", "sprecher": null}},
-{"name": "a04_30", "szene": {"satz": "Placeholder.", "set": "kitchen", "zeit": "tag", "figuren": [{"id": "bruno", "ausdruck": "scared", "aktion": "walk", "platz": "links"}], "menge": false, "requisiten": ["door_open"], "kamera": "wide", "sprecher": null}},
-{"name": "a02_12", "szene": {"satz": "Placeholder.", "set": "house_front", "zeit": "abend", "figuren": [{"id": "mayor", "ausdruck": "suspicious", "aktion": "idle", "platz": "rechts"}, {"id": "bruno", "ausdruck": "scared", "aktion": "walk", "platz": "links"}], "menge": false, "requisiten": ["bell"], "kamera": "low", "sprecher": null}},
-{"name": "e02_10", "szene": {"satz": "Placeholder.", "set": "street", "zeit": "tag", "figuren": [{"id": "emma", "ausdruck": "suspicious", "aktion": "walk", "platz": "mitte"}, {"id": "mayor", "ausdruck": "happy", "aktion": "idle", "platz": "hinten"}], "menge": true, "requisiten": [], "kamera": "tracking", "sprecher": null}}
+ {
+  "name": "p601",
+  "dauer": 3.0,
+  "szene": {
+   "set": "street",
+   "zeit": "abend",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "scared",
+     "aktion": "look_right",
+     "platz": "links"
+    },
+    {
+     "id": "mother",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null
+  }
+ },
+ {
+  "name": "p602",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "abend",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "neighbour",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "rechts",
+     "schaut": "kid"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null
+  }
+ },
+ {
+  "name": "p603",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "abend",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "scared",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "close",
+   "sprecher": "kid"
+  }
+ },
+ {
+  "name": "p604",
+  "dauer": 3.0,
+  "szene": {
+   "set": "street",
+   "zeit": "abend",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "emma",
+     "ausdruck": "suspicious",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null
+  }
+ },
+ {
+  "name": "p605",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "abend",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "mitte"
+    },
+    {
+     "id": "emma",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "max",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null
+  }
+ },
+ {
+  "name": "p606",
+  "dauer": 3.0,
+  "szene": {
+   "set": "house_front",
+   "zeit": "abend",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "sad",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "close",
+   "sprecher": null
+  }
+ }
 ]
