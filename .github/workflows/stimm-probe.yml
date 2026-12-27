@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        id: ["b17:15"]
+        id: ["e16:7", "e17:4", "a18:5", "a21:2", "b20:16"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
