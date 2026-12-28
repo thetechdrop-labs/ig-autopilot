@@ -6,14 +6,15 @@ import math
 import stadt_figuren as figuren
 import stadt_sets
 
-MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman")
+MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman",
+            "small_kid", "tutor")
 FIGUREN = (*MENSCHEN, "bruno", "emma", "max")
 # nur Menschen: (Groesse, halbe Kopfbreite mit Haaren, hoechster Punkt) bei Groesse 1, wie GROESSE/HALB/OBEN in stadt.py.
 # "shopkeeper" gibt es auch rund: die Kamera rechnet dort mit den Massen aus stadt.py, die Blockfassung passt hinein.
 MASSE = {"kid": (1.0, 0.9, 2.36), "mother": (1.3, 0.76, 2.4), "neighbour": (1.36, 0.74, 2.15),
          "teen": (1.22, 0.8, 2.45), "brother_a": (1.12, 0.84, 2.42), "brother_b": (1.08, 0.84, 2.34), "granddad": (1.28, 0.76, 2.25),
          "shopkeeper": (1.3, 0.74, 2.45), "town_mayor": (1.35, 0.76, 2.65),
-         "woman": (1.32, 0.76, 2.4)}
+         "woman": (1.32, 0.76, 2.4), "small_kid": (0.75, 0.9, 2.45), "tutor": (1.3, 0.74, 2.5)}
 
 KOPF = (1.14, 0.96, 0.98)   # Breite, Tiefe, Hoehe des Kopfwuerfels
 KOPF_MITTE_Z = 0.52        # wie bei den runden Figuren: die Kamera rechnet damit
@@ -48,8 +49,14 @@ MENSCH = {
     # Augen wie beim Kind
     "woman": dict(haut="#F2C6A4", haar="#E8C468", iris="#3B7FB0", kopf=0.9, kleid="#F1E9D8", saum="#CBBE9F", hose="#8C93A8",
                   schuh="#4A5578", braue="#9A7A30", schulter=0.36),
+    "small_kid": dict(haut="#F4C7A2", haar="#8B5A2B", iris="#5A7A3A", kopf=1.0, kleid="#F2C230", saum="#2F6FB0", hose="#2F6FB0",
+                      schuh="#C8402F", braue="#6A421E", schulter=0.33),
+    "tutor": dict(haut="#E2AE86", haar="#3B2418", iris="#5A3A22", kopf=0.9, kleid="#7B5EA7", saum="#5A4382", hose="#2F3350",
+                  schuh="#C96F4A", braue="#2E1C12", schulter=0.35),
 }
-BRAUEN = {"kid": (0.3, 0.075), "mother": (0.3, 0.055), "neighbour": (0.35, 0.11), "granddad": (0.33, 0.085), "town_mayor": (0.33, 0.085)}
+GRAU = {"neighbour": ("#F4F1EC", "#E4E1DC")}   # (Haar, Brauen) bei bewegung haar grau; diese Figur ist schon grau, sie wird weiss
+GRAU_SONST = ("#CBC8C3", "#A5A29E")
+BRAUEN = {"kid": (0.3, 0.075), "mother": (0.3, 0.055), "neighbour": (0.35, 0.11), "granddad": (0.33, 0.085), "town_mayor": (0.33, 0.085), "small_kid": (0.27, 0.065)}
 
 
 def dunkler(farbe, f=0.72):
@@ -193,7 +200,7 @@ def stelle(f, ausdruck):
 
 
 # ---------- Koerper ----------
-def _glieder(koerper, breit, aermel, hand, hose, schuh, spitze):
+def _glieder(koerper, breit, aermel, hand, hose, schuh, spitze, oben=None):
     beine, arme, haende = [], [], []
     for sx in (-1, 1):
         b = stadt_sets.leer((sx * 0.19, 0, 0.42), koerper)
@@ -202,7 +209,7 @@ def _glieder(koerper, breit, aermel, hand, hose, schuh, spitze):
         quader((0, -0.27, -0.36), (0.3, 0.07, 0.1), spitze, b, 0.02)
         beine.append(b)
     for sx in (-1, 1):
-        a = stadt_sets.leer((sx * breit, -0.02, 0.96), koerper)
+        a = stadt_sets.leer((sx * breit, -0.02, 0.96), oben or koerper)
         quader((sx * 0.055, 0, -0.16), (0.2, 0.23, 0.38), aermel, a, 0.04, (0, -sx * 0.2, 0), oben=(0.85, 0.85))
         quader((sx * 0.093, -0.01, -0.325), (0.22, 0.25, 0.07), dunkler(aermel), a, 0.015, (0, -sx * 0.2, 0))   # Buendchen
         h = quader((sx * 0.11, -0.02, -0.43), (2.0, 2.0, 2.0), hand, a, 0.3)   # Einheitsmass: bewege setzt die Skala PFOTE
@@ -262,6 +269,23 @@ def _haare(name, kopf, f):
             quader((sx * 0.33, 0.02, 1.05), (0.62, 1.06, 0.17), f, kopf, 0.05, (0, sx * 0.09, 0))
             quader((sx * 0.63, 0.1, 0.42), (0.14, 0.7, 1.22), f, kopf, 0.035)
         quader((0, 0.48, 0.38), (1.36, 0.19, 1.34), d, kopf, 0.05)
+    elif name == "small_kid":   # runder Schopf mit schraegem Pony und einem abstehenden Wirbel
+        quader((0, 0.02, 1.04), (1.26, 1.04, 0.2), f, kopf, 0.09)
+        quader((-0.22, VORN - 0.005, 0.98), (0.7, 0.12, 0.13), f, kopf, 0.035, (0, 0.16, 0))
+        quader((0.36, VORN - 0.005, 1.02), (0.42, 0.11, 0.1), d, kopf, 0.03, (0, -0.1, 0))
+        quader((0, 0.46, 0.7), (1.24, 0.19, 0.64), f, kopf, 0.08)
+        for sx in (-1, 1):
+            quader((sx * 0.6, 0.08, 0.84), (0.13, 0.72, 0.34), d, kopf, 0.05)
+        quader((0.12, 0.05, 1.21), (0.14, 0.16, 0.22), f, kopf, 0.035, (0, 0.5, 0), oben=(0.4, 0.4))
+    elif name == "tutor":   # Seitenscheitel, zwei schmale Straehnen und ein hoher Haarknoten mit Band
+        quader((-0.28, 0.03, 1.045), (0.72, 1.04, 0.17), f, kopf, 0.06, (0, -0.07, 0))
+        quader((0.38, 0.03, 1.04), (0.52, 1.02, 0.15), d, kopf, 0.05, (0, 0.1, 0))
+        for sx in (-1, 1):
+            quader((sx * 0.6, 0.12, 0.72), (0.13, 0.66, 0.6), f, kopf, 0.045)
+            quader((sx * 0.56, VORN + 0.02, 0.62), (0.07, 0.09, 0.5), f, kopf, 0.025)
+        quader((0, 0.46, 0.68), (1.22, 0.19, 0.72), d, kopf, 0.07)
+        quader((0, 0.16, 1.27), (0.5, 0.46, 0.38), f, kopf, 0.14)
+        quader((0, 0.16, 1.13), (0.36, 0.34, 0.07), "#F2808C", kopf, 0.015)
     elif name == "teen":   # hohe Tolle, kurze Seiten
         quader((0, 0.05, 1.035), (1.22, 0.98, 0.14), d, kopf, 0.04)
         quader((-0.08, -0.22, 1.12), (0.86, 0.58, 0.18), f, kopf, 0.06, (0, -0.14, 0))
@@ -338,6 +362,22 @@ def _kleidung(name, koerper, m):
         quader((0, -0.285, 0.59), (0.14, 0.04, 0.12), "#D9B36A", koerper, 0.008)
         for sx in (-1, 1):
             quader((sx * 0.14, -0.25, 0.96), (0.13, 0.06, 0.32), s, koerper, 0.012, (0, sx * 0.4, 0))
+    elif name == "small_kid":   # gelbes Shirt unter einer blauen Latzhose
+        quader((0, 0, 0.74), (0.66, 0.48, 0.58), k, koerper, 0.08, oben=(0.82, 0.84))
+        quader((0, 0, 0.53), (0.7, 0.52, 0.28), s, koerper, 0.04)
+        quader((0, -0.25, 0.75), (0.4, 0.05, 0.26), s, koerper, 0.012)
+        for sx in (-1, 1):
+            quader((sx * 0.19, -0.235, 0.95), (0.09, 0.05, 0.24), s, koerper, 0.008)
+            quader((sx * 0.14, -0.285, 0.84), (0.07, 0.03, 0.07), "#FFF2DC", koerper, 0.015)
+    elif name == "tutor":   # violette Strickjacke, weisse Bluse, dunkler Glockenrock
+        quader((0, 0, 0.82), (0.66, 0.46, 0.56), k, koerper, 0.06, oben=(0.84, 0.86))
+        quader((0, 0, 0.43), (0.84, 0.6, 0.34), "#2F3350", koerper, 0.04, oben=(0.74, 0.76))
+        quader((0, 0, 0.57), (0.69, 0.5, 0.08), s, koerper, 0.015)
+        quader((0, -0.235, 0.92), (0.22, 0.03, 0.32), "#FFF6E5", koerper, 0.008, unten=(0.2, 1.0))
+        for sx in (-1, 1):
+            quader((sx * 0.1, -0.25, 1.04), (0.17, 0.05, 0.09), "#FFF6E5", koerper, 0.01, (0, sx * 0.5, 0))
+        for z in (0.65, 0.74):
+            quader((0.0, -0.245, z), (0.06, 0.03, 0.06), "#F2D9A0", koerper, 0.015)
     elif name == "teen":   # offene Jeansjacke ueber weissem Shirt
         quader((0, 0, 0.73), (0.72, 0.5, 0.68), k, koerper, 0.06, oben=(0.9, 0.86))
         quader((0, -0.245, 0.74), (0.28, 0.04, 0.62), "#FFF6E5", koerper, 0.008, oben=(1.25, 1.0))
@@ -392,17 +432,44 @@ def _kleidung(name, koerper, m):
             quader((0.09, -0.3, z), (0.065, 0.04, 0.065), "#C9B37A", koerper, 0.015)
 
 
-def _mensch(name, w):
+def _gesammelt(bauen):
+    """Alle Quader, die bauen() anlegt, in ihrer Reihenfolge."""
+    global quader
+    echt, out = quader, []
+
+    def merke(*a, **k):
+        out.append(echt(*a, **k))
+        return out[-1]
+    quader = merke
+    try:
+        bauen()
+    finally:
+        quader = echt
+    return out
+
+
+def _stock(w):
+    """Gehstock neben der Figur (bewegung alt), bis dahin unsichtbar."""
+    gruppe = stadt_sets.leer((0, 0, 0), w)
+    teile = [quader((0, 0, 0.37), (0.09, 0.09, 0.74), "#7A4A2A", gruppe, 0.025), quader((0, 0, 0.77), (0.27, 0.12, 0.11), "#5A321C", gruppe, 0.04)]
+    for o in teile:
+        o.hide_render = True
+    return gruppe, teile
+
+
+def _mensch(name, w, grau=False, rumpf=False):
     m = MENSCH[name]
     haut, sk = m["haut"], m["kopf"]
     p = dict(fell=haut, ohren="keine", gr=MASSE[name][0], gang=m.get("gang", 1.0))
     koerper = stadt_sets.leer((0, 0, 0), w)
-    hell = name in ("kid", "teen", "brother_a", "brother_b")   # Turnschuhe mit heller Kappe
-    beine, arme, haende = _glieder(koerper, m["schulter"], m["kleid"], haut, m["hose"], m["schuh"], "#FFF6E5" if hell else dunkler(m["schuh"]))
-    _kleidung(name, koerper, m)
-    quader((0, 0, 1.08), (0.3, 0.28, 0.16), dunkler(haut, 0.9), koerper, 0.02)
+    hell = name in ("kid", "teen", "brother_a", "brother_b", "small_kid")   # Turnschuhe mit heller Kappe
+    oben = stadt_sets.leer((0, 0, 0), koerper) if rumpf else None   # alles ueber den Beinen: kippt bei bewegung alt
+    beine, arme, haende = _glieder(koerper, m["schulter"], m["kleid"], haut, m["hose"], m["schuh"], "#FFF6E5" if hell else dunkler(m["schuh"]),
+                                   oben)
+    _kleidung(name, oben or koerper, m)
+    quader((0, 0, 1.08), (0.3, 0.28, 0.16), dunkler(haut, 0.9), oben or koerper, 0.02)
     kopf_z, kopf_y = 1.06 + KOPF_MITTE_Z * (1.0 - sk), m.get("kopf_y", 0.0)   # kleinerer Kopf, gleiche Kopfmitte: die Kamera rechnet damit
-    kopf = stadt_sets.leer((0, kopf_y, kopf_z), koerper)
+    kopf = stadt_sets.leer((0, kopf_y, kopf_z), oben or koerper)
     kopf.scale = (sk, sk, sk)
     quader((0, 0, KOPF_MITTE_Z), KOPF, haut, kopf, 0.13)
     for sx in (-1, 1):
@@ -415,7 +482,8 @@ def _mensch(name, w):
            oben=(0.7, 0.6) if alt else (0.85, 0.85))
     augen, atl = _augen(kopf, m["iris"], haut, wimpern=name in ("mother", "woman"))
     breit, dick = BRAUEN.get(name, (0.3, 0.07))
-    brauen = _brauen(kopf, m["braue"], breit, dick)
+    brauen = []
+    brauen_teile = _gesammelt(lambda: brauen.extend(_brauen(kopf, m["braue"], breit, dick)))
     mundwerk = _mund(kopf, VORN - 0.006, 0.17 if alt else 0.19)
     if alt:   # eckige Brille und Falten
         for sx in (-1, 1):
@@ -433,8 +501,19 @@ def _mensch(name, w):
     if name == "granddad":   # Lachfalten
         for sx in (-1, 1):
             quader((sx * 0.47, VORN - 0.004, 0.56), (0.1, 0.01, 0.022), dunkler(haut, 0.76), kopf, 0.003, (0, sx * 0.3, 0))
-    _haare(name, kopf, m["haar"])
+    eigen = _gesammelt(lambda: _haare(name, kopf, m["haar"]))
     teile = dict(augen=atl, schwer=m.get("schwer", 0.0), braue=(breit, dick), grinsen=m.get("grinsen", False))
+    if grau:   # zweite Fassung von Haaren und Brauen, Teil fuer Teil deckungsgleich
+        haar, braue = GRAU.get(name, GRAU_SONST)
+        weiss = _gesammelt(lambda: _haare(name, kopf, haar))
+        for br, _ in brauen:
+            eigen.append(next(o for o in brauen_teile if o.parent == br))
+            weiss.append(quader((0, 0, 0), (breit, 0.09, dick), braue, br, 0.02))
+        for o in weiss:
+            o.hide_render = True
+        teile["grau"] = list(zip(eigen, weiss))
+    if oben:
+        teile.update(oben=oben, stock=_stock(w))
     return _fertig(w, name, p, koerper, kopf, kopf_z, kopf_y, beine, arme, haende, augen, teile, brauen, mundwerk,
                    klecks_ort=(VORN - 0.11, 0.43))
 
@@ -513,9 +592,10 @@ def _hund(name, w, farbe=None):
                    ohren=ohren, schwanz=schwanz, zunge=zunge, halstuch=halstuch, linie=linie, klecks_ort=(VORN - 0.25, 0.45))
 
 
-def baue_figur(name, wurzel=None, farbe=None):
-    """Teile der Blockfigur wie stadt_figuren.baue_figur; `farbe` ueberschreibt das Fell (Statisten, nur Hunde)."""
+def baue_figur(name, wurzel=None, farbe=None, grau=False, rumpf=False):
+    """Teile der Blockfigur wie stadt_figuren.baue_figur; `farbe` ueberschreibt das Fell (Statisten, nur Hunde). grau, rumpf: Zusatzteile
+    fuer bewegung haar und alt (nur Menschen)."""
     if name not in FIGUREN:
         raise ValueError(f"stil block: keine Blockfigur fuer {name!r}")
     w = stadt_sets.leer((0, 0, 0), wurzel)
-    return _mensch(name, w) if name in MENSCHEN else _hund(name, w, farbe)
+    return _mensch(name, w, grau, rumpf) if name in MENSCHEN else _hund(name, w, farbe)

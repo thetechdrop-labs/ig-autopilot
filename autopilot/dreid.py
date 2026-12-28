@@ -206,6 +206,7 @@ def _wort_kern(w):
 
 
 BEWEGUNG_S = 0.45   # wie dreid_blender/stadt_bewegung.DAUER
+FLUG_S = 0.6        # wie stadt_bewegung.FLUG_S: so lange fliegt ein Lichtpunkt
 
 
 def loese_handlungen(szene, woerter, start, ende):
@@ -244,7 +245,8 @@ def loese_handlungen(szene, woerter, start, ende):
     neu = {**szene, "handlungen": out} if out else dict(szene)
     if szene.get("bewegung"):
         worte = [None if b.get("ab") is None else finde(b["ab"], b.get("n", 1))[1] for b in szene["bewegung"]]
-        zeit = [None if w is None else round(max(start, min(w, ende - BEWEGUNG_S)), 4) for w in worte]   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
+        dauern = [FLUG_S if b.get("art") == "licht" else BEWEGUNG_S for b in szene["bewegung"]]
+        zeit = [None if w is None else round(max(start, min(w, ende - d)), 4) for w, d in zip(worte, dauern)]   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
         belegt, tueren = {}, {}
         for k in sorted((k for k, w in enumerate(worte) if w is not None), key=lambda k: worte[k]):   # am Szenenende auf denselben Beginn geklemmt: Reihenfolge der Woerter behalten
             b = szene["bewegung"][k]

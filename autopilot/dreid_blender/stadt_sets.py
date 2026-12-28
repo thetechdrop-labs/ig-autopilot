@@ -30,6 +30,7 @@ ZEITFARBEN = {
     "@licht2": (("#FF7FB0", 0.25), ("#FF7FB0", 2.0), ("#FF7FB0", 3.5)),
     "@licht3": (("#5FD0E8", 0.25), ("#5FD0E8", 2.0), ("#5FD0E8", 3.5)),
     "@tuerlicht": (("#FFC266", 1.5), ("#FFBC5E", 1.6), ("#FFB452", 1.7)),
+    "@lichtpunkt": (("#FFD066", 3.0), ("#FFC85C", 3.5), ("#FFC052", 4.0)),
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
     "@klingel": (("#E4F4FF", 5.0), ("#E4F4FF", 5.0), ("#E4F4FF", 5.0)),   # klingelndes Telefon: hellste Stelle im Bild
     "@roboter": (("#7FF2DC", 1.6), ("#7FF2DC", 1.6), ("#7FF2DC", 1.6)),   # Leuchtgesicht und Antenne der Figur robot

@@ -13,6 +13,7 @@ import stadt_figuren as figuren  # noqa: E402
 from stadt_figuren import _greife as stadt_figuren_greife  # noqa: E402
 import stadt_block as block  # noqa: E402
 import stadt_tueren as tueren_  # noqa: E402
+import stadt_schule as schule  # noqa: E402
 import stadt_sets as sets  # noqa: E402
 from mg import bpy, lin  # noqa: E402
 
@@ -3048,7 +3049,7 @@ def main():
         for f in s["figuren"]:
             if f["id"] not in kader:
                 col, w = _sammlung(sc, vor + f["id"])
-                kader[f["id"]] = {"col": col, **bau(f["id"], w)}
+                kader[f["id"]] = {"col": col, **bau(f["id"], w, **(schule.wunsch(szenen, f["id"]) if s.get("stil") else {}))}
                 kader[f["id"]]["halter"] = w
                 if any(q.get("sahne") == f["id"] for q in szenen):   # gleich nach der Figur: in ihre Sammlung
                     kader[f["id"]]["sahne"] = figuren.klecks(kader[f["id"]])
@@ -3137,6 +3138,7 @@ def main():
     extra = _handlung_bauen(sc, szenen, leute, mengen, job.get("font"))
     schirme = _schirme_bauen(sc, szenen, dinge)
     tueren = tueren_.baue(sc, szenen, sets, _sammlung)
+    lichter = schule.baue(sc, szenen, _sammlung)
     kiste, strahler = {}, None   # nur Filme mit kamera above: Zusatzkulisse, offenes Fenster, Scheinwerfer
     if any(s["kamera"] == "above" for s in szenen):
         kiste["stadt"], w = _sammlung(sc, "aufsicht", welten["square"]["ox"])
@@ -3336,7 +3338,7 @@ def main():
             fig["col"].hide_render = not sichtbar or k in weg or tueren_.verborgen(s, f["id"], t)
             fig["tat"], fig["band"] = figur_tat(s, f, st, k, t), f["id"] in s.get("traegt", ())
             fig["laterne"] = bool(s.get("alle_laternen"))
-            g = fig["gr"] * tueren_.klein(s, f["id"])
+            g = fig["gr"] * tueren_.klein(s, f["id"]) * schule.faktor(s, f["id"], t)
             sitzt_, u_ = bew.sitz_platz(s, f["id"], t)
             if sitzt_:
                 sx_, sy_ = welt_xy(u_, bew.SOFA_D - 0.1, kam_gier)
@@ -3804,6 +3806,7 @@ def main():
         if s.get("bewegung") and not spiegeln:
             _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, (tisch_col, tisch), haelt, kam_gier, weg)
         tueren_.stelle(tueren, s, t, ox, dinge, schriften)
+        schule.stelle(lichter, s, t, ox, figs, lage, hoch, kader, dinge, haelt, zweite_halter(s))
         kam_h += dh * min(1.0, hoehe_bild / 4.5)
         licht = tuple(rahmen_e["ziel"]) if rahmen_e.get("licht") else (ziel[0], ziel[1], ziel[2])
         licht_ziel = Vector((ox + licht[0], licht[1], licht[2]))
