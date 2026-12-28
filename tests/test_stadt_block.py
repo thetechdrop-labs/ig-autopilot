@@ -16,7 +16,7 @@ from autopilot.konfig import lade_config  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 WELT = stadt_story.lade_welt()
-PROBE = json.loads((ROOT / "probe" / "szenen.json").read_text(encoding="utf-8"))
+PROBE = json.loads((ROOT / "probe" / "szenen_block.json").read_text(encoding="utf-8"))
 
 
 class P:

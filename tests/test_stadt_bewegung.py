@@ -195,7 +195,7 @@ def test_fehlerfaelle_in_beiden_pruefungen(s):
 
 def test_gueltige_szene_ohne_fehler_und_probeszenen():
     assert not pruefe(szene([fig()], ["calendar"], [e("text", "calendar", text="")], aufschrift={"calendar": "1:00"}))
-    probe = json.loads((stadt_sets_wurzel() / "probe" / "szenen.json").read_text(encoding="utf-8"))
+    probe = json.loads((stadt_sets_wurzel() / "probe" / "szenen_block.json").read_text(encoding="utf-8"))
     assert 1 <= len(probe) <= 12
     arten = set()
     for p in probe:
