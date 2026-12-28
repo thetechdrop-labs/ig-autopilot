@@ -31,6 +31,7 @@ ZEITFARBEN = {
     "@licht3": (("#5FD0E8", 0.25), ("#5FD0E8", 2.0), ("#5FD0E8", 3.5)),
     "@tuerlicht": (("#FFC266", 1.5), ("#FFBC5E", 1.6), ("#FFB452", 1.7)),
     "@lichtpunkt": (("#FFD066", 3.0), ("#FFC85C", 3.5), ("#FFC052", 4.0)),
+    "@zifferblatt": (("#FFF6E0", 0.1), ("#FFE3A8", 0.8), ("#FFEBBD", 1.1)),   # Turmuhr: nachts hell
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
     "@klingel": (("#E4F4FF", 5.0), ("#E4F4FF", 5.0), ("#E4F4FF", 5.0)),   # klingelndes Telefon: hellste Stelle im Bild
     "@roboter": (("#7FF2DC", 1.6), ("#7FF2DC", 1.6), ("#7FF2DC", 1.6)),   # Leuchtgesicht und Antenne der Figur robot
@@ -902,9 +903,24 @@ def set_school_front():
     wolken(6)
 
 
+def set_clock_tower():
+    """Oben am Uhrturm: Umgang, dahinter die Turmwand fuer das Zifferblatt (stadt_schule) mit Dach, rechts Gelaender, tief unten Huegel."""
+    kasten((0, 0.55, -0.15), (5.6, 2.9, 0.3), "#C9BFB2", 0.05)
+    kasten((0, 0.75, -2.8), (4.8, 2.3, 5.0), "#B5654C", 0.05)
+    kasten((-0.8, 1.66, 2.0), (2.9, 0.9, 4.2), "#C7725A", 0.05)
+    kasten((-0.8, 1.66, 4.2), (3.2, 1.1, 0.25), "#FFF2DC", 0.04)
+    kegel((-0.8, 1.66, 5.05), 2.1, 1.5, "#4E6E9E", 0.05, rot=(0, 0, math.pi / 4), seg=4)
+    for x in (0.9, 1.5, 2.1, 2.65):
+        kasten((x, 1.8, 0.35), (0.09, 0.09, 0.7), "#6A4330", 0.02)
+    kasten((1.8, 1.8, 0.74), (1.9, 0.12, 0.1), "#8A5A36", 0.03)
+    punktlicht((0.8, -1.6, 3.2), 70, "#FFE2BC", radius=0.9)
+    huegel(34, -5.0)
+    wolken(3)
+
+
 SET_BAUER = {"square": set_square, "street": set_street, "house_front": set_house_front, "hilltop": set_hilltop,
              "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar}
-BLOCK_BAUER = {"hallway": set_hallway, "school_front": set_school_front}   # nur stil block
+BLOCK_BAUER = {"hallway": set_hallway, "school_front": set_school_front, "clock_tower": set_clock_tower}   # nur stil block
 INNEN = ("school", "bedroom", "kitchen", "cellar")
 
 

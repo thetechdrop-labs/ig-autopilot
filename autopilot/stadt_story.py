@@ -53,7 +53,7 @@ GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROS
 SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`, FIGURENFELDER
 FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender/stadt.py
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
-BLOCK_SETS = ("hallway", "school_front")   # nur mit stil block und ohne door_-Requisiten, wie dreid_blender/stadt.py
+BLOCK_SETS = ("hallway", "school_front", "clock_tower")   # nur mit stil block und ohne door_-Requisiten, wie dreid_blender/stadt.py
 INNEN = ("school", "bedroom", "kitchen", "cellar")   # wie dreid_blender/stadt_sets.py
 VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN}   # wie dreid_blender/stadt.py
 DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahinter, wie dreid_blender/stadt.py
@@ -353,6 +353,7 @@ def _pruefe_szene(i, s, welt):
         f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN and x not in figuren_ids]
     f += [f"szene {i}: bewegung: {g}" for g in stadt_bewegung.fehler(s)]
     f += [f"szene {i}: {g}" for g in stadt_bewegung.roboter_fehler(s)]
+    f += [f"szene {i}: {g}" for g in stadt_bewegung.szenen_fehler(s)]
     if "vortrag" in s:
         f += _pruefe_vortrag(i, s)
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):

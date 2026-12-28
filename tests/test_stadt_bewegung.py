@@ -189,7 +189,7 @@ def pruefe(s):
     szene([fig()], [], [e("arm", "kid", ziel="ohr")]),
     szene([fig()], [], [e("arm", "kid", ziel="zeigen", auf="kid")]),
     szene([fig()], ["phone"], [e("klingel", "phone", "seven")]),
-    szene([fig()], ["phone"], [e("klingel", "phone", w) for w in ("one", "two", "three", "four", "five")]),
+    szene([fig()], ["phone"], [e("klingel", "phone", w) for w in ("one", "two", "three", "four", "five", "six", None)]),   # 7: mit stil block hoechstens 6
     szene([fig()], [], [e("sitz", "kid")]),
     szene([fig(), fig("granddad", "links"), fig("max", "rechts")], ["sofa"], [e("sitz", w) for w in ("kid", "granddad", "max")]),
     szene([fig()], [], [e("morgen", None)], set_="square"),
@@ -209,7 +209,7 @@ def test_gueltige_szene_ohne_fehler_und_probeszenen():
     for p in probe:
         assert not stadt.bew.fehler(p["szene"]) and p["szene"]["stil"] == "block" and "satz" not in p["szene"]
         arten |= {x["art"] for x in p["szene"]["bewegung"]}
-    assert arten == set(stadt.bew.ARTEN) - set(stadt.bew.BLOCK_ARTEN)   # die stehen in test_stadt_schule
+    assert arten == set(stadt.bew.ARTEN) - set(stadt.bew.BLOCK_ARTEN) - {"aufstehen", "zeiger"}   # die stehen in test_stadt_schule
 
 
 def stadt_sets_wurzel():

@@ -21,6 +21,8 @@ class V(tuple):
 
 class Ding:
     """Leeres Blender-Objekt."""
+    parent = None
+
     def __init__(self, name=""):
         self.name, self.hide_render, self.location, self.rotation_euler, self.scale = name, False, V((0, 0, 0)), (0, 0, 0), (1, 1, 1)
 

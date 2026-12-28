@@ -206,6 +206,7 @@ def _wort_kern(w):
 
 
 BEWEGUNG_S = 0.45   # wie dreid_blender/stadt_bewegung.DAUER
+ZEIGER_S = 1.2      # wie stadt_bewegung.ZEIGER_S
 FLUG_S = 0.6        # wie stadt_bewegung.FLUG_S: so lange fliegt ein Lichtpunkt
 
 
@@ -217,7 +218,7 @@ def loese_handlungen(szene, woerter, start, ende):
     if szene.get("leerer_tisch") and szene.get("set") != "school":
         raise DreidFehler("leerer_tisch gibt es nur im Set school")
     band = szene["aufschrift"].get("collar") if isinstance(szene.get("aufschrift"), dict) else None
-    if not szene.get("handlungen") and not isinstance(band, list) and not szene.get("bewegung"):
+    if not szene.get("handlungen") and not isinstance(band, list) and not szene.get("bewegung") and not szene.get("klasse_ab"):
         return szene
     zeiten = [(_wort_kern(w[0]), float(w[1]), float(w[2])) for w in woerter]
 
@@ -245,7 +246,7 @@ def loese_handlungen(szene, woerter, start, ende):
     neu = {**szene, "handlungen": out} if out else dict(szene)
     if szene.get("bewegung"):
         worte = [None if b.get("ab") is None else finde(b["ab"], b.get("n", 1))[1] for b in szene["bewegung"]]
-        dauern = [FLUG_S if b.get("art") == "licht" else BEWEGUNG_S for b in szene["bewegung"]]
+        dauern = [{"licht": FLUG_S, "zeiger": ZEIGER_S}.get(b.get("art"), BEWEGUNG_S) for b in szene["bewegung"]]
         zeit = [None if w is None else round(max(start, min(w, ende - d)), 4) for w, d in zip(worte, dauern)]   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
         belegt, tueren = {}, {}
         for k in sorted((k for k, w in enumerate(worte) if w is not None), key=lambda k: worte[k]):   # am Szenenende auf denselben Beginn geklemmt: Reihenfolge der Woerter behalten
@@ -264,6 +265,8 @@ def loese_handlungen(szene, woerter, start, ende):
                 zeit[k] = round(zeit[k] + 0.05, 4)
             belegt[(*teil, zeit[k])] = worte[k]
         neu["bewegung"] = [{**{k: v for k, v in b.items() if k not in ("ab", "n")}, "t0": t0} for b, t0 in zip(szene["bewegung"], zeit)]
+    if szene.get("klasse_ab"):
+        neu["klasse_t0"] = round(max(start, min(finde(neu.pop("klasse_ab"))[1], ende - BEWEGUNG_S)), 4)
     if isinstance(band, list):
         gesprochen = {z[0] for z in zeiten}
         neu["reihen"] = sorted(([n, round(max(start, finde(n)[1] - REIHE_VORLAUF), 4)] for n in dict.fromkeys(band) if _wort_kern(n) in gesprochen),

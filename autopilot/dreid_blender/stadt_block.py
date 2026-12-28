@@ -457,8 +457,8 @@ def _stock(w):
     return gruppe, teile
 
 
-def _mensch(name, w, grau=False, rumpf=False):
-    m = MENSCH[name]
+def _mensch(name, w, grau=False, rumpf=False, anders=None):
+    m = {**MENSCH[name], **(anders or {})}
     haut, sk = m["haut"], m["kopf"]
     p = dict(fell=haut, ohren="keine", gr=MASSE[name][0], gang=m.get("gang", 1.0))
     koerper = stadt_sets.leer((0, 0, 0), w)
@@ -592,10 +592,10 @@ def _hund(name, w, farbe=None):
                    ohren=ohren, schwanz=schwanz, zunge=zunge, halstuch=halstuch, linie=linie, klecks_ort=(VORN - 0.25, 0.45))
 
 
-def baue_figur(name, wurzel=None, farbe=None, grau=False, rumpf=False):
+def baue_figur(name, wurzel=None, farbe=None, grau=False, rumpf=False, anders=None):
     """Teile der Blockfigur wie stadt_figuren.baue_figur; `farbe` ueberschreibt das Fell (Statisten, nur Hunde). grau, rumpf: Zusatzteile
-    fuer bewegung haar und alt (nur Menschen)."""
+    fuer bewegung haar und alt (nur Menschen). anders: Farben statt der in MENSCH (Klassenkinder)."""
     if name not in FIGUREN:
         raise ValueError(f"stil block: keine Blockfigur fuer {name!r}")
     w = stadt_sets.leer((0, 0, 0), wurzel)
-    return _mensch(name, w, grau, rumpf) if name in MENSCHEN else _hund(name, w, farbe)
+    return _mensch(name, w, grau, rumpf, anders) if name in MENSCHEN else _hund(name, w, farbe)

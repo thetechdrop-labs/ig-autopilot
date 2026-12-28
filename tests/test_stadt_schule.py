@@ -10,6 +10,7 @@ from .test_stadt_nebel import stadt, stadt_sets  # noqa: F401
 
 import stadt_block  # noqa: E402
 import stadt_schule  # noqa: E402
+import stadt_tueren  # noqa: E402
 
 from autopilot import dreid, stadt_story  # noqa: E402
 
@@ -283,3 +284,292 @@ def test_alt_die_hand_liegt_am_stock_und_das_gesicht_bleibt_frei(monkeypatch, ba
     griff = (stadt_schule.STOCK_X, stadt_schule.STOCK_Y, stadt_schule.STOCK_Z)
     assert neigung > 0 and math.dist(hand, griff) < 0.2, (hand, griff)
     assert kinn > griff[2], "der Stock bleibt unter dem Gesicht"
+
+
+# ---------- Klasse, Stuhl, Turmuhr, Klassentuer (Hilfen) ----------
+def klasse(figs, art="ruhig", kamera="medium", bew=None, **kw):
+    return szene(figs, bew, klasse=True, klasse_art=art, kamera=kamera, **kw)
+
+
+def teile_von(bau, halter):
+    return [t for t in bau.teile if haengt_an(t, halter) and not t.hide_render and min(t.scale) > 0.01]
+
+
+def bildpunkt_von(bild, p):
+    cp = bild["kamera"]
+    return stadt.bildpunkt(cp, tuple(a + b for a, b in zip(cp, bild["blick"])), bild["linse"], bild["ziel_f"], p)
+
+
+def rahmen_von(bild, teile):
+    """(links, oben, rechts, unten, kleinste Tiefe, groesste Tiefe) im Bild."""
+    cp = bild["kamera"]
+    ziel = tuple(a + b for a, b in zip(cp, bild["blick"]))
+    punkte = [p for t in teile for p in ecken(t)]
+    xy = [bildpunkt_von(bild, p) for p in punkte]
+    tief = [stadt.tiefe(cp, ziel, p) for p in punkte]
+    return min(x for x, _ in xy), min(y for _, y in xy), max(x for x, _ in xy), max(y for _, y in xy), min(tief), max(tief)
+
+
+def verdeckt(bau, bild, kinder, haupt):
+    """Quaderpaare, bei denen ein Teil eines Klassenkinds im Bild ueber einem Teil einer Hauptfigur liegt und naeher ist."""
+    vorn = [rahmen_von(bild, [t]) for _, halter in haupt.values() for t in teile_von(bau, halter)]
+    hinten = [rahmen_von(bild, [t]) for _, halter in kinder for t in teile_von(bau, halter)]
+    assert vorn and hinten
+    return [(k, f) for k in hinten for f in vorn if k[0] < f[2] and f[0] < k[2] and k[1] < f[3] and f[1] < k[3] and k[5] < f[4]]
+
+
+def gemerkt(monkeypatch):
+    """Merkt sich die gebauten Klassenkinder [(Figur, Halter)] und Hauptfiguren {Name: (Figur, Halter)}."""
+    kinder, haupt, echt = [], {}, stadt_block.baue_figur
+
+    def baue(name, wurzel=None, farbe=None, **kw):
+        f = echt(name, wurzel, farbe, **kw)
+        if wurzel is not None:   # die Fixture bau baut ohne Halter: fuer Bildpunkte wieder einhaengen
+            f["wurzel"].parent, oben = wurzel, wurzel
+            while getattr(oben, "parent", None) is not None:
+                oben = oben.parent
+            oben.parent = None
+        if "anders" in kw:
+            kinder.append((f, wurzel))
+        else:
+            haupt[name] = (f, wurzel)
+        return f
+    monkeypatch.setattr(stadt_block, "baue_figur", baue)
+    return kinder, haupt
+
+
+def bei_bild(monkeypatch, bau, s, n):
+    """Ein Lauf nur fuer Bild n: die Teile haben danach die Lage dieses Bilds. Rueckgabe (Bild, kinder, haupt)."""
+    with monkeypatch.context() as m:
+        bau.teile.clear()
+        kinder, haupt = gemerkt(m)
+        s = dreid.loese_handlungen(s, WORTE, 0.0, 3.0)
+        job = {"art": "stadt", "fps": FPS, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 3.0,
+               "frames": 3 * FPS, "von": n, "bis": n, "rms": [0.0], "rms_hz": 60, "design": {}, "ausgabe": "x",
+               "segs": [{"start": 0.0, "dauer": 3.0, "szene": s}]}
+        return laufe(stadt, m, job, leute=Figuren())[n], kinder, haupt
+
+
+GRUPPEN = {"eine": [fig("tutor")], "zwei": [fig("tutor", "links"), fig("small_kid", "rechts")],
+           "drei": [fig("kid", "links"), fig("tutor", "mitte"), fig("small_kid", "rechts")]}
+
+
+# ---------- Klasse ----------
+@pytest.mark.parametrize("art", stadt.bew.KLASSE_ARTEN)
+@pytest.mark.parametrize("kamera", stadt.bew.KLASSE_KAMERAS)
+@pytest.mark.parametrize("gruppe", list(GRUPPEN))
+def test_klassenkinder_nie_vor_einer_hauptfigur(monkeypatch, bau, art, kamera, gruppe):
+    bild, kinder, haupt = bei_bild(monkeypatch, bau, klasse(GRUPPEN[gruppe], art, kamera), NACHHER)
+    assert len(kinder) == 8 and "klasse" in bild["orte"]
+    assert not verdeckt(bau, bild, kinder, haupt)
+
+
+def test_klasse_ist_zu_sehen_und_verschieden(monkeypatch, bau):
+    bild, kinder, _ = bei_bild(monkeypatch, bau, klasse(GRUPPEN["eine"], kamera="wide"), NACHHER)
+    im_bild = 0
+    for f, _halter in kinder:
+        links, oben, rechts, unten, *_ = rahmen_von(bild, teile_von(bau, f["kopf"]))
+        im_bild += 0 < (links + rechts) / 2 < 1 and 0 < (oben + unten) / 2 < 1
+    assert im_bild >= 6
+    assert len({(halter.location.x, halter.location.y) for _, halter in kinder}) == 8
+    assert len({f["teile"]["braue"] and next(t.farbe for t in bau.teile if t.parent is f["kopf"] and t.location.z > 1.0) for f, _ in kinder}) >= 4
+
+
+@pytest.mark.parametrize("art", ["hand", "froh"])
+def test_klasse_hebt_am_wort_den_arm_oder_steht_auf(monkeypatch, bau, art):
+    kinder, _ = gemerkt(monkeypatch)
+
+    def stand(_):
+        return [(max(abs(a.rotation_euler[1]) for a, _s in f["arme"]), f["beine"][0].rotation_euler[0], w.location.z) for f, w in kinder]
+    b, _ = lauf(monkeypatch, klasse(GRUPPEN["eine"], art, klasse_ab="three"), stand)
+    vor, nach = b[VORHER]["mehr"], b[NACHHER]["mehr"]
+    assert len(vor) == 8 and all(x[0] < 1.0 and x[1] < -1.4 for x in vor)
+    if art == "hand":
+        assert all(x[0] > 2.0 and x[1] < -1.4 for x in nach)
+    else:
+        assert all(abs(x[1]) < 0.01 for x in nach) and all(n[2] != v[2] for n, v in zip(nach, vor))
+
+
+def test_klasse_schlaff_kopf_unten_und_einige_grau(monkeypatch, bau):
+    kinder, _ = gemerkt(monkeypatch)
+
+    def stand(_):
+        return [(f["kopf"].rotation_euler[0], f["kopf"].location.z - f["kopf_z"], not f["teile"]["grau"][0][1].hide_render) for f, _w in kinder]
+    b, _ = lauf(monkeypatch, klasse(GRUPPEN["eine"], "schlaff"), stand)
+    werte = b[NACHHER]["mehr"]
+    assert all(n > 0.3 and z < -0.1 for n, z, _ in werte) and 3 <= sum(g for *_, g in werte) < 8
+
+
+def test_licht_an_alle_auch_an_die_klasse(monkeypatch, bau, kugeln):
+    b, _ = lauf(monkeypatch, klasse(GRUPPEN["zwei"], bew=[e("licht", "tutor", nach="alle", ab=None)]))
+    punkte = [n for n in b[NACHHER]["orte"] if n.startswith("licht")]
+    assert len(punkte) == 1 + 8 and len({b[NACHHER]["orte"][n][0] for n in punkte}) == 9
+
+
+@pytest.mark.parametrize("kw,teil", [({"set": "kitchen"}, "nur im Set school"), ({"stil": None}, "nur mit stil block"),
+                                     ({"kamera": "close"}, "nur kamera"), ({"menge": True}, "nicht zusammen mit"),
+                                     ({"klasse_art": "wild"}, "klasse_art muss"), ({"klasse_ab": "three"}, "klasse_ab muss"),
+                                     ({"klasse_art": "hand", "klasse_ab": "nine"}, "klasse_ab muss"), ({"klasse": 1}, "muss true")])
+def test_klasse_regeln(kw, teil):
+    s = {**szene([fig("shopkeeper")], None, klasse=True), **kw}
+    if s["stil"] is None:
+        del s["stil"]
+    assert any(teil in f for f in stadt_story._pruefe_szene(1, s, WELT))
+    with pytest.raises(ValueError, match="klasse"):
+        stadt.normalisiere(s)
+
+
+# ---------- Sitzen und Aufstehen ----------
+def beine(fid):
+    return lambda gebaut: gebaut[fid]["beine"][0].rotation_euler[0]
+
+
+@pytest.mark.parametrize("fid", stadt.bew.SITZER)
+def test_setzen_auf_den_stuhl_und_aufstehen(monkeypatch, bau, fid):
+    b, _ = lauf(monkeypatch, szene([fig(fid)], [e("sitz", fid)]), beine(fid))
+    vor, nach = b[VORHER], b[NACHHER]
+    assert vor["mehr"] == 0 and nach["mehr"] == pytest.approx(-1.45)
+    assert nach["orte"][f"block_{fid}"][0][2] == pytest.approx(-stadt_schule.TIEFER * stadt.GROESSE[fid])
+    assert nach["orte"]["stuhl0"][0][1] == pytest.approx(vor["orte"]["stuhl0"][0][1]), "der Stuhl bleibt stehen"
+    ohne, _ = lauf(monkeypatch, szene([fig(fid)], None))
+    assert all((b[n]["kamera"], b[n]["linse"]) == (ohne[n]["kamera"], ohne[n]["linse"]) for n in b), "die Kamera bleibt beim Stehenden"
+    assert "stuhl1" not in nach["orte"]
+    auf, _ = lauf(monkeypatch, szene([fig(fid)], [{"art": "aufstehen", "wer": fid, "ab": "three"}]), beine(fid))
+    assert auf[0]["mehr"] == pytest.approx(-1.45) and auf[NACHHER]["mehr"] == 0
+    assert auf[0]["orte"][f"block_{fid}"][0][2] < 0 and auf[NACHHER]["orte"][f"block_{fid}"][0][2] == 0
+
+
+def test_erst_sitzen_dann_aufstehen():
+    gut = [e("sitz", "kid", ab="two"), {"art": "aufstehen", "wer": "kid", "ab": "six"}]
+    assert not stadt_story._pruefe_szene(1, szene(PAAR, gut), WELT)
+    schlecht = [e("sitz", "kid", ab="six"), {"art": "aufstehen", "wer": "kid", "ab": "two"}]
+    assert any("erst sitz" in f for f in regeln(szene(PAAR, schlecht)))
+
+
+@pytest.mark.parametrize("s,teil", [
+    (szene(PAAR, [{"art": "aufstehen", "wer": "kid", "ab": None}]), "ab muss ein Wort"),
+    (szene(PAAR, [{"art": "aufstehen", "wer": "kid", "ab": "two"}], set_="kitchen"), "nur mit stil block im Set school"),
+    (szene(PAAR, [{"art": "aufstehen", "wer": "kid", "ab": "two"}], req=["sofa"]), "nur mit stil block im Set school"),
+    (szene([fig("woman")], [e("sitz", "woman")]), "nur mit sofa"),
+    (szene([fig("kid", aktion="walk")], [e("sitz", "kid")]), "walk")])
+def test_stuhl_regeln(s, teil):
+    assert any(teil in f for f in regeln(s))
+
+
+def test_sofa_in_der_schule_bleibt_sofa():
+    s = szene(PAAR, [{"art": "sitz", "wer": "kid", "t0": None}], req=["sofa"])
+    assert not stadt.bew.stuhl(s) and stadt.bew.sitz_platz(s, "kid", 1.0)[0] == 1.0
+
+
+# ---------- Eintraege je Szene ----------
+def test_sechs_eintraege_mit_stil_block_vier_ohne():
+    sechs = [e("mimik", "kid", ab=w, ausdruck="happy") for w in SATZ.split()[:6]]
+    assert not stadt.bew.fehler(szene(PAAR, sechs))
+    assert any("hoechstens 6" in f for f in regeln(szene(PAAR, sechs + [e("mimik", "kid", ab="seven", ausdruck="sad")])))
+    rund = szene([fig("bruno")], [e("mimik", "bruno", ab=w, ausdruck="happy") for w in SATZ.split()[:5]], stil=None)
+    assert any("hoechstens 4" in f for f in regeln(rund))
+
+
+# ---------- Uhrturm ----------
+def uhr(bew=None, figs=(), kamera="medium", **kw):
+    return szene(list(figs), bew, set_="clock_tower", kamera=kamera, **{"zeit": "nacht", **kw})
+
+
+def zeiger(von="8:10", ziel="8:00", ab="three"):
+    return {"art": "zeiger", "wer": None, "von": von, "ziel": ziel, "ab": ab}
+
+
+def test_zeiger_dreht_sichtbar_zurueck(monkeypatch, bau):
+    s = dreid.loese_handlungen(uhr([zeiger()]), WORTE, 0.0, 3.0)
+    t0 = s["bewegung"][0]["t0"]
+    werte = [stadt_schule.uhrzeit(s, t0 + k * 0.1) for k in range(-1, 14)]
+    assert werte[0] == 490 and werte[-1] == 480 and werte == sorted(werte, reverse=True) and 480 < werte[7] < 490
+    assert stadt_schule.uhrzeit({"bewegung": [dict(zeiger("12:05", "11:55"), t0=0.0)]}, 9.0) % 720 == 715
+    b, _ = lauf(monkeypatch, uhr([zeiger()]))
+    assert "uhr" in b[VORHER]["orte"] and "uhr" in b[NACHHER]["orte"]
+
+
+@pytest.mark.parametrize("fid", ["tutor", "kid"])
+@pytest.mark.parametrize("kamera", stadt.bew.UHR_KAMERAS)
+def test_uhr_frei_neben_der_figur(monkeypatch, bau, kamera, fid):
+    bild, _, haupt = bei_bild(monkeypatch, bau, uhr([zeiger()], [fig(fid)], kamera), NACHHER)
+    (mx, my, mz), r = stadt_schule.UHR, stadt_schule.UHR_R
+    rand = [bildpunkt_von(bild, (mx + dx, my, mz + dz)) for dx, dz in ((-r, 0), (r, 0), (0, r), (0, -r))]
+    links, oben, rechts, unten = min(x for x, _ in rand), min(y for _, y in rand), max(x for x, _ in rand), max(y for _, y in rand)
+    assert links > 0.0 and rechts - links > 0.4 and oben > 0.25 and unten < 0.95, (links, oben, rechts, unten)
+    f, _halter = haupt[fid]
+    fx0, _, fx1, *_ = rahmen_von(bild, teile_von(bau, f["kopf"]))
+    assert fx0 > rechts - 0.02 and fx1 <= 1.0, (rechts, fx0, fx1)
+
+
+@pytest.mark.parametrize("s,teil", [
+    (szene([], [zeiger()]), "nur im Set clock_tower"), (uhr([zeiger("8:70")]), "Uhrzeiten"), (uhr([zeiger(ziel="13:00")]), "Uhrzeiten"),
+    (uhr([zeiger(von=None)]), "Uhrzeiten"), (uhr([{**zeiger(), "wer": "kid"}]), "wer muss null")])
+def test_zeiger_regeln(s, teil):
+    assert any(teil in f for f in regeln(s))
+
+
+@pytest.mark.parametrize("kw", [{"figs": PAAR}, {"kamera": "close"}, {"stil": None}])
+def test_uhrturm_grenzen(kw):
+    s = uhr(**kw)
+    assert any("clock_tower" in f for f in stadt_story._pruefe_szene(1, s, WELT))
+    with pytest.raises(ValueError, match="clock_tower"):
+        stadt.normalisiere(s)
+
+
+@pytest.mark.parametrize("kamera", ["wide", "medium"])
+def test_turm_auf_dem_platz_im_hintergrund(monkeypatch, bau, kamera):
+    bild, _, haupt = bei_bild(monkeypatch, bau, szene([fig("tutor")], None, set_="square", turm=True, kamera=kamera), NACHHER)
+    assert "turm" in bild["orte"]
+    x, y = bildpunkt_von(bild, (stadt_schule.TURM[0], stadt_schule.TURM[1] - 0.9, stadt_schule.TURM_Z))
+    assert 0.05 < x < 0.95 and 0.12 < y < 0.45, (x, y)
+    assert y < rahmen_von(bild, teile_von(bau, haupt["tutor"][0]["kopf"]))[1], "die Uhr steht ueber dem Kopf"
+
+
+@pytest.mark.parametrize("kw", [{"set": "street"}, {"turm": False}, {"stil": None}, {"kamera": "above"}])
+def test_turm_nur_auf_dem_platz(kw):
+    s = {**szene([fig("shopkeeper")], None, set_="square", turm=True), **kw}
+    if s["stil"] is None:
+        del s["stil"]
+    assert any("turm" in f for f in stadt_story._pruefe_szene(1, s, WELT))
+    with pytest.raises(ValueError, match="turm"):
+        stadt.normalisiere(s)
+
+
+# ---------- Klassentuer ----------
+def tuer(ziel="auf", ab="two"):
+    return {"art": "tuer", "wer": None, "ziel": ziel, "ab": ab}
+
+
+HEREIN = {"art": "gehen", "wer": "tutor", "ziel": "herein", "ab": "four"}
+
+
+@pytest.mark.parametrize("fid", ["tutor", "small_kid"])
+def test_herein_durch_die_klassentuer(monkeypatch, bau, fid):
+    s = szene([fig(fid)], [tuer(), {**HEREIN, "wer": fid}])
+    assert not stadt_story._pruefe_szene(1, s, WELT)
+    b, _ = lauf(monkeypatch, s)
+    assert "tuer_klasse_tuer" in b[VORHER]["orte"] and f"block_{fid}" not in b[VORHER]["orte"]
+    erst = next(n for n in sorted(b) if f"block_{fid}" in b[n]["orte"])
+    start, ende = b[erst]["orte"][f"block_{fid}"][0], b[35]["orte"][f"block_{fid}"][0]
+    assert start[0] > 1.0 and start[1] > 2.3 and ende == pytest.approx((stadt_schule.TUER_FIGUR_X, 0.0, 0.0), abs=0.05)
+    x, _y = bildpunkt_von(b[35], (1.6, 3.18, 1.5))
+    assert 0.5 < x < 0.95, "die Tuer ist im Bild"
+
+
+@pytest.mark.parametrize("n", [16, 19, 22, 26, 35])
+def test_herein_mit_klasse_nie_von_einem_kind_verdeckt(monkeypatch, bau, n):
+    bild, kinder, haupt = bei_bild(monkeypatch, bau, klasse([fig("tutor")], bew=[tuer(), HEREIN]), n)
+    assert len(kinder) == 6 and "klasse_tuer_seite" in bild["orte"] and "block_tutor" in bild["orte"]
+    assert not verdeckt(bau, bild, kinder, haupt)
+
+
+@pytest.mark.parametrize("bew", [[tuer()], [HEREIN]])
+def test_klassentuer_nur_mit_stil_block(bew):
+    bew = [{**x, "wer": "shopkeeper"} if x["art"] == "gehen" else x for x in bew]
+    assert regeln(szene([fig("shopkeeper")], bew, stil=None))
+
+
+def test_schule_mit_door_open_behaelt_die_freie_tuer():
+    s = szene([fig("shopkeeper")], [tuer()], req=["door_open"])
+    assert stadt_tueren.arten_der(stadt.normalisiere(dreid.loese_handlungen(s, WORTE, 0.0, 3.0))) == ["tuer"]
