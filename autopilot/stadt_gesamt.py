@@ -7,6 +7,7 @@ Log-Ausgaben sind oeffentlich: nie Titel oder Geschichtentext."""
 import argparse
 import json
 import logging
+import math
 import os
 import re
 import subprocess
@@ -92,6 +93,36 @@ def pruefe_reihe(teile):
         raise StadtFehler("Teile sind nicht Teil 1 bis n desselben Bogens")
 
 
+def kuerze(teil, ohne, fps=reel.FPS):
+    """Teil ohne die genannten Szenen (Nummern ab 1): Stuecke, die fuege() wie eigene Teile aneinanderlegt.
+    "ab" = erstes Bild im Film, "ton_ab" = Anfang in der Stimme; geschnitten wird nur auf Szenengrenzen."""
+    inhalt = [s for s in teil["segs"] if s["art"] != "outro"]
+    outro = [s for s in teil["segs"] if s["art"] == "outro"]
+    ohne = set(ohne)
+    bleibt = [n for n in range(1, len(inhalt) + 1) if n not in ohne]
+    if not ohne <= set(range(1, len(inhalt) + 1)) or not bleibt:
+        raise StadtFehler(f"{teil['folge']['id']}: auszulassende Szenen gibt es nicht")
+    gruppen = []
+    for n in bleibt:
+        if gruppen and gruppen[-1][-1] == n - 1:
+            gruppen[-1].append(n)
+        else:
+            gruppen.append([n])
+    stuecke = []
+    for g in gruppen:
+        t0, letzte = inhalt[g[0] - 1]["start"], g[-1] == len(inhalt)
+        ab = math.ceil(t0 * fps - 1e-6)   # das erste Bild der Szene, nie das letzte der ausgelassenen
+        t1 = teil["dauer"] if letzte else inhalt[g[-1]]["start"]
+        dauer = t1 - t0 if letzte else (math.ceil(t1 * fps - 1e-6) - ab) / fps
+        segs = [{**s, "start": s["start"] - t0, "woerter": [[w, a - t0, b - t0] for w, a, b in s.get("woerter") or []]}
+                for s in [inhalt[n - 1] for n in g] + (outro if letzte else [])]
+        klaenge = [{**k, "szene": g.index(k["szene"]) + 1} for k in teil["folge"].get("klaenge") or []
+                   if isinstance(k, dict) and k.get("szene") in g]
+        stuecke.append({**teil, "folge": {**teil["folge"], "klaenge": klaenge}, "segs": segs, "dauer": dauer,
+                        "ab": ab, "ton_ab": t0, "ton_bis": None if letzte else t1})
+    return stuecke
+
+
 def fuege(teile, fps=reel.FPS):
     """(Segmente, Klaenge, Bilder je Teil). Ohne Schlusssatz-Segment und was danach kommt; jede Naht liegt auf einem ganzen Bild."""
     segs, klaenge, bilder, vor = [], [], [], 0
@@ -123,6 +154,8 @@ def stimme(teile, bilder, ziel, fps=reel.FPS):
         sr, vor = rate, vor + n
         laenge = int(round(vor * sr / fps)) - pos
         pos += laenge
+        von, bis = int(round((t.get("ton_ab") or 0) * sr)), t.get("ton_bis")
+        roh = roh[von * 2:None if bis is None else int(round(bis * sr)) * 2]   # nichts von den ausgelassenen Saetzen
         stuecke.append(roh[:laenge * 2].ljust(laenge * 2, b"\0"))
     with wave.open(str(ziel), "wb") as w:
         w.setnchannels(1)
@@ -134,9 +167,9 @@ def stimme(teile, bilder, ziel, fps=reel.FPS):
 def _bilder(filme):
     """Alle Bilder aller Teile der Reihe nach, je Teil genau n Stueck."""
     groesse = reel.W * reel.H * 4
-    for pfad, n in filme:
+    for pfad, n, ab in filme:
         p = subprocess.Popen([reel.ffmpeg_exe(), "-nostdin", "-v", "error", "-i", str(pfad), "-vf",
-                              f"fps={reel.FPS},scale={reel.W}:{reel.H}", "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+                              f"fps={reel.FPS},trim=start_frame={ab},setpts=PTS-STARTPTS,scale={reel.W}:{reel.H}", "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
                              stdout=subprocess.PIPE)
         try:
             bild = None
@@ -178,12 +211,12 @@ def baue(teile, name, arbeit, config):
     r = renderer_fuer(folge, segs, dauer, erste.get("bogen"), config, arbeit)
     mp4, cover = arbeit / f"{name}.mp4", arbeit / f"{name}.jpg"
     titelbild = arbeit / "titelbild.png"
-    reel.titelbild(teile[0]["film"], titelbild, segs[0]["start"] + segs[0]["dauer"] / 2)
+    reel.titelbild(teile[0]["film"], titelbild, (teile[0].get("ab") or 0) / reel.FPS + segs[0]["dauer"] / 2)
     with Image.open(titelbild) as im:
         grund = im.convert("RGBA").resize((reel.W, reel.H))
     r._grundbild = lambda t: grund.copy()
     r.cover(cover)
-    quelle, akt = _bilder([(t["film"], n) for t, n in zip(teile, bilder)]), [-1, None]
+    quelle, akt = _bilder([(t["film"], n, t.get("ab") or 0) for t, n in zip(teile, bilder)]), [-1, None]
 
     def grundbild(t):
         while akt[0] < int(round(t * reel.FPS)):
@@ -213,8 +246,19 @@ def beschreibung(folge):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(zeilen)).strip()
 
 
-def gesamt(root, env, ids, *, gh=None):
-    """Baut den Film und legt ihn im Entwurf ab. Rueckgabe (Name, Dauer)."""
+def lies_ohne(texte, ids):
+    """["a02:2,3"] -> {"a02": [2, 3]}"""
+    out = {}
+    for x in texte or []:
+        fid, _, nummern = x.partition(":")
+        if fid not in ids or fid in out or not re.fullmatch(r"\d+(,\d+)*", nummern):
+            raise StadtFehler("--ohne erwartet <Folgen-ID>:<Szenennummern>")
+        out[fid] = [int(n) for n in nummern.split(",")]
+    return out
+
+
+def gesamt(root, env, ids, *, gh=None, ohne=None):
+    """Baut den Film und legt ihn im Entwurf ab. ohne = {"a02": [2, 3]} laesst Szenen aus. Rueckgabe (Name, Dauer)."""
     root = Path(root)
     if len(set(ids)) != len(ids) or len(ids) < 2 or not all(stadt_vorrat.ID.fullmatch(i) for i in ids):
         raise StadtFehler("mindestens zwei verschiedene Folgen-IDs noetig")
@@ -225,6 +269,7 @@ def gesamt(root, env, ids, *, gh=None):
         titel = lade_titel(gh, namen, name, tmp)   # zuerst: ohne Titel wird nichts gebaut
         teile = [lade_teil(gh, namen, fid, Path(tmp) / fid) for fid in ids]
         pruefe_reihe(teile)
+        teile = [s for t in teile for s in (kuerze(t, ohne[t["folge"]["id"]]) if (ohne or {}).get(t["folge"]["id"]) else [t])]
         mp4, cover, dauer = baue(teile, name, tmp, config)
         erste = teile[0]["folge"]
         meta, summe = Path(tmp) / f"{name}.json", Path(tmp) / f"{name}.sum"
@@ -240,12 +285,13 @@ def gesamt(root, env, ids, *, gh=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m autopilot.stadt_gesamt")
     ap.add_argument("ids", nargs="+", help="Folgen-IDs in Teil-Reihenfolge")
+    ap.add_argument("--ohne", action="append", metavar="ID:N,N", help="Szenen eines Teils auslassen, z. B. a02:2,3")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s")
     for leise in ("autopilot.stadt_story", "autopilot.texte"):    # ihre Meldungen koennen Drehbuchtext enthalten
         logging.getLogger(leise).disabled = True
     try:
-        name, dauer = gesamt(ROOT, os.environ, a.ids)
+        name, dauer = gesamt(ROOT, os.environ, a.ids, ohne=lies_ohne(a.ohne, a.ids))
     except StadtFehler as e:
         print(f"::error::StadtFehler: {e}", flush=True)
         return 1

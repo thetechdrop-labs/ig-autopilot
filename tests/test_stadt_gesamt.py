@@ -191,6 +191,77 @@ def test_fehlerfall_leiser_satz_wird_auch_im_gesamtfilm_angehoben(pakete, tmp_pa
     assert normal - still == pytest.approx(max(ton_.LEISE_ABSTAND_DB, 26.0 - ton_.LEISE_MAX_DB), abs=0.5)
 
 
+def _vier_szenen(tmp_path):
+    """Ein Teil mit vier Szenen (Grenzen bewusst zwischen zwei Bildern): je Szene eigene Farbe und eigener Ton."""
+    grenzen = [0.0, 1.02, 2.1, 3.017, 4.2]
+    farben, toene = [(200, 40, 40), (40, 200, 40), (200, 200, 40), (40, 40, 200)], (300, 400, 500, 600)
+    x = np.zeros(int(4.2 * 24000))
+    for a, b, hz in zip(grenzen, grenzen[1:], toene):
+        i, j = int(round(a * 24000)), int(round(b * 24000))
+        x[i:j] = np.sin(2 * np.pi * hz * np.arange(j - i) / 24000) * 8000
+    with wave.open(str(tmp_path / "v.wav"), "wb") as w:
+        w.setparams((1, 2, 24000, 0, "NONE", ""))
+        w.writeframes(x.astype(np.int16).tobytes())
+    p = subprocess.Popen([reel.ffmpeg_exe(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "64x64", "-r", "30",
+                          "-i", "-", "-pix_fmt", "yuv420p", str(tmp_path / "f.mp4")], stdin=subprocess.PIPE)
+    for n in range(126):
+        k = max(i for i in range(4) if grenzen[i] <= n / 30 + 1e-9)
+        p.stdin.write(bytes(farben[k]) * (64 * 64))
+    p.stdin.close()
+    assert p.wait() == 0
+    segs_ = [{"art": "inhalt" if i else "intro", "start": a, "dauer": b - a, "sprech": "w", "woerter": [["w", a, b - 0.1]], "szene": {"n": i + 1}}
+             for i, (a, b) in enumerate(zip(grenzen, grenzen[1:]))]
+    klaenge = [{"szene": n, "klang": "stoff", "wann": "anfang"} for n in (1, 2, 4)]
+    return {"folge": {"id": "a02", "klaenge": klaenge}, "segs": segs_, "dauer": 4.2, "film": tmp_path / "f.mp4", "voice": tmp_path / "v.wav"}
+
+
+def test_kuerze_laesst_szenen_mit_bild_ton_woertern_und_klaengen_aus(tmp_path, monkeypatch):
+    teil = _vier_szenen(tmp_path)
+    vorher = json.dumps(teil, default=str)
+    stuecke = stadt_gesamt.kuerze(teil, [2, 3])
+    assert json.dumps(teil, default=str) == vorher   # die Einzelfolge bleibt unveraendert
+    segs_, klaenge, bilder = stadt_gesamt.fuege(stuecke)
+    assert [s["szene"]["n"] for s in segs_] == [1, 4] and [k["szene"] for k in klaenge] == [1, 2]
+    naht = bilder[0] / 30
+    assert bilder[0] == 31 and segs_[1]["start"] == pytest.approx(naht) and segs_[1]["woerter"][0][1] == pytest.approx(naht)
+    assert sum(bilder) / 30 == pytest.approx(4.2 - (3.017 - 1.02), abs=2 / 30)
+    stadt_gesamt.stimme(stuecke, bilder, tmp_path / "s.wav")
+    with wave.open(str(tmp_path / "s.wav"), "rb") as w:
+        x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float)
+    assert len(x) == sum(bilder) * 800
+
+    def hz(a, b):
+        y = x[int(a * 24000):int(b * 24000)]
+        return int(np.argmax(np.abs(np.fft.rfft(y * np.hanning(len(y)), 24000))))
+    assert abs(hz(0.9, 1.0) - 300) <= 10 and abs(hz(naht, naht + 0.1) - 600) <= 10
+    assert np.abs(x[int(1.021 * 24000):int(naht * 24000) - 1]).max() == 0   # kein Rest vom ausgelassenen Satz
+    monkeypatch.setattr(reel, "W", 64)
+    monkeypatch.setattr(reel, "H", 64)
+    farben = [im.convert("RGB").getpixel((32, 32)) for im in stadt_gesamt._bilder([(s["film"], n, s["ab"]) for s, n in zip(stuecke, bilder)])]
+    assert len(farben) == sum(bilder)
+    assert all(f[0] > 150 and f[1] < 90 for f in farben[:31]) and all(f[2] > 150 and f[0] < 90 for f in farben[31:])
+
+
+def test_kuerze_am_anfang_und_am_ende(tmp_path):
+    teil = _vier_szenen(tmp_path)
+    vorn, hinten = stadt_gesamt.kuerze(teil, [1])[0], stadt_gesamt.kuerze(teil, [4])[0]
+    assert vorn["ab"] == 31 and vorn["segs"][0]["start"] == 0 and vorn["ton_bis"] is None
+    assert hinten["ab"] == 0 and hinten["dauer"] == pytest.approx(91 / 30) and len(hinten["segs"]) == 3
+
+
+@pytest.mark.parametrize("nummern", [[0], [5], [1, 2, 3, 4]])
+def test_fehlerfall_kuerze_szene_gibt_es_nicht(tmp_path, nummern):
+    with pytest.raises(StadtFehler):
+        stadt_gesamt.kuerze(_vier_szenen(tmp_path), nummern)
+
+
+def test_lies_ohne():
+    assert stadt_gesamt.lies_ohne(None, IDS) == {} and stadt_gesamt.lies_ohne(["a02:2,3,4"], IDS) == {"a02": [2, 3, 4]}
+    for falsch in (["a04:1"], ["a02"], ["a02:"], ["a02:2-4"], ["a02:1", "a02:2"]):
+        with pytest.raises(StadtFehler):
+            stadt_gesamt.lies_ohne(falsch, IDS)
+
+
 def test_fuege_naehte_auf_ganzen_bildern_und_klaenge_wandern():
     teile = [{"folge": {"klaenge": [{"klang": "k", "szene": 2}, {"klang": "weg", "szene": 3}]}, "segs": segs(4.0, 3.01), "dauer": 4.0},
              {"folge": {"klaenge": [{"klang": "k", "szene": 1}]}, "segs": segs(4.0, None), "dauer": 4.0}]
