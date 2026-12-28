@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from .stadt_attrappe import laufe
+from .stadt_attrappe import bildort, laufe
 from .test_stadt_bewegung import FPS, SATZ, WORTE, WELT, e, fig, szene
 from .test_stadt_block import Teil, bau, ecken  # noqa: F401  (bau ist eine Fixture)
 from .test_stadt_nebel import stadt, stadt_sets  # noqa: F401
@@ -160,3 +160,56 @@ def test_kellertafel_neben_der_lampe(monkeypatch, bau):
         assert lauf(monkeypatch, s, leute=stadt_figuren if stil else None)[1]["orte"]["req_board"][0][0] == pytest.approx(x)
     breit = stadt_sets.AUFSCHRIFT_ORT["board"][3] + 0.16
     assert stadt.TAFEL_X_KELLER - breit / 2 > 0.14, "links der Tafel haengt die Lampe (x = 0, Halbmesser 0.14)"
+
+
+# ---------- Nachbesserung: Bildschirmschrift, Rundung, Schulter, Kamera beim Gang ----------
+def test_bildschirmschrift_ohne_schild_in_augenfarbe(monkeypatch):
+    class Halt(Exception):
+        pass
+    gerufen = []
+
+    def schrift(text, farbe, font):
+        gerufen.append((text, farbe))
+        raise Halt
+    monkeypatch.setattr(stadt_sets, "_textkurve", schrift)
+    monkeypatch.setattr(stadt_sets, "kasten", lambda *a, **k: gerufen.append("schild"))
+    for req in ("robot", "letter"):
+        with pytest.raises(Halt):
+            stadt_sets.aufschrift(req, "ABC")
+    assert gerufen == [("ABC", "@roboter"), "schild", ("ABC", "#24140E")]
+
+
+def test_rumpf_und_kopf_weich(monkeypatch, roboter):
+    weich = []
+    neu = stadt_figuren.kasten
+    monkeypatch.setattr(stadt_figuren, "kasten", lambda *a, **k: (weich.append(stadt_sets.AKT.get("weich", 0)), neu(*a, **k))[1])
+    stadt_figuren.baue_figur("robot")
+    assert weich and min(weich) >= 4 and "weich" not in stadt_sets.AKT
+
+
+@pytest.mark.parametrize("ziel", ["hoch", "vor", "runter"])
+def test_arm_setzt_an_der_schulter_an(monkeypatch, roboter, ziel):
+    lauf(monkeypatch, rund([], [e("arm", "robot", None, ziel=ziel)]), leute=stadt_figuren)
+    f = roboter.figuren[-1]
+    for a, sx in f["arme"]:
+        x, y, z = tuple(a.location)
+        assert abs(x) <= 0.37 and z <= 0.96, "Drehpunkt im Rumpf"
+    oben = [t for t in roboter.teile if t.parent in [a for a, _ in f["arme"]] and t.form[0][2] > 0.3]
+    for t in oben:
+        ende = min((p for p in ecken(t, f["koerper"])), key=lambda p: math.dist(p, tuple(t.parent.location)))
+        assert math.dist(ende, tuple(t.parent.location)) < 0.2
+
+
+@pytest.mark.parametrize("set_", ["bedroom", "kitchen", "school", "cellar"])
+@pytest.mark.parametrize("platz", ["links", "mitte", "rechts"])
+def test_gang_zur_tuer_bleibt_ganz_im_bild(monkeypatch, bau, set_, platz):
+    s = szene([fig("kid", platz)], ["door_open"], [e("gehen", "kid", "two")], set_)
+    b = lauf(monkeypatch, s, leute=stadt_figuren)
+    g = stadt.GROESSE["kid"]
+    for bild in b.values():
+        (x, y, _), tuer = bild["orte"]["block_kid"][0], bild["orte"]["req_door_open"][0]
+        punkte = [(x + q * stadt.HALB["kid"] * g, y, z) for q in (-1, 1) for z in (0.0, stadt.OBEN["kid"] * g)]
+        punkte += [(tuer[0] + q * 0.7, tuer[1], z) for q in (-1, 1) for z in (0.0, 2.7)]
+        for p in punkte:
+            u, v = bildort(stadt, bild, p)
+            assert 0.0 <= u <= 1.0 and 0.0 <= v <= 1.0, (p, u, v)

@@ -2262,6 +2262,20 @@ def schluessel_lage(s, t):
     return spitze, (a, b, 0.0), pfote, anteile, fertig
 
 
+def tuer_gang_ausschnitt(s, i, st, innen):
+    """Gang zur Tuer in Innenraeumen: eine Kamera fuer die ganze Szene, Figuren (Start und Ziel) und Tuer ganz im Bild."""
+    x_t, y_t, _ = tuer_platz(s, i, innen)
+    punkte = [(x_t + q * 0.75, y_t, z) for q in (-1, 1) for z in (0.0, 2.75)]
+    geht = {e["wer"] for e in bew.eintraege(s, "gehen") if e.get("ziel") != "herein"}
+    for f, (x, y, _) in zip(s["figuren"], stellung(s, i, 0.0, innen)["lage"]):
+        g = GROESSE[f["id"]]
+        orte = [(x, y), (x_t, y_t - 0.5)] if f["id"] in geht else [(x, y)]
+        punkte += [(u + q * HALB[f["id"]] * g, v, z) for u, v in orte for q in (-1, 1) for z in (0.0, OBEN[f["id"]] * g)]
+    _, linse, kam_h, *_ = KAMERAS[s["kamera"]]
+    tiefe = sum(p[1] for p in punkte) / len(punkte)
+    return gruppe_ausschnitt(st, punkte, tiefe, linse, max(kam_h, 0.6), 1.05)
+
+
 def regie(job):
     """(Szenen, Einstellungen). Ohne job["tempo"]: Szenen wie bisher und None. Einstellung = {szene, t0, t1, art, kamera, faktor,
     gier, fokus, fahrt, hub, h}; lueckenlos ueber den ganzen Film, `szene: null` gehoert zur gehaltenen Szene."""
@@ -2778,7 +2792,7 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
         in_hand = {x_seite: x_ding} if x_ding else {}
         schulter = {sx: abs(tuple(a.location)[0]) for a, sx in fig.get("arme", ())}
         sk = fig["kopf"].scale[0] if fig.get("block") else 1.0
-        kopf = 0.57 * sk if fig.get("block") else 0.64
+        kopf = 0.68 if f["id"] == "robot" else 0.57 * sk if fig.get("block") else 0.64   # robot: der Arm geht frei am Kopf vorbei
         spur = {}   # je Hand: (Pfotenziel, Gewicht)
 
         def fuehre(seite, neu, p):
@@ -3703,7 +3717,12 @@ def main():
         kam_h += dh * min(1.0, hoehe_bild / 4.5)
         licht = tuple(rahmen_e["ziel"]) if rahmen_e.get("licht") else (ziel[0], ziel[1], ziel[2])
         licht_ziel = Vector((ox + licht[0], licht[1], licht[2]))
-        a, mitte, ort_cam, g_ = kamera_stand(s, st, e, {"ziel": ziel, "hoehe": hoehe_bild, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f,
+        e_kam = e
+        if tuer_gang and s["set"] in sets.INNEN and kam != "above":   # keine Schnitte: Kind und Tuer bleiben im Bild
+            grund_ = tuer_gang_ausschnitt(s, i, st, innen)
+            ziel, hoehe_bild, linse, kam_h, ziel_f, blende = (grund_[k_] for k_ in ("ziel", "hoehe", "linse", "kam_h", "ziel_f", "blende"))
+            e_kam = None
+        a, mitte, ort_cam, g_ = kamera_stand(s, st, e_kam, {"ziel": ziel, "hoehe": hoehe_bild, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f,
                                                         "blende": blende}, [] if kam == "above" else schilder_lokal(schilder, ox), t, innen, licht, *weit)
         ziel, hoehe_bild, linse, kam_h, ziel_f, blende = (a[k] for k in ("ziel", "hoehe", "linse", "kam_h", "ziel_f", "blende"))
         vz, cp = Vector((ox + mitte[0], mitte[1], mitte[2])), Vector((ox + ort_cam[0], ort_cam[1], ort_cam[2]))

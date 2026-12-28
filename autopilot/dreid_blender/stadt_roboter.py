@@ -5,6 +5,7 @@ import math
 
 import stadt_block as block
 import stadt_figuren as figuren
+import stadt_sets
 
 HELL, AKZENT, DUNKEL, SCHIRM, LICHT = "#E9E6DE", "#F29A3A", "#55606E", "#16252F", "@roboter"
 VORN = -0.40           # Vorderseite des Kopfes
@@ -54,6 +55,14 @@ def _mund(kopf):
 
 
 def baue(wurzel=None):
+    stadt_sets.AKT["weich"] = 6   # weiche Rundungen nur fuer diese Figur (stadt_sets.kasten)
+    try:
+        return _baue(wurzel)
+    finally:
+        stadt_sets.AKT.pop("weich", None)
+
+
+def _baue(wurzel):
     w = figuren.leer((0, 0, 0), wurzel)
     koerper = figuren.leer((0, 0, 0), w)
     beine, arme, pfoten = [], [], []
@@ -66,8 +75,9 @@ def baue(wurzel=None):
     quader((0, -0.285, 0.74), (0.34, 0.035, 0.24), AKZENT, koerper, 0.09)
     quader((0, 0, 1.06), (0.3, 0.3, 0.14), DUNKEL, koerper, 0.05)
     for sx in (-1, 1):
-        a = figuren.leer((sx * 0.4, -0.02, 0.96), koerper)
-        quader((sx * 0.06, 0, -0.18), (0.14, 0.15, 0.4), DUNKEL, a, 0.06, (0, -sx * 0.22, 0))
+        figuren.kugel((sx * 0.33, -0.02, 0.94), (0.12, 0.12, 0.12), DUNKEL, koerper)   # Schultergelenk: hier setzt der Arm an
+        a = figuren.leer((sx * 0.36, -0.02, 0.94), koerper)
+        quader((sx * 0.055, 0, -0.19), (0.14, 0.15, 0.44), DUNKEL, a, 0.06, (0, -sx * 0.26, 0))
         h = figuren.kugel((sx * 0.11, -0.02, -0.43), figuren.PFOTE, HELL, a)   # Einheitskugel: bewege setzt die Skala PFOTE
         for q in (-1, 1):   # zwei Greiferbacken
             figuren.kugel((q * 0.55, -0.1, -0.95), (0.32, 0.5, 0.55), AKZENT, h)
