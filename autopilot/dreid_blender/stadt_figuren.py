@@ -428,6 +428,7 @@ def schlafstriche(f):
 LIDLINIE = ("teacher",)   # hinter der Brille wirkt das geschlossene Auge sonst wie eine leere weisse Kugel
 SCHLAF_NICK, SCHLAF_SEITE = 0.3, 0.2   # Kopf gesenkt und zur Seite (Radiant)
 SCHLAF_TEMPO, SCHLAF_ATEM = 1.5, 0.03   # ein Atemzug gut 4 s; so weit hebt sich der Koerper
+BLICK_HOCH_BLOCK = -0.62   # flaches Wuerfelgesicht: mit dem Winkel der runden Figuren kaum zu sehen
 BLICK_HOCH, KOPF_MITTE = -0.42, 0.52   # Gegenstueck zu look_down; Hoehe der Kopfmitte ueber dem Halsgelenk
 
 
@@ -476,7 +477,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         for b in f["beine"]:
             b.rotation_euler, b.scale = (0.0, 0.0, 0.0), (0.001,) * 3
     gier = {"look_left": -0.75, "look_right": 0.75}.get(aktion, 0.0)
-    nick = {"look_down": 0.42, "look_up": BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
+    nick = {"look_down": 0.42, "look_up": BLICK_HOCH_BLOCK if f.get("block") else BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
     nick = min(nick, f.get("nick_max", 1.0))
     if f.get("spiegel"):
         gier, nick = 0.0, -0.1
