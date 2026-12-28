@@ -247,6 +247,9 @@ def texte(s, r):
     return [x for x in (s["aufschrift"].get(r), *(e["text"] for e in eintraege(s, "text", r))) if x]
 
 
+BLINZ_S = 0.18   # so lange schliessen die Lider beim Mimikwechsel (wie der Takt in stadt_figuren)
+
+
 def mimik(s, fid, ausdruck, t):
     """(Ausdruck, Lidschlag oder None): der Wechsel liegt hinter einem Lidschlag."""
     lid = None
@@ -254,8 +257,10 @@ def mimik(s, fid, ausdruck, t):
         p = anteil(e, t)
         if p >= 0.5:
             ausdruck = e["ausdruck"]
-        if 0.0 < p < 1.0:
-            lid = math.sin(p * math.pi)
+        if e.get("t0") is not None:
+            x = (t - e["t0"] - DAUER / 2) / BLINZ_S
+            if abs(x) < 0.5:
+                lid = math.cos(x * math.pi)
     return ausdruck, lid
 
 
