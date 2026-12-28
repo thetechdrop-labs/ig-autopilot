@@ -43,8 +43,8 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
     sets = N(INNEN=echt.INNEN, GROSS=echt.GROSS, AUFSCHRIFT_ORT=echt.AUFSCHRIFT_ORT, aufschrift_ort=echt.aufschrift_ort, TISCH_Z=echt.TISCH_Z, TAFEL_NAGEL=echt.TAFEL_NAGEL, AKT={}, SET_BAUER=defaultdict(lambda: lambda: None),
              REQ_BAUER=defaultdict(lambda: lambda: None), set_house_front_einsam=lambda: None, kasten=lambda *a, **k: None, tisch=lambda: None, spiegelrahmen=lambda: None,
              aufschrift=lambda *a, **k: None, stelle_zeit=lambda z: None, lichter_dimmen=lambda *a: None,
-             stelle_flamme=lambda z, an: flamme.append(an), leer=lambda ort: _an(Ding(), ort))
-    sammlungen, flamme = {}, []
+             stelle_flamme=lambda z, an: flamme.append(an), stelle_morgen=lambda z, p: morgen.append(p), leer=lambda ort: _an(Ding(), ort))
+    sammlungen, flamme, morgen = {}, [], []
 
     def sammlung(sc, name, ox=0.0):
         sammlungen[name] = (Ding(name), _an(Ding(name), (ox, 0, 0)))
@@ -62,6 +62,7 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
         for nr in range(job_.get("von", 0), job_.get("bis", job_["frames"] - 1) + 1):
             bewegt.clear()
             flamme.clear()
+            morgen.clear()
             for h in bpy.app.handlers.frame_change_pre:
                 h(N(frame_current=nr))
             c, k = kam["ort"], kam["linse"]
@@ -73,6 +74,8 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
                                    if not c_.hide_render}}
             if flamme:   # nur mit Feld laterne_aus: sonst bleibt der Stand wie ohne (Pruefsummen)
                 bilder[nr]["flamme"] = list(flamme)
+            if morgen:
+                bilder[nr]["morgen"] = list(morgen)
             if nach_bild:
                 bilder[nr]["mehr"] = nach_bild()
     for name, wert in (("bpy", bpy), ("Vector", V), ("sets", sets), ("figuren", leute or figuren),

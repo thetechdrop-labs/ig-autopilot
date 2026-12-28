@@ -942,6 +942,27 @@ def req_phone():
     kasten((0, -0.03, 0.22), (0.2, 0.01, 0.37), "@himmel", 0.0)
 
 
+def req_calendar():
+    """Kalenderblatt: helles Blatt, roter Kopf, zwei Ringe; das Tagesfeld beschriftet aufschrift("calendar")."""
+    kasten((0, 0, 0.3), (0.6, 0.04, 0.6), "#FFF6E5", 0.015)
+    kasten((0, -0.024, 0.53), (0.6, 0.02, 0.14), "#D9363E", 0.008)
+    for s in (-1, 1):
+        bogen((s * 0.16, -0.03, 0.6), 0.05, 0.014, 0, 360, "#39404F")
+
+
+def stelle_morgen(zeit, p):
+    """Fensterfarbe (@himmel) um den Anteil p zum Morgen."""
+    if "@himmel" in _ZMAT:
+        hexf, glut = ZEITFARBEN["@himmel"][ZEIT_NR[zeit]]
+        farbe = tuple(a + (b - a) * p for a, b in zip(lin(hexf), lin("#FFD29A")))
+        m = _ZMAT["@himmel"]
+        n = m.node_tree.nodes.get("Principled BSDF")
+        n.inputs["Base Color"].default_value = farbe
+        n.inputs["Emission Color"].default_value = farbe
+        n.inputs["Emission Strength"].default_value = glut + (1.3 - glut) * p
+        m.diffuse_color = farbe
+
+
 def req_sofa():
     kasten((0, 0, 0.3), (2.4, 0.9, 0.45), "#6D83C7", 0.14)
     kasten((0, 0.38, 0.85), (2.4, 0.3, 0.9), "#6D83C7", 0.14)
@@ -1067,6 +1088,7 @@ AUFSCHRIFT_ORT = {
     "mirror": (0, -0.12, 0.1, 0.44, 0.13, "#FFF6E5"), "key": (0.05, -0.06, 0.0, 0.36, 0.11, "#FFF6E5"),
     "lantern": (0, -0.2, 0.05, 0.34, 0.11, "#FFF6E5"), "sofa": (0, -0.49, 0.32, 0.9, 0.25, "#FFF6E5"),
     "cup": (0, -0.125, 0.11, 0.19, 0.11, "#FFF6E5"),
+    "calendar": (0, -0.04, 0.23, 0.54, 0.38, "#FFF6E5"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
     "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
 }
@@ -1136,7 +1158,7 @@ def aufschrift(req, text, font=None):
 
 
 REQ_BAUER = {n: globals()["req_" + n] for n in ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
-                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board")}
+                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar")}
 GROSS = ("door_open", "door_closed", "sofa", "board")   # stehen am Platz, werden nie in der Pfote gehalten
 
 

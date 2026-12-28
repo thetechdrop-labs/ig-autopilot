@@ -205,6 +205,9 @@ def _wort_kern(w):
     return re.sub(r"[^\w']+", "", str(w).replace("’", "'").lower())
 
 
+BEWEGUNG_S = 0.45   # wie dreid_blender/stadt_bewegung.DAUER
+
+
 def loese_handlungen(szene, woerter, start, ende):
     """Handlungen am Wort -> Handlungen mit t0/t1 (Sekunden im Film), nie ueber start/ende der Szene hinaus. `bis` (optional): Wort, mit dessen
     Ende die Handlung fertig ist. Halsbandliste: `reihen` = [[Name, Zeit]] fuer jeden gesprochenen Namen. Szene ohne die Felder: unveraendert."""
@@ -213,7 +216,7 @@ def loese_handlungen(szene, woerter, start, ende):
     if szene.get("leerer_tisch") and szene.get("set") != "school":
         raise DreidFehler("leerer_tisch gibt es nur im Set school")
     band = szene["aufschrift"].get("collar") if isinstance(szene.get("aufschrift"), dict) else None
-    if not szene.get("handlungen") and not isinstance(band, list):
+    if not szene.get("handlungen") and not isinstance(band, list) and not szene.get("bewegung"):
         return szene
     zeiten = [(_wort_kern(w[0]), float(w[1]), float(w[2])) for w in woerter]
 
@@ -239,6 +242,13 @@ def loese_handlungen(szene, woerter, start, ende):
         t1 = finde(h["bis"], 1, w0)[2] if h.get("bis") else ende if dauer is None else t0 + dauer
         out.append({"art": art, "t0": round(t0, 4), "t1": round(min(t1, ende), 4), **({"wer": wer} if wer else {})})
     neu = {**szene, "handlungen": out} if out else dict(szene)
+    if szene.get("bewegung"):
+        neu["bewegung"] = []
+        for b in szene["bewegung"]:
+            t0 = None
+            if b.get("ab") is not None:   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
+                t0 = round(max(start, min(finde(b["ab"], b.get("n", 1))[1], ende - BEWEGUNG_S)), 4)
+            neu["bewegung"].append({**{k: v for k, v in b.items() if k not in ("ab", "n")}, "t0": t0})
     if isinstance(band, list):
         gesprochen = {z[0] for z in zeiten}
         neu["reihen"] = sorted(([n, round(max(start, finde(n)[1] - REIHE_VORLAUF), 4)] for n in dict.fromkeys(band) if _wort_kern(n) in gesprochen),
