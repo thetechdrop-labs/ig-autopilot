@@ -139,20 +139,40 @@
   "name": "p1185",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
+   "set": "house_front",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "pup_b",
-     "ausdruck": "sad",
+     "id": "bruno",
+     "ausdruck": "neutral",
      "aktion": "idle",
-     "platz": "mitte"
+     "platz": "links"
+    },
+    {
+     "id": "max",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "rechts"
     }
    ],
    "menge": false,
-   "requisiten": [],
-   "kamera": "wide",
-   "sprecher": null
+   "requisiten": [
+    "door_closed",
+    "board"
+   ],
+   "kamera": "over_shoulder",
+   "sprecher": "bruno",
+   "bewegung": [
+    {
+     "art": "mimik",
+     "wer": "max",
+     "ausdruck": "neutral",
+     "ab": "fuenf"
+    }
+   ],
+   "aufschrift": {
+    "board": "8"
+   }
   }
  },
  {
