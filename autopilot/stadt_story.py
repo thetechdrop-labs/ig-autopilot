@@ -59,6 +59,8 @@ VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN}   # wie dreid_b
 DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahinter, wie dreid_blender/stadt.py
 DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
                  "alle_laternen", "menge")
+VORN_OHNE = ("reihe", "schild", "umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen",
+             "leerer_tisch", "dahinter")   # Feld vorn, wie dreid_blender/stadt.py
 MAX_AUFSCHRIFT = 24
 MAX_POSTER = 12   # nur requisit poster, wie dreid_blender/stadt.py
 MAX_TAFEL = 40   # nur requisit board (Regeltafel), wie dreid_blender/stadt.py
@@ -437,6 +439,13 @@ def _pruefe_szene(i, s, welt):
         if (s["reihe"] is not True or len(roh) not in (3, 4) or len(set(ids)) != len(roh) or "mirror" in liste or "sofa" in liste
                 or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
             f.append(f"szene {i}: reihe muss true sein, nur mit 3 oder 4 Figuren, ohne mirror, sofa und handlungen, nicht bei kamera detail oder above")
+    if "vorn" in s:   # wie dreid_blender/stadt.py
+        v = s["vorn"]
+        if not (s.get("stil") and isinstance(v, str) and v in ids and len(roh) in (3, 4) and len(set(ids)) == len(roh)
+                and s.get("kamera", "medium") in ("medium", "low") and s.get("menge") is not True and not {"mirror", "sofa"} & set(liste)
+                and not any(k in s for k in VORN_OHNE)):
+            f.append(f"szene {i}: vorn muss eine Figur der Szene sein: nur mit stil block, 3 oder 4 Figuren, kamera medium oder low, "
+                     f"ohne menge, mirror, sofa und {', '.join(VORN_OHNE)}")
     if "zuletzt" in s:   # wie dreid_blender/stadt.py
         z = s["zuletzt"]
         if (z not in ids or len(set(ids)) < 2 or z == s.get("sprecher") or s.get("kamera") not in ("wide", "medium", "close", "low", "high")
