@@ -13,7 +13,9 @@ from pathlib import Path
 
 from . import pruefen, texte
 from .dreid import DreidFehler
+from .dreid_blender import stadt_bewegung
 from .dreid_story import woerter
+from .stadt_ids import BUCHSTABEN, ID, TEST_LINIE, grenze, ist_test_eintrag, linie_von
 from .konfig import lade_config
 
 log = logging.getLogger(__name__)
@@ -21,7 +23,7 @@ log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 WELT_PFAD = "content/barkington.json"
 SERIEN = ("town", "emma")
-LINIEN = {"A": "town", "B": "town", "E": "emma"}
+LINIEN = {"A": "town", "B": "town", "E": "emma", TEST_LINIE: "town"}   # T: Testfolgen, nie automatisch geschrieben
 SCHLUSS = ("part_next", "none")
 LAENGEN = {"town": {"woerter": (130, 210), "szenen": (16, 22), "ziel": "150-185 words in 17-21 scenes"},
            "emma": {"woerter": (65, 78), "szenen": (7, 12), "ziel": "68-75 words in 8-11 scenes"}}
@@ -30,6 +32,11 @@ MAX_WOERTER_ERSTER_SATZ = 14
 MAX_SATZ_SCHNITT = 11
 MAX_WOERTER_TITEL = 5
 MAX_FIGUREN = 4
+STILE = ("block",)   # Szenenfeld stil, wie dreid_blender/stadt.py
+BLOCK_MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor")   # nur mit stil block, wie dreid_blender/stadt_block.py
+BLOCK_FIGUREN = (*BLOCK_MENSCHEN, "bruno", "emma", "max")
+BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")
+BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
 # nur fuer Folgen von Hand, wie dreid_blender/stadt.py: nicht in content/barkington.json, damit Schema und Prompt des Autors gleich bleiben
 ZUSATZ_FIGUREN = ("elder", "giant")
 RIESE_NEBEN = ("bruno", "emma", "pup_a", "pup_b", "stranger", "elder")
@@ -52,6 +59,9 @@ DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahint
 DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
                  "alle_laternen", "menge")
 MAX_AUFSCHRIFT = 24
+MAX_TAFEL = 40   # nur requisit board (Regeltafel), wie dreid_blender/stadt.py
+TAFEL_SETS = ("house_front", "kitchen", "cellar")
+TAFEL_OHNE = ("umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch", "dahinter")
 # optionaler Vortrag je Szene (Regie fuer stadt_ton)
 TOENE = ("neutral", "geheimnisvoll", "fluestern", "aengstlich", "froh", "traurig", "genervt", "trocken", "dringend")
 TEMPI = ("langsam", "normal", "schnell")
@@ -65,7 +75,9 @@ KLAENGE = {
     "schluessel": "keys jingle", "glocke": "a bell rings once", "wind": "wind in the trees",
     "wind_fenster": "wind howls at a window", "grillen": "crickets at night", "bellen": "a small dog yaps",
     "husten": "a cough", "niesen": "a sneeze", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
-    "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch"}
+    "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch",
+    "klingeln": "a phone rings", "ticken": "a clock ticks"}
+KLAENGE_AUTOMATIK = {k: v for k, v in KLAENGE.items() if k not in ("klingeln", "ticken")}   # die automatisch geschriebenen Folgen kennen kein Telefonklingeln und keine Uhr
 MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
 _WANN_WORT = "wort:"
 _LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|de|co|tv|ly|me|app|gg)\b|\blink in (?:the |my )?bio\b", re.I)
@@ -135,6 +147,8 @@ def _aufschriften(szene):
     a = szene.get("aufschrift") if isinstance(szene, dict) else None
     n = szene.get("nummer_dann") if isinstance(szene, dict) else None
     dann = [n["text"]] if isinstance(n, dict) and isinstance(n.get("text"), str) else []
+    b = szene.get("bewegung") if isinstance(szene, dict) else None
+    dann += [e["text"] for e in b if isinstance(e, dict) and isinstance(e.get("text"), str) and e["text"]] if isinstance(b, list) else []
     return ([v.removeprefix("=") for v in a.values() if isinstance(v, str)] if isinstance(a, dict) else []) + dann
 
 
@@ -320,6 +334,20 @@ def _pruefe_szene(i, s, welt):
         if wert not in liste:
             f.append(f"szene {i}: {feld} {wert!r} nicht erlaubt ({', '.join(liste)})")
 
+    stil, fg_roh = s.get("stil"), s.get("figuren")
+    ids_roh = [x.get("id") for x in fg_roh if isinstance(x, dict)] if isinstance(fg_roh, list) else []
+    if stil is not None and stil not in STILE:
+        f.append(f"szene {i}: stil: {str(stil)[:40]!r} unbekannt (nur {', '.join(STILE)})")
+    elif stil:
+        figuren_ids = [*figuren_ids, *BLOCK_MENSCHEN]
+        f += [f"szene {i}: stil block: keine Blockfigur fuer {x!r}" for x in ids_roh if x in figuren_ids and x not in BLOCK_FIGUREN]
+        arten = [h.get("art") for h in s.get("handlungen") or [] if isinstance(h, dict)] if isinstance(s.get("handlungen"), list) else []
+        nicht = [k for k in BLOCK_OHNE if k in s] + [a for a in arten if a in BLOCK_OHNE_HANDLUNG]
+        if nicht:
+            f.append(f"szene {i}: stil block: {', '.join(nicht)} noch nicht gebaut")
+    else:
+        f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN and x not in figuren_ids]
+    f += [f"szene {i}: bewegung: {g}" for g in stadt_bewegung.fehler(s)]
     if "vortrag" in s:
         f += _pruefe_vortrag(i, s)
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
@@ -338,7 +366,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: requisiten muss eine Liste sein")
         else:
             for r in s["requisiten"]:
-                erlaubt("requisiten", r, werte["requisiten"])
+                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar"])
     if "wetter" in s:
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":
@@ -429,7 +457,7 @@ def _pruefe_szene(i, s, welt):
         f.append(f"szene {i}: winkel muss eine Zahl von 45 bis 60 sein")
     if "aufschrift" in s:
         a, req = s["aufschrift"], s.get("requisiten")
-        if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and _text(v.removeprefix("=")) and len(v.removeprefix("=")) <= MAX_AUFSCHRIFT
+        if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and _text(v.removeprefix("=")) and len(v.removeprefix("=")) <= (MAX_TAFEL if r == "board" else MAX_AUFSCHRIFT)
                                               for r, v in a.items()):
             f.append(f"szene {i}: aufschrift muss {{requisit: text}} sein, Text 1 bis {MAX_AUFSCHRIFT} Zeichen")
         elif any(v.startswith("=") and (r not in ("letter", "photo") or v[1:].startswith(("~", "="))) for r, v in a.items()):
@@ -438,6 +466,19 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: aufschrift nennt ein Requisit, das nicht in der Szene ist")
         elif a and "mirror" in req and s.get("figuren"):   # der Renderer zeigt dann nur den Rahmen
             f.append(f"szene {i}: aufschrift wird in einer Spiegel-Szene mit Figur nicht gezeichnet")
+    req = s.get("requisiten")
+    if isinstance(req, list) and "board" in req:
+        roh = s["aufschrift"].get("board") if isinstance(s.get("aufschrift"), dict) else None
+        text = " ".join(roh.split()) if isinstance(roh, str) else ""
+        nicht = [k for k in TAFEL_OHNE if k in s] + (["menge"] if s.get("menge") is True else [])
+        if s.get("set") not in TAFEL_SETS:
+            f.append(f"szene {i}: board: nur in den Sets {', '.join(TAFEL_SETS)}")
+        elif not text or len(text) > MAX_TAFEL or text[0] in "~=":
+            f.append(f"szene {i}: board: braucht aufschrift mit 1 bis {MAX_TAFEL} Zeichen, ohne Vorzeichen")
+        elif any(r != "board" and not str(r).startswith("door_") for r in req):
+            f.append(f"szene {i}: board: nur zusammen mit door_closed oder door_open")
+        elif nicht:
+            f.append(f"szene {i}: board: nicht zusammen mit {', '.join(nicht)}")
     fg = s.get("figuren")
     da = [x.get("id") for x in fg if isinstance(x, dict)] if isinstance(fg, list) else []
     for k, dazu in (("schlaeft", ["menge"] if s.get("menge") is True else []), ("starr", ["menge"])):
@@ -484,12 +525,13 @@ def _pruefe_bogen(d):
 
 
 def _pruefe_klaenge(d):
+    hoechstens = grenze(d.get("id"), "klaenge", MAX_KLAENGE)
     if "klaenge" not in d:
         return []
     kl, sz = d["klaenge"], d.get("szenen")
     if not isinstance(kl, list):
         return ["klaenge: Liste erwartet"]
-    f = [f"klaenge: hoechstens {MAX_KLAENGE} je Folge"] if len(kl) > MAX_KLAENGE else []
+    f = [f"klaenge: hoechstens {hoechstens} je Folge"] if len(kl) > hoechstens else []
     sz, je = sz if isinstance(sz, list) else [], {}
     for i, k in enumerate(kl, 1):
         if not isinstance(k, dict) or set(k) != {"szene", "klang", "wann"}:
@@ -525,8 +567,8 @@ def _pruefe(d, welt):
         f.append(f"linie {linie!r} nicht erlaubt ({', '.join(LINIEN)})")
     elif serie in SERIEN and LINIEN[linie] != serie:
         f.append(f"linie {linie} passt nicht zur serie {serie}")
-    if not (isinstance(d.get("id"), str) and re.fullmatch(r"[abe]\d{2,}", d["id"])
-            and isinstance(linie, str) and d["id"][0] == linie.lower()):
+    if not (isinstance(d.get("id"), str) and ID.fullmatch(d["id"])
+            and isinstance(linie, str) and linie_von(d["id"]) == linie):
         f.append("id: Linienbuchstabe klein plus mindestens zweistellige Nummer erwartet (z. B. a01)")
     if not (_int(d.get("folge")) and d["folge"] >= 1):
         f.append("folge: ganze Zahl ab 1 erwartet")
@@ -550,7 +592,7 @@ def _pruefe(d, welt):
         saetze_alle = [s["satz"] for s in sz if isinstance(s, dict) and isinstance(s.get("satz"), str)]
         n = sum(woerter(t) for t in saetze_alle)
         if serie in SERIEN:
-            (szmin, szmax), (wmin, wmax) = LAENGEN[serie]["szenen"], LAENGEN[serie]["woerter"]
+            (szmin, szmax), (wmin, wmax) = (grenze(d.get("id"), k, LAENGEN[serie][k]) for k in ("szenen", "woerter"))
             if not szmin <= len(sz) <= szmax:
                 f.append(f"szenen: {len(sz)} Szenen, erwartet {szmin}-{szmax}")
             if not wmin <= n <= wmax:
@@ -848,16 +890,22 @@ def _urteil(cl, modell, welt, folge, plan, root, versuch):
     return [f"Modell-Pruefung abgelehnt: {grund if grund in _GRUENDE else 'unlesbar'}"]
 
 
+def _ohne_test(vorgaenger):
+    """Testfolgen gehoeren nie ins Gedaechtnis oder in die Zaehlung der Schreibautomatik."""
+    return [v for v in vorgaenger if not (isinstance(v, dict) and ist_test_eintrag(v))]
+
+
 def _plane(linie, vorgaenger, welt):
     """Aus den frueheren Folgen: id, Folgennummer, Bogen, Teil und die Vorgaenger des Bogens (vor jedem API-Aufruf)."""
-    if linie not in LINIEN:
-        raise StadtFehler(f"linie {linie!r} nicht erlaubt ({', '.join(LINIEN)})")
+    if linie not in LINIEN or linie == TEST_LINIE:
+        raise StadtFehler(f"linie {linie!r} nicht erlaubt ({', '.join(x for x in LINIEN if x != TEST_LINIE)})")
     if not isinstance(vorgaenger, list) or not all(isinstance(v, dict) for v in vorgaenger):
         raise StadtFehler("vorgaenger: Liste von Folgen erwartet")
+    vorgaenger = _ohne_test(vorgaenger)
     serie = LINIEN[linie]
     eigene = sorted((v for v in vorgaenger if v.get("linie") == linie), key=_nummer)
     letzte = eigene[-1] if eigene else None
-    ids = [int(m.group(1)) for v in eigene for m in [re.fullmatch(r"[abe](\d+)", str(v.get("id")))] if m]
+    ids = [int(m.group(1)) for v in eigene for m in [re.fullmatch(rf"[{BUCHSTABEN}](\d+)", str(v.get("id")))] if m]
     plan = {"id": f"{linie.lower()}{max(ids, default=0) + 1:02d}", "serie": serie, "linie": linie,
             "folge": max((_nummer(v) for v in vorgaenger if v.get("serie") == serie), default=0) + 1,
             "bogen": None, "teil": 1, "teile": 1, "bogen_teile": [], "bauplan": None, "geschichten": [], "ohne_except": False}
@@ -948,7 +996,7 @@ def folge_schema(welt, serie):
                     "items": {"type": "object", "additionalProperties": False, "required": ["szene", "klang", "wann"],
                               "properties": {
                                   "szene": {"type": "integer", "minimum": 1, "description": "scene number, first scene is 1"},
-                                  "klang": wahl(KLAENGE),
+                                  "klang": wahl(KLAENGE_AUTOMATIK),
                                   "wann": {"type": "string", "pattern": r"^(anfang|ende|wort:\S+)$",
                                            "description": "anfang = scene starts, ende = sound ends with the scene, "
                                                           "wort:<word> = at that word of the sentence"}}}}}}
@@ -991,7 +1039,7 @@ def _prompt(welt, plan, vorgaenger):
     muster += " The twist must follow from the clues: a viewer who watches again can see each clue pointing to it. Nothing appears out of nowhere."
     muster += (f" Add klaenge: 3 to 6 sound effects, only where the scene really shows or tells that sound, the first one "
                f"in scene 1 or 2; at most {MAX_KLAENGE_JE_SZENE} per scene. Sounds: "
-               + "; ".join(f"{k} = {v}" for k, v in KLAENGE.items()) + ".")
+               + "; ".join(f"{k} = {v}" for k, v in KLAENGE_AUTOMATIK.items()) + ".")
     muster += (" The caption ends with a real question about the rule that a viewer can answer in one sentence. "
                "Never ask to comment, to tag someone or to follow.")
     teile = ""
@@ -1057,6 +1105,8 @@ def _baue_folge(d, plan, vorgaenger):
             for k in FIGURENFELDER if isinstance(s, dict) else ():
                 if s.get(k, 0) in ([], "", None):
                     s.pop(k, None)
+            for k in ("stil", "bewegung") if isinstance(s, dict) else ():   # nur fuer von Hand geschriebene Folgen
+                s.pop(k, None)
     glatt = lambda x: " ".join(x.split()) if isinstance(x, str) else x   # Zeilenumbrueche und Doppelleerzeichen des Modells
     d = {**d, "titel": glatt(d.get("titel")), "caption": glatt(d.get("caption"))}
     folge = {k: plan[k] for k in ("id", "serie", "linie", "folge", "teil", "teile", "schluss")}
@@ -1089,6 +1139,7 @@ def schreibe_folge(root, linie, vorgaenger, *, client=None):
     root = Path(root)
     welt = lade_welt(root)
     plan = _plane(linie, vorgaenger, welt)
+    vorgaenger = _ohne_test(vorgaenger)
     try:
         config = lade_config(root / "config.yaml") if (root / "config.yaml").is_file() else {}
     except Exception:

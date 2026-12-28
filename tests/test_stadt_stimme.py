@@ -202,7 +202,7 @@ def test_workflow_kette_und_stimm_job():
     for name, vor in (("stimme", "schreiben"), ("plan", "schreiben"), ("bilder", "plan"), ("bauen", "plan")):
         assert f"needs.{vor}.result == 'success'" in jobs[name]["if"] and "!cancelled()" in jobs[name]["if"]
     stimme = jobs["stimme"]
-    assert stimme["timeout-minutes"] == 90 and stimme["strategy"]["fail-fast"] is False
+    assert stimme["timeout-minutes"] == 150 and stimme["strategy"]["fail-fast"] is False
     assert stimme["strategy"]["matrix"]["id"] == "${{ fromJSON(needs.schreiben.outputs.folgen) }}"
     assert "av==15.1.0" in json.dumps(stimme)
     assert jobs["schreiben"]["outputs"]["folgen"] == "${{ steps.offen.outputs.folgen }}"

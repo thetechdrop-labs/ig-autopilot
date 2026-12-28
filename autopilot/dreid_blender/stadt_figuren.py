@@ -389,7 +389,7 @@ def klecks(f):
     """Weisser Sahneklecks auf der Nase (Feld `sahne`): haengt am Kopf, anfangs verborgen. Der Fremde hat kein Gesicht."""
     if not f["augen"]:
         return []
-    y, z = (-0.665, 0.445) if f["p"]["ohren"] == "schwein" else (-0.69, 0.44)
+    y, z = f.get("klecks_ort") or ((-0.665, 0.445) if f["p"]["ohren"] == "schwein" else (-0.69, 0.44))
     teile = [kugel((0.012, y, z), (0.062, 0.045, 0.04), "#FFFDF4", f["kopf"], rau=0.6, seg=16),
              kugel((0.022, y - 0.005, z + 0.04), (0.028, 0.024, 0.03), "#FFFDF4", f["kopf"], rau=0.6, seg=12)]
     for o in teile:
@@ -409,6 +409,8 @@ def lidstrich(mass, n=16):
 
 def schlafstriche(f):
     """Lidstriche beider Augen (Feld `schlaeft`), anfangs verborgen: ohne sie wirkt ein geschlossenes Auge wie eine glatte Kuppel."""
+    if f.get("block"):   # das flache Lid hat schon einen Strich
+        return []
     teile = [schlauch(lidstrich(lidmass(f["p"])), 0.013, "#2A1F1B", g, seg=8) for g, *_ in f["augen"]]
     for o in teile:
         o.hide_render = True
@@ -535,6 +537,8 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         f["schwanz"].scale = (0.001,) * 3 if bett else (1.0, 1.0, 1.0)   # im Bett steckte er in Matratze oder Kopfteil
     if f.get("tat"):
         _handeln(f, f["tat"])
+    if f.get("block"):   # Blockfiguren: flache Lider, Brauen und Mund (stadt_block.py)
+        f["block"](f, ausdruck)
 
 
 # ---------- Handlungen: alles folgt allein aus dem Fortschritt 0-1, nie aus dem Bild davor ----------

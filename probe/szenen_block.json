@@ -1,0 +1,644 @@
+[
+ {
+  "name": "p641",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "close",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "klingel",
+     "wer": "phone",
+     "ab": null
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "ohr",
+     "ab": "fuenf"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p642",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "low",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "ohr",
+     "ab": null
+    },
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "sad",
+     "ab": "acht"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p643",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "aufschrift": {
+    "phone": "7:30"
+   },
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "phone",
+     "text": "7:31",
+     "ab": "vier"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p647",
+  "dauer": 3.0,
+  "szene": {
+   "set": "street",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "links"
+    },
+    {
+     "id": "mother",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    },
+    {
+     "id": "neighbour",
+     "ausdruck": "suspicious",
+     "aktion": "hold",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "wide",
+   "sprecher": null,
+   "reihe": true,
+   "weit": true,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "vor",
+     "ab": "drei"
+    },
+    {
+     "art": "arm",
+     "wer": "mother",
+     "ziel": "vor",
+     "ab": "drei"
+    },
+    {
+     "art": "arm",
+     "wer": "neighbour",
+     "ziel": "vor",
+     "ab": "drei"
+    },
+    {
+     "art": "mimik",
+     "wer": "neighbour",
+     "ausdruck": "happy",
+     "ab": "fuenf"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p645",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "granddad",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "kid",
+     "ausdruck": "sad",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "sofa"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "sitz",
+     "wer": "granddad",
+     "ab": null
+    },
+    {
+     "art": "sitz",
+     "wer": "kid",
+     "ab": "eins"
+    },
+    {
+     "art": "mimik",
+     "wer": "granddad",
+     "ausdruck": "happy",
+     "ab": "acht"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p648",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "suspicious",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "calendar",
+    "phone"
+   ],
+   "kamera": "over_shoulder",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "vor",
+     "ab": null
+    },
+    {
+     "art": "weg",
+     "wer": "calendar",
+     "nach": "tisch",
+     "ab": "fuenf"
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "ohr",
+     "ab": "fuenf"
+    },
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "scared",
+     "ab": "sieben"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p649",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "suspicious",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "aufschrift": {
+    "phone": "7:32"
+   },
+   "weit": true,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "vor",
+     "ab": null
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "ohr",
+     "ab": "zwei"
+    },
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "scared",
+     "ab": "fuenf"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p644",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "granddad",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "cup",
+    "sofa",
+    "lantern"
+   ],
+   "kamera": "high",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "sitz",
+     "wer": "granddad",
+     "ab": null
+    },
+    {
+     "art": "arm",
+     "wer": "granddad",
+     "ziel": "runter",
+     "hand": "links",
+     "ab": null
+    },
+    {
+     "art": "arm",
+     "wer": "granddad",
+     "ziel": "vor",
+     "hand": "rechts",
+     "ab": "fuenf"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p650",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "door_open",
+    "phone"
+   ],
+   "kamera": "low",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "ohr",
+     "ab": null
+    },
+    {
+     "art": "gehen",
+     "wer": "kid",
+     "ab": "fuenf"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p651",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "aufschrift": {
+    "phone": "7:33"
+   },
+   "weit": true,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "vor",
+     "ab": "vier"
+    },
+    {
+     "art": "text",
+     "wer": "phone",
+     "text": "",
+     "ab": "sieben"
+    },
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "sad",
+     "ab": "sieben"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p652",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "calendar",
+    "phone"
+   ],
+   "kamera": "medium",
+   "sprecher": "kid",
+   "weit": true,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "ohr",
+     "ab": null
+    },
+    {
+     "art": "da",
+     "wer": "calendar",
+     "ab": "eins"
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "vor",
+     "ab": "eins"
+    },
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "suspicious",
+     "ab": "sechs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p653",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "granddad",
+     "ausdruck": "neutral",
+     "aktion": "talk",
+     "platz": "links"
+    },
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "sofa"
+   ],
+   "kamera": "wide",
+   "sprecher": null,
+   "weit": true,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "sitz",
+     "wer": "granddad",
+     "ab": null
+    },
+    {
+     "art": "sitz",
+     "wer": "kid",
+     "ab": null
+    },
+    {
+     "art": "morgen",
+     "wer": null,
+     "ab": "drei"
+    },
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "happy",
+     "ab": "fuenf"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p654",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "granddad",
+     "ausdruck": "happy",
+     "aktion": "talk",
+     "platz": "links"
+    },
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone",
+    "sofa"
+   ],
+   "kamera": "medium",
+   "sprecher": "granddad",
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "sitz",
+     "wer": "granddad",
+     "ab": null
+    },
+    {
+     "art": "sitz",
+     "wer": "kid",
+     "ab": null
+    },
+    {
+     "art": "text",
+     "wer": "phone",
+     "text": "",
+     "ab": null
+    },
+    {
+     "art": "arm",
+     "wer": "granddad",
+     "ziel": "zeigen",
+     "ab": "sieben",
+     "auf": "phone"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p646",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "look_left",
+     "platz": "rechts"
+    },
+    {
+     "id": "granddad",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "sofa"
+   ],
+   "kamera": "over_shoulder",
+   "sprecher": "kid",
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "sitz",
+     "wer": "granddad",
+     "ab": null
+    },
+    {
+     "art": "sitz",
+     "wer": "kid",
+     "ab": null
+    },
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "suspicious",
+     "ab": "sieben"
+    }
+   ]
+  }
+ }
+]

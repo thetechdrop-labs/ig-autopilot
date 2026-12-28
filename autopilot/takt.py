@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import optimierung, pruefen
+from .stadt_ids import TEST_LINIE
 
 TAKT_DEFAULTS = {"start": 3, "min": 2, "max": 6, "start_datum": "2026-12-07", "kennzahl": "reach",
                  "hoch_ab": 1.0, "runter_unter": 0.8, "min_posts_woche": 10}
@@ -32,13 +33,27 @@ SCHEDULE_MAX_VERSPAETUNG_MIN = 90  # schedule-Lauf: GitHub verzögert gern, aber
 STADT_SLOTS = {"14:10": "A", "18:10": "E", "23:10": "B"}   # Slot -> Linie der Serie Barkington
 
 
+def stadt_test(config):
+    """{"slot", "ab", "reihe"} aus `stadt.test`, None ohne vollstaendigen Block."""
+    block = config.get("stadt")
+    t = block.get("test") if isinstance(block, dict) else None
+    if not (isinstance(t, dict) and t.get("slot") and t.get("ab") and isinstance(t.get("reihe"), list)):
+        return None
+    return {"slot": str(t["slot"]), "ab": str(t["ab"]), "reihe": [str(x) for x in t["reihe"]]}
+
+
 def stadt_slots(config, env):
-    """{slot: linie} der Serie, nur bei STADT_AN=ja (sonst {}); ohne gueltigen Block `stadt.slots` der Standard."""
+    """{slot: linie} der Serie, nur bei STADT_AN=ja (sonst {}); ohne gueltigen Block `stadt.slots` der Standard.
+    Mit STADT_TEST_AN=ja dazu der Testplatz (Linie T); das Startdatum prueft run.py."""
     if env.get("STADT_AN") != "ja":
         return {}
     block = config.get("stadt")
     roh = block.get("slots") if isinstance(block, dict) else None
-    return dict(roh) if isinstance(roh, dict) and roh else dict(STADT_SLOTS)
+    out = dict(roh) if isinstance(roh, dict) and roh else dict(STADT_SLOTS)
+    test = stadt_test(config)
+    if test and env.get("STADT_TEST_AN") == "ja":
+        out.setdefault(test["slot"], TEST_LINIE)
+    return out
 
 
 def verspaetung_min(slot, hhmm):

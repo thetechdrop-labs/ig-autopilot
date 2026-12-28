@@ -8,12 +8,13 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import breitentest, erzeugen, insights, lernen, medien, optimierung, pruefen, takt, themen_auffuellen
+from . import breitentest, erzeugen, insights, lernen, medien, optimierung, pruefen, stadt_ids, takt, themen_auffuellen
 from .instagram import InstagramClient, InstagramError, PublishUnklar
 from .konfig import ROOT, lade_config
 
 log = logging.getLogger("autopilot")
 STADT_CRON = "10 18 * * *"   # post.yml: 18:10 hat nur für die Serie einen cron
+STADT_TEST_CRON = "10 21 * * *"
 STADT_MAX_ZURUECK = 5   # so viele Folgen überspringt ein Slot höchstens, wenn die Post-Prüfung sie ablehnt
 
 
@@ -275,6 +276,9 @@ def stadt_lauf(args, config, env, root, client, session, jetzt, extern):
         print(f"::notice::Slot {slot}: mehr als {grenze} min entfernt ({uhr}), übersprungen", flush=True)
         return 0
     datum = takt.lauf_datum(slot, jetzt)
+    if slots[slot] == stadt_ids.TEST_LINIE and datum < takt.stadt_test(config)["ab"]:
+        print(f"::notice::Testplatz {slot}: erst ab {takt.stadt_test(config)['ab']}, kein Post", flush=True)
+        return 0
     try:
         eintraege = pruefen.lese_log(root / "log" / "posts.jsonl") + origin_log(root, env)
     except Exception as e:   # ohne Log lieber kein Post als ein doppelter
@@ -283,6 +287,19 @@ def stadt_lauf(args, config, env, root, client, session, jetzt, extern):
     if any(e.get("datum") == datum and e.get("slot") == slot and (e.get("media_id") or e.get("unklar")) for e in eintraege):
         log.info("::notice::Slot %s am %s schon bedient, kein weiterer Post", slot, datum)
         return 0
+    if slots[slot] == stadt_ids.TEST_LINIE:   # Testplatz: faellt still aus, nie ein Fehler
+        if any(e.get("datum") == datum and stadt_ids.ist_test_eintrag(e) and (e.get("media_id") or e.get("unklar"))
+               for e in eintraege):
+            print(f"::notice::Testplatz {slot}: am {datum} schon eine Testfolge gepostet, kein Post", flush=True)
+            return 0
+        try:
+            from . import stadt_vorrat
+            grund = stadt_vorrat.test_ausfall(root, env, eintraege)
+        except Exception as e:
+            grund = f"Vorrat nicht lesbar ({type(e).__name__})"
+        if grund:
+            print(f"::notice::Testplatz {slot}: fällt aus, {grund}", flush=True)
+            return 0
     status = {}
     ok = verarbeite("reel", args, config, env, root, client, datum, session, slot, uhr, status=status,
                     stadt={"linie": slots[slot], "eintraege": eintraege})
@@ -386,6 +403,11 @@ def main(argv=None, root=ROOT, env=None, client=None, session=None, jetzt=None):
         return stadt_lauf(args, config, env, root, client, session, jetzt, extern)
     if ereignis == "schedule" and env.get("SCHEDULE") == STADT_CRON:   # dieser cron gehört allein der Serie
         print("::notice::cron 18:10: STADT_AN nicht ja, übersprungen", flush=True)
+        return 0
+    test = takt.stadt_test(config)   # der Testplatz gehört allein der Testlinie: Schalter aus = nie ein Sprung zum Nachbarn
+    if test and ((ereignis == "schedule" and env.get("SCHEDULE") == STADT_TEST_CRON)
+                 or (extern and (env.get("SLOT") or "").strip() == test["slot"])):
+        print(f"::notice::Testplatz {test['slot']}: STADT_AN nicht ja, übersprungen", flush=True)
         return 0
     slots = config.get("slots_utc") or []
     if breitentest.aktiv(config, env, datum):   # Testtag: 14 Slots (aus: genau slots_utc, wie bisher)
