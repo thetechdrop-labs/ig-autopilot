@@ -114,7 +114,7 @@ def test_eine_farbe_eigene_meshes(monkeypatch):
 
 @pytest.mark.parametrize("andere", [None, "mum", "mayor"])
 @pytest.mark.parametrize("kamera", ["wide", "medium"])
-@pytest.mark.parametrize("wer", sorted(stadt.FIGUREN))
+@pytest.mark.parametrize("wer", sorted(set(stadt.FIGUREN) - {"doll"}))   # doll: kein umriss (test_stadt_puppen)
 def test_form_vor_der_oeffnung(monkeypatch, wer, kamera, andere):
     if andere == wer:
         andere = "bruno"
