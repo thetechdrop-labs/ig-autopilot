@@ -746,7 +746,7 @@ def _handeln(f, tat):
     s = fall(tat.get("sinken", 0.0))
     kipp = BEUGE * halt + STOSS * stoss * halt - 0.14 * s
     ko, kopf = f["koerper"], f["kopf"]
-    nick = kopf.rotation_euler[0] + 0.1 * halt + 0.24 * stoss * halt + 0.36 * s + tat.get("blick", 0.0)
+    nick = kopf.rotation_euler[0] + 0.1 * halt + 0.24 * stoss * halt + 0.16 * s + tat.get("blick", 0.0)
     if "husten" in tat or "sinken" in tat:
         ko.rotation_euler = (kipp, ko.rotation_euler[1] - 0.1 * s, 0.0)   # sackt zur Seite
         ko.location.y = 0.42 * math.sin(kipp)   # um die Huefte kippen, die Fuesse bleiben stehen
@@ -769,7 +769,7 @@ def _handeln(f, tat):
     if tat.get("pfote"):
         _greife(f, 1, tat["pfote"])
     kopf.rotation_euler = (nick, kopf.rotation_euler[1] - 0.22 * s, kopf.rotation_euler[2])
-    zu = max(halt, 0.55 * min(1.0, s))
+    zu = max(halt, 0.55 * math.sin(math.pi * min(1.0, s)))   # beim Fallen kneift sie die Augen, danach sind sie offen
     if zu > 0:
         for _, lid, glanz, sx in f["augen"]:
             w, kipp_, _ = lid.rotation_euler
