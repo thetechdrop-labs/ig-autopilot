@@ -4,7 +4,11 @@ dreid_blender/stadt.py und stadt_story.py gemeinsam. Eintrag {art, wer, ab, ...}
 import math
 import re
 
-ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen")
+ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht")
+BLOCK_ARTEN = ("haar", "alt", "groesse", "licht")   # nur stil block, Wirkung in stadt_schule
+ALTERBAR = ("kid", "small_kid", "tutor", "neighbour", "shopkeeper", "mother", "woman")   # haar, alt, groesse
+HAAR_ZIELE, ALT_ZIELE, GROESSE_BEREICH, MAX_HAAR = ("grau", "eigen"), ("an", "aus"), (0.55, 0.95), 2
+FLUG_S = 0.6   # Sekunden, die ein Lichtpunkt unterwegs ist
 HAENDE = {"links": -1, "rechts": 1}   # Seite im Bild, wie die Plaetze
 ZIELE = ("ohr", "hoch", "vor", "zeigen", "runter")
 TEXT_REQUISITEN = ("phone", "letter", "calendar", "board")
@@ -24,7 +28,8 @@ MAX_SCHIRM = 12   # Aufschrift auf dem Bildschirm der Figur robot
 SCHIRM_TEXT = re.compile(r"(?![~=])[A-Za-zÄÖÜäöüß0-9 .,:;!?+\-*/=%#&'’()]*")
 FLACH = ("list", "letter", "calendar", "photo")   # flache Dinge mit Aufschrift
 EXTRA = {"arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",),
-         "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss"), "riegel": ("ziel", "nr")}
+         "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss"), "riegel": ("ziel", "nr"),
+         "haar": ("ziel",), "alt": ("ziel",), "groesse": ("ziel",), "licht": ("nach",)}
 
 
 def wort_kern(w):
@@ -88,6 +93,8 @@ def fehler(s):
                 out.append("text: Figur robot steht nicht in der Szene")
         elif art in TUER_ZIELE:
             out += _tuer_eintrag(s, e, req)
+        elif art in BLOCK_ARTEN:
+            out += _block_eintrag(s, e, figs)
         elif wer not in req:
             out.append(f"{art}: Requisit {str(wer)[:40]!r} steht nicht in requisiten")
         if art == "gehen":
@@ -134,9 +141,19 @@ def fehler(s):
             if "sofa" not in req and s.get("set") != "hallway":   # im Flur sitzt man auf der Treppe
                 out.append("sitz: nur mit sofa in requisiten")
         teil = ("da" if art == "weg" else art, str(wer), str(e.get("hand")), str(e.get("nr")), str(ab), str(n), str(e.get("t0")))
+        if art == "licht":
+            teil += (str(e.get("nach")),)
         if teil in da:
             out.append(f"{art}: zweimal dasselbe Teil zur selben Zeit")
         da.add(teil)
+    haare = [str(e.get("wer")) for e in liste if e.get("art") == "haar"]
+    out += [f"haar: hoechstens {MAX_HAAR} je Figur, nicht {haare.count(w)} fuer {w[:40]!r}" for w in dict.fromkeys(haare) if haare.count(w) > MAX_HAAR]
+    if sitzen and any(e.get("art") == "groesse" for e in liste):
+        out.append("groesse: nicht zusammen mit sitz")
+    haltung = sorted({str(e.get("art")) for e in liste if e.get("art") in ("alt", "groesse")})
+    sperrt = [k for k in ("im_bett", "hinter_sofa", "vorn") if k in s]
+    if haltung and sperrt:
+        out.append(f"{', '.join(haltung)}: nicht zusammen mit {', '.join(sperrt)}")
     if not out:
         out += _tuer_folge(s, liste, req, worte)
     if any(e.get("art") == "gehen" and e.get("wer") in sitzen for e in liste):
@@ -145,6 +162,31 @@ def fehler(s):
         out.append("sitz: hoechstens zwei Figuren")
     if sitzen and any(k in s for k in ("im_bett", "hinter_sofa", "umriss", "handlungen")):
         out.append("sitz: nicht zusammen mit im_bett, hinter_sofa, umriss oder handlungen")
+    return out
+
+
+def _block_eintrag(s, e, figs):
+    art, wer, out = e["art"], e.get("wer"), []
+    if s.get("stil") != "block":
+        out.append(f"{art}: nur mit stil block")
+    if wer not in figs:
+        return out + [f"{art}: Figur {str(wer)[:40]!r} steht nicht in der Szene"]
+    if art == "licht":
+        nach = e.get("nach")
+        if nach != "alle" and (nach == wer or nach not in figs):
+            out.append("licht: nach muss alle oder eine andere Figur der Szene sein")
+        return out
+    if wer not in ALTERBAR:
+        out.append(f"{art}: nur fuer {', '.join(ALTERBAR)}")
+    ziel = e.get("ziel")
+    if art == "groesse":
+        unten, oben = GROESSE_BEREICH
+        if not isinstance(ziel, (int, float)) or isinstance(ziel, bool) or not unten <= ziel <= oben:
+            out.append(f"groesse: ziel muss eine Zahl von {unten} bis {oben} sein")
+    else:
+        erlaubt = HAAR_ZIELE if art == "haar" else ALT_ZIELE
+        if ziel not in erlaubt:
+            out.append(f"{art}: ziel muss {' oder '.join(erlaubt)} sein")
     return out
 
 
