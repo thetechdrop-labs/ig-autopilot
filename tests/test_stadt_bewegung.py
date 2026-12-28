@@ -83,8 +83,8 @@ def test_zeigen_waehlt_den_arm_zur_seite_des_gezeigten(monkeypatch, bau):
 
 
 def test_text_zwei_stufen_und_aus(monkeypatch, bau):
-    s = szene([], ["phone"], [e("text", "phone", "five", text="0:59"), e("text", "phone", "two", text="")],
-              kamera="detail", aufschrift={"phone": "1:00"})
+    s = szene([], ["phone"], [e("text", "phone", "five", text="7:31"), e("text", "phone", "two", text="")],
+              kamera="detail", aufschrift={"phone": "7:30"})
     b = bilder(monkeypatch, s)
     namen = [sorted(n for n in b[k]["orte"] if n.startswith(("schrift", "bew_"))) for k in (2, 15, 33)]
     assert namen[0] == ["schrift0"] and namen[1] == ["bew_aus"] and len(namen[2]) == 1 and namen[2][0] != "schrift0"
@@ -194,7 +194,7 @@ def test_fehlerfaelle_in_beiden_pruefungen(s):
 
 
 def test_gueltige_szene_ohne_fehler_und_probeszenen():
-    assert not pruefe(szene([fig()], ["calendar"], [e("text", "calendar", text="")], aufschrift={"calendar": "1:00"}))
+    assert not pruefe(szene([fig()], ["calendar"], [e("text", "calendar", text="")], aufschrift={"calendar": "7:30"}))
     probe = json.loads((stadt_sets_wurzel() / "probe" / "szenen_block.json").read_text(encoding="utf-8"))
     assert 1 <= len(probe) <= 14
     arten = set()
@@ -210,11 +210,31 @@ def stadt_sets_wurzel():
 
 
 def test_detail_schrift_gross_genug(monkeypatch, bau):
-    for req, text in (("phone", "0:59"), ("calendar", "SAMPLE")):
-        b = bilder(monkeypatch, szene([], [req], [e("text", req, text=text)], kamera="detail", aufschrift={req: "1:00"}))[NACHHER]
+    for req, text in (("phone", "7:31"), ("calendar", "SAMPLE")):
+        b = bilder(monkeypatch, szene([], [req], [e("text", req, text=text)], kamera="detail", aufschrift={req: "7:30"}))[NACHHER]
         o, _, sk = ort(b, "req_" + req)
         ziel = tuple(a + c for a, c in zip(b["kamera"], b["blick"]))
         _, _, z, breite, hoch = stadt_sets.AUFSCHRIFT_ORT[req][:5]
         cap = stadt.bew.cap_hoehe(text, breite, hoch) * sk[0]
         y = [stadt.bildpunkt(b["kamera"], ziel, b["linse"], b["ziel_f"], (o[0], o[1], o[2] + z * sk[2] + q * cap / 2))[1] for q in (-1, 1)]
         assert math.fabs(y[0] - y[1]) >= 0.05
+
+
+def test_zwei_bewegungen_am_szenenende_behalten_ihre_reihenfolge():
+    # beide Woerter liegen so spaet, dass der Beginn vorgezogen wird: nie zweimal derselbe Zeitpunkt, Reihenfolge der Woerter bleibt
+    worte = [("one", 0.0, 0.5), ("five", 2.6, 2.75), ("six", 2.8, 3.0)]
+    for dreh in (1, -1):
+        liste = [e("arm", "kid", "five", ziel="vor"), e("arm", "kid", "six", ziel="ohr")][::dreh]
+        neu = dreid.loese_handlungen(szene([fig()], ["phone"], liste), worte, 0.0, 3.0)["bewegung"]
+        zeit = {b["ziel"]: b["t0"] for b in neu}
+        assert zeit["vor"] < zeit["ohr"] < 3.0 and [b["ziel"] for b in neu] == [b["ziel"] for b in liste]
+        stadt.normalisiere({**szene([fig()], ["phone"], []), "bewegung": neu})
+
+
+def test_automatik_kennt_weder_block_noch_bewegung_noch_telefonklang():
+    welt = stadt_story.lade_welt()
+    plan = {"id": "a99", "serie": "town", "linie": "A", "folge": 99, "teil": 1, "teile": 1, "schluss": "none", "ohne_except": False}
+    d = {"titel": "T", "caption": "C?", "hashtags": [], "szenen": [{"satz": "One.", "stil": "block", "bewegung": [e("morgen", None)]}]}
+    assert not {"stil", "bewegung"} & set(stadt_story._baue_folge(d, plan, [])["szenen"][0])
+    assert not {"klingeln", "ticken"} & set(stadt_story.KLAENGE_AUTOMATIK) and set(stadt_story.KLAENGE_AUTOMATIK) < set(stadt_story.KLAENGE)
+    assert welt

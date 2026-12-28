@@ -86,14 +86,14 @@
    "kamera": "detail",
    "sprecher": null,
    "aufschrift": {
-    "phone": "1:00"
+    "phone": "7:30"
    },
    "stil": "block",
    "bewegung": [
     {
      "art": "text",
      "wer": "phone",
-     "text": "0:59",
+     "text": "7:31",
      "ab": "vier"
     }
    ]
@@ -280,7 +280,7 @@
    "kamera": "medium",
    "sprecher": null,
    "aufschrift": {
-    "phone": "0:10"
+    "phone": "7:32"
    },
    "weit": true,
    "stil": "block",
@@ -410,7 +410,7 @@
    "kamera": "medium",
    "sprecher": null,
    "aufschrift": {
-    "phone": "0:00"
+    "phone": "7:33"
    },
    "weit": true,
    "stil": "block",
