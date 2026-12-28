@@ -899,8 +899,9 @@ def set_school_front():
 
 
 SET_BAUER = {"square": set_square, "street": set_street, "house_front": set_house_front, "hilltop": set_hilltop,
-             "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar, "hallway": set_hallway, "school_front": set_school_front}
-INNEN = ("school", "bedroom", "kitchen", "cellar", "hallway")
+             "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar}
+BLOCK_BAUER = {"hallway": set_hallway, "school_front": set_school_front}   # nur stil block
+INNEN = ("school", "bedroom", "kitchen", "cellar")
 
 
 # ---------- Requisiten (Ursprung = Unterkante Mitte, Groesse fuer die Pfote) ----------

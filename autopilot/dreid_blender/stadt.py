@@ -16,7 +16,7 @@ import stadt_tueren as tueren_  # noqa: E402
 import stadt_sets as sets  # noqa: E402
 from mg import bpy, lin  # noqa: E402
 
-SETS = ("square", "street", "house_front", "hilltop", "forest_edge", "school", "bedroom", "kitchen", "cellar", "hallway", "school_front")
+SETS = ("square", "street", "house_front", "hilltop", "forest_edge", "school", "bedroom", "kitchen", "cellar")
 BLOCK_SETS = ("hallway", "school_front")   # nur mit stil block, eigene Tueren (stadt_tueren)
 ZEITEN = ("tag", "abend", "nacht")
 WETTER = ("klar", "nebel", "fenster")
@@ -128,8 +128,6 @@ MENGE_ORTE = ((-2.3, 2.0), (2.1, 2.4), (-1.2, 3.0), (1.1, 2.9), (-3.1, 3.6), (3.
 MENGE_WEGE, MENGE_TEMPO, MENGE_RADIUS = (0.8, 0.5, 0.3), 0.2, 0.6
 # feste Dinge je Set, an denen Statisten sonst haengen: (x0, x1, y0, y1), von Hand aus stadt_sets abgelesen
 HINDERNISSE = {
-    "hallway": (),
-    "school_front": (),
     "square": ((-3.6, -1.1, 3.9, 5.3), (2.3, 2.7, 2.8, 3.2), (-4.1, -3.7, 1.0, 1.4), (2.95, 4.05, 1.35, 2.45), (-5.05, -3.95, -0.95, 0.15)),
     "street": ((-2.5, -2.1, 1.8, 2.2), (2.1, 2.5, 5.3, 5.7), (2.1, 3.7, 0.8, 2.4), (-3.9, -2.1, 5.6, 7.4), (-6.0, -3.2, 1.0, 14.0), (3.2, 6.0, 1.0, 14.0)),
     "house_front": ((-1.75, 2.65, 3.1, 6.0), (-1.2, 0.35, 2.0, 3.1), (-4.6, -1.8, 1.55, 1.7), (1.8, 4.6, 1.55, 1.7), (-3.0, -1.8, 1.8, 3.0),
@@ -406,6 +404,11 @@ def lichter_an(s, lt, dauer):
     return min(1.0, max(0.0, (s["lichter_aus"] * dauer - lt) / LICHTER_AUS_S))
 
 
+def innen_set(name):
+    """Innenraum: die bisherigen und der Flur (nur stil block, darum nicht in stadt_sets.INNEN)."""
+    return name in sets.INNEN or name == "hallway"
+
+
 def welt_name(s):
     """Welche Kulisse die Szene zeigt: das Set, mit Feld einsam die Waldfassung der Haustuer."""
     if s.get("stil") and s["set"] == "kitchen":
@@ -619,7 +622,7 @@ def normalisiere(szene):
     neu, auf = _handlungsfelder(s, da), s.get("aufschrift")
     if "halsbaender" in neu or "schild" in neu:
         auf = {k: v for k, v in auf.items() if k != "collar"}
-    out = {"set": _wahl(s.get("set"), SETS, "square", "set"), "zeit": _wahl(s.get("zeit"), ZEITEN, "tag", "zeit"),
+    out = {"set": _wahl(s.get("set"), (*SETS, *BLOCK_SETS), "square", "set"), "zeit": _wahl(s.get("zeit"), ZEITEN, "tag", "zeit"),
             "figuren": figuren, "menge": s.get("menge") is True, "requisiten": req,
             "starr": [i for i in s["starr"] if isinstance(i, str) and (i in da or i == "menge")] if isinstance(s.get("starr"), list) else [],
             "blinzelt": next((i for i in da if i == s.get("blinzelt")), None),
@@ -1726,7 +1729,7 @@ def menge_gang(s, i, innen, starts):
         return set(), 0.0
     staende = [stellung(s, i, max(s["t1"] - s["t0"], 0.5) * k / 12, innen) for k in range(13)]
     kreise = [(x, y, HALB[f["id"]] * GROESSE[f["id"]] * 0.85) for st in staende for f, (x, y, _) in zip(st["figs"], st["lage"])]
-    kaesten = list(HINDERNISSE[s["set"]])
+    kaesten = list(HINDERNISSE.get(s["set"], ()))
     if "sofa" in s["requisiten"]:
         sitz = staende[0]["sitz"]
         x, y = welt_xy(staende[0]["plan"][sitz]["u"], 0.1, staende[0]["kam_gier"]) if sitz is not None else (0.0, 1.0)
@@ -2264,7 +2267,7 @@ def regie(job):
         zeiten = teile_szene(s["t0"], s["t1"], [w for w in worte if s["t0"] < w < s["t1"]], tp["max_s"], None if i else erste_s, ns[i])
         if s["kamera"] == "over_shoulder" and len(s["figuren"]) != 2:   # ohne Gegenueber gibt es keine Schulter
             s["kamera"] = "medium"
-        innen = s["set"] in sets.INNEN
+        innen = innen_set(s["set"])
         if davor != (s["set"], s["zeit"]):
             vorher = None   # neuer Ort: unterscheidet sich ohnehin
         davor = (s["set"], s["zeit"])
@@ -2554,7 +2557,7 @@ def _menge(sc, setname, schlaeft=False, stil=None):
     """Statisten im Hintergrund, je Set und Stil einmal; schlaeft: mit Lidstrichen fuer eine Szene, in der die Menge schlaeft."""
     col, w = _sammlung(sc, ("blockmenge_" if stil else "menge_") + setname)
     r = random.Random(17)
-    innen = setname in sets.INNEN
+    innen = innen_set(setname)
     leute = []
     for i, (x, y) in enumerate(MENGE_ORTE):
         if innen:
@@ -2929,7 +2932,7 @@ def main():
             sets.AKT["lichter"] = []
             col, w = _sammlung(sc, "set_" + wn, len(welten) * 200.0)
             sets.AKT["warm"], sets.AKT["ohne_bett"] = wn.endswith("_warm"), wn.endswith("_ohnebett")
-            (sets.set_house_front_einsam if wn.endswith("_einsam") else sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
+            (sets.set_house_front_einsam if wn.endswith("_einsam") else getattr(sets, "BLOCK_BAUER", {}).get(n) or sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
             welten[wn] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
         kader, bau, vor = (bloecke, block.baue_figur, "block_") if s.get("stil") else (leute, figuren.baue_figur, "fig_")
         for f in s["figuren"]:
@@ -3148,7 +3151,7 @@ def main():
         ws = welten[welt_name(s)]
         kader, gruppen = (bloecke, blockmengen) if s.get("stil") else (leute, mengen)
         ox = ws["ox"]
-        licht_stellen(s["zeit"], welt_name(s), s["set"] in sets.INNEN, s.get("wetter") == "fenster", s["kamera"] == "above",
+        licht_stellen(s["zeit"], welt_name(s), innen_set(s["set"]), s.get("wetter") == "fenster", s["kamera"] == "above",
                       lichter_an(s, lt, dauer), TUER_LAMPE if s.get("einsam") and tuer_leuchtet(s) else 1.0)
         for e_ in bew.eintraege(s, "morgen"):
             morgen_stellen(s["zeit"], welt_name(s), bew.anteil(e_, t))
@@ -3165,7 +3168,7 @@ def main():
                 kiste["fenster"].hide_render = False
             ziel_ = aufsicht(s)["ziel"]
             strahler.location = (ox + ziel_[0], ziel_[1] + 0.5, AUFSICHT_KEGEL[0])
-        innen = s["set"] in sets.INNEN
+        innen = innen_set(s["set"])
         e = None
         if einst:   # Mundoeffnung nur aus der Zeit: an der Naht zweier Rechner springt nichts
             e = einst[index_bei(einst, t)]
@@ -3329,7 +3332,7 @@ def main():
         fest, fest_schilder, weiten = [], [], {}   # fuer die vielen Stuecke: nur Werte, die nicht vom Bild abhaengen
         st0 = stellung(s, i, 0.0, innen)   # Platzsuche nur mit Werten vom Szenenbeginn: jeder Rechner findet dieselben Plaetze
         us0 = [x * math.cos(kam_gier) + y * math.sin(kam_gier) for x, y, _ in st0["lage"]]
-        tisch_frei = s["set"] in sets.INNEN and "cake" not in s["requisiten"]   # es gibt nur einen Tisch, der Kuchen hat Vorrang
+        tisch_frei = innen_set(s["set"]) and "cake" not in s["requisiten"]   # es gibt nur einen Tisch, der Kuchen hat Vorrang
         am_bett = bett_dinge(s) if s.get("im_bett") else umriss_dinge(s) if s.get("umriss") else versteck_dinge(s) if s.get("hinter_sofa") else {}
         for n, r in enumerate(s["requisiten"]):
             if spiegeln:
@@ -3468,7 +3471,7 @@ def main():
                     if text:
                         d["w"].scale = (1.3, 1.3, 1.3)
                     frei += 1
-                auf_tisch = r == "cake" and s["set"] in sets.INNEN or r == "cup" and tisch_frei   # nie auf den Fussboden
+                auf_tisch = r == "cake" and innen_set(s["set"]) or r == "cup" and tisch_frei   # nie auf den Fussboden
                 if karton:   # grosser Karton, damit die Dinge darauf Platz haben
                     d["w"].scale = (max(AUF_GROSS, d["w"].scale[0]),) * 3
                 if figs and (not text or karton) and kam not in ("detail", "above"):
