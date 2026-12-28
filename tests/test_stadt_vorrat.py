@@ -722,3 +722,30 @@ def test_upload_nach_zeitlimit_nicht_wiederholt(monkeypatch, tmp_path):
     with pytest.raises(stadt_vorrat.NichtErreichbar):
         gh.hoch(tmp_path / "x9.json")
     assert len(rufe) == 1
+
+
+def test_beschaedigtes_bildpaket_wird_neu_geladen(tmp_path):
+    gut, namen, geladen = b"tar-daten", ["arbeit-7-a01-0.tar", "arbeit-7-a01-60.tar"], []
+
+    class Gh(FakeGh):
+        kaputt = 1
+
+        def lade(self, namen, ordner):
+            super().lade(namen, ordner)
+            geladen.append(list(namen))
+            if namen[-1].endswith("-60.tar") and len(geladen) <= self.kaputt:
+                (Path(ordner) / namen[-1]).write_bytes(gut[:4])
+
+    gh = Gh()
+    gh.d = dict.fromkeys(namen, gut)
+    stadt_vorrat._lade_geprueft(gh, namen, tmp_path)   # GitHub liefert keine Pruefsummen: wie bisher
+    assert geladen == [namen]
+    gh.digest = dict.fromkeys(namen, "sha256:" + hashlib.sha256(gut).hexdigest())
+    geladen.clear()
+    stadt_vorrat._lade_geprueft(gh, namen, tmp_path)   # nur das beschaedigte Paket noch einmal
+    assert geladen == [namen, namen[1:]] and (tmp_path / namen[1]).read_bytes() == gut
+    geladen.clear()
+    gh.kaputt = 9
+    with pytest.raises(stadt_vorrat.SystemFehler, match="beschaedigt"):   # sperrt die Folge nicht
+        stadt_vorrat._lade_geprueft(gh, namen, tmp_path)
+    assert len(geladen) == 2

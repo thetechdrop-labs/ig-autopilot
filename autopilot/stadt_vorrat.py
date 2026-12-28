@@ -828,6 +828,18 @@ def bilder(root, env, lauf, stuecke, *, gh=None):
 
 
 # ---------- Workflow Job 3: zusammensetzen, pruefen, ablegen ----------
+def _lade_geprueft(gh, namen, ordner):
+    """Laden und gegen die Pruefsumme von GitHub halten (falls geliefert): beschaedigte Pakete einmal neu laden, dann SystemFehler."""
+    digest = getattr(gh, "digest", {})
+    offen = list(namen)
+    for _ in range(2):
+        gh.lade(offen, ordner)
+        offen = [n for n in offen if digest.get(n) and digest[n] != "sha256:" + _sha(Path(ordner) / n)]
+        if not offen:
+            return
+    raise SystemFehler(f"Bildpaket beschaedigt: {offen[0]}")
+
+
 def _baue(gh, root, lauf, fid, namen, arbeit):
     from . import reel, stadt_ton
     config, cfg = _cfg(root)
@@ -836,7 +848,7 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     if not tars or any(n not in namen for n in tars):
         marke = rf"{ARBEIT}{re.escape(str(lauf))}-{fid}-\d+\.folge"   # ohne Marke: Runner, Netz oder Zeitlimit
         raise (StadtFehler if any(re.fullmatch(marke, n) for n in namen) else SystemFehler)("Bildteile fehlen")
-    gh.lade(tars, arbeit)
+    _lade_geprueft(gh, tars, arbeit)
     ordner = arbeit / "bilder"
     ordner.mkdir()
     engine = None

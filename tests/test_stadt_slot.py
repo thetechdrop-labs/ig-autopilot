@@ -341,3 +341,15 @@ def test_uploadfehler_ohne_geschichtentext_im_log(harness, monkeypatch, unklar):
     assert bool(zeile.get("unklar")) == unklar
     if unklar:   # dieselbe Folge erscheint nicht noch einmal
         assert los(harness, "2026-12-24 14:12").ig.reels == []
+
+
+def test_titelbild_hoechstens_zwei_zeilen():
+    breite = reel.STORY_BREITE - 100
+    assert reel.stadt_titel("Short Title") == (["Short Title"], 140)
+    assert reel.stadt_titel("") == ([], 140)
+    for text in ("The Baker Who Never Slept", "The Quiet Street Behind The Old Bakery"):
+        assert len(reel._zeilen(text, reel.font("Inter", 140, 800), breite)) > 2
+        zeilen, groesse = reel.stadt_titel(text)
+        assert " ".join(zeilen) == text and len(zeilen) == 2 and 60 <= groesse < 140
+        assert all(reel.font("Inter", groesse, 800).getlength(z) <= breite for z in zeilen)
+    assert " ".join(reel.stadt_titel("word " * 40)[0]).split() == ["word"] * 40   # viel zu lang: nichts geht verloren
