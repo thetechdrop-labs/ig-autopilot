@@ -111,17 +111,17 @@ def test_serienfolge_auf_linie_t_ungueltig():
     assert [stadt_ids.linie_von(x) for x in ("a01", "b02", "e03")] == ["A", "B", "E"]
 
 
-@pytest.mark.parametrize("datei", ["stadt_story", "stadt_vorrat", "stadt_stimme", "stadt_ton", "trend_audio"])
+@pytest.mark.parametrize("datei", ["stadt_story", "stadt_vorrat", "stadt_stimme", "stadt_ton"])
 def test_kein_eigenes_id_muster_mehr(datei):
     assert "[abe]" not in (ROOT / "autopilot" / f"{datei}.py").read_text(encoding="utf-8")
 
 
-def test_trend_audio_serie_unveraendert_testfolgen_wie_a_und_e():
+def test_trend_audio_serie_unveraendert_testfolgen_nie_ein_song():
     env = {"TREND_AUDIO_AN": "ja"}
     waehle = lambda fid: (trend_audio.waehle(CFG, env, {"id": fid, "serie": "town"}) or {}).get("audio_id")
     liste = [x["id"] for x in CFG["stadt"]["trend_audio"]["town"]]
     assert [waehle(x) for x in ("a02", "a04", "b01", "b03")] == [liste[1], liste[0], liste[0], liste[2]]
-    assert waehle("a01") is None and waehle("c02") == liste[0] and waehle("k04") == liste[1] and waehle("k01") is None
+    assert [waehle(f"{x}{n:02d}") for x in "cdkr" for n in (1, 2, 3, 4)] == [None] * 16
 
 
 # ---------- 2 und 3: Grenzen ----------
@@ -271,12 +271,42 @@ def test_fehlerfall_zweiter_ausloeser_kein_zweiter_post(welt):
         "Tagesgrenze Testlinie 1 erreicht (1 Testposts am 2027-01-05)"]
 
 
-@pytest.mark.parametrize("linie", ["a", "b", "e"])
-def test_fehlerfall_serienlinie_leer_testplatz_faellt_aus(welt, capsys, linie):
-    welt["gh"] = voll(linie)
+@pytest.mark.parametrize("weg", ["a", "b", "e", "abe"])
+def test_serienvorrat_leer_testfolge_geht_trotzdem(welt, weg):
+    welt["gh"] = voll(*weg)
     r = welt["los"]("2027-01-05 21:12")
-    assert r.rc == 0 and r.ig.reels == [] and r.log == []
-    assert f"Serienlinie {linie.upper()} ohne postbare eigene Folge" in capsys.readouterr().out
+    assert r.rc == 0 and gepostete(r) == ["c02"]
+
+
+@pytest.mark.parametrize("fall", ["summe", "dauer"])
+def test_defekte_testfolge_haelt_die_reihe_nicht_auf(welt, monkeypatch, fall):
+    if fall == "summe":
+        welt["gh"].d["c02.mp4"] = welt["gh"].d["c02.mp4"][:-3] + b"xxx"
+    else:
+        echt = reel.ffprobe
+        monkeypatch.setattr(reel, "ffprobe", lambda p: {**echt(p), "format": {"duration": "90" if "c02" in str(p) else "33"}})
+    assert gepostete(welt["los"]("2027-01-05 21:12")) == ["k01"]
+
+
+def test_alle_testfolgen_defekt_kein_post_kein_alarm_eine_zeile(welt):
+    welt["dauer"] = 90.0
+    r = welt["los"]("2027-01-05 21:12")
+    assert r.rc == 0 and r.ig.reels == [] and len(r.log) == 1 and r.log[0]["linie"] == "T" and r.log[0]["fehler"]
+    assert waechter.befunde(r.log * 3, utc("2027-01-05 21:45")) == []
+
+
+def test_waechter_testfehler_zaehlen_nicht_serienfehler_wie_bisher():
+    jetzt = utc("2027-01-05 22:00")
+    fehler = lambda linie: [{"datum": "2027-01-05", "linie": linie, "slot": "x", "fehler": "kaputt"}] * 3
+    assert waechter.befunde(fehler("T"), jetzt) == []
+    assert waechter.befunde(fehler("A"), jetzt) == ["3 Fehler-Einträge am 2027-01-05"]
+
+
+def test_stand_zeigt_fertige_testfolgen_in_eigener_zeile():
+    gh = voll()
+    zeilen = stadt_vorrat.stand(ROOT, {}, [post("k01")], gh=gh)
+    assert zeilen[-1] == "Testfolgen fertig: k01 (gepostet), c02"
+    assert not any("Testfolgen" in z for z in stadt_vorrat.stand(ROOT, {}, [], gh=serie()))
 
 
 def test_keine_fertige_testfolge_oder_vorrat_weg_gruen_ohne_log(welt, monkeypatch):

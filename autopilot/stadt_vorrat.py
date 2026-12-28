@@ -346,10 +346,12 @@ def naechste_folge(root, env, linie, log_eintraege, zielordner, *, gh=None):
                 fid, ersatz = wahl[0]
                 folge, s = v.folgen[fid], v.summen[fid]
                 falsch = [] if heil(fid, ziel) else [fid]
+                if linie == TEST_LINIE and not falsch and not _film_ok(ziel / f"{fid}.mp4", fid, _cfg(root)[1]["max_dauer"]):
+                    falsch = [fid]   # sonst stuende dieselbe Folge jeden Tag vorn und hielte die Reihe auf
                 falsch = falsch or [i for i in v.rest(fid, raus) if not heil(i, tmp)]   # alle spaeteren Teile
                 if not falsch:
                     break
-                log.warning("Folge %s: Pruefsumme stimmt nicht, gilt als nicht im Vorrat", falsch[0])
+                log.warning("Folge %s: Pruefsumme oder Film stimmt nicht, gilt als nicht im Vorrat", falsch[0])
                 del v.summen[falsch[0]]
         gh.lade([f"{fid}.jpg"], ziel)
         ohne_ton = {}
@@ -376,14 +378,20 @@ def _testreihe(root):
     return (takt.stadt_test(_cfg(root)[0]) or {}).get("reihe", [])
 
 
+def _film_ok(mp4, fid, max_dauer):
+    """Format und echte Dauer wie spaeter in erzeugen (nur Testlinie)."""
+    from . import reel
+    try:
+        return not reel.pruefe_ausgabe(mp4, float(grenze(fid, "max_dauer", max_dauer)))
+    except Exception:
+        return False
+
+
 def test_ausfall(root, env, log_eintraege, *, gh=None):
-    """None, wenn der Testplatz posten darf, sonst der Grund: jede Serienlinie braucht noch eine eigene postbare Folge,
-    und eine Testfolge der Reihe muss fertig sein."""
+    """None, wenn der Testplatz posten darf, sonst der Grund: eine Testfolge der Reihe muss fertig sein. Der Serienvorrat
+    spielt keine Rolle."""
     v = Vorrat(gh or Gh(root, env), _cfg(root)[1]["max_dauer"])
     raus = gepostet(log_eintraege)
-    leer = [linie for linie in REIHE if not v.reichweite(linie, raus)]
-    if leer:
-        return f"Serienlinie {', '.join(leer)} ohne postbare eigene Folge"
     if not v.kandidaten(TEST_LINIE, raus, reihe=_testreihe(root)):
         return "keine fertige Testfolge in der Reihe"
     return None
@@ -519,6 +527,9 @@ def stand(root, env, log_eintraege, *, gh=None):
                        f"{'ja' if fid in v.summen else 'nein':<7} {'ja' if fid in raus else 'nein'}")
     for linie in REIHE:
         out.append(f"Linie {linie}: {len(v.reichweite(linie, raus))} Tage Reichweite")
+    tests = [f"{i} (gepostet)" if i in raus else i for i in v.ids if ist_test(i) and i in v.summen]
+    if tests:
+        out.append(f"Testfolgen fertig: {', '.join(tests)}")
     return out
 
 
