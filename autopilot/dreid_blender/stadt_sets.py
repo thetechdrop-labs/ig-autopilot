@@ -886,6 +886,12 @@ def set_hallway():
     for i in range(6):   # Treppe am rechten Rand
         kasten((2.4, -0.6 + i * 0.36, 0.11 + i * 0.22), (0.7, 0.38, 0.22 + 0.001), "#8A5A36", 0.02)
     punktlicht((0.0, 0.3, 3.6), 120, "#FFE2BC", innen=True, radius=0.9)
+    # Verlaengerungen nach oben und aussen, damit keine Kamera Himmel sieht; ohne Schattenwurf bleibt das Licht wie bisher
+    rand = [((0, 3.62, 19.0), (44.0, 0.2, 22.0), "#D9C7A0")]
+    rand += [((s * 14.35, 3.62, 3.9), (15.3, 0.2, 8.2), "#D9C7A0") for s in (-1, 1)]
+    rand += [((s * 14.25, y, -0.15), (15.5, lang, 0.3), "#B98A62") for s in (-1, 1)]
+    for ort, mass, farbe in rand:
+        kasten(ort, mass, farbe, 0.0).visible_shadow = False
 
 
 def set_school_front():

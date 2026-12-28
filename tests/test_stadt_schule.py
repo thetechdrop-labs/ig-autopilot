@@ -617,7 +617,8 @@ def test_gehobene_hand_liegt_ueber_dem_haar(monkeypatch, bau, kamera):
     for f, halter in kinder:
         aussen = -1 if halter.location.x < -0.1 else 1
         hand = next(h for h, (_, seite) in zip(f["pfoten"], f["arme"]) if seite == aussen)
-        assert rahmen_von(bild, [hand])[3] < rahmen_von(bild, teile_von(bau, f["kopf"]))[1]
+        r = rahmen_von(bild, [hand])
+        assert (r[1] + r[3]) / 2 < rahmen_von(bild, teile_von(bau, f["kopf"]))[1], "Handmitte ueber dem Haar"
 
 
 def test_froh_steht_lacht_und_hebt_beide_arme(monkeypatch, bau):
@@ -673,15 +674,20 @@ def test_lichtpunkte_an_alle_starten_nacheinander_und_kommen_an():
     assert stadt_schule.STAFFEL_S <= 0.25
 
 
-def test_lichtschein_klein_und_waechst_im_flug(monkeypatch, bau, kugeln):
-    assert (stadt_schule.HOF_R, stadt_sets.HOF_DICHTE, stadt_sets.HOF_ABFALL) == (0.22, 0.45, 3.0)
-    s = szene(PAAR, [{"art": "licht", "wer": "kid", "nach": "tutor", "ab": "three"}])
-    groesse, hoefe = [], []
+def test_lichtschein_je_bild_nach_hof_r_vor_klassen_kleiner(monkeypatch, bau, kugeln):
+    assert (stadt_schule.HOF_R, stadt_schule.HOF_KLASSE, stadt_sets.HOF_DICHTE, stadt_sets.HOF_ABFALL) == (0.42, 0.7, 0.45, 3.0)
+    hoefe = []
     monkeypatch.setattr(stadt_sets, "lichthof", lambda radius, eltern=None: hoefe.append(Teil((0, 0, 0), eltern, form=((radius,) * 3,), farbe="hof")) or hoefe[-1])
-    for n in (12, NACHHER):
-        bei_bild(monkeypatch, bau, s, n)
-        groesse.append(hoefe[-1].scale[0])
-    assert 0.3 <= groesse[0] < 0.9 and groesse[1] == pytest.approx(1.0)
+    lichter = [{"art": "licht", "wer": "kid", "nach": "tutor", "ab": "three"}]
+    for s, radius in ((szene(PAAR, lichter), stadt_schule.HOF_R),
+                      (klasse(PAAR, "ruhig", "wide", bewegung=lichter), stadt_schule.HOF_R * stadt_schule.HOF_KLASSE)):
+        groesse = []
+        for n in (12, NACHHER):
+            del hoefe[:]
+            bei_bild(monkeypatch, bau, s, n)
+            groesse.append(hoefe[-1].scale[0] if len(hoefe) == 1 else hoefe[0].scale[0])
+        assert 0.3 * radius <= groesse[0] < 0.9 * radius and groesse[1] == pytest.approx(radius)
+
 
 
 def test_tutor_passt_unter_den_tuersturz(monkeypatch, bau):
@@ -724,3 +730,86 @@ def test_gebeugt_behaelt_den_ausgleich_von_look_up(monkeypatch, bau):
 def test_wer_als_liste_gibt_eine_meldung():
     s = szene([fig("tutor")], [{"art": "sitz", "wer": "tutor", "ab": None}, {"art": "aufstehen", "wer": ["tutor"], "ab": "three"}])
     assert stadt_story._pruefe_szene(1, s, WELT)
+
+@pytest.mark.parametrize("art,lang", [("ruhig", 1.0), ("hand", 3.6)])
+def test_hand_bleibt_am_buendchen(monkeypatch, bau, art, lang):
+    _, kinder, _ = bei_bild(monkeypatch, bau, klasse(GRUPPEN["eine"], art, "wide"), NACHHER)
+    gemessen = []
+    for f, halter in kinder:
+        aussen = -1 if halter.location.x < -0.1 else 1
+        arm, hand = next((a, h) for (a, seite), h in zip(f["arme"], f["pfoten"]) if seite == aussen)
+        saum = next(q for q in teile_von(bau, arm) if q.form[0] == (0.22, 0.25, 0.07))
+        assert saum.location.z - 0.07 / 2 == pytest.approx(stadt_schule.SAUM_Z)
+        gemessen.append(arm.scale[2])
+        assert (stadt_schule.SAUM_Z - hand.location.z) * arm.scale[2] == pytest.approx(stadt_schule.HAND_AB)   # Abstand im Bild gleich
+    assert gemessen == pytest.approx([lang] * len(kinder))
+
+
+# ---------- Bordstein und ein Schuh ----------
+def kante(figs, kamera="medium", ab=None, req=(), **kw):
+    return szene(figs, [e("sitz", "kid", ab=ab)], req, set_="street", kamera=kamera, **kw)
+
+
+@pytest.mark.parametrize("kamera", ["high", "medium", "wide", "low"])
+def test_sitzen_auf_dem_bordstein(monkeypatch, bau, kamera):
+    s = kante([{**fig("kid", aktion="look_down"), "ausdruck": "sad", "ein_schuh": True}], kamera, req=["shoe"], zeit="nacht", wetter="nebel", weit=True)
+    assert not stadt_story._pruefe_szene(1, s, WELT)
+    bild, _, haupt = bei_bild(monkeypatch, bau, s, NACHHER)
+    f, halter = haupt["kid"]
+    assert halter.location[0] == pytest.approx(-stadt_schule.BORD_X) and not any(n.startswith("stuhl") for n in bild["orte"])
+    assert all(b.rotation_euler[0] == pytest.approx(-1.45) for b in f["beine"])
+    sichtbar = [q for q in teile_von(bau, halter) if not q.hide_render]
+    assert min(p[2] for q in sichtbar for p in ecken(q)) > 0.0, "nichts steckt im Boden"
+    for bein in f["beine"]:
+        unten = min((p for q in teile_von(bau, bein) if not q.hide_render for p in ecken(q)), key=lambda p: p[2])
+        assert 0.025 < unten[2] < 0.13 and unten[0] > -1.71, "Fuss auf der Fahrbahn"
+    links, oben, rechts, unten, *_ = rahmen_von(bild, sichtbar)
+    assert 0 <= links and rechts <= 1 and 0 <= oben and unten <= 1
+    x, y = bildpunkt_von(bild, bild["orte"]["req_shoe"][0])
+    assert 0 < x < 1 and 0 < y < 1
+
+
+def test_bordstein_rechts_und_ab_wort(monkeypatch, bau):
+    _, _, haupt = bei_bild(monkeypatch, bau, kante([fig("kid", "rechts")], ab="three"), VORHER)
+    f, halter = haupt["kid"]
+    assert tuple(halter.location)[::2] == (pytest.approx(stadt_schule.BORD_X), 0.0) and f["beine"][0].rotation_euler[0] == 0
+    _, _, haupt = bei_bild(monkeypatch, bau, kante([fig("kid", "rechts")], ab="three"), NACHHER)
+    f, halter = haupt["kid"]
+    assert tuple(halter.location)[2] < 0 and halter.rotation_euler[2] < -0.5 and f["beine"][0].rotation_euler[0] == pytest.approx(-1.45)
+
+
+@pytest.mark.parametrize("s,teil", [
+    (kante([fig("kid"), fig("mother", "rechts")]), "hoechstens eine Figur"),
+    (kante([fig("kid")], "close"), "nur kamera"),
+    (kante([fig("kid", aktion="walk")]), "walk"),
+    (szene([fig("bruno")], [e("sitz", "bruno")], set_="street", stil=None), "nur mit sofa")])
+def test_bordstein_regeln(s, teil):
+    assert any(teil in f for f in regeln(s))
+
+
+@pytest.mark.parametrize("figur,stil", [("kid", None), ("mother", "block"), ("tutor", "block")])
+def test_ein_schuh_nur_bei_blockkindern(figur, stil):
+    s = szene([{**fig(figur), "ein_schuh": True}], None, set_="street", stil=stil)
+    assert any("ein_schuh" in f for f in stadt_schule.bew.szenen_fehler(s))
+    assert stadt_story._pruefe_szene(1, s, WELT)
+
+
+def test_ein_schuh_schaltet_je_szene(monkeypatch, bau):
+    ohne = szene([{**fig("kid"), "ein_schuh": True}], None, set_="street")
+    assert not stadt_story._pruefe_szene(1, ohne, WELT) and not stadt_story._pruefe_szene(1, szene([{**fig(i), "ein_schuh": True} for i in ("small_kid", "teen")], None), WELT)
+    for n, fehlt in ((5, True), (3 * FPS + 5, False)):
+        with monkeypatch.context() as m:
+            bau.teile.clear()
+            _, haupt = gemerkt(m)
+            segs = [{"start": 3.0 * k, "dauer": 3.0, "szene": dreid.loese_handlungen(q, WORTE, 0.0, 3.0)}
+                    for k, q in enumerate((ohne, szene([fig("kid")], None, set_="street")))]
+            job = {"art": "stadt", "fps": FPS, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 6.0,
+                   "frames": 6 * FPS, "von": n, "bis": n, "rms": [0.0], "rms_hz": 60, "design": {}, "ausgabe": "x", "segs": segs}
+            laufe(stadt, m, job, leute=Figuren())
+        f, _ = haupt["kid"]
+        links, rechts = f["teile"]["schuhe"]
+        socke = next(q for q in bau.teile if q.farbe == "#F4EFE6" and q.parent is f["beine"][1])
+        assert [q.hide_render for q in links] == [False, False] and [q.hide_render for q in rechts] == [fehlt] * 2
+        assert socke.hide_render is not fehlt and f["beine"][1].location.x > 0
+        unten = lambda q: min(p[2] for p in ecken(q))
+        assert unten(socke) == pytest.approx(unten(links[0]), abs=0.01), "steht auf dem Boden"
