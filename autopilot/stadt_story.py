@@ -33,7 +33,7 @@ MAX_SATZ_SCHNITT = 11
 MAX_WOERTER_TITEL = 5
 MAX_FIGUREN = 4
 STILE = ("block",)   # Szenenfeld stil, wie dreid_blender/stadt.py
-BLOCK_MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor")   # nur mit stil block, wie dreid_blender/stadt_block.py
+BLOCK_MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman")   # nur mit stil block, wie dreid_blender/stadt_block.py
 BLOCK_FIGUREN = (*BLOCK_MENSCHEN, "bruno", "emma", "max")
 BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")
 BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
@@ -53,12 +53,14 @@ GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROS
 SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`, FIGURENFELDER
 FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender/stadt.py
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
+BLOCK_SETS = ("hallway", "school_front")   # nur mit stil block und ohne door_-Requisiten, wie dreid_blender/stadt.py
 INNEN = ("school", "bedroom", "kitchen", "cellar")   # wie dreid_blender/stadt_sets.py
 VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN}   # wie dreid_blender/stadt.py
 DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahinter, wie dreid_blender/stadt.py
 DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
                  "alle_laternen", "menge")
 MAX_AUFSCHRIFT = 24
+MAX_POSTER = 12   # nur requisit poster, wie dreid_blender/stadt.py
 MAX_TAFEL = 40   # nur requisit board (Regeltafel), wie dreid_blender/stadt.py
 TAFEL_SETS = ("house_front", "kitchen", "cellar")
 TAFEL_OHNE = ("umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch", "dahinter")
@@ -354,7 +356,9 @@ def _pruefe_szene(i, s, welt):
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
         f.append(f"szene {i}: satz leer oder kein Text")
     if "set" in s:
-        erlaubt("set", s["set"], list(welt["orte"]))
+        erlaubt("set", s["set"], [*welt["orte"], *(BLOCK_SETS if stil else ())])
+        if s["set"] in BLOCK_SETS and any(str(r).startswith("door_") for r in (s.get("requisiten") if isinstance(s.get("requisiten"), list) else [])):
+            f.append(f"szene {i}: {s['set']}: hat eigene Tueren, ohne door_open und door_closed")
     for k in ("zeit", "kamera"):
         if k in s:
             erlaubt(k, s[k], werte[k])
@@ -367,7 +371,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: requisiten muss eine Liste sein")
         else:
             for r in s["requisiten"]:
-                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar", "list"])
+                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar", "list", "coat", "shoe", "poster"])
     if "wetter" in s:
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":
@@ -461,6 +465,8 @@ def _pruefe_szene(i, s, welt):
         if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and _text(v.removeprefix("=")) and len(v.removeprefix("=")) <= (MAX_TAFEL if r == "board" else MAX_AUFSCHRIFT)
                                               for r, v in a.items()):
             f.append(f"szene {i}: aufschrift muss {{requisit: text}} sein, Text 1 bis {MAX_AUFSCHRIFT} Zeichen")
+        elif any(r in ("coat", "shoe") or r == "poster" and len(v) > MAX_POSTER for r, v in a.items()):
+            f.append(f"szene {i}: aufschrift: nicht an coat und shoe, an poster hoechstens {MAX_POSTER} Zeichen")
         elif any(v.startswith("=") and (r not in ("letter", "photo") or v[1:].startswith(("~", "="))) for r, v in a.items()):
             f.append(f'szene {i}: aufschrift mit "=" (durchgestrichen) nur bei letter und photo, ohne weiteres Vorzeichen')
         elif not isinstance(req, list) or any(r not in req for r in a):

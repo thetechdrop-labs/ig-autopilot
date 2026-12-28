@@ -10,7 +10,10 @@ ZIELE = ("ohr", "hoch", "vor", "zeigen", "runter")
 TEXT_REQUISITEN = ("phone", "letter", "calendar", "board")
 NACH = ("tisch", "boden")
 AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
-INNEN = ("school", "bedroom", "kitchen", "cellar")
+INNEN = ("school", "bedroom", "kitchen", "cellar", "hallway")
+TUER_ARTEN = ("tuer", "riegel")   # an der Tuer statt an Figur oder Requisit
+TUER_ZIELE = {"tuer": ("auf", "zu", "knall", "ruetteln"), "riegel": ("zu", "auf")}
+TUER_SETS = ("hallway", "school_front")   # Sets mit fest eingebauten Tueren
 MAX_EINTRAEGE, MAX_TEXT, MAX_TAFEL = 4, 24, 40
 DAUER = 0.45   # Sekunden je Uebergang
 SITZ_U, SOFA_BREIT, SOFA_D = 0.92, 1.45, 0.9   # Sitzplaetze neben der Mitte, Sofa so viel breiter, Tiefe
@@ -20,7 +23,8 @@ BUCHSTABEN = 0.055                             # Versalhoehe im Detailbild, Ante
 MAX_SCHIRM = 12   # Aufschrift auf dem Bildschirm der Figur robot
 SCHIRM_TEXT = re.compile(r"(?![~=])[A-Za-zÄÖÜäöüß0-9 .,:;!?+\-*/=%#&'’()]*")
 FLACH = ("list", "letter", "calendar", "photo")   # flache Dinge mit Aufschrift
-EXTRA = {"arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",)}
+EXTRA = {"arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",),
+         "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss"), "riegel": ("ziel", "nr")}
 
 
 def wort_kern(w):
@@ -55,8 +59,8 @@ def fehler(s):
     da, sitzen = set(), []
     for e in liste:
         art, wer, ab, n = e.get("art"), e.get("wer"), e.get("ab"), e.get("n", 1)
-        if art not in ARTEN:
-            out.append(f"unbekannte Art {str(art)[:40]!r} (nur {', '.join(ARTEN)})")
+        if art not in ARTEN + TUER_ARTEN:
+            out.append(f"unbekannte Art {str(art)[:40]!r} (nur {', '.join(ARTEN + TUER_ARTEN)})")
             continue
         if set(e) - {"art", "wer", "ab", "n", "t0", *EXTRA.get(art, ())}:
             out.append(f"{art}: unbekanntes Feld")
@@ -78,8 +82,22 @@ def fehler(s):
         elif art == "text" and wer == "robot":
             if wer not in figs:
                 out.append("text: Figur robot steht nicht in der Szene")
+        elif art in TUER_ZIELE:
+            out += _tuer_eintrag(s, e, req)
         elif wer not in req:
             out.append(f"{art}: Requisit {str(wer)[:40]!r} steht nicht in requisiten")
+        if art == "gehen":
+            if e.get("ziel") not in (None, "tuer", "herein"):
+                out.append("gehen: ziel muss tuer oder herein sein")
+            offen = "door_open" in req or any(x.get("art") == "tuer" and x.get("ziel") == "auf" for x in liste)
+            if e.get("ziel") == "herein" and not offen:
+                out.append("gehen: herein braucht eine offene Tuer")
+        if "stoss" in e and art == "tuer":
+            stoss = e["stoss"]
+            if e.get("ziel") != "knall" or s.get("set") != "house_front":
+                out.append("tuer: stoss nur bei ziel knall im Set house_front")
+            if stoss not in figs or any(x.get("art") in ("gehen", "sitz") and x.get("wer") == stoss for x in liste):
+                out.append("tuer: stoss braucht eine Figur der Szene, die weder geht noch sitzt")
         if art == "arm":
             ziel, auf = e.get("ziel"), e.get("auf")
             if ziel not in ZIELE:
@@ -107,18 +125,73 @@ def fehler(s):
             out.append("klingel: wer muss phone sein")
         if art == "sitz":
             sitzen.append(wer)
-            if "sofa" not in req:
+            if "sofa" not in req and s.get("set") != "hallway":   # im Flur sitzt man auf der Treppe
                 out.append("sitz: nur mit sofa in requisiten")
-        teil = ("da" if art == "weg" else art, str(wer), str(e.get("hand")), str(ab), str(n), str(e.get("t0")))
+        teil = ("da" if art == "weg" else art, str(wer), str(e.get("hand")), str(e.get("nr")), str(ab), str(n), str(e.get("t0")))
         if teil in da:
             out.append(f"{art}: zweimal dasselbe Teil zur selben Zeit")
         da.add(teil)
+    if not out:
+        out += _tuer_folge(s, liste, req, worte)
     if any(e.get("art") == "gehen" and e.get("wer") in sitzen for e in liste):
         out.append("gehen: nicht fuer eine Figur, die sich setzt")
     if len(set(map(str, sitzen))) > 2:
         out.append("sitz: hoechstens zwei Figuren")
     if sitzen and any(k in s for k in ("im_bett", "hinter_sofa", "umriss", "handlungen")):
         out.append("sitz: nicht zusammen mit im_bett, hinter_sofa, umriss oder handlungen")
+    return out
+
+
+def _tuer_eintrag(s, e, req):
+    art, out = e["art"], []
+    if e.get("wer") not in (None, "door"):
+        out.append(f"{art}: wer muss null oder door sein")
+    if e.get("ziel") not in TUER_ZIELE[art]:
+        out.append(f"{art}: ziel muss {', '.join(TUER_ZIELE[art])} sein, nicht {str(e.get('ziel'))[:40]!r}")
+    if s.get("set") not in TUER_SETS and not any(str(r).startswith("door_") for r in req):
+        out.append(f"{art}: in dieser Szene gibt es keine Tuer (door_open, door_closed)")
+    if "nr" in e and (s.get("set") != "hallway" or e["nr"] not in (1, 2, 3) or isinstance(e["nr"], bool)):
+        out.append(f"{art}: nr muss 1 bis 3 sein, nur im Set hallway")
+    if any(k in s for k in ("umriss", "board")) or "board" in req:
+        out.append(f"{art}: nicht zusammen mit umriss oder board")
+    return out
+
+
+def _zeit(e, worte):
+    """Reihenfolge eines Eintrags: Sekunde oder Wortstelle; None = unbekannt."""
+    if "t0" in e:
+        return -1 if e["t0"] is None else e["t0"]
+    if e.get("ab") is None:
+        return -1
+    stellen = [i for i, w in enumerate(worte or ()) if w == wort_kern(e["ab"])]
+    n = e.get("n", 1)
+    return stellen[n - 1] if len(stellen) >= n else None
+
+
+def _tuer_folge(s, liste, req, worte):
+    """Je Tuer in zeitlicher Folge: der Riegel nur an der geschlossenen Tuer, verriegelt geht sie nicht auf."""
+    nach_tuer = {}
+    for e in liste:
+        if e.get("art") in TUER_ZIELE:
+            t = _zeit(e, worte)
+            if t is None:
+                return []
+            nach_tuer.setdefault(e.get("nr", 2), []).append((t, e["art"] == "riegel", e["ziel"]))
+    out = []
+    for teile in nach_tuer.values():
+        teile.sort()
+        erst = next((z for _, riegel, z in teile if not riegel and z != "ruetteln"), None)
+        offen = erst != "auf" if erst else s.get("set") not in TUER_SETS and "door_open" in req
+        zu = next((z for _, riegel, z in teile if riegel), None) == "auf"
+        for _, riegel, ziel in teile:
+            if riegel:
+                if ziel == "zu" and offen:
+                    out.append("riegel: zu geht nicht bei offener Tuer")
+                zu = ziel == "zu"
+            elif ziel != "ruetteln":
+                if zu:
+                    out.append(f"tuer: {ziel} geht nicht bei verriegelter Tuer")
+                offen = ziel == "auf"
     return out
 
 

@@ -862,8 +862,47 @@ def aufsicht_fenster():
         kasten((x + s * 0.47, y - 0.14, z), (0.36, 0.05, 0.78), "#FFF6E5", 0.01, rot=(0, 0, -s * 0.9))
 
 
+def set_hallway():
+    """Schmaler Flur, nach vorn offen wie eine Buehne: Rueckwand mit Tueroeffnung, dahinter ein kleines dunkles Zimmer, schraege
+    Seitenwaende (dort stehen die zwei anderen Tueren, stadt_tueren) und rechts eine Treppe."""
+    y, lang = (VORN + 3.5) / 2, 3.5 - VORN
+    kasten((0, y, -0.15), (13, lang, 0.3), "#B98A62", 0.0)
+    for i in range(17):
+        kasten((-6 + i * 0.75, y, 0.002), (0.02, lang, 0.004), "#8C6A4C", 0.0)
+    kasten((0, 0.6, 0.012), (1.3, 5.6, 0.012), "#A8474A", 0.0)   # Laeufer zur mittleren Tuer
+    for s in (-1, 1):
+        kasten((s * 3.65, 3.6, 4.0), (6.1, 0.2, 8.0), "#D9C7A0", 0.0)
+        kasten((s * 1.95, 2.25, 4.0), (0.2, 3.1, 8.0), "#CDB98F", 0.0, rot=(0, 0, s * 0.54))
+    kasten((0, 3.6, 5.35), (1.2, 0.2, 5.3), "#D9C7A0", 0.0)
+    kasten((0, 4.55, -0.15), (2.4, 1.9, 0.3), "#3A2F33", 0.0)   # das Zimmer dahinter
+    kasten((0, 5.5, 1.6), (2.4, 0.1, 3.4), "#221D2A", 0.0)
+    for s in (-1, 1):
+        kasten((s * 1.2, 4.6, 1.6), (0.1, 1.9, 3.4), "#2A2433", 0.0)
+    kasten((0.35, 5.1, 0.3), (0.6, 0.5, 0.6), "#4A3A35", 0.04)
+    for i in range(6):   # Treppe am rechten Rand
+        kasten((1.95, -0.6 + i * 0.36, 0.11 + i * 0.22), (0.9, 0.38, 0.22 + 0.001), "#8A5A36", 0.02)
+    punktlicht((0.0, 0.3, 3.6), 120, "#FFE2BC", innen=True, radius=0.9)
+
+
+def set_school_front():
+    """Schulhaus von vorn: Ziegelwand, zwei Stufen und hohe Fenster; die Doppeltuer kommt aus stadt_tueren, davor ein fahler Balken mit Schloss."""
+    wiese(blumen=30)
+    pflaster_vorn(bereich=(-3.0, 3.0, -9, 3), zelle=0.55)
+    kasten((0, 3.75, 2.6), (8.4, 0.5, 5.2), "#C7725A", 0.05)
+    kasten((0, 3.6, 5.3), (8.8, 0.8, 0.3), "#8E4A3C", 0.05)
+    for i, (d, h) in enumerate(((1.2, 0.18), (0.8, 0.36))):
+        kasten((0, 3.5 - d / 2, h / 2), (3.8 - i * 0.4, d, h), "#C9BFB2", 0.04)
+    for s in (-1, 1):
+        for z in (1.6, 3.6):
+            fenster(s * 2.8, 3.45, z, 0.9, 1.2)
+    fenster(0, 3.45, 4.5, 1.6, 0.7)
+    huegel(30)
+    wolken(6)
+
+
 SET_BAUER = {"square": set_square, "street": set_street, "house_front": set_house_front, "hilltop": set_hilltop,
              "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar}
+BLOCK_BAUER = {"hallway": set_hallway, "school_front": set_school_front}   # nur stil block
 INNEN = ("school", "bedroom", "kitchen", "cellar")
 
 
@@ -1121,6 +1160,7 @@ AUFSCHRIFT_ORT = {
     "cup": (0, -0.125, 0.11, 0.19, 0.11, "#FFF6E5"),
     "calendar": (0, -0.04, 0.23, 0.54, 0.38, "#FFF6E5"),
     "list": (0, -0.04, 0.53, 0.46, 0.13, "#FFF6E5"),
+    "poster": (0, -0.035, 0.72, 0.6, 0.18, "#FFFFFF"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
     "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
     "robot": (0, -0.432, 0.52, 0.86, 0.6, "@roboterschrift"),   # Kopf der Figur robot (stadt_roboter.py)
@@ -1195,8 +1235,43 @@ def aufschrift(req, text, font=None, rand=None):
             strang((u, y - 0.022, v), (u + r.uniform(0.06, 0.16) * b, y - 0.022, v + r.uniform(-0.14, 0.14) * h), 0.0022, "#FFF0D8")
 
 
+def req_coat():
+    """Kleiner Kindermantel an einem Haken."""
+    kasten((0, 0.02, 0.8), (0.3, 0.05, 0.08), "#8A5A36", 0.01)
+    kugel((0, -0.03, 0.8), (0.035, 0.035, 0.035), "#D9B36A", seg=8)
+    kasten((0, 0, 0.72), (0.2, 0.09, 0.08), "#B03A2E", 0.03)
+    kasten((0, 0, 0.42), (0.38, 0.1, 0.56), "#D9483B", 0.05)
+    for s in (-1, 1):
+        kasten((s * 0.24, 0, 0.45), (0.12, 0.09, 0.46), "#D9483B", 0.04, rot=(0, -s * 0.22, 0))
+    for z in (0.56, 0.43, 0.3):
+        kugel((0, -0.06, z), (0.028, 0.02, 0.028), "#F2C14E", seg=8)
+
+
+def req_shoe():
+    """Ein einzelner kleiner Schuh, Spitze zur Seite."""
+    kasten((0, 0, 0.025), (0.4, 0.2, 0.05), "#FFF6E5", 0.015)
+    kasten((0.02, 0, 0.09), (0.36, 0.18, 0.09), "#2F9C95", 0.04)
+    kasten((-0.08, 0, 0.16), (0.18, 0.17, 0.08), "#2F9C95", 0.03)
+    for x in (0.03, 0.09):
+        kasten((x, 0, 0.14), (0.03, 0.14, 0.02), "#FFFFFF", 0.005)
+
+
+def req_poster():
+    """Aushang: helles Blatt, oben die Aufschrift (aufschrift("poster")), darunter ein gezeichnetes Kindergesicht aus Klotzen."""
+    kasten((0, 0, 0.45), (0.66, 0.03, 0.9), "#FBF6E8", 0.01)
+    kasten((0, -0.02, 0.33), (0.36, 0.01, 0.34), "#F2C29C", 0.02)
+    kasten((0, -0.025, 0.52), (0.42, 0.012, 0.11), "#7A4526", 0.02)
+    for s in (-1, 1):
+        kasten((s * 0.2, -0.025, 0.42), (0.06, 0.012, 0.16), "#7A4526", 0.01)
+        kasten((s * 0.08, -0.028, 0.35), (0.06, 0.006, 0.07), "#3B2A26", 0.0)
+    kasten((0, -0.028, 0.23), (0.13, 0.006, 0.025), "#3B2A26", 0.0)
+    kasten((0, -0.02, 0.1), (0.46, 0.01, 0.08), "#E4572E", 0.01)
+    for s in (-1, 1):
+        kugel((s * 0.28, -0.02, 0.86), (0.028, 0.02, 0.028), "#D9363E", seg=8)
+
+
 REQ_BAUER = {n: globals()["req_" + n] for n in ("list", "collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
-                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar")}
+                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "coat", "shoe", "poster")}
 GROSS = ("door_open", "door_closed", "sofa", "board")   # stehen am Platz, werden nie in der Pfote gehalten
 
 
