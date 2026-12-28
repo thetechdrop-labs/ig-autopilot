@@ -336,6 +336,26 @@ def test_mum_steht_vor_dem_sofa_und_sitzt_danach(monkeypatch):
     assert vor["lage"][1] == nach["lage"][1]   # Bruno bleibt stehen
 
 
+def test_sofa_steht_erst_heil_und_bricht_nach_der_landung():
+    s = stadt.regie(film())[0][1]
+    h = stadt.handlung(s, "sinken")
+    landung = h["t0"] + 0.6 * (h["t1"] - h["t0"])
+    assert [stadt.sofa_bruch(h, t) for t in (h["t0"] - 1, h["t0"], landung, landung + stadt.BRUCH_NACH)] == pytest.approx([0.0] * 4)
+    assert stadt.sofa_bruch(h, landung + stadt.BRUCH_NACH + stadt.BRUCH_S) == pytest.approx(1.0)
+    hoch = [stadt.stellung(s, 1, t - s["t0"], True)["hoch"][0] for t in (landung, landung + 1.0)]
+    assert hoch[0] - hoch[1] == pytest.approx(stadt.SITZ_Z * (1 - stadt.SOFA_TIEF) + stadt.BRUCH_AB)   # die Figur sackt mit
+
+
+def test_beim_bruch_sind_beide_figuren_im_bild():
+    s = stadt.regie(film())[0][1]
+    for dreh in (1, -1):
+        d = {**s, "figuren": [{**f, "platz": {"links": "rechts", "rechts": "links"}.get(f["platz"], f["platz"])} if dreh < 0 else f for f in s["figuren"]]}
+        a = stadt.handlung_schnitte(d, 1, True)[0][1]
+        xs = [xy[0] for xy in stadt.stellung(d, 1, 0.0, True)["lage"]]
+        halb = a["hoehe"] * 9 / 16 / 2
+        assert all(abs(x - a["ziel"][0]) < halb - 0.3 for x in xs), (dreh, xs, a["ziel"], halb)
+
+
 # ---------- Probe-Skripte ----------
 def _skript(name):
     spec = importlib.util.spec_from_file_location(name, WURZEL / "probe" / f"{name}.py")

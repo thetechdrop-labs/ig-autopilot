@@ -1486,6 +1486,16 @@ def _zeilen(text, f, breite):
     return zeilen
 
 
+def stadt_titel(text, breite=STORY_BREITE - 100):
+    """(Zeilen, Schriftgroesse) fuer das Titelbild: hoechstens zwei Zeilen, sonst kleiner, damit Gesichter und Augen frei bleiben."""
+    for groesse in range(140, 59, -4):
+        f = font("Inter", groesse, 800)
+        zeilen = _zeilen(text, f, breite)
+        if len(zeilen) <= 2 and (groesse == 140 or all(f.getlength(z) <= breite for z in zeilen)):
+            break
+    return zeilen, groesse
+
+
 def stadt_dauer(segs, dauer):
     """Ein gesprochener Schlusssatz haelt die Karte mindestens STADT_KARTE_GESPROCHEN_S: sonst Ende entsprechend spaeter."""
     s = segs[-1]
@@ -1651,8 +1661,9 @@ class StadtRenderer(DreidRenderer):
         t = erste["start"] + erste["dauer"] / 2
         img = self._grundbild(t)
         self._kopfzeile(img, 420, 60 if len(self.kopf) > 16 else 72)
-        for i, zeile in enumerate(_zeilen(self.folge.get("titel") or "", font("Inter", 140, 800), STORY_BREITE - 100)):
-            self._setze(img, zeile, 600 + i * 170, 140, STADT_GELB)
+        zeilen, groesse = stadt_titel(self.folge.get("titel") or "")
+        for i, zeile in enumerate(zeilen):
+            self._setze(img, zeile, 600 + i * round(170 * groesse / 140), groesse, STADT_GELB)
         img.convert("RGB").save(ziel, "JPEG", quality=92)
         return Path(ziel)
 

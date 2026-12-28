@@ -24,9 +24,11 @@ jobs:
       fail-fast: false
       matrix:
         teil: [0, 1, 2, 3]
+        alt: ["0", "1"]
     env:
       TEIL: ${{ matrix.teil }}
       TEILE: 4
+      BRAUE_ALT: ${{ matrix.alt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -59,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: stadt-bildprobe-${{ matrix.teil }}
+          name: stadt-bildprobe-${{ matrix.alt }}-${{ matrix.teil }}
           path: |
             probe-aus/bilder
             probe-aus/roh/*.log

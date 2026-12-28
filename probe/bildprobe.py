@@ -120,9 +120,10 @@ def film_bericht(job, bilder, szenen, aus):
         name, fertige = e["name"], []
         for n, nr in enumerate(bilder[name], 1):
             im = fertig(Image.open(roh / f"f_{nr:04d}.png"), e["szene"]["zeit"], nach_zeit)
-            im.save(ziel / f"{name}_{n}.png")
+            im.save(ziel / f"{name}_{n}.jpg", quality=92)
             fertige.append(im)
-        bogen(fertige).save(ziel / f"{name}_bogen.png")
+        blatt = bogen(fertige)
+        blatt.resize((blatt.width // 3, blatt.height // 3)).save(ziel / f"{name}_bogen.jpg", quality=88)
         t = [zeiten[str(nr)] for nr in bilder[name]]
         summe += sum(t)
         zeilen.append(f"| {name} | {', '.join(str(x) for x in t)} |")

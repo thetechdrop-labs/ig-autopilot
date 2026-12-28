@@ -43,6 +43,7 @@ MIN_JE_LINIE = 2                            # darunter Warnung je Linie
 MONATSDECKEL_USD = 90.0                     # darueber keine neuen API-Aufrufe
 MAX_JE_LAUF = 6                             # Folgen je Workflow-Lauf (Verbrauch: 3 am Tag)
 GH_TIMEOUT = 1800
+HOCH_PAUSEN = (20, 60)   # Sekunden vor dem zweiten und dritten Versuch eines Uploads
 
 
 # ---------- Zugriff auf den Entwurf ----------
@@ -142,7 +143,14 @@ class Gh:
             if anzahl >= ENTWURF_VOLL and not name.startswith(ARBEIT):
                 tag = f"{TAG}-{len(self._entwuerfe) + 1}"
                 self._anlegen(tag)
-        self._lauf("upload", tag, str(pfad), "--clobber")
+        for pause in (*HOCH_PAUSEN, None):   # ein Netzfehler kostet sonst alle Bilder einer Folge; --clobber ersetzt den halben Rest
+            try:
+                self._lauf("upload", tag, str(pfad), "--clobber")
+                break
+            except NichtErreichbar as e:
+                if pause is None or isinstance(e.__cause__, subprocess.TimeoutExpired):
+                    raise
+                time.sleep(pause)
         if name not in self.orte and not name.startswith(ARBEIT):
             self._entwuerfe[-1][1] += 1
         self.orte[name] = tag
@@ -820,6 +828,18 @@ def bilder(root, env, lauf, stuecke, *, gh=None):
 
 
 # ---------- Workflow Job 3: zusammensetzen, pruefen, ablegen ----------
+def _lade_geprueft(gh, namen, ordner):
+    """Laden und gegen die Pruefsumme von GitHub halten (falls geliefert): beschaedigte Pakete einmal neu laden, dann SystemFehler."""
+    digest = getattr(gh, "digest", {})
+    offen = list(namen)
+    for _ in range(2):
+        gh.lade(offen, ordner)
+        offen = [n for n in offen if digest.get(n) and digest[n] != "sha256:" + _sha(Path(ordner) / n)]
+        if not offen:
+            return
+    raise SystemFehler(f"Bildpaket beschaedigt: {offen[0]}")
+
+
 def _baue(gh, root, lauf, fid, namen, arbeit):
     from . import reel, stadt_ton
     config, cfg = _cfg(root)
@@ -828,7 +848,7 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     if not tars or any(n not in namen for n in tars):
         marke = rf"{ARBEIT}{re.escape(str(lauf))}-{fid}-\d+\.folge"   # ohne Marke: Runner, Netz oder Zeitlimit
         raise (StadtFehler if any(re.fullmatch(marke, n) for n in namen) else SystemFehler)("Bildteile fehlen")
-    gh.lade(tars, arbeit)
+    _lade_geprueft(gh, tars, arbeit)
     ordner = arbeit / "bilder"
     ordner.mkdir()
     engine = None

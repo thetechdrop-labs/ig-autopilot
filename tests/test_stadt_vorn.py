@@ -2,7 +2,6 @@
 import copy
 import math
 import sys
-from types import SimpleNamespace
 
 import pytest
 
@@ -115,19 +114,30 @@ def test_liste_mit_aufschrift_deckt_die_kopfzeile_und_sonst_nichts(monkeypatch):
             assert pz + hh / 2 <= unten, "die uebrigen Zeilen bleiben frei"
 
 
-def test_lehrerin_hat_eine_lidlinie_nur_bei_geschlossenem_auge():
+def test_lehrerin_hat_eine_lidlinie():
     import stadt_figuren
-    teile = [SimpleNamespace(hide_render=True)]
-    sichtbar = []
-    for lid in (0.0, 0.5, 1.0):
-        teil = SimpleNamespace(hide_render=None)
-        f = {"lidlinie": [teil]}
-        try:
-            stadt_figuren.bewege(f, 0.0, "neutral", "idle", False, 0.0, lidschlag=lid)
-        except KeyError:   # die uebrigen Teile fehlen
-            pass
-        sichtbar.append(teil.hide_render)
-    assert stadt_figuren.LIDLINIE == ("teacher",) and teile
+    assert stadt_figuren.LIDLINIE == ("teacher",)
+
+
+@pytest.mark.parametrize("eintrag", [
+    {"art": "gehen", "wer": "teen", "ab": None, "ziel": "rahmen"}, {"art": "sitz", "wer": "teen", "ab": None},
+    {"art": "tuer", "wer": None, "ab": None, "ziel": "knall", "stoss": "teen"},
+])
+def test_vorn_nie_mit_figuren_die_ihren_platz_verlassen(eintrag):
+    s = gruppe(bewegung=[eintrag])
+    assert any("nicht zusammen mit vorn" in f for f in stadt.bew.fehler(s))
+    assert any("nicht zusammen mit vorn" in f for f in stadt_story._pruefe_szene(1, s, WELT))
+    with pytest.raises(ValueError):
+        stadt.normalisiere(s)
+
+
+@pytest.mark.parametrize("abstand", [0.05, 0.1, 0.15])
+def test_zwei_mimikwechsel_kurz_hintereinander_bei_geschlossenem_auge(abstand):
+    s = {"bewegung": [{"art": "mimik", "wer": "kid", "ausdruck": a, "t0": t} for a, t in (("sad", 1.0), ("scared", 1.0 + abstand))]}
+    lauf = [stadt.bew.mimik(s, "kid", "neutral", 1 + n / 30) for n in range(20)]
+    for (a, lid_a), (b, lid_b) in zip(lauf, lauf[1:]):
+        if a != b:
+            assert max(lid_a or 0, lid_b or 0) >= 0.85
 
 
 def test_mimikwechsel_blinzelt_kurz():
