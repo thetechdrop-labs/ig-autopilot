@@ -279,6 +279,8 @@ def test_probebilder_alles_im_bild(monkeypatch, bau):
                 kasten[wer] = [(min(x for x, _ in q), min(y for _, y in q), max(x for x, _ in q), max(y for _, y in q)) for q in bild]
             nah = name == "p618" or next(e for e in PROBE if e["name"] == name)["szene"]["kamera"] == "close"   # nah: nur der Kopf muss ins Bild
             for wer, (kopf, ganz) in kasten.items():
+                if name == "p671" and wer == "block_granddad":   # Schulterblick: am Rand angeschnitten, gewollt
+                    continue
                 soll = kopf if nah else ganz
                 if name in ("p616", "p617"):   # Blockkueche nah: Koepfe und Fuesse ganz, Arme duerfen den Rand beruehren
                     soll = (kopf[0], kopf[1], kopf[2], ganz[3])

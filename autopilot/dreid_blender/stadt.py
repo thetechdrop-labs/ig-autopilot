@@ -23,7 +23,7 @@ AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 LICHTER_AUS_S = 0.25   # so lange dauert das Ausgehen (Szenenfeld lichter_aus), es endet am genannten Anteil
 AKTIONEN = ("idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold", "look_up")
 PLAETZE = {"links": (-0.82, 0.1), "mitte": (0.0, -0.1), "rechts": (0.82, 0.1), "hinten": (0.2, 1.7)}
-REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar")
+REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "list")
 HANDLUNGEN = ("laeuten", "husten", "sinken", "kratzen", "schreiben", "anlegen", "klatschen", "tragen")
 # Kamera: (sichtbare Hoehe am Motiv, Linse, Kamerahoehe ueber Ziel, Gieren, Ziel im Bild von oben, Blende fuer Unschaerfe)
 KAMERAS = {
@@ -63,6 +63,8 @@ BLOCK_KUECHE_ABEND = ("#F4CBA0", 1.35, 1.45)   # Raumlicht: Farbe und Faktor, Fa
 # Blockkueche mit mehreren Figuren: Koepfe nebeneinander und unter den Untertiteln, Fuesse ueber dem unteren Rand (Arme duerfen den
 # Bildrand beruehren). NAH_HALB = halbe Kopfbreite samt Ohren und Haaren bei Groesse 1; Faktoren darauf: Abstand, Rand aussen (Fahrt)
 NAH_HALB, NAH_ABSTAND, NAH_RAND, NAH_KOPF, NAH_FUSS = 0.7, 1.09, 1.08, 0.345, 0.86
+OHR_AUSSEN, OHR_RAND = 0.95, 1.16   # Telefon am Ohr: aeusserer Rand neben der Kopfmitte (Groesse 1), Rand im Bild
+SCHULTER_HOEHE, SCHULTER_RUECK = 4.3, 0.28   # zwei Sitzende bei over_shoulder: Bildhoehe, Ziel neben dem Sprecher zum Gegenueber
 BLOCK_NAH = 1.15   # Nahaufnahme einer Blockfigur: so viel mehr Bildhoehe
 STILE = ("block",)   # Szenenfeld stil; ohne das Feld die runden Figuren
 BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")   # noch nicht fuer Blockfiguren gebaut
@@ -399,6 +401,8 @@ def welt_name(s):
     """Welche Kulisse die Szene zeigt: das Set, mit Feld einsam die Waldfassung der Haustuer."""
     if s.get("stil") and s["set"] == "kitchen":
         return "kitchen_warm"   # eigene Kulisse fuer Blockszenen
+    if s.get("stil") and s["set"] == "bedroom" and not s.get("im_bett") and any(r.startswith("door_") for r in s["requisiten"]):
+        return "bedroom_ohnebett"
     return s["set"] + "_einsam" if s.get("einsam") else s["set"]
 
 
@@ -1110,7 +1114,7 @@ def rahmen(kamera, figuren, lage, gier, kam_h):
 
 # ---------- Kleine Requisiten: ganz im Bild und auf ihrer Unterlage ----------
 # (halbe Breite, halbe Tiefe, Hoehe ueber dem Ursprung); UNTEN = tiefster Punkt ueber dem Ursprung (sonst 0)
-MASSE = {"collar": (0.25, 0.08, 0.47), "key": (0.3, 0.05, 0.28), "letter": (0.26, 0.04, 0.35), "lantern": (0.19, 0.19, 0.65),
+MASSE = {"list": (0.26, 0.04, 0.69), "collar": (0.25, 0.08, 0.47), "key": (0.3, 0.05, 0.28), "letter": (0.26, 0.04, 0.35), "lantern": (0.19, 0.19, 0.65),
          "mirror": (0.3, 0.1, 0.85), "photo": (0.22, 0.05, 0.53), "box": (0.3, 0.29, 0.49), "bell": (0.2, 0.2, 0.62),
          "cake": (0.38, 0.38, 0.63), "phone": (0.12, 0.05, 0.44), "gift": (0.24, 0.24, 0.55), "cup": (0.16, 0.11, 0.23),
          "calendar": (0.31, 0.05, 0.66)}
@@ -1788,6 +1792,7 @@ def trag_tat(s, st, k, t):
 
 TUER_X, TUER_Y = (0.6, 0.85, 1.15, 1.3, 1.45, 1.6), 1.3   # so nah wie moeglich, damit die Tuer im Hochformat zu sehen ist
 BLATT, ANGEL, RAHMEN = 1.18, 0.59, 0.77   # Tuerblatt, Abstand der Angel von der Mitte, halbe Rahmenbreite
+TUER_GANG_S = 1.6   # Blockfigur bei gehen mit door_open: Sekunden bis kurz vor die Tuer
 TUER_LUFT = 0.78   # Anteil der Kopfbreite, der frei bleiben muss (in der Tiefe sind die Figuren schmaler)
 
 
@@ -1869,6 +1874,12 @@ def grundausschnitt(s, st, innen):
             hoehe *= max(0.85, g) if kam == "close" else max(1.0, 0.4 + 0.6 * g)
             if s.get("stil") and kam == "close":   # der Wuerfelkopf ist breiter: sonst sind Ohren und Haare angeschnitten
                 hoehe *= BLOCK_NAH
+                ohr = next((e for e in bew.eintraege(s, "arm", figs[fi]["id"]) if e["ziel"] == "ohr"), None)
+                if ohr and len(figs) == 1:   # Kopf UND Telefon ganz im Bild, fuer die ganze Szene gleich
+                    fremd = figs[fi]["aktion"] == "hold" and s["requisiten"][:1] != ["phone"]
+                    seite = bew.HAENDE.get(ohr.get("hand")) or (-1 if fremd else 1) * bew.arm_seite(figs[fi])
+                    ziel[0] += seite * (OHR_AUSSEN - NAH_HALB) / 2 * g
+                    hoehe = max(hoehe, (OHR_AUSSEN + NAH_HALB) * g * OHR_RAND * 16 / 9)
         elif g > 1.0:
             hoehe *= 0.5 + 0.5 * g
         if hoch[fi]:
@@ -2700,8 +2711,8 @@ def _schirme_bauen(sc, szenen, dinge):
     if any(bew.eintraege(s, "klingel") for s in szenen):
         out["klingel"], w = _sammlung(sc, "bew_klingel")
         w.parent = dinge["phone"]["w"]
-        sets.kasten((0, -0.037, 0.22), (0.2, 0.008, 0.37), "@leuchten", 0.0)
-        sets.kasten((0, 0.012, 0.22), (0.34, 0.01, 0.54), "@leuchten", 0.05)
+        sets.kasten((0, -0.038, 0.22), (0.21, 0.008, 0.39), "@klingel", 0.0)
+        sets.telefonlicht()
     return out
 
 
@@ -2760,6 +2771,17 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
             fuehre(x_seite, pfote, 1.0)
             trage(x_ding, x_seite, "halten", pfote, 1.0)
         zuletzt = x_seite if x_ding else basis
+        if ohr and not telefon and erstes != "phone" and "phone" in dinge and "phone" in s["requisiten"]:
+            # spaeter am Ohr: vorher nie lose am Boden, sondern unten in der freien Hand (ohne gehaltenes Ding unsichtbar)
+            d = dinge["phone"]["w"]
+            d.location = welt(k, bew.ding_punkt("runter", ohr_seite, bew.arm_punkt("runter", ohr_seite, schulter.get(ohr_seite, 0.37), kopf), kopf, 0))
+            d.scale, d.rotation_euler = (fig["gr"],) * 3, (0, 0, lage[k][2])
+            in_hand[ohr_seite] = "phone"
+            if not x_ding and not any(bew.anteil(e, t) for e in folge if e["ziel"] == "ohr"):
+                dinge["phone"]["col"].hide_render = True
+                for (name, _), col in schriften.items():
+                    if name == "phone":
+                        col.hide_render = True
         for e in folge + [{"ziel": "runter", "t0": q.get("t0"), "seite": x_seite} for q in ablegen]:
             p = bew.anteil(e, t)
             ziel = e["ziel"]
@@ -2825,7 +2847,11 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
                     col.hide_render = True
     if "phone" in dinge and not dinge["phone"]["col"].hide_render:
         klingel = bew.eintraege(s, "klingel")
-        if klingel and (klingel[0].get("t0") is None or t >= klingel[0]["t0"]) and am_ohr < 0.5:
+        an = klingel and (klingel[0].get("t0") is None or t >= klingel[0]["t0"])
+        if an and am_ohr < 0.99:   # leuchtet, bis das Telefon am Ohr ist: sanft zwischen hell und sehr hell, nie dunkel
+            schirme["klingel"].hide_render = False
+            sets.stelle_klingel(1.0 + 0.3 * math.sin(t * math.tau * 1.5))
+        if an and am_ohr < 0.5:
             w = dinge["phone"]["w"]
             x, y, z = w.location
             rx, ry, rz = w.rotation_euler
@@ -2833,7 +2859,6 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
                 w.scale = tuple(v * 1.6 for v in w.scale)
             w.rotation_euler = (rx, ry + 0.22 * math.sin(t * 34.0), rz)
             w.location = (x, y, z + 0.025 * abs(math.sin(t * 17.0)))
-            schirme["klingel"].hide_render = math.sin(t * math.tau * 2.0) < 0.0
         if "aus" in schirme and bew.eintraege(s, "text", "phone") and not bew.text_jetzt(s, "phone", t):
             schirme["aus"].hide_render = False
 
@@ -2889,7 +2914,7 @@ def main():
         if wn not in welten:
             sets.AKT["lichter"] = []
             col, w = _sammlung(sc, "set_" + wn, len(welten) * 200.0)
-            sets.AKT["warm"] = wn.endswith("_warm")
+            sets.AKT["warm"], sets.AKT["ohne_bett"] = wn.endswith("_warm"), wn.endswith("_ohnebett")
             (sets.set_house_front_einsam if wn.endswith("_einsam") else sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
             welten[wn] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
         kader, bau, vor = (bloecke, block.baue_figur, "block_") if s.get("stil") else (leute, figuren.baue_figur, "fig_")
@@ -2979,7 +3004,8 @@ def main():
             if text and (r, text) not in schriften:
                 col, w = _sammlung(sc, f"schrift{len(schriften)}")
                 w.parent = dinge[r]["w"]
-                sets.aufschrift(r, text, job.get("font"))
+                eng = {"rand": 0.72} if r == "phone" and any(q.get("stil") for q in szenen) else {}
+                sets.aufschrift(r, text, job.get("font"), **eng)
                 schriften[(r, text)] = col
     extra = _handlung_bauen(sc, szenen, leute, mengen, job.get("font"))
     schirme = _schirme_bauen(sc, szenen, dinge)
@@ -3082,10 +3108,15 @@ def main():
         """Nach licht_stellen: Fenster, Himmel und Raumlicht um den Anteil p von der Tageszeit der Szene zum Morgen."""
         von, nach = HIMMEL[zeit], HIMMEL["tag"]
         sets.stelle_morgen(zeit, p)
-        umgebung.inputs["Color"].default_value = bew.misch(lin(von[3][0]), lin("#FFE3C4"), p)
-        umgebung.inputs["Strength"].default_value = (von[3][1] + (nach[3][1] - von[3][1]) * p) * 0.8
-        sd.color = bew.misch(lin(von[4][0])[:3], lin("#FFC48A")[:3], p)
-        sd.energy = (von[4][1] + (nach[4][1] - von[4][1]) * p) * 0.6
+        umgebung.inputs["Color"].default_value = bew.misch(lin(von[3][0]), lin("#F2DCC8"), p)
+        umgebung.inputs["Strength"].default_value = (von[3][1] + (nach[3][1] - von[3][1]) * p) * 0.75
+        sd.color = bew.misch(lin(von[4][0])[:3], lin("#FFD9A8")[:3], p)
+        sd.energy = von[4][1] * 0.6 + (nach[4][1] * 0.55 - von[4][1] * 0.6) * p
+        # Gesichts-, Fuell- und Kantenlicht wie in der Tag-Kueche: sonst addiert sich das Nachtlicht auf die Morgensonne
+        alt, neu = licht_werte(zeit, optik), licht_werte("tag", optik)
+        ad.energy, fd.energy, stand["kante"] = (alt[n] + (neu[n] - alt[n]) * p for n in ("gesicht", "aufheller", "kante"))
+        if kd:
+            kd.color = bew.misch(lin(alt["kante_farbe"])[:3], lin(neu["kante_farbe"])[:3], p)
         nachts = {"tag": 0.4, "abend": 0.75, "nacht": 0.85}
         for d, e_, ist_innen in welten[welt_set]["lichter"]:
             d.energy = e_ * (nachts[zeit] + (nachts["tag"] - nachts[zeit]) * p if ist_innen else 0.0)
@@ -3149,6 +3180,18 @@ def main():
                     geht_s = {**s, "figuren": [{**q, "aktion": "walk"} if q["id"] == f["id"] else q for q in s["figuren"]]}
                     weg_ = stellung(geht_s, i, seit, innen)
                     lage[k] = weg_["lage"][k]
+                    if s.get("stil") and "door_open" in s["requisiten"]:   # zur Tuer statt zur Kamera, Gesicht im Dreiviertelprofil
+                        x_t, y_t, _ = tuer_platz(s, i, innen)
+                        x0, y0, g0 = stellung(s, i, 0.0, innen)["lage"][k]
+                        p = bew.anteil(e_, t)
+                        weit = min(1.0, seit / TUER_GANG_S)
+                        dreh = kam_gier + math.copysign(1.15, x_t - x0 or 1.0)
+                        lage[k] = [x0 + (x_t - x0) * 0.8 * weit, y0 + (y_t - 0.5 - y0) * 0.8 * weit, g0 + (dreh - g0) * p]
+        schulter = None   # (Figur im Fokus, Richtung zum Gegenueber): zwei Sitzende bei over_shoulder
+        if s.get("stil") and kam == "over_shoulder" and len(figs) == 2 and len(bew.eintraege(s, "sitz")) == 2:
+            vorn = st["fi"] if st["fi"] is not None else 0
+            u_vorn = bew.sitz_platz(s, figs[vorn]["id"], s["t1"])[1]
+            schulter = (vorn, -math.copysign(1.0, u_vorn), u_vorn)
         for k, (f, (x, y, gier)) in enumerate(zip(figs, lage)):
             fig = kader[("~" if s.get("umriss") == f["id"] else "") + f["id"]]
             fig["col"].hide_render = not sichtbar or k in weg
@@ -3159,7 +3202,8 @@ def main():
             if sitzt_:
                 sx_, sy_ = welt_xy(u_, bew.SOFA_D - 0.1, kam_gier)
                 x, y, hoch[k] = bew.misch((x, y, hoch[k]), (sx_, sy_, (bew.SITZ_Z - bew.HUEFTE * g) * 1.0), sitzt_)
-                gier += (kam_gier - gier) * sitzt_
+                dreh = 0.0 if not schulter else schulter[1] * 0.3 if k == schulter[0] else -schulter[1] * 0.5
+                gier += (kam_gier + dreh - gier) * sitzt_
                 lage[k] = (x, y, gier)
             fig["halter"].location = (ox + x, y, hoch[k])
             im_bett = k == st.get("bett")
@@ -3186,6 +3230,9 @@ def main():
                            starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
                            lidschlag=1.0 if schlaf else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
                            **({"schlaf": True} if schlaf else {}))
+            if schulter and k == schulter[0]:   # Kopf klar zum Gegenueber
+                nick = fig["kopf"].rotation_euler
+                fig["kopf"].rotation_euler = (nick[0], nick[1], schulter[1] * 0.5 * sitzt_)
             if sitzt_:
                 for bein in fig.get("beine", ()):
                     bein.rotation_euler = (-1.45 * sitzt_, 0, 0)
@@ -3560,7 +3607,11 @@ def main():
         if sitzen:   # beide Sitzplaetze ganz im Bild
             x, y = welt_xy(0.0, bew.SOFA_D - 0.2, kam_gier)
             sitzende = [e_["wer"] for e_ in bew.eintraege(s, "sitz")]
-            if len(sitzende) == 2:
+            if schulter:
+                g = kader[figs[schulter[0]]["id"]]["gr"]
+                x, y = welt_xy(schulter[2] + schulter[1] * SCHULTER_RUECK, bew.SOFA_D - 0.2, kam_gier)
+                ziel, hoehe_bild = [x, y, bew.SITZ_Z - bew.HUEFTE * g + 1.45 * g], SCHULTER_HOEHE
+            elif len(sitzende) == 2:
                 ziel, hoehe_bild = [x, y, 1.45], max(hoehe_bild, bew.SITZ_BILD)
             else:
                 g = kader[sitzende[0]]["gr"]

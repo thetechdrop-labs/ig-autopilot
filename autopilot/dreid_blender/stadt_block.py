@@ -95,15 +95,19 @@ def _auge(kopf, sx, iris, wimpern, haut, schiel):
     return (g, pivot, [], sx), dict(iris=i, lid=lid, keile=keile, strich=strich, wimper=wimper, glanz=glanz)
 
 
+BLOCK_MUND = {1.0: 0.18, 1.5: 1.9}   # Mundwert -> Winkelhoehe am Block: neutral fast gerade, happy klar
+
+
 def _mund(kopf, y, z):
     """Mund als klare Form: je Mundwert drei Balken (Mitte und zwei Winkel), dazu offener und lachender Mund."""
     gruppe = stadt_sets.leer((0, y, z), kopf)
     linien, farbe = {}, "#4A2018"
     for wert in figuren.MUNDWERTE:
         teile = [quader((0, 0, 0), (0.15, 0.026, 0.042), farbe, gruppe, 0.008)]
+        h = BLOCK_MUND.get(wert, wert)
         for sx in (-1, 1):
-            teile.append(quader((sx * 0.108, 0, 0.032 * wert), (math.hypot(0.09, 0.064 * wert), 0.026, 0.042), farbe, gruppe, 0.008,
-                                (0, -sx * math.atan2(0.064 * wert, 0.09), 0)))
+            teile.append(quader((sx * 0.108, 0, 0.032 * h), (math.hypot(0.09, 0.064 * h), 0.026, 0.042), farbe, gruppe, 0.008,
+                                (0, -sx * math.atan2(0.064 * h, 0.09), 0)))
         linien[wert] = teile
     offen = quader((0, y, z), (2.5, 2.0, 3.4), "#4C141E", kopf, 0.22)
     quader((0, -1.0, 1.15), (1.9, 0.12, 0.8), "#FFFFFF", offen, 0.04)
@@ -177,7 +181,7 @@ def stelle(f, ausdruck):
     if auf and ausdruck == "scared":   # hohes "O" statt breitem Spalt
         x, y, z = offen.scale
         offen.scale = (x * 0.7, y, z * 1.6)
-    frech = t["grinsen"] and ausdruck in ("neutral", "happy")
+    frech = t["grinsen"] and ausdruck == "happy"
     t["mundgruppe"].rotation_euler = (0, -0.18 if ausdruck == "suspicious" else -0.2 if frech else 0.0, 0)
     f["lachen"].rotation_euler = (0, -0.14 if frech else 0.0, 0)
     if f.get("zunge") and (auf or lacht or ausdruck in ("scared", "suspicious")):

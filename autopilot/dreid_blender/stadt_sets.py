@@ -31,6 +31,7 @@ ZEITFARBEN = {
     "@licht3": (("#5FD0E8", 0.25), ("#5FD0E8", 2.0), ("#5FD0E8", 3.5)),
     "@tuerlicht": (("#FFC266", 1.5), ("#FFBC5E", 1.6), ("#FFB452", 1.7)),
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
+    "@klingel": (("#E4F4FF", 5.0), ("#E4F4FF", 5.0), ("#E4F4FF", 5.0)),   # klingelndes Telefon: hellste Stelle im Bild
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
@@ -675,11 +676,12 @@ def set_bedroom():
     _raum("#C3B3EA", "#C89A6E", "#B7A5E0")
     for i in range(14):
         kasten((-4.2 + i * 0.65, 3.49, 4.5), (0.14, 0.02, 9), "#CDBFF0", 0.0)
-    kasten((2.1, 2.4, 0.3), (2.6, 2.1, 0.55), "#8B5E3C", 0.1)
-    kasten((2.1, 2.4, 0.72), (2.45, 2.0, 0.34), "#F7F4EF", 0.15)
-    kasten((2.1, 1.95, 0.9), (2.55, 1.2, 0.3), "#5BA8D9", 0.14)
-    kasten((2.1, 3.3, 0.95), (2.7, 0.22, 1.7), "#8B5E3C", 0.1)
-    kugel((2.1, 2.95, 1.1), (0.75, 0.35, 0.22), "#FFFFFF")
+    if not AKT.get("ohne_bett"):   # Blockszene mit Tuer: das Bett stuende im Tuerrahmen
+        kasten((2.1, 2.4, 0.3), (2.6, 2.1, 0.55), "#8B5E3C", 0.1)
+        kasten((2.1, 2.4, 0.72), (2.45, 2.0, 0.34), "#F7F4EF", 0.15)
+        kasten((2.1, 1.95, 0.9), (2.55, 1.2, 0.3), "#5BA8D9", 0.14)
+        kasten((2.1, 3.3, 0.95), (2.7, 0.22, 1.7), "#8B5E3C", 0.1)
+        kugel((2.1, 2.95, 1.1), (0.75, 0.35, 0.22), "#FFFFFF")
     _zimmerfenster(-1.3, 2.7)
     kasten((-3.2, 2.9, 0.5), (1.1, 0.8, 1.0), "#B5835A", 0.06)
     kegel((-3.2, 2.8, 1.2), 0.07, 0.4, "#39404F")
@@ -942,6 +944,16 @@ def req_phone():
     kasten((0, -0.03, 0.22), (0.2, 0.01, 0.37), "@himmel", 0.0)
 
 
+def req_list():
+    """Zettel mit Liste, hochkant: sechs Schreiblinien mit Kaestchen, kein lesbarer Text; die Ueberschrift kommt von aufschrift("list")."""
+    kasten((0, 0, 0.34), (0.5, 0.035, 0.68), "#FFF6E5", 0.008)
+    for i, laenge in enumerate((0.26, 0.3, 0.22, 0.28, 0.2, 0.25)):
+        z = 0.59 - 0.1 * i
+        kasten((-0.17, -0.022, z), (0.05, 0.008, 0.05), "#2B2530", 0.0)
+        kasten((-0.17, -0.027, z), (0.028, 0.006, 0.028), "#FFF6E5", 0.0)
+        kasten((-0.11 + laenge / 2, -0.022, z), (laenge, 0.008, 0.022), "#2B2530", 0.0)
+
+
 def req_calendar():
     """Kalenderblatt: helles Blatt, roter Kopf, zwei Ringe; das Tagesfeld beschriftet aufschrift("calendar")."""
     kasten((0, 0, 0.3), (0.6, 0.04, 0.6), "#FFF6E5", 0.015)
@@ -959,8 +971,25 @@ def stelle_morgen(zeit, p):
         n = m.node_tree.nodes.get("Principled BSDF")
         n.inputs["Base Color"].default_value = farbe
         n.inputs["Emission Color"].default_value = farbe
-        n.inputs["Emission Strength"].default_value = glut + (1.3 - glut) * p
+        n.inputs["Emission Strength"].default_value = glut + (1.0 - glut) * p
         m.diffuse_color = farbe
+
+
+def telefonlicht():
+    """Schwaches kuehles Licht vor dem klingelnden Bildschirm. Nicht in AKT["lichter"]: haengt am Telefon, nicht an der Kulisse."""
+    d = bpy.data.lights.new("k", "POINT")
+    d.use_shadow, d.color, d.energy, d.shadow_soft_size = False, lin("#CFE6FF")[:3], KLINGEL_W, 0.15
+    return _obj(d, (0, -0.22, 0.24), name="licht")
+
+
+def stelle_klingel(kraft):
+    """Leuchtstaerke des klingelnden Bildschirms, 1 = Grundwert."""
+    if "@klingel" in _ZMAT:
+        p = _ZMAT["@klingel"].node_tree.nodes.get("Principled BSDF")
+        p.inputs["Emission Strength"].default_value = ZEITFARBEN["@klingel"][0][1] * kraft
+
+
+KLINGEL_W = 7.0   # Watt des Telefonlichts
 
 
 def req_sofa():
@@ -1089,6 +1118,7 @@ AUFSCHRIFT_ORT = {
     "lantern": (0, -0.2, 0.05, 0.34, 0.11, "#FFF6E5"), "sofa": (0, -0.49, 0.32, 0.9, 0.25, "#FFF6E5"),
     "cup": (0, -0.125, 0.11, 0.19, 0.11, "#FFF6E5"),
     "calendar": (0, -0.04, 0.23, 0.54, 0.38, "#FFF6E5"),
+    "list": (0, -0.04, 0.53, 0.46, 0.13, "#FFF6E5"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
     "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
 }
@@ -1119,7 +1149,7 @@ def _textkurve(text, farbe, font=None):
 STRICH_FARBE, STRICH_UEBER, STRICH_DICKE = "#D81E26", 1.14, 0.19   # "=": Farbe, Laenge je Wortbreite, Dicke je Schildhoehe
 
 
-def aufschrift(req, text, font=None):
+def aufschrift(req, text, font=None, rand=None):
     """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern. "=" vorn: rot durchgestrichen."""
     x, y, z, b, h, farbe = aufschrift_ort(req, text)
     ritz, durch = text.startswith("~"), text.startswith("=")
@@ -1127,7 +1157,7 @@ def aufschrift(req, text, font=None):
     tafel = req == "board"
     if tafel:
         text = "\n".join(tafel_zeilen(text))
-    elif len(text) > 12 and " " in text:   # zwei Zeilen
+    elif len(text) > (9 if req == "list" else 12) and " " in text:   # zwei Zeilen
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
         text, z, h = text[:mitte] + "\n" + text[mitte + 1:], z + h * 0.3, h * 1.6
     kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
@@ -1135,15 +1165,18 @@ def aufschrift(req, text, font=None):
     o = _obj(c, (x, y - 0.018, z), rot=(math.pi / 2, 0, 0), name="text")
     bpy.context.view_layer.update()
     xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]
-    f = min(b * 0.9 / max(max(xs) - min(xs), 1e-3), h * 0.82 / max(max(ys) - min(ys), 1e-3))
+    f = min(b * (rand or 0.9) / max(max(xs) - min(xs), 1e-3), h * 0.82 / max(max(ys) - min(ys), 1e-3))
     fx = f
+    if rand:   # Innenabstand: auch die Schrift selbst mittig ausrichten, nicht nur ihren Vorschub
+        x_t = x - (max(xs) + min(xs)) / 2 * f
+        o.location = (x_t, y - 0.018, z)
     if tafel:   # schmalere Buchstaben, dafuer hoeher
         bb, hh, eng = TAFEL_SCHRIFT
         f = min(b * bb / (eng * max(max(xs) - min(xs), 1e-3)), h * hh / max(max(ys) - min(ys), 1e-3))
         fx = f * eng
     o.scale = (fx, f, f)
     for dx in () if ritz else (-0.012, 0.012):   # fett durch Versatz; curve.offset liesse die Buchstaben zulaufen
-        _obj(c, (x + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (fx, f, f), name="text")
+        _obj(c, ((x_t if rand else x) + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (fx, f, f), name="text")
     if durch:   # je Zeile ein leicht schraeger Strich vor der Schrift, etwas ueber die Wortbreite hinaus
         breite, zeilen = (max(xs) - min(xs)) * f * STRICH_UEBER, text.count("\n") + 1
         for n in range(zeilen):
@@ -1157,7 +1190,7 @@ def aufschrift(req, text, font=None):
             strang((u, y - 0.022, v), (u + r.uniform(0.06, 0.16) * b, y - 0.022, v + r.uniform(-0.14, 0.14) * h), 0.0022, "#FFF0D8")
 
 
-REQ_BAUER = {n: globals()["req_" + n] for n in ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
+REQ_BAUER = {n: globals()["req_" + n] for n in ("list", "collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
                                                 "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar")}
 GROSS = ("door_open", "door_closed", "sofa", "board")   # stehen am Platz, werden nie in der Pfote gehalten
 
