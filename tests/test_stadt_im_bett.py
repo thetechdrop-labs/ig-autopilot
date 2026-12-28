@@ -16,7 +16,7 @@ from autopilot import stadt_story  # noqa: E402
 
 WELT = stadt_story.lade_welt()
 KAMERAS = ["wide", "medium", "close", "low"]
-NORMAL = sorted(set(stadt.FIGUREN) - {"giant"})
+NORMAL = sorted(set(stadt.FIGUREN) - {"giant", "doll"})   # doll ist starr: nie im Bett (test_stadt_puppen)
 
 
 def bett(wer="bruno", andere=(), **kw):
