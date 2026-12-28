@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 from . import beat, breitentest, pruefen, texte
 from .konfig import ROOT
+from .stadt_ids import grenze
 
 log = logging.getLogger(__name__)
 
@@ -1666,7 +1667,7 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
         from . import dreid as dreid_modul
         if dreid == "stadt":   # Serie: eigene Höchstdauer (config.stadt, 80 s), MAX_DAUER bleibt für alle anderen
             folge, scfg = dreh["stadt"], dreid_modul.stadt_config(config)
-            max_dauer = float(scfg["max_dauer"])
+            max_dauer = float(grenze(folge.get("id"), "max_dauer", scfg["max_dauer"]))
         else:
             max_dauer = min(max_dauer, float(dreid_modul.dreid_config(config)["max_dauer"]))
         design = {**(design or lade_designs(config).get("glow") or {}), "look": "glow"}
@@ -1755,7 +1756,8 @@ def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=
                 log.warning("3D-Hintergrund %s nicht nutzbar (%s): normaler Hintergrund", str(hg3d_motiv)[:20], hg3d_fehler)
         renderer = Renderer(stil, segs, dauer, design, untertitel=untertitel or "gruppe", hooktext=hooktext, hg3d=hg3d)
     try:
-        rendere(renderer, dauer, wav, musik, video, **bett)
+        misch = stadt_ton.leise_anheben(segs, wav, arbeit / "voice_laut.wav") if folge else wav
+        rendere(renderer, dauer, misch, musik, video, **bett)
         if not dreid and getattr(renderer, "hg3d_fehler", None):
             # Loop fiel mitten im Render aus: das Reel hätte einen Hintergrundwechsel mitten im Bild. Einfachste sichere Lösung:
             # komplett neu mit normalem Hintergrund rendern (selten, kostet einen Renderlauf); Fehlertext bleibt für das Log.

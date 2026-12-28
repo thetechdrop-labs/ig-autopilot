@@ -16,7 +16,8 @@ from autopilot.konfig import lade_config  # noqa: E402
 
 PLATZHALTER = "Placeholder."
 SZENE_FELDER = ("set", "zeit", "figuren", "menge", "requisiten", "starr", "blinzelt", "aufschrift", "kamera", "sprecher", "wetter", "handlungen",
-                "reihen", "alle_laternen", "leerer_tisch", "ohne_tuch")
+                "reihen", "alle_laternen", "leerer_tisch", "ohne_tuch",
+                "viele", "offen", "weit", "lichter_aus", "nummer_dann", "reihe", "zuletzt", "auf", "im_bett", "umriss", "laterne_aus", "einsam", "hinter_sofa", "naeher", "dahinter", "stil", "bewegung")
 
 
 def segmente(folge, zeiten):
@@ -47,7 +48,10 @@ def oeffentlich(job, ohne=()):
                     "szene": {"satz": PLATZHALTER, **{k: s["szene"][k] for k in SZENE_FELDER if k in s["szene"]}} if s["szene"] else None}
                    for s in job["segs"]]
     for n in ohne:
-        out["segs"][n - 1]["szene"].pop("aufschrift", None)
+        szene = out["segs"][n - 1]["szene"]
+        szene.pop("aufschrift", None)
+        if "board" in szene.get("requisiten", ()):   # ohne Text ist die Tafel kein gueltiger Auftrag
+            szene["aufschrift"] = {"board": PLATZHALTER}
     return out
 
 

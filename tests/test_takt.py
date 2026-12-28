@@ -278,7 +278,7 @@ def test_cron_zeilen_passen_zu_slots_utc():
     import re
     yml = (ROOT / ".github" / "workflows" / "post.yml").read_text()
     cron = {f"{int(h):02d}:{int(m):02d}" for m, h in re.findall(r'- cron: "(\d+) (\d+) \* \* \*"', yml)}
-    assert cron == set(CFG_SLOTS) | {"18:10"} and len(CFG_SLOTS) == len(set(CFG_SLOTS))   # 18:10: Serie
+    assert cron == set(CFG_SLOTS) | {"18:10", "21:10"} and len(CFG_SLOTS) == len(set(CFG_SLOTS))   # 18:10: Serie, 21:10: Testlinie
 
 
 # --- Fix-Runde: Slot aus cron, Datum, Insights nur vor heute, Warnungen ---

@@ -20,6 +20,7 @@ from array import array
 from pathlib import Path
 
 from .konfig import ROOT
+from .stadt_ids import grenze
 
 log = logging.getLogger(__name__)
 
@@ -204,6 +205,9 @@ def _wort_kern(w):
     return re.sub(r"[^\w']+", "", str(w).replace("’", "'").lower())
 
 
+BEWEGUNG_S = 0.45   # wie dreid_blender/stadt_bewegung.DAUER
+
+
 def loese_handlungen(szene, woerter, start, ende):
     """Handlungen am Wort -> Handlungen mit t0/t1 (Sekunden im Film), nie ueber start/ende der Szene hinaus. `bis` (optional): Wort, mit dessen
     Ende die Handlung fertig ist. Halsbandliste: `reihen` = [[Name, Zeit]] fuer jeden gesprochenen Namen. Szene ohne die Felder: unveraendert."""
@@ -212,7 +216,7 @@ def loese_handlungen(szene, woerter, start, ende):
     if szene.get("leerer_tisch") and szene.get("set") != "school":
         raise DreidFehler("leerer_tisch gibt es nur im Set school")
     band = szene["aufschrift"].get("collar") if isinstance(szene.get("aufschrift"), dict) else None
-    if not szene.get("handlungen") and not isinstance(band, list):
+    if not szene.get("handlungen") and not isinstance(band, list) and not szene.get("bewegung"):
         return szene
     zeiten = [(_wort_kern(w[0]), float(w[1]), float(w[2])) for w in woerter]
 
@@ -238,6 +242,17 @@ def loese_handlungen(szene, woerter, start, ende):
         t1 = finde(h["bis"], 1, w0)[2] if h.get("bis") else ende if dauer is None else t0 + dauer
         out.append({"art": art, "t0": round(t0, 4), "t1": round(min(t1, ende), 4), **({"wer": wer} if wer else {})})
     neu = {**szene, "handlungen": out} if out else dict(szene)
+    if szene.get("bewegung"):
+        worte = [None if b.get("ab") is None else finde(b["ab"], b.get("n", 1))[1] for b in szene["bewegung"]]
+        zeit = [None if w is None else round(max(start, min(w, ende - BEWEGUNG_S)), 4) for w in worte]   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
+        belegt = {}
+        for k in sorted((k for k, w in enumerate(worte) if w is not None), key=lambda k: worte[k]):   # am Szenenende auf denselben Beginn geklemmt: Reihenfolge der Woerter behalten
+            b = szene["bewegung"][k]
+            teil = ("da" if b["art"] == "weg" else b["art"], b.get("wer"), b.get("hand"))
+            while belegt.get((*teil, zeit[k]), worte[k]) != worte[k]:   # zweimal dasselbe Wort bleibt ein Fehler
+                zeit[k] = round(zeit[k] + 0.05, 4)
+            belegt[(*teil, zeit[k])] = worte[k]
+        neu["bewegung"] = [{**{k: v for k, v in b.items() if k not in ("ab", "n")}, "t0": t0} for b, t0 in zip(szene["bewegung"], zeit)]
     if isinstance(band, list):
         gesprochen = {z[0] for z in zeiten}
         neu["reihen"] = sorted(([n, round(max(start, finde(n)[1] - REIHE_VORLAUF), 4)] for n in dict.fromkeys(band) if _wort_kern(n) in gesprochen),
@@ -278,6 +293,7 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
         job.update({k: (folge or {}).get(k) for k in ("serie", "folge", "titel")})
         if cfg.get("tempo"):   # Schnitte und Fahrt plant stadt.regie allein aus diesem Auftrag
             job["tempo"] = {k: cfg["tempo"][k] for k in ("max_s", "erster_s", "fahrt", "ruhe")}
+            job["tempo"]["max_s"] = grenze((folge or {}).get("id"), "tempo_max_s", job["tempo"]["max_s"])
         if cfg.get("optik"):
             job["optik"] = dict(cfg["optik"])
     return job

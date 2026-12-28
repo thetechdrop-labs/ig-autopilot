@@ -1,5 +1,6 @@
 """Barkington: geteilte Grundformen (Meshes werden instanziert, spart Speicher), Sets und Requisiten.
 Figuren und Kamera blicken: Kamera bei -y, Set baut nach +y."""
+import itertools
 import math
 import os
 import random
@@ -12,28 +13,53 @@ if bpy is not None:
     from mathutils import Matrix, Vector
 
 AKT = {"col": None, "wurzel": None, "lichter": None}
-_MESH, _ZMAT = {}, {}
+_MESH, _ZMAT, _ZMAT_UMRISS = {}, {}, {}
 # config.stadt.optik, von stadt.main je Lauf gesetzt: rund = feinere Grundformen (Nr. 3), glas = Laternenglas laesst ihr Licht durch (Nr. 2)
 OPTIK = {"rund": False, "glas": False}
 RUND_MIN = 20   # auch kleine Kugeln (Nieten, Gluehbirne): das Kantenlicht zeigt sonst jede Ecke
+VORN = -40.0    # so weit nach vorn reichen Boeden und Wege: die weiteste Kamera steht davor, die Bildunterkante trifft immer Boden
 
 # Materialien, die von der Tageszeit abhaengen: (Farbe, Glut) je tag/abend/nacht
 ZEITFARBEN = {
     "@fenster": (("#8FB8D8", 0.0), ("#FFCB7D", 1.3), ("#FFBF55", 2.2)),
     "@laterne": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),
+    "@flamme": (("#FFF1BE", 0.15), ("#FFCC70", 2.5), ("#FFB84D", 4.0)),   # Handlaterne und Kerzen: wie "@laterne", gehen nie mit aus (nur laterne_aus)
+    "@leuchten": (("#FFCC70", 2.0), ("#FFCC70", 2.5), ("#FFB84D", 3.5)),   # viele Laternen, offene Kiste: auch am Tag an
     "@licht0": (("#FF8A5B", 0.25), ("#FF8A5B", 2.0), ("#FF8A5B", 3.5)),
     "@licht1": (("#FFD84A", 0.25), ("#FFD84A", 2.0), ("#FFD84A", 3.5)),
     "@licht2": (("#FF7FB0", 0.25), ("#FF7FB0", 2.0), ("#FF7FB0", 3.5)),
     "@licht3": (("#5FD0E8", 0.25), ("#5FD0E8", 2.0), ("#5FD0E8", 3.5)),
+    "@tuerlicht": (("#FFC266", 1.5), ("#FFBC5E", 1.6), ("#FFB452", 1.7)),
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
+# lichter_aus: diese Materialien gehen aus (Scheiben, Laternenglas, Lichterketten) und haben dann diese Farbe
+AUSSCHALTBAR = ("@fenster", "@laterne", "@licht0", "@licht1", "@licht2", "@licht3")
+DUNKEL = "#39404F"
 # wetter "fenster": die Scheiben ("@fenster") milchig weiss statt blau bzw. warm, (Farbe, Glut) je tag/abend/nacht
 MILCHGLAS = (("#EEF2F3", 0.25), ("#EDE6EC", 0.6), ("#E3EAF8", 0.9))
 
 
+UMRISS = "#09070C"   # Silhouette (AKT["ton"]): eine Farbe fuer alles, nur leuchtend, ohne Glanz und Licht
+
+
+def _umriss_mat():
+    if "umriss" not in _ZMAT_UMRISS:
+        m = bpy.data.materials.new("umriss")
+        m.use_nodes = True
+        p = m.node_tree.nodes.get("Principled BSDF")
+        for name, wert in (("Base Color", (0.0, 0.0, 0.0, 1.0)), ("Specular IOR Level", 0.0), ("Roughness", 1.0),
+                           ("Emission Color", lin(UMRISS)), ("Emission Strength", 1.0)):
+            p.inputs[name].default_value = wert
+        m.diffuse_color = lin(UMRISS)
+        _ZMAT_UMRISS["umriss"] = m
+    return _ZMAT_UMRISS["umriss"]
+
+
 def mat(farbe, rau=0.85):
+    if AKT.get("ton"):
+        return _umriss_mat()
     if not farbe.startswith("@"):
         return figur.matte(farbe, rau)
     if farbe not in _ZMAT:
@@ -44,15 +70,18 @@ def mat(farbe, rau=0.85):
     return _ZMAT[farbe]
 
 
-def _stelle_mat(name, nr, milch=False):
+def _stelle_mat(name, nr, milch=False, an=1.0):
     hexf, glut = (MILCHGLAS if milch and name == "@fenster" else ZEITFARBEN[name])[nr]
+    farbe = lin(hexf)
+    if an < 1.0:
+        farbe, glut = tuple(an * a + (1.0 - an) * b for a, b in zip(farbe, lin(DUNKEL))), glut * an
     m = _ZMAT[name]
     p = m.node_tree.nodes.get("Principled BSDF")
-    p.inputs["Base Color"].default_value = lin(hexf)
-    p.inputs["Emission Color"].default_value = lin(hexf)
+    p.inputs["Base Color"].default_value = farbe
+    p.inputs["Emission Color"].default_value = farbe
     p.inputs["Emission Strength"].default_value = glut
     p.inputs["Roughness"].default_value = 0.6
-    m.diffuse_color = lin(hexf)
+    m.diffuse_color = farbe
 
 
 def stelle_zeit(zeit):
@@ -64,6 +93,19 @@ def milchfenster(zeit):
     """Nach stelle_zeit: nur die Scheiben ueberschreiben (wetter "fenster")."""
     if "@fenster" in _ZMAT:
         _stelle_mat("@fenster", ZEIT_NR[zeit], True)
+
+
+def stelle_flamme(zeit, an):
+    """Nach stelle_zeit: Glas der Handlaterne auf den Anteil `an` (Feld laterne_aus; 0 = aus, dunkel, aber sichtbar)."""
+    if "@flamme" in _ZMAT:
+        _stelle_mat("@flamme", ZEIT_NR[zeit], an=an)
+
+
+def lichter_dimmen(zeit, an, milch=False):
+    """Nach stelle_zeit und milchfenster: AUSSCHALTBAR auf den Anteil `an` (1 = wie gestellt, 0 = aus)."""
+    for name in AUSSCHALTBAR:
+        if name in _ZMAT:
+            _stelle_mat(name, ZEIT_NR[zeit], milch, an)
 
 
 # ---------- Grundformen (Mesh-Cache) ----------
@@ -80,6 +122,8 @@ def _obj(me, pos, rot=None, skala=None, eltern=None, name="o"):
 
 
 def _mesh(key, fuellen, farbe, glatt=True, rau=0.85, scharf=None):
+    if AKT.get("ton"):   # eigene Meshes, die normalen Figuren behalten ihre Farben
+        key = ("umriss", key)
     if key not in _MESH:
         bm = bmesh.new()
         fuellen(bm)
@@ -207,7 +251,7 @@ def schwanz(punkte, radien, farbe, spitze=None, ab=0, eltern=None, seg=16):
             flaeche_neu((ende, ecken[-1][1][j], ecken[-1][1][(j + 1) % seg]), len(punkte) - 1)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     k = ("sw", tuple(tuple(round(c, 4) for c in p) for p in punkte), tuple(round(r, 4) for r in radien), farbe, spitze, ab, seg)
-    neu = k not in _MESH
+    neu = (("umriss", k) if AKT.get("ton") else k) not in _MESH
     me = _mesh(k, f, farbe)
     if neu and spitze != farbe:
         me.materials.append(mat(spitze))
@@ -358,12 +402,15 @@ def huegel(tief=34.0, z=0.0):
         baum(x, tief - 5 + r.uniform(-1, 2), r.uniform(0.8, 1.3), r.randrange(2), z=z + 0.2)
 
 
-def pflaster(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=0.85, seed=5):
+def pflaster(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=0.85, seed=5, anschluss=None):
+    """anschluss: {Spalte: Ecke} legt die hintere Eckenreihe fest. Zurueck: die vordere Eckenreihe, fuer ein Pflaster davor."""
     x0, x1, y0, y1 = bereich
     kasten(((x0 + x1) / 2, (y0 + y1) / 2, -0.1), (x1 - x0, y1 - y0, 0.18), fuge, 0.0)
     r = random.Random(seed)
     nx, ny = int((x1 - x0) / zelle), int((y1 - y0) / zelle)
     ecke = [[(x0 + i * zelle + r.uniform(-0.25, 0.25) * zelle, y0 + j * zelle + r.uniform(-0.25, 0.25) * zelle) for j in range(ny + 1)] for i in range(nx + 1)]
+    for i, e in (anschluss or {}).items():
+        ecke[i][ny] = e
     pts, fl = [], []
     for i in range(nx):
         for j in range(ny):
@@ -373,10 +420,19 @@ def pflaster(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=
             pts += [(cx + (px - cx) * 0.92, cy + (py - cy) * 0.92, 0.0) for px, py in q]
             fl.append((n, n + 1, n + 2, n + 3))
     flaeche(pts, fl, farbe, key=("pflaster", bereich, zelle, seed), dicke=0.012)
+    return [spalte[0] for spalte in ecke]
+
+
+def pflaster_vorn(farbe="#E9D3AE", fuge="#C4A98A", bereich=(-11, 11, -10, 13), zelle=0.85, seed=5, seite=0):
+    """pflaster() samt Fortsetzung in ganzen Zellen bis VORN (dort je Seite um `seite` Zellen breiter); die Platten im Bereich bleiben."""
+    reihe = pflaster(farbe, fuge, bereich, zelle, seed) or []
+    x0, x1, y0, _ = bereich
+    pflaster(farbe, fuge, (x0 - seite * zelle, x1 + seite * zelle, y0 - math.ceil((y0 - VORN) / zelle) * zelle - 0.001, y0), zelle, seed + 100,
+             anschluss={i + seite: e for i, e in enumerate(reihe)})
 
 
 def wiese(farbe="#86C55F", seed=4, blumen=70):
-    kasten((0, 12, -0.12), (60, 60, 0.2), farbe, 0.0)
+    kasten((0, (VORN + 42) / 2, -0.12), (60, 42 - VORN, 0.2), farbe, 0.0)
     r = random.Random(seed)
     for i in range(blumen):
         x, y = r.uniform(-7, 7), r.uniform(-4, 9)
@@ -416,7 +472,7 @@ def marktstand(x, y, gier=0.0):
 
 # ---------- Sets ----------
 def set_square():
-    pflaster()
+    pflaster_vorn(seite=18)   # weit zurueck steht die Kamera auch schraeg
     for args in ((-6.3, 6.5, 2.7, 2.6, "#FFE3B8", "#C8584A", 0.5), (-3.35, 9.2, 2.8, 2.9, "#BFE0EE", "#4E6E9E", 0.18), (-0.35, 10.6, 2.7, 2.4, "#FFF1D6", "#D9704A", 0.0),
                  (2.65, 9.6, 2.9, 2.8, "#F7C6C0", "#7A4E78", -0.15), (5.6, 7.2, 2.6, 2.5, "#CFE7BE", "#3F7F74", -0.45), (-8.2, 2.6, 2.6, 2.4, "#F2D98C", "#8A5A9E", 0.9),
                  (7.8, 3.0, 2.6, 2.7, "#C9C4EC", "#B5503F", -0.9)):
@@ -440,12 +496,13 @@ def set_square():
 
 
 def set_street():
-    pflaster()
-    kasten((0, 3, 0.015), (3.4, 30, 0.03), "#8F93A6", 0.0)
-    for i in range(14):
+    pflaster_vorn(seite=18)   # weit zurueck steht die Kamera auch schraeg
+    y, lang = (VORN + 18) / 2, 18 - VORN   # Strasse und Gehwege
+    kasten((0, y, 0.015), (3.4, lang, 0.03), "#8F93A6", 0.0)
+    for i in range(-19, 14):
         kasten((0, -7 + i * 1.7, 0.035), (0.14, 0.8, 0.02), "#FFF6E5", 0.0)
     for s in (-1, 1):
-        kasten((s * 1.82, 3, 0.06), (0.22, 30, 0.14), "#D8D2C8", 0.05)
+        kasten((s * 1.82, y, 0.06), (0.22, lang, 0.14), "#D8D2C8", 0.05)
     farben = (("#FFE3B8", "#C8584A"), ("#BFE0EE", "#4E6E9E"), ("#F7C6C0", "#7A4E78"), ("#CFE7BE", "#3F7F74"), ("#FFF1D6", "#D9704A"), ("#C9C4EC", "#B5503F"))
     for i in range(6):
         s = -1 if i % 2 else 1
@@ -463,9 +520,37 @@ def set_street():
     wolken(4)
 
 
+# Baeume um das einsame Haus (x, y, Groesse, Art): seitlich erst hinter der Hausfront, nie zwischen Kamera und Tuer
+WALD_SEITE = ((-2.7, 4.2, 1.25, 1), (-3.7, 3.1, 1.1, 0), (-4.7, 4.2, 1.4, 1), (-5.9, 2.9, 1.3, 1),
+              (3.2, 4.4, 1.3, 1), (4.2, 3.2, 1.05, 0), (5.3, 4.3, 1.45, 1), (6.4, 2.9, 1.2, 1))
+
+
+def set_house_front_einsam():
+    """Feld einsam: kleines Haus im Wald; Tuer, Stufen und Lampe wie set_house_front."""
+    wiese("#74AE55", seed=12, blumen=70)
+    r, davor = random.Random(23), random.Random(24)   # eigener Zufall vorn: Pfad und Baeume im Bild bleiben
+    for i in range(-34, 12):   # schmaler Trampelpfad von VORN bis vor die Stufen
+        z = davor if i < 0 else r
+        kasten((-0.43 + z.uniform(-0.12, 0.12), -8.4 + i * 0.92, -0.012), (0.58 + z.uniform(-0.1, 0.1), 1.1, 0.02), "#B79468", 0.01)
+    haus(0.21, 3.2, 3.2, 2.6, "#FFE3B8", "#8E5A3C", 0.0, dachh=1.35)   # x: die Haustuer bleibt bei -0.43
+    for i, (d, h) in enumerate(((0.95, 0.12), (0.6, 0.24))):
+        kasten((-0.43, 3.0 - d / 2, h / 2), (1.5 - i * 0.2, d, h), "#C9BFB2", 0.04)
+    kugel((0.22, 3.0, 1.45), (0.11, 0.11, 0.15), "@laterne", seg=12)
+    punktlicht((0.22, 2.55, 1.45), 60)
+    for reihe, (y, s) in enumerate(((6.6, 1.2), (8.4, 1.6), (11.0, 2.0), (14.0, 2.3))):
+        for i in range(11):
+            baum(-9 + i * 1.8 + r.uniform(-0.5, 0.5), y + r.uniform(-0.5, 0.5), s * r.uniform(0.85, 1.2), 0 if r.random() < 0.2 else 1)
+    for x, y, s, art in WALD_SEITE:
+        baum(x, y, s, art)
+    busch(-2.2, 3.5, 1.0, "#4C9448")
+    busch(2.6, 3.6, 1.2)
+    huegel(32)
+    wolken(13)
+
+
 def set_house_front():
     wiese(blumen=60)
-    pflaster(bereich=(-1.6, 1.6, -9, 3), zelle=0.55)
+    pflaster_vorn(bereich=(-1.6, 1.6, -9, 3), zelle=0.55)
     haus(0.45, 3.2, 4.4, 3.0, "#FFE3B8", "#C8584A", 0.0, dachh=2.0)
     for i, (d, h) in enumerate(((0.95, 0.12), (0.6, 0.24))):
         kasten((-0.43, 3.0 - d / 2, h / 2), (1.5 - i * 0.2, d, h), "#C9BFB2", 0.04)
@@ -515,7 +600,7 @@ def _kuppe(farbe, ringe=24, teile=96):
 
 def set_hilltop():
     _kuppe("#8CCB62")
-    kasten((0, 30, -4.2), (90, 70, 0.3), "#79B86A", 0.0)
+    kasten((0, (VORN + 65) / 2, -4.2), (90, 65 - VORN, 0.3), "#79B86A", 0.0)
     r = random.Random(9)
     for i in range(20):
         x, y = -10 + (i % 7) * 3.2 + r.uniform(-0.8, 0.8), 17 + (i // 7) * 4 + r.uniform(-1, 1)
@@ -537,7 +622,7 @@ def set_hilltop():
 
 def set_forest_edge():
     wiese("#74AE55", seed=12, blumen=80)
-    pflaster("#CDAE83", "#B79468", bereich=(-1.3, 1.3, -9, 7), zelle=0.6)
+    pflaster_vorn("#CDAE83", "#B79468", bereich=(-1.3, 1.3, -9, 7), zelle=0.6)
     r = random.Random(21)
     for reihe, (y, s) in enumerate(((6.0, 1.25), (8.2, 1.6), (11.0, 2.0), (14.0, 2.3))):
         for i in range(11):
@@ -558,9 +643,10 @@ def set_forest_edge():
 
 
 def _raum(wand, boden, seite=None):
-    kasten((0, -2.5, -0.15), (13, 16, 0.3), boden, 0.0)
+    y, lang = (VORN + 5.5) / 2, 5.5 - VORN   # Boden und Dielenfugen
+    kasten((0, y, -0.15), (13, lang, 0.3), boden, 0.0)
     for i in range(17):
-        kasten((-6 + i * 0.75, -2.5, 0.002), (0.02, 16, 0.004), "#8C6A4C", 0.0)
+        kasten((-6 + i * 0.75, y, 0.002), (0.02, lang, 0.004), "#8C6A4C", 0.0)
     kasten((0, 3.7, 7.0), (13, 0.4, 14), wand, 0.0)
     for s in (-1, 1):
         kasten((s * 4.6, -2.5, 7.0), (0.3, 16, 14), seite or wand, 0.0)
@@ -609,11 +695,12 @@ def set_bedroom():
 
 
 def set_kitchen():
-    _raum("#C8E8D2", "#E5C290", "#B8DCC4")
+    warm = AKT.get("warm")   # Blockszenen: warme Wand statt Mint, das am Abend grau wirkt
+    _raum(*(("#F7D39B", "#E5C290", "#EFC48C") if warm else ("#C8E8D2", "#E5C290", "#B8DCC4")))
     punktlicht((1.4, -1.0, 3.2), 90, "#FFC27A", innen=True, radius=0.9, schatten=False)
     for i in range(16):
         for j in range(2):
-            kasten((-3.75 + i * 0.5, 3.48, 1.45 + j * 0.42), (0.46, 0.04, 0.38), "#F2FBF8", 0.02)
+            kasten((-3.75 + i * 0.5, 3.48, 1.45 + j * 0.42), (0.46, 0.04, 0.38), "#FFEBD0" if warm else "#F2FBF8", 0.02)
     for i in range(6):
         x = -3.6 + i * 1.22
         kasten((x, 3.0, 0.55), (1.18, 0.85, 1.08), "#FFF1D6", 0.06)
@@ -746,11 +833,11 @@ def ring_orte():
     return [(mx + a * math.cos(math.tau * (k + 0.5) / n), my + b * math.sin(math.tau * (k + 0.5) / n)) for k in range(n)]
 
 
-def kleine_laterne(x, y, s):
+def kleine_laterne(x, y, s, glas="@laterne"):
     """Bodenlaterne ohne eigenes Licht: nur das Glas leuchtet."""
     w = leer((x, y, 0))
     kegel((0, 0, 0.04 * s), 0.17 * s, 0.08 * s, "#39404F", eltern=w)
-    kugel((0, 0, 0.27 * s), (0.13 * s, 0.13 * s, 0.19 * s), "@laterne", w, seg=12)
+    kugel((0, 0, 0.27 * s), (0.13 * s, 0.13 * s, 0.19 * s), glas, w, seg=12)
     kegel((0, 0, 0.51 * s), 0.19 * s, 0.1 * s, "#39404F", 0.05 * s, eltern=w)
 
 
@@ -800,7 +887,7 @@ def req_letter():
 
 def req_lantern():
     kegel((0, 0, 0.04), 0.17, 0.08, "#39404F")
-    glas = kugel((0, 0, 0.27), (0.13, 0.13, 0.19), "@laterne")
+    glas = kugel((0, 0, 0.27), (0.13, 0.13, 0.19), "@flamme")
     if OPTIK["glas"]:
         glas.visible_shadow = False   # sonst verschattet das Glas das eigene Punktlicht
     for x in (-0.14, 0.14):
@@ -847,12 +934,33 @@ def req_cake():
         h = (0.09, 0.13, 0.07, 0.11, 0.08, 0.12, 0.1)[i]
         kegel((x, y, 0.47 + h / 2), 0.022, h, ("#5BA8D9", "#F2D244", "#8FCB7A")[i % 3], seg=8)
         kugel((x + 0.02, y - 0.012, 0.47 + h * 0.7), (0.012, 0.012, 0.028), "#FFF6E5", seg=8)
-        kugel((x, y, 0.47 + h + 0.035), (0.022, 0.022, 0.04), "@laterne", seg=8)
+        kugel((x, y, 0.47 + h + 0.035), (0.022, 0.022, 0.04), "@flamme", seg=8)
 
 
 def req_phone():
     kasten((0, 0, 0.22), (0.24, 0.05, 0.44), "#2D3140", 0.04)
     kasten((0, -0.03, 0.22), (0.2, 0.01, 0.37), "@himmel", 0.0)
+
+
+def req_calendar():
+    """Kalenderblatt: helles Blatt, roter Kopf, zwei Ringe; das Tagesfeld beschriftet aufschrift("calendar")."""
+    kasten((0, 0, 0.3), (0.6, 0.04, 0.6), "#FFF6E5", 0.015)
+    kasten((0, -0.024, 0.53), (0.6, 0.02, 0.14), "#D9363E", 0.008)
+    for s in (-1, 1):
+        bogen((s * 0.16, -0.03, 0.6), 0.05, 0.014, 0, 360, "#39404F")
+
+
+def stelle_morgen(zeit, p):
+    """Fensterfarbe (@himmel) um den Anteil p zum Morgen."""
+    if "@himmel" in _ZMAT:
+        hexf, glut = ZEITFARBEN["@himmel"][ZEIT_NR[zeit]]
+        farbe = tuple(a + (b - a) * p for a, b in zip(lin(hexf), lin("#FFD29A")))
+        m = _ZMAT["@himmel"]
+        n = m.node_tree.nodes.get("Principled BSDF")
+        n.inputs["Base Color"].default_value = farbe
+        n.inputs["Emission Color"].default_value = farbe
+        n.inputs["Emission Strength"].default_value = glut + (1.3 - glut) * p
+        m.diffuse_color = farbe
 
 
 def req_sofa():
@@ -869,6 +977,25 @@ def req_gift():
     kasten((0, 0, 0.21), (0.47, 0.1, 0.42), "#F2C14E", 0.01)
     for s in (-1, 1):
         bogen((s * 0.09, 0, 0.46), 0.08, 0.028, 0, 360, "#F2C14E")
+
+
+def req_gift_offen():
+    """Geschenkkiste mit abgenommenem Deckel: Waende statt Block, innen Licht, der Deckel lehnt rechts daran (offen: "gift")."""
+    kasten((0, 0, 0.02), (0.45, 0.45, 0.04), "#5BA8D9", 0.01)
+    for s in (-1, 1):
+        kasten((0, s * 0.205, 0.2), (0.45, 0.04, 0.4), "#5BA8D9", 0.01)
+        kasten((s * 0.205, 0, 0.2), (0.04, 0.37, 0.4), "#5BA8D9", 0.01)
+        kasten((0, s * 0.229, 0.2), (0.1, 0.012, 0.4), "#F2C14E", 0.0)
+        kasten((s * 0.229, 0, 0.2), (0.012, 0.1, 0.4), "#F2C14E", 0.0)
+    kugel((0, 0, 0.36), (0.18, 0.18, 0.13), "@leuchten")   # ragt ueber den Rand: auch von schraeg vorn zu sehen
+    for x, y, z in ((-0.11, -0.06, 0.45), (0.09, 0.07, 0.5), (0.02, -0.02, 0.55)):
+        kugel((x, y, z), (0.035, 0.035, 0.035), "@leuchten", seg=8)
+    deckel = leer((0.31, 0, 0.245), rot=(0, 1.27, 0))
+    kasten((0, 0, 0), (0.48, 0.48, 0.07), "#4E93C0", 0.02, deckel)
+    kasten((0, 0, 0.04), (0.1, 0.49, 0.012), "#F2C14E", 0.0, deckel)
+    kasten((0, 0, 0.04), (0.49, 0.1, 0.012), "#F2C14E", 0.0, deckel)
+    for s in (-1, 1):
+        bogen((0, s * 0.07, 0.07), 0.06, 0.022, 0, 360, "#F2C14E", eltern=deckel)
 
 
 def req_cup():
@@ -897,6 +1024,38 @@ def req_door_open():
 
 def req_door_closed():
     _tuer(False)
+
+
+def req_board():
+    """Haengende Holztafel, Ursprung = Tafelmitte; die Schrift kommt von aufschrift("board")."""
+    b, h = AUFSCHRIFT_ORT["board"][3:5]
+    kasten((0, 0, 0), (b + 0.16, 0.08, h + 0.16), "#8A5A36", 0.03)
+    for s in (-1, 1):
+        kasten((0, -0.045, s * (h / 2 + 0.035)), (b + 0.2, 0.05, 0.11), "#A8713F", 0.02)
+        strang((s * b * 0.32, 0.0, h / 2 + 0.08), (0.0, 0.0, TAFEL_NAGEL), 0.012, "#3A2B26")
+        kugel((s * (b / 2 + 0.02), -0.08, h / 2 + 0.035), (0.035, 0.025, 0.035), "#D9B36A", seg=8)
+    kugel((0, -0.02, TAFEL_NAGEL), (0.06, 0.05, 0.06), "#D9B36A", seg=10)
+
+
+TAFEL_NAGEL = 1.1                                       # Aufhaengepunkt ueber der Tafelmitte
+TAFEL_SCHRIFT = (0.92, 0.88, 0.8)                       # Anteil der Breite und Hoehe fuer die Schrift, Buchstaben schmaler
+ZEICHEN_B, ZEICHEN_H, ZEILE_H = 0.602, 0.729, 1.11      # DejaVu Sans Mono je Schriftgrad: Vorschub, Versalhoehe, Zeilenabstand
+
+
+def buchstaben_hoehe(zeilen):
+    """Versalhoehe (Meter, eher knapp gerechnet) der Tafelschrift fuer diese Zeilen."""
+    b, h = AUFSCHRIFT_ORT["board"][3:5]
+    quer = b * TAFEL_SCHRIFT[0] / (TAFEL_SCHRIFT[2] * max(map(len, zeilen)) * ZEICHEN_B)
+    hoch = h * TAFEL_SCHRIFT[1] / ((len(zeilen) - 1) * ZEILE_H + ZEICHEN_H)
+    return min(quer, hoch) * ZEICHEN_H
+
+
+def tafel_zeilen(text):
+    """Grossbuchstaben in 3 bis 5 Zeilen (weniger Woerter: je Wort eine), so dass die Buchstaben moeglichst gross werden."""
+    w = text.upper().split()
+    moeglich = range(min(3, len(w)), min(5, len(w)) + 1)
+    teilungen = ([" ".join(w[a:b]) for a, b in zip((0, *s), (*s, len(w)))] for n in moeglich for s in itertools.combinations(range(1, len(w)), n - 1))
+    return max(teilungen, key=lambda z: (buchstaben_hoehe(z), -sum(len(x) ** 2 for x in z)))
 
 
 TISCH_Z = 0.42
@@ -929,8 +1088,18 @@ AUFSCHRIFT_ORT = {
     "mirror": (0, -0.12, 0.1, 0.44, 0.13, "#FFF6E5"), "key": (0.05, -0.06, 0.0, 0.36, 0.11, "#FFF6E5"),
     "lantern": (0, -0.2, 0.05, 0.34, 0.11, "#FFF6E5"), "sofa": (0, -0.49, 0.32, 0.9, 0.25, "#FFF6E5"),
     "cup": (0, -0.125, 0.11, 0.19, 0.11, "#FFF6E5"),
+    "calendar": (0, -0.04, 0.23, 0.54, 0.38, "#FFF6E5"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
+    "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
 }
+
+
+HAUSNUMMER_ORT = (0, -0.14, 1.45, 0.66, 0.62, "#FFF6E5")   # ein oder zwei Zeichen an der geschlossenen Tuer: grosse Tafel
+
+
+def aufschrift_ort(req, text):
+    """Eintrag aus AUFSCHRIFT_ORT; eine kurze Hausnummer an der geschlossenen Tuer bekommt die grosse Tafel."""
+    return HAUSNUMMER_ORT if req == "door_closed" and 0 < len(text.lstrip("~=")) <= 2 else AUFSCHRIFT_ORT[req]
 
 
 def _textkurve(text, farbe, font=None):
@@ -947,12 +1116,18 @@ def _textkurve(text, farbe, font=None):
     return c
 
 
+STRICH_FARBE, STRICH_UEBER, STRICH_DICKE = "#D81E26", 1.14, 0.19   # "=": Farbe, Laenge je Wortbreite, Dicke je Schildhoehe
+
+
 def aufschrift(req, text, font=None):
-    """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern."""
-    x, y, z, b, h, farbe = AUFSCHRIFT_ORT[req]
-    ritz = text.startswith("~")
-    text = text.lstrip("~")
-    if len(text) > 12 and " " in text:   # zwei Zeilen
+    """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern. "=" vorn: rot durchgestrichen."""
+    x, y, z, b, h, farbe = aufschrift_ort(req, text)
+    ritz, durch = text.startswith("~"), text.startswith("=")
+    text = text.lstrip("~=")
+    tafel = req == "board"
+    if tafel:
+        text = "\n".join(tafel_zeilen(text))
+    elif len(text) > 12 and " " in text:   # zwei Zeilen
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
         text, z, h = text[:mitte] + "\n" + text[mitte + 1:], z + h * 0.3, h * 1.6
     kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
@@ -961,9 +1136,20 @@ def aufschrift(req, text, font=None):
     bpy.context.view_layer.update()
     xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]
     f = min(b * 0.9 / max(max(xs) - min(xs), 1e-3), h * 0.82 / max(max(ys) - min(ys), 1e-3))
-    o.scale = (f, f, f)
+    fx = f
+    if tafel:   # schmalere Buchstaben, dafuer hoeher
+        bb, hh, eng = TAFEL_SCHRIFT
+        f = min(b * bb / (eng * max(max(xs) - min(xs), 1e-3)), h * hh / max(max(ys) - min(ys), 1e-3))
+        fx = f * eng
+    o.scale = (fx, f, f)
     for dx in () if ritz else (-0.012, 0.012):   # fett durch Versatz; curve.offset liesse die Buchstaben zulaufen
-        _obj(c, (x + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (f, f, f), name="text")
+        _obj(c, (x + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (fx, f, f), name="text")
+    if durch:   # je Zeile ein leicht schraeger Strich vor der Schrift, etwas ueber die Wortbreite hinaus
+        breite, zeilen = (max(xs) - min(xs)) * f * STRICH_UEBER, text.count("\n") + 1
+        for n in range(zeilen):
+            hoch = z + ((zeilen - 1) / 2 - n) * 0.95 * f
+            kasten((x, y - 0.03, hoch), (breite, 0.01, h * STRICH_DICKE / zeilen ** 0.5), STRICH_FARBE, 0.0,
+                   rot=(0, -math.atan2(h * 0.3 / zeilen, breite), 0))
     if ritz:   # Kratzer quer durch die Schrift
         r = random.Random(len(text))
         for _ in range(5):
@@ -972,8 +1158,8 @@ def aufschrift(req, text, font=None):
 
 
 REQ_BAUER = {n: globals()["req_" + n] for n in ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
-                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup")}
-GROSS = ("door_open", "door_closed", "sofa")   # stehen am Platz, werden nie in der Pfote gehalten
+                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar")}
+GROSS = ("door_open", "door_closed", "sofa", "board")   # stehen am Platz, werden nie in der Pfote gehalten
 
 
 # ---------- Handlungen: Halsbandreihen, Schild mit zwei Zeilen, Schluessel, Halsband am Hals, Glockengestell ----------

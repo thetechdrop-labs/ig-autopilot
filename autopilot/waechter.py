@@ -5,7 +5,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
-from . import pruefen, takt
+from . import pruefen, stadt_ids, takt
 from .konfig import ROOT, lade_config
 
 LABEL = "autopilot-ausfall"
@@ -88,7 +88,7 @@ def befunde(posten, jetzt, zeit_fn=git_zeit, config=None, insights=()):
     """Liste von Befund-Texten (leer = alles ok). Ohne jede media_id im Log: kein Befund (frisches Repo).
     Mit `config`: 24-h-Alarm nur, wenn im Fenster ein Slot fällig war (Slots dürfen > 24 h auseinanderliegen)."""
     out = []
-    mit = [p for p in posten if p.get("media_id")]
+    mit = [p for p in posten if p.get("media_id") and not stadt_ids.ist_test_eintrag(p)]   # Testposts verdecken keinen Ausfall
     if mit:
         letzte = mit[-1]
         z = log_zeit(letzte)
@@ -96,7 +96,7 @@ def befunde(posten, jetzt, zeit_fn=git_zeit, config=None, insights=()):
         if z is not None and jetzt - z > MAX_ALTER and _slot_war_faellig(config, insights, posten, jetzt):
             out.append(f"Seit über 24 h keine neue media_id (letzte: {z.strftime('%Y-%m-%d %H:%M')} UTC)")
     heute = jetzt.strftime("%Y-%m-%d")
-    n = sum(1 for p in posten if p.get("datum") == heute and p.get("fehler"))
+    n = sum(1 for p in posten if p.get("datum") == heute and p.get("fehler") and not stadt_ids.ist_test_eintrag(p))
     if n >= MAX_FEHLER:
         out.append(f"{n} Fehler-Einträge am {heute}")
     return out
