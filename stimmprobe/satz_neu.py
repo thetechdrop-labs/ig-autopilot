@@ -8,7 +8,7 @@ from autopilot import stadt_stimme as st, stadt_story
 from autopilot.konfig import ROOT
 from autopilot.stadt_vorrat import Gh
 
-fid, nr = re.fullmatch(r"([abe]\d{2,}):(\d{1,2})", sys.argv[1]).groups()
+fid, nr = re.fullmatch(r"([abcdekr]\d{2,}):(\d{1,2})", sys.argv[1]).groups()
 nr, anzahl = int(nr), int(sys.argv[2]) if len(sys.argv) > 2 else 10
 with tempfile.TemporaryDirectory() as t:
     t, gh = Path(t), Gh(ROOT)
