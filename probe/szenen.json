@@ -36,29 +36,45 @@
   "name": "p1181",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
+   "set": "school",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "mum",
+     "id": "tutor",
      "ausdruck": "sad",
      "aktion": "hold",
-     "platz": "rechts"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
+     "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [
     "letter"
    ],
-   "kamera": "medium",
+   "kamera": "high",
    "sprecher": null,
-   "weit": true
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "haar",
+     "wer": "tutor",
+     "ab": null,
+     "ziel": "grau"
+    },
+    {
+     "art": "alt",
+     "wer": "tutor",
+     "ab": null,
+     "ziel": "an"
+    },
+    {
+     "art": "sitz",
+     "wer": "tutor",
+     "ab": null
+    }
+   ],
+   "aufschrift": {
+    "letter": "88 ABCDE"
+   }
   }
  },
  {
@@ -113,26 +129,37 @@
   "name": "p1184",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
+   "set": "school",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "mum",
-     "ausdruck": "sad",
-     "aktion": "idle",
-     "platz": "rechts"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "sad",
-     "aktion": "look_right",
-     "platz": "links"
+     "id": "tutor",
+     "ausdruck": "happy",
+     "aktion": "hold",
+     "platz": "mitte"
     }
    ],
    "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "high",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "letter",
+     "ab": "sieben",
+     "text": "88 ABCDE"
+    }
+   ],
+   "aufschrift": {
+    "letter": "8 ABCD"
+   },
+   "klasse": true,
+   "klasse_art": "hand",
+   "klasse_ab": "vier"
   }
  },
  {
@@ -328,33 +355,46 @@
   "name": "p1192",
   "dauer": 3.0,
   "szene": {
-   "set": "house_front",
+   "set": "school",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "max",
-     "ausdruck": "neutral",
-     "aktion": "look_up",
+     "id": "kid",
+     "ausdruck": "sad",
+     "aktion": "hold",
      "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [
-    "board"
+    "letter"
    ],
    "kamera": "high",
    "sprecher": null,
-   "aufschrift": {
-    "board": "8"
-   },
+   "stil": "block",
    "bewegung": [
     {
+     "art": "groesse",
+     "wer": "kid",
+     "ab": null,
+     "ziel": 0.6
+    },
+    {
      "art": "text",
-     "wer": "board",
-     "ab": "fuenf",
-     "text": "8?"
+     "wer": "letter",
+     "ab": "sieben",
+     "text": "ABCDE"
+    },
+    {
+     "art": "text",
+     "wer": "letter",
+     "ab": "acht",
+     "text": ""
     }
-   ]
+   ],
+   "aufschrift": {
+    "letter": "ABCDE FGHIKLM"
+   }
   }
  }
 ]
