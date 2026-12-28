@@ -797,6 +797,12 @@ def welt_xy(u, d, gier):
     return u * math.cos(gier) - d * math.sin(gier), u * math.sin(gier) + d * math.cos(gier)
 
 
+def sofa_bruch(h, t):
+    """0 = das Sofa steht heil, 1 = eingebrochen (federt kurz nach). Erst sitzt die Figur, dann gibt es nach."""
+    landung = h["t0"] + 0.6 * (h["t1"] - h["t0"])
+    return figuren.fall((t - landung - BRUCH_NACH) / BRUCH_S)
+
+
 def sitzer(szene):
     """Index der Figur, die auf dem Sofa sitzt: Max, sonst die erste, die nicht spricht; nie beim Laufen oder mit Tuer im Bild."""
     req = szene["requisiten"]
@@ -1592,11 +1598,12 @@ def stellung(s, i, lt, innen):
         if f["aktion"] == "turn_away" and not spiegeln:
             gier = math.pi + kam_gier - 0.3 * (1 if u <= 0 else -1)
         oben = p["hoch"]
-        if sinkt:   # steht vor dem niedrigen Sofa und sinkt darauf; die anderen ruecken heran
+        if sinkt:   # steht vor dem Sofa, setzt sich, dann bricht es ein; die anderen ruecken heran
             if f["id"] == sinkt["wer"]:
                 q = figuren.fall(fortschritt(sinkt, s["t0"] + lt))
                 g = GROESSE[f["id"]]
-                d, oben = -0.95 + 0.8 * q, (SITZ_Z * SOFA_TIEF - 0.3 * g - 0.1) * q
+                b = sofa_bruch(sinkt, s["t0"] + lt)
+                d, oben = -0.95 + 0.8 * q, (SITZ_Z * (1 - (1 - SOFA_TIEF) * b) - 0.3 * g - BRUCH_AB * b) * q
             else:
                 u, d = plan[sitz]["u"] + math.copysign(NACHBAR, u - plan[sitz]["u"]), -0.9
         if handlung(s, "klatschen") and handlung(s, "laeuten") and len(figs) == 2:   # die Glocke bleibt zwischen beiden frei
@@ -2255,7 +2262,8 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
 
 
 # ---------- Einstellungen zu Handlungen: Zeiten aus der Handlung, Ausschnitt um das, was passiert ----------
-SOFA_TIEF, NACHBAR = 0.6, 1.5        # Hoehe des Sofas beim Sinken (Faktor); Abstand der Figur daneben
+SOFA_TIEF, NACHBAR = 0.6, 1.5        # Hoehe des Sofas nach dem Sinken (Faktor); Abstand der Figur daneben
+BRUCH_NACH, BRUCH_S, BRUCH_KIPP, BRUCH_AB, BRUCH_MITTE = 0.08, 0.26, 0.15, 0.06, 0.55   # Sofa bricht: Sekunden nach der Landung, Dauer, Schieflage, sackt ab, Bildmitte neben der Figur
 SCHILD_ORT, SCHILD_GR = (0.0, -0.72, 0.26), 1.2   # Halsband mit Schild auf niedrigem Sockel, direkt vor der Figur
 GLOCKE_Y = 2.0
 HANDLUNG_MAX_S = 2.9
@@ -2265,6 +2273,7 @@ TRAG_VORN, TRAG_BLICK = 0.36, 0.25   # Helfer unter der vorderen Stange (Masse d
 # Ausschnitt: (Ziel, Hoehe, Linse, Kamerahoehe, Ziel im Bild, Gieren)
 AUSSCHNITT = {
     "sofa": ((0.45, -0.5, 1.35), 5.0, 50, 0.7, 0.62, 0.0),          # x ab der Figur, die hustet oder sinkt
+    "bruch": ((0.0, -0.5, 1.35), 5.7, 50, 0.7, 0.62, 0.0),
     "reihen": ((0.0, -1.1, 1.05), 6.2, 45, 0.9, 0.62, 0.0),
     "reihe": ((0.0, -1.25, 0.75), 2.45, 60, 0.45, 0.55, 0.0),        # x = Mitte der Namensgruppe
     "glocke": ((0.0, GLOCKE_Y, 2.45), 4.0, 50, -0.5, 0.52, 0.12),
@@ -2325,6 +2334,9 @@ def handlung_schnitte(s, i, innen):
     else:
         wer = (handlung(s, "husten") or handlung(s, "sinken"))["wer"]
         plan = [(s["t0"], _ausschnitt("sofa", lage[wer][0]))]
+        neben = [xy[0] for f, xy in lage.items() if f != wer]
+        if handlung(s, "sinken") and neben:   # beide Figuren und das Sofa im Bild, egal auf welcher Seite
+            plan = [(s["t0"], _ausschnitt("bruch", lage[wer][0] + math.copysign(BRUCH_MITTE, neben[0] - lage[wer][0])))]
     out = plan[:1]
     for t, a in plan[1:]:
         t = min(t, s["t1"] - MIN_S)
@@ -3593,7 +3605,11 @@ def main():
                 x, y = welt_xy(plan[sitz]["u"], 0.1, kam_gier)
                 ort = (x, y, 0.0)
                 d["w"].rotation_euler = (0, 0, kam_gier)
-                d["w"].scale = (1, 1, SOFA_TIEF if handlung(s, "sinken") else 1)
+                if handlung(s, "sinken"):
+                    b = sofa_bruch(handlung(s, "sinken"), t)
+                    ort = (x, y, -BRUCH_AB * b)
+                    d["w"].rotation_euler = (0, BRUCH_KIPP * b, kam_gier)
+                    d["w"].scale = (1, 1, 1 - (1 - SOFA_TIEF) * b)
             elif n == 0 and haelt is not None and not gross and r != s.get("offen"):   # offen steht: der Deckel lehnt an
                 x, y, gier = lage[haelt]
                 g = kader[figs[haelt]["id"]]["gr"]
