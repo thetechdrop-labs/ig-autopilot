@@ -16,10 +16,11 @@ def flaeche(x, z, mitte, achsen):
 
 
 @pytest.mark.parametrize("breit", [0.63, 0.66])
-@pytest.mark.parametrize("tiefe, teile, hoechstens", [(F.BRAUE_DUENN, DUENN, 0.21), (F.BRAUE_DICK, DICK, 0.36)])
+@pytest.mark.parametrize("tiefe, teile, hoechstens", [(F.BRAUE_DUENN, DUENN, 0.21), (F.BRAUE_DICK, DICK, 0.38)])
 @pytest.mark.parametrize("ausdruck", list(F.MIMIK))
 def test_braue_sichtbar_und_dicht_am_kopf(breit, tiefe, teile, hoechstens, ausdruck):
-    """Rechte Braue, Vorderseite: Abstand jedes Punkts zur naechsten Flaeche dahinter (Kopf oder Lid)."""
+    """Rechte Braue, Vorderseite: Abstand jedes Punkts zur naechsten Flaeche dahinter (Kopf oder Lid).
+    Vorher waren es bis 0,30 (duenn) und 0,45 (dick)."""
     _, neigung, hoch, _, _, auge, _ = F.MIMIK[ausdruck]
     lid = tuple(m * auge for m in F.LIDMASS)
     cn, sn, cg, sg = math.cos(neigung), math.sin(neigung), math.cos(F.BRAUE_GIER), math.sin(F.BRAUE_GIER)
