@@ -164,6 +164,33 @@ def test_ton_wechselt_an_beiden_naehten_mit_dem_bild(pakete, tmp_path, monkeypat
     assert tonwechsel == pytest.approx(bildwechsel, abs=0.04)
 
 
+def test_fehlerfall_leiser_satz_wird_auch_im_gesamtfilm_angehoben(pakete, tmp_path, monkeypatch):
+    """Zweiter Satz von Teil 1 liegt 26 dB unter den anderen: in der gemischten Stimme hoechstens der erlaubte Abstand."""
+    echt, gesehen = stadt_gesamt.stimme, {}
+
+    def leise(teile, bilder, ziel, **kw):
+        echt(teile, bilder, ziel, **kw)
+        with wave.open(str(ziel), "rb") as w:
+            p, x = w.getparams(), np.frombuffer(w.readframes(w.getnframes()), np.int16).copy()
+        x[int(1.5 * 24000):3 * 24000] = x[int(1.5 * 24000):3 * 24000] // 20
+        with wave.open(str(ziel), "wb") as w:
+            w.setparams(p)
+            w.writeframes(x.tobytes())
+
+    def merke(r, dauer, wav, bett, ziel, **kw):
+        with wave.open(str(wav), "rb") as w:
+            gesehen["x"] = np.frombuffer(w.readframes(w.getnframes()), np.int16) / 32768
+        raise reel.ReelFehler("genug gesehen")
+    monkeypatch.setattr(stadt_gesamt, "stimme", leise)
+    monkeypatch.setattr(reel, "rendere", merke)
+    with pytest.raises(reel.ReelFehler):
+        stadt_gesamt.gesamt(ROOT, {}, IDS, gh=entwurf(pakete))
+    ton_, pegel = stadt_gesamt.stadt_ton, stadt_gesamt.stadt_ton.satz_pegel
+    x = gesehen["x"]
+    normal, still = pegel(x[int(0.3 * 24000):int(0.7 * 24000)], 24000), pegel(x[int(1.6 * 24000):int(2.7 * 24000)], 24000)
+    assert normal - still == pytest.approx(max(ton_.LEISE_ABSTAND_DB, 26.0 - ton_.LEISE_MAX_DB), abs=0.5)
+
+
 def test_fuege_naehte_auf_ganzen_bildern_und_klaenge_wandern():
     teile = [{"folge": {"klaenge": [{"klang": "k", "szene": 2}, {"klang": "weg", "szene": 3}]}, "segs": segs(4.0, 3.01), "dauer": 4.0},
              {"folge": {"klaenge": [{"klang": "k", "szene": 1}]}, "segs": segs(4.0, None), "dauer": 4.0}]

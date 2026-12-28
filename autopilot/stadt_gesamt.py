@@ -191,7 +191,8 @@ def baue(teile, name, arbeit, config):
         return akt[1].copy()
     r._grundbild = grundbild
     try:
-        reel.rendere(r, dauer, arbeit / "voice.wav", bett, mp4, bett_fertig=True)
+        laut = stadt_ton.leise_anheben(segs, arbeit / "voice.wav", arbeit / "voice_laut.wav")   # wie bei jeder Folge
+        reel.rendere(r, dauer, laut, bett, mp4, bett_fertig=True)
     finally:
         quelle.close()
     fehler = reel.pruefe_ausgabe(mp4, MAX_S)
