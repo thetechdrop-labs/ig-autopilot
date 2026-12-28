@@ -15,7 +15,7 @@ SLOTS=(02:10 08:10 11:10 14:10 17:10 20:10 23:10)
 TEST_SLOTS=(00:10 04:10 06:10 10:10 13:10 16:10 18:10 19:10 22:10)
 STADT_SLOTS=(18:10)   # Serie Barkington: taeglich ohne Enddatum (14:10/23:10 stehen in SLOTS); ohne STADT_AN=ja beendet post.yml ihn
 STADT_TEST_SLOTS=(21:10)   # Testlinie ab STADT_TEST_AB (config.yaml stadt.test); ohne STADT_TEST_AN=ja ueberspringt post.yml ihn
-STADT_TEST_AB=2027-01-03
+STADT_TEST_AB=2026-12-30
 TEST_VON=2026-12-18
 TEST_BIS=2026-12-31
 GH=${SLOT_GH:-/opt/homebrew/bin/gh}
