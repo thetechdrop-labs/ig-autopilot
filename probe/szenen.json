@@ -1,30 +1,6 @@
 [
  {
-  "name": "p980",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "school",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "tutor",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "wide",
-   "sprecher": null,
-   "stil": "block",
-   "klasse": true,
-   "klasse_art": "ruhig"
-  }
- },
- {
-  "name": "p981",
+  "name": "p991",
   "dauer": 3.0,
   "szene": {
    "satz": "eins zwei drei vier fuenf sechs sieben acht",
@@ -42,7 +18,7 @@
   }
  },
  {
-  "name": "p982",
+  "name": "p992",
   "dauer": 3.0,
   "szene": {
    "satz": "eins zwei drei vier fuenf sechs sieben acht",
@@ -67,108 +43,7 @@
   }
  },
  {
-  "name": "p983",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "school",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "tutor",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "klasse": true,
-   "klasse_art": "schlaff",
-   "klasse_ab": "zwei"
-  }
- },
- {
-  "name": "p984",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "school",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "tutor",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "sitz",
-     "wer": "tutor",
-     "ab": "zwei"
-    },
-    {
-     "art": "sitz",
-     "wer": "kid",
-     "ab": "zwei"
-    }
-   ]
-  }
- },
- {
-  "name": "p985",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "school",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "tutor",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "tuer",
-     "wer": null,
-     "ab": "zwei",
-     "ziel": "auf"
-    },
-    {
-     "art": "gehen",
-     "wer": "tutor",
-     "ab": "drei",
-     "ziel": "herein"
-    }
-   ]
-  }
- },
- {
-  "name": "p986",
+  "name": "p996",
   "dauer": 3.0,
   "szene": {
    "satz": "eins zwei drei vier fuenf sechs sieben acht",
@@ -200,7 +75,7 @@
   }
  },
  {
-  "name": "p987",
+  "name": "p997",
   "dauer": 3.0,
   "szene": {
    "satz": "eins zwei drei vier fuenf sechs sieben acht",
@@ -233,134 +108,6 @@
      "nach": "tutor"
     }
    ]
-  }
- },
- {
-  "name": "p990",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "wide",
-   "sprecher": null,
-   "puppen": 10
-  }
- },
- {
-  "name": "p991",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "school",
-   "zeit": "tag",
-   "figuren": [],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "wide",
-   "sprecher": null,
-   "puppen": 12
-  }
- },
- {
-  "name": "p992",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "forest_edge",
-   "zeit": "abend",
-   "figuren": [],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "wide",
-   "sprecher": null,
-   "puppen": 8
-  }
- },
- {
-  "name": "p993",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "hilltop",
-   "zeit": "abend",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "happy",
-     "aktion": "look_up",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "scheuche": true
-  }
- },
- {
-  "name": "p994",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "square",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "doll",
-     "ausdruck": "neutral",
-     "aktion": "turn_away",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "puppe": "alt",
-   "bus_stop": true,
-   "an_haltestelle": "steht"
-  }
- },
- {
-  "name": "p995",
-  "dauer": 3.0,
-  "szene": {
-   "satz": "eins zwei drei vier fuenf sechs sieben acht",
-   "set": "house_front",
-   "zeit": "abend",
-   "figuren": [
-    {
-     "id": "doll",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "mitte"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "puppe": "kind",
-   "bus_stop": true,
-   "an_haltestelle": "sitzt"
   }
  }
 ]

@@ -14,7 +14,7 @@ BRUST, BRUST_V = 0.74, -0.42                  # Start und Ziel eines Lichtpunkts
 KINN = 1.08                                   # darunter fliegt der Bogen, damit die Gesichter frei bleiben
 STAFFEL_S = 0.25   # Punkte an "alle" starten nacheinander und kommen gemeinsam an
 LICHT_R, BOGEN_MIN, BOGEN_MAX = 0.085, 0.15, 0.45
-HOF_R, SCHWEBEN = 0.22, 0.03                  # Schein um den Lichtpunkt, so weit schwebt er auf und ab
+HOF_R, HOF_KLASSE, SCHWEBEN = 0.42, 0.7, 0.03   # Schein um den Lichtpunkt (vor einer Klasse kleiner), so weit schwebt er auf und ab
 STOCK_X, STOCK_Y, STOCK_Z = 0.64, -0.4, 0.76  # Griff des Stocks
 STUFE_W = 1.25   # wide: drei Reihen uebereinander, damit seitlich Platz fuer Hauptfiguren bleibt
 SITZE_WEIT = (*((x, 1.5, 0.0) for x in (-1.1, 0.0, 1.1)), *((x, 2.3, STUFE_W) for x in (-1.1, 0.0, 1.1)),
@@ -23,6 +23,7 @@ SITZE_WEIT_TUER = (*((x, 1.5, 0.0) for x in (-2.0, -0.9, 0.2)), *((x, 2.3, STUFE
 STEHT = 0.55   # Standhoehe eines Kinds: deutlich ueber dem Sitzen
 KLASSE_MAX = 8                                # so viele Ziele kann ein Szenenfeld klasse bei nach "alle" zusaetzlich liefern
 ZURUECK, TIEFER, STUHL_HOCH = 0.35, 0.14, 0.17   # Stuhl: so weit hinter dem Stand, so viel sinkt die Figur (je Groesse), Sitzflaeche
+SAUM_Z, HAND_AB = -0.36, 0.07                   # Unterkante des Buendchens, so weit darunter sitzt die Mitte der Hand
 KLASSE_G, STUFE = 0.72, 0.55                    # Groesse der Klassenkinder, Hoehe der Stufe unter der hinteren Reihe
 # Plaetze (x, y, Stufe) hinter bzw. neben den Hauptfiguren; bei x = +-2.5 und y > 2.4 stehen die Tische der Kulisse
 SITZE = ((-2.5, 2.55, 0.0), (-1.25, 1.95, 0.0), (1.25, 1.95, 0.0), (2.5, 2.55, 0.0), (-1.75, 2.95, STUFE), (-0.6, 2.95, STUFE),
@@ -216,7 +217,7 @@ def stelle(lichter, s, t, ox, figs, lage, hoch, kader, dinge, haelt, zweite, ext
         if not punkt["col"].hide_render:
             (x, y, z), flug = orte[n]
             if punkt.get("hof"):
-                punkt["hof"].scale = (0.3 + 0.7 * flug,) * 3
+                punkt["hof"].scale = (HOF_R * (HOF_KLASSE if extra else 1.0) * (0.3 + 0.7 * flug),) * 3
             punkt["w"].location = (x, y, z + SCHWEBEN * math.sin(2.6 * t + 1.7 * n))
 
 
@@ -449,6 +450,7 @@ def _kind(fig, halter, platz, n, art, p, t, lt):
         arm.location = (ort[0] + seite * (0.24 * ganz + 0.08 * halb), ort[1], ort[2] + 0.2 * ganz + 0.04 * halb)
         arm.scale = (1.0, 1.0, lang)
         hand.scale = (figuren.PFOTE[0], figuren.PFOTE[1], figuren.PFOTE[2] / lang)
+        hand.location = (*tuple(hand.location)[:2], SAUM_Z - HAND_AB / lang)   # bleibt am Buendchen, auch wenn der Arm gestreckt ist
         if ganz or halb:
             arm.rotation_euler = (-0.1 * (ganz + halb), -seite * (3.0 * ganz + 2.6 * halb), 0)
     matt = p if art == "schlaff" else 0.0
