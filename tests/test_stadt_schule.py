@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from .stadt_attrappe import Ding, laufe
+from .stadt_attrappe import Ding, bildort, laufe
 from .test_stadt_block import Figuren, Teil, bau, ecken, haengt_an  # noqa: F401  (bau ist eine Fixture)
 from .test_stadt_nebel import stadt, stadt_sets  # noqa: F401
 
@@ -18,6 +18,7 @@ WELT = stadt_story.lade_welt()
 SATZ = "one two three four five six seven eight"
 WORTE = [[w, 0.35 * k, 0.35 * k + 0.3] for k, w in enumerate(SATZ.split())]
 FPS = 12
+SCHEITEL = 1.85
 VORHER, NACHHER = 2, 33   # vor "three" (0.7 s) und lange danach
 
 
@@ -184,6 +185,28 @@ def test_groesse_schrumpft_am_boden_bei_gleicher_kamera(monkeypatch, bau):
     assert nach[0] == vor[0] and nach[0][2] == 0, "Fuesse bleiben am Boden"
     ohne, _ = lauf(monkeypatch, szene([fig()], None))
     assert all((b[n]["kamera"], b[n]["linse"]) == (ohne[n]["kamera"], ohne[n]["linse"]) for n in b), "die Kamera bleibt"
+
+
+@pytest.mark.parametrize("kam", ["high", "low", "medium"])
+def test_von_anfang_an_kleine_figur_steht_nicht_am_unteren_rand(monkeypatch, bau, kam):
+    s = szene([fig(aktion="hold")], [e("groesse", "kid", 0.6, ab=None)], req=["letter"], kamera=kam)
+    neu = lauf(monkeypatch, s)[0]
+    monkeypatch.setattr(stadt_schule, "klein_blick", lambda *a: 0.0)
+    alt = lauf(monkeypatch, s)[0]
+
+    def hoch(b, n, name, z=0.0):   # Bildhoehe, 0 = oben
+        (x, y, z0), _, gr = ort(b[n], name)
+        return bildort(stadt, b[n], (x, y, z0 + z * gr[0]))[1]
+    for n in neu:
+        assert hoch(neu, n, "req_letter") < min(0.77, hoch(alt, n, "req_letter") - 0.05), "Zettel ueber dem verdeckten Rand"
+        assert hoch(neu, n, "block_kid", SCHEITEL) > 0.33, "Kopf unter dem Untertitel"
+
+
+@pytest.mark.parametrize("ab,ziel,soll", [(None, 0.6, 0.44), (None, 1.2, 0.0), ("three", 0.6, 0.0)])
+def test_klein_blick_nur_ab_dem_ersten_bild(ab, ziel, soll):
+    s = {"bewegung": [{"art": "groesse", "wer": "kid", "ziel": ziel, "t0": None if ab is None else 0.7}]}
+    assert stadt_schule.klein_blick(s, "kid") == pytest.approx(soll)
+    assert stadt_schule.klein_blick(s, "tutor") == 0.0
 
 
 def test_groesse_nimmt_gehaltenes_mit(monkeypatch, bau):
