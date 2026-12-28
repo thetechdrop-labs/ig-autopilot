@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mg  # noqa: E402
 import stadt_bewegung as bew  # noqa: E402
 import stadt_figuren as figuren  # noqa: E402
+import stadt_puppen as puppen_  # noqa: E402
 from stadt_figuren import _greife as stadt_figuren_greife  # noqa: E402
 import stadt_block as block  # noqa: E402
 import stadt_tueren as tueren_  # noqa: E402
@@ -21,7 +22,7 @@ SETS = ("square", "street", "house_front", "hilltop", "forest_edge", "school", "
 BLOCK_SETS = ("hallway", "school_front", "clock_tower")   # nur mit stil block, ohne door_-Requisiten
 ZEITEN = ("tag", "abend", "nacht")
 WETTER = ("klar", "nebel", "fenster")
-FIGUREN = ("bruno", "mum", "emma", "max", "mayor", "teacher", "shopkeeper", "pup_a", "pup_b", "stranger", "elder", "giant", "robot")
+FIGUREN = ("bruno", "mum", "emma", "max", "mayor", "teacher", "shopkeeper", "pup_a", "pup_b", "stranger", "elder", "giant", "robot", "doll")
 AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 LICHTER_AUS_S = 0.25   # so lange dauert das Ausgehen (Szenenfeld lichter_aus), es endet am genannten Anteil
 AKTIONEN = ("idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold", "look_up")
@@ -74,11 +75,11 @@ BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")   #
 BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
 # Figurenmasse bei Groesse 1: Groesse, halbe Kopfbreite mit Ohren, hoechster Punkt (Ohren, Hut)
 GROESSE = _Masse(0, {"bruno": 1.0, "mum": 1.32, "emma": 1.02, "max": 1.26, "mayor": 1.4, "teacher": 1.25, "shopkeeper": 1.3, "pup_a": 0.72,
-           "pup_b": 0.72, "stranger": 1.0, "elder": 1.08, "giant": 2.0, "robot": 1.18})
+           "pup_b": 0.72, "stranger": 1.0, "elder": 1.08, "giant": 2.0, "robot": 1.18, "doll": 1.12})
 HALB = _Masse(1, {"bruno": 0.8, "mum": 0.82, "emma": 0.74, "max": 0.82, "mayor": 0.76, "teacher": 0.74, "shopkeeper": 0.74, "pup_a": 0.8,
-        "pup_b": 0.74, "stranger": 0.8, "elder": 0.8, "giant": 0.8, "robot": 0.76})
+        "pup_b": 0.74, "stranger": 0.8, "elder": 0.8, "giant": 0.8, "robot": 0.76, "doll": 0.7})
 OBEN = _Masse(2, {"bruno": 2.15, "mum": 2.15, "emma": 2.4, "max": 2.35, "mayor": 2.62, "teacher": 2.95, "shopkeeper": 2.45, "pup_a": 2.15,
-        "pup_b": 2.4, "stranger": 2.45, "elder": 2.3, "giant": 2.7, "robot": 2.35})
+        "pup_b": 2.4, "stranger": 2.45, "elder": 2.3, "giant": 2.7, "robot": 2.35, "doll": 2.35})
 GANG = {"elder": 0.65}   # Faktor auf den Weg beim Gehen (wie STECKBRIEF gang)
 # Der sehr grosse Schlaefer "giant": allein oder hinten auf dem Boden, davor hoechstens zwei kleine Figuren; die Kamera zeigt ihn immer ganz
 RIESE_NEBEN = tuple(n for n, g in GROESSE.items() if g < 1.1)
@@ -651,6 +652,8 @@ def normalisiere(szene):
         raise ValueError(bew.szenen_fehler(s)[0])
     if "robot" in da and bew.roboter_fehler(s):
         raise ValueError(bew.roboter_fehler(s)[0])
+    if puppen_.fehler(s):
+        raise ValueError(puppen_.fehler(s)[0])
     neu, auf = _handlungsfelder(s, da), s.get("aufschrift")
     if "halsbaender" in neu or "schild" in neu:
         auf = {k: v for k, v in auf.items() if k != "collar"}
@@ -672,6 +675,7 @@ def normalisiere(szene):
         out.update(klasse=True, klasse_art=s.get("klasse_art", "ruhig"), **{k: s[k] for k in ("klasse_ab", "klasse_t0") if k in s})
     if s.get("turm"):
         out["turm"] = True
+    puppen_.uebernehme(s, out)
     for e in bew.eintraege(out, "arm"):   # wer das Telefon ans Ohr nimmt, haelt es von Anfang an (haelt sonst niemand etwas)
         if e["ziel"] == "ohr" and not any(f["aktion"] in ("hold", "walk") and (f["aktion"] == "hold" or f["id"] == e["wer"]) for f in figuren):
             req.insert(0, req.pop(req.index("phone")))
@@ -1549,6 +1553,10 @@ def stellung(s, i, lt, innen):
     dg, dh = variante(i, kam)
     kam_gier = 0.0 if spiegeln or eigene_kamera(s) else (KAMERAS[kam][3] + dg) * (0.7 if innen else 1.0)
     kam_gier = nummer_frei(s, kam_gier)
+    if s.get("scheuche") or s.get("bus_stop"):
+        return puppen_.stellung(s, kam_gier, fi, GROESSE)
+    if puppen_.weit(s):
+        return puppen_.stellung_weit(s, fi)
     if s.get("vorn"):
         return vorn_stellung(s)
     if "board" in s["requisiten"]:
@@ -1959,6 +1967,10 @@ def grundausschnitt(s, st, innen):
         return tafel_ausschnitt(s, st)
     if st.get("nah"):
         return nah_ausschnitt(s, st)
+    if puppen_.weit(s):
+        return puppen_.ausschnitt_weit(s, KAMERAS)
+    if st.get("puppen_bild") and s["kamera"] not in ("close", "detail"):
+        return puppen_.ausschnitt(s, st, KAMERAS, HALB, GROESSE, BREITE)
     if s["kamera"] == "above":
         return aufsicht(s)
     if st.get("versteck") is not None:
@@ -2152,6 +2164,8 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     st = stellung(s, i, 0.0, innen)
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
+    if st.get("fest"):   # Totale mit Puppengruppe: die Kamera steht
+        return [("basis", 1.0, 0.0, None, basis)] * n
     if st.get("tafel") or st.get("vorn") or st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
         if s.get("naeher"):   # die Kamera steht, sonst wirkt die Silhouette kleiner
             return [("basis", 1.0, 0.0, None, basis)] * n
@@ -2420,6 +2434,8 @@ def kamera_bild(e, s, st, basis, t, innen):
         a = dict(e["rahmen"])
         a["hoehe"] *= 1 + e["hub"] * (1 - 2 * min(1.0, max(0.0, (t - e["t0"]) / max(e["t1"] - e["t0"], 1e-6))))
         return a
+    if st.get("fest"):
+        return {**basis, "gier": st["kam_gier"]}
     a = dict(basis) if e["fokus"] is None else figur_ausschnitt(e["art"], st, e["fokus"])
     p = 2 * min(1.0, max(0.0, (t - e["t0"]) / max(e["t1"] - e["t0"], 1e-6))) - 1   # -1 bis 1
     hub, seite, gross = e["hub"], 0.0, 0.0
@@ -3149,6 +3165,7 @@ def main():
     tueren = tueren_.baue(sc, szenen, sets, _sammlung)
     lichter = schule.baue(sc, szenen, _sammlung)
     schulorte = schule.baue_orte(sc, szenen, _sammlung)
+    puppen = puppen_.baue_kulisse(sc, szenen, welten, _sammlung)
     kiste, strahler = {}, None   # nur Filme mit kamera above: Zusatzkulisse, offenes Fenster, Scheinwerfer
     if any(s["kamera"] == "above" for s in szenen):
         kiste["stadt"], w = _sammlung(sc, "aufsicht", welten["square"]["ox"])
@@ -3164,7 +3181,7 @@ def main():
         sc.collection.objects.link(strahler)
     alle = [x[0] for x in extra.values()] + list(kiste.values()) + tuerlicht + list(schirme.values())
     alle += [x["col"] for g in (welten, leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
-    alle += [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte)
+    alle += [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte) + puppen_.sammlungen(puppen)
     alle += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + ([licht_col] if lichter_viele else [])
     umgestellt = any(s.get("alle_laternen") or handlung(s, "laeuten") and handlung(s, "klatschen")
                      or "menge" in s.get("schlaeft", ()) and gang_richtung(s) for s in szenen)
@@ -3176,6 +3193,7 @@ def main():
         if optik["licht"] != "ohne_linking":
             empfaenger = [x["col"] for g in (leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + list(schriften.values()) + [x[0] for x in extra.values()]
             empfaenger += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte)
+            empfaenger += puppen_.sammlungen(puppen)
             if not _kante_binden(ko, empfaenger):
                 warne("Light Linking nicht verfuegbar, Kantenlicht ohne Linking und schwaecher")
                 optik = {**optik, "licht": "ohne_linking"}
@@ -3301,6 +3319,7 @@ def main():
         st = stellung(s, i, lt, innen)
         tueren_.richten(s, st)
         schule.richten(s, st)
+        gruppe = puppen_.stelle_kulisse(puppen, s, st, ox, HINDERNISSE.get(s["set"], ()))
         figs, plan, lage, hoch, sitz, spiegeln, kam_gier = (st[k] for k in ("figs", "plan", "lage", "hoch", "sitz", "spiegeln", "kam_gier"))
         if not wb and s["set"]:
             sc.eevee.taa_render_samples = min(32, samples + 4) if kam in ("detail", "above") else samples   # Raster in der Unschaerfe
@@ -3390,11 +3409,14 @@ def main():
             geht_neu = tueren_.laeuft(s, f["id"], t)   # herein und stoss: Schritte nur unterwegs
             if geht_neu is not None:
                 los = geht_neu
-            figuren.bewege(fig, t * NAEHER_GANG if geht else t, ausdruck_,
-                           "walk" if geht or los else "idle" if spiegeln or f.get("schaut") or sitzt_ or stuhl_ else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
-                           starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
-                           lidschlag=1.0 if schlaf else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
-                           **({"schlaf": True} if schlaf else {}))
+            if f["id"] == "doll":   # starr: kein bewege
+                puppen_.stelle_figur(fig, s)
+            else:
+                figuren.bewege(fig, t * NAEHER_GANG if geht else t, ausdruck_,
+                               "walk" if geht or los else "idle" if spiegeln or f.get("schaut") or sitzt_ or stuhl_ else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
+                               starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
+                               lidschlag=1.0 if schlaf else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
+                               **({"schlaf": True} if schlaf else {}))
             if k in tuer_gang and los:   # Schritte nach der Strecke: am Ziel stehen beide Fuesse
                 u, weit, strecke = tuer_gang[k]
                 schwung = math.sin(math.pi * max(2, round(strecke / (0.45 * g))) * weit) if u < 1.0 else 0.0
@@ -3839,6 +3861,12 @@ def main():
         if not e:
             licht_ziel = vz
         cam.location = cp
+        if gruppe:
+            vorn = [((ox + x, y, hoch[k] + 1.2 * kader[f["id"]]["gr"]), HALB[f["id"]] * kader[f["id"]]["gr"], 1.2 * kader[f["id"]]["gr"])
+                    for k, (f, (x, y, _)) in enumerate(zip(figs, lage))]
+            vorn += [(tuple(dinge[r]["w"].location), 0.55, 0.35) for r in s["requisiten"] if s["aufschrift"].get(r)]
+            puppen_.raeumen(gruppe, vorn, lambda p: (*bildpunkt(cp, vz, linse, ziel_f, p), math.dist(tuple(cp), p),
+                                                     linse / 36.0 / max(0.1, tiefe(cp, vz, p))))
         if nebel:
             koepfe = [(ox + x, y, hoch[k] + 1.2 * kader[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage))]
             klar = nebel_punkte(koepfe, gestellt, (ox + motiv[0], motiv[1], motiv[2]) if motiv else None, tuple(vz))
