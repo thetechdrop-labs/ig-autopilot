@@ -6,13 +6,14 @@ import math
 import stadt_figuren as figuren
 import stadt_sets
 
-MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor")
+MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman")
 FIGUREN = (*MENSCHEN, "bruno", "emma", "max")
 # nur Menschen: (Groesse, halbe Kopfbreite mit Haaren, hoechster Punkt) bei Groesse 1, wie GROESSE/HALB/OBEN in stadt.py.
 # "shopkeeper" gibt es auch rund: die Kamera rechnet dort mit den Massen aus stadt.py, die Blockfassung passt hinein.
 MASSE = {"kid": (1.0, 0.9, 2.36), "mother": (1.3, 0.76, 2.4), "neighbour": (1.36, 0.74, 2.15),
          "teen": (1.22, 0.8, 2.45), "brother_a": (1.12, 0.84, 2.42), "brother_b": (1.08, 0.84, 2.34), "granddad": (1.28, 0.76, 2.25),
-         "shopkeeper": (1.3, 0.74, 2.45), "town_mayor": (1.35, 0.76, 2.65)}
+         "shopkeeper": (1.3, 0.74, 2.45), "town_mayor": (1.35, 0.76, 2.65),
+         "woman": (1.32, 0.76, 2.4)}
 
 KOPF = (1.14, 0.96, 0.98)   # Breite, Tiefe, Hoehe des Kopfwuerfels
 KOPF_MITTE_Z = 0.52        # wie bei den runden Figuren: die Kamera rechnet damit
@@ -44,6 +45,9 @@ MENSCH = {
                        schuh="#2A2226", braue="#1F1714", schulter=0.37),
     "town_mayor": dict(haut="#E6AF8A", haar="#8C8A86", iris="#3A2A40", kopf=0.9, kleid="#232A45", saum="#151A2E", hose="#1D2238",
                        schuh="#14121A", braue="#5E5C58", schulter=0.4),
+    # Augen wie beim Kind
+    "woman": dict(haut="#F2C6A4", haar="#E8C468", iris="#3B7FB0", kopf=0.9, kleid="#F1E9D8", saum="#CBBE9F", hose="#8C93A8",
+                  schuh="#4A5578", braue="#9A7A30", schulter=0.36),
 }
 BRAUEN = {"kid": (0.3, 0.075), "mother": (0.3, 0.055), "neighbour": (0.35, 0.11), "granddad": (0.33, 0.085), "town_mayor": (0.33, 0.085)}
 
@@ -95,15 +99,19 @@ def _auge(kopf, sx, iris, wimpern, haut, schiel):
     return (g, pivot, [], sx), dict(iris=i, lid=lid, keile=keile, strich=strich, wimper=wimper, glanz=glanz)
 
 
+BLOCK_MUND = {1.0: 0.18, 1.5: 1.9}   # Mundwert -> Winkelhoehe am Block: neutral fast gerade, happy klar
+
+
 def _mund(kopf, y, z):
     """Mund als klare Form: je Mundwert drei Balken (Mitte und zwei Winkel), dazu offener und lachender Mund."""
     gruppe = stadt_sets.leer((0, y, z), kopf)
     linien, farbe = {}, "#4A2018"
     for wert in figuren.MUNDWERTE:
         teile = [quader((0, 0, 0), (0.15, 0.026, 0.042), farbe, gruppe, 0.008)]
+        h = BLOCK_MUND.get(wert, wert)
         for sx in (-1, 1):
-            teile.append(quader((sx * 0.108, 0, 0.032 * wert), (math.hypot(0.09, 0.064 * wert), 0.026, 0.042), farbe, gruppe, 0.008,
-                                (0, -sx * math.atan2(0.064 * wert, 0.09), 0)))
+            teile.append(quader((sx * 0.108, 0, 0.032 * h), (math.hypot(0.09, 0.064 * h), 0.026, 0.042), farbe, gruppe, 0.008,
+                                (0, -sx * math.atan2(0.064 * h, 0.09), 0)))
         linien[wert] = teile
     offen = quader((0, y, z), (2.5, 2.0, 3.4), "#4C141E", kopf, 0.22)
     quader((0, -1.0, 1.15), (1.9, 0.12, 0.8), "#FFFFFF", offen, 0.04)
@@ -177,7 +185,7 @@ def stelle(f, ausdruck):
     if auf and ausdruck == "scared":   # hohes "O" statt breitem Spalt
         x, y, z = offen.scale
         offen.scale = (x * 0.7, y, z * 1.6)
-    frech = t["grinsen"] and ausdruck in ("neutral", "happy")
+    frech = t["grinsen"] and ausdruck == "happy"
     t["mundgruppe"].rotation_euler = (0, -0.18 if ausdruck == "suspicious" else -0.2 if frech else 0.0, 0)
     f["lachen"].rotation_euler = (0, -0.14 if frech else 0.0, 0)
     if f.get("zunge") and (auf or lacht or ausdruck in ("scared", "suspicious")):
@@ -249,6 +257,11 @@ def _haare(name, kopf, f):
         quader((0, 0.47, 0.57), (1.3, 0.2, 1.0), d, kopf, 0.07)
         quader((0, 0.34, 1.2), (0.48, 0.42, 0.3), f, kopf, 0.09)
         quader((0, 0.34, 1.07), (0.34, 0.45, 0.07), "#F2B134", kopf, 0.015)
+    elif name == "woman":   # Mittelscheitel, langes glattes Haar mit geradem Abschluss bis unter die Schultern
+        for sx in (-1, 1):
+            quader((sx * 0.33, 0.02, 1.05), (0.62, 1.06, 0.17), f, kopf, 0.05, (0, sx * 0.09, 0))
+            quader((sx * 0.63, 0.1, 0.42), (0.14, 0.7, 1.22), f, kopf, 0.035)
+        quader((0, 0.48, 0.38), (1.36, 0.19, 1.34), d, kopf, 0.05)
     elif name == "teen":   # hohe Tolle, kurze Seiten
         quader((0, 0.05, 1.035), (1.22, 0.98, 0.14), d, kopf, 0.04)
         quader((-0.08, -0.22, 1.12), (0.86, 0.58, 0.18), f, kopf, 0.06, (0, -0.14, 0))
@@ -317,6 +330,14 @@ def _kleidung(name, koerper, m):
         quader((0, -0.235, 0.87), (0.2, 0.03, 0.42), "#FFF2DC", koerper, 0.01, unten=(0.35, 1.0))
         for sx in (-1, 1):
             quader((sx * 0.13, -0.24, 0.97), (0.09, 0.05, 0.27), s, koerper, 0.012, (0, sx * 0.42, 0))
+    elif name == "woman":   # heller Mantel bis zu den Waden, breiter Guertel
+        quader((0, 0, 0.78), (0.7, 0.5, 0.6), k, koerper, 0.05, oben=(0.86, 0.86))
+        quader((0, 0, 0.37), (0.86, 0.62, 0.36), k, koerper, 0.04, oben=(0.8, 0.8))
+        quader((0, 0, 0.19), (0.88, 0.64, 0.05), s, koerper, 0.012)
+        quader((0, 0, 0.59), (0.73, 0.54, 0.09), "#8A6A48", koerper, 0.015)
+        quader((0, -0.285, 0.59), (0.14, 0.04, 0.12), "#D9B36A", koerper, 0.008)
+        for sx in (-1, 1):
+            quader((sx * 0.14, -0.25, 0.96), (0.13, 0.06, 0.32), s, koerper, 0.012, (0, sx * 0.4, 0))
     elif name == "teen":   # offene Jeansjacke ueber weissem Shirt
         quader((0, 0, 0.73), (0.72, 0.5, 0.68), k, koerper, 0.06, oben=(0.9, 0.86))
         quader((0, -0.245, 0.74), (0.28, 0.04, 0.62), "#FFF6E5", koerper, 0.008, oben=(1.25, 1.0))
@@ -392,7 +413,7 @@ def _mensch(name, w):
     nase_b, nase_h = (0.18, 0.23) if alt else (0.13, 0.13)
     quader((0, VORN - 0.05, 0.42 if alt else 0.39), (nase_b, 0.13 if alt else 0.1, nase_h), dunkler(haut, 0.9), kopf, 0.025,
            oben=(0.7, 0.6) if alt else (0.85, 0.85))
-    augen, atl = _augen(kopf, m["iris"], haut, wimpern=name == "mother")
+    augen, atl = _augen(kopf, m["iris"], haut, wimpern=name in ("mother", "woman"))
     breit, dick = BRAUEN.get(name, (0.3, 0.07))
     brauen = _brauen(kopf, m["braue"], breit, dick)
     mundwerk = _mund(kopf, VORN - 0.006, 0.17 if alt else 0.19)

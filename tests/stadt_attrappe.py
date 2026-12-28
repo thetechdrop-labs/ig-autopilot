@@ -43,7 +43,7 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
     sets = N(INNEN=echt.INNEN, GROSS=echt.GROSS, AUFSCHRIFT_ORT=echt.AUFSCHRIFT_ORT, aufschrift_ort=echt.aufschrift_ort, TISCH_Z=echt.TISCH_Z, TAFEL_NAGEL=echt.TAFEL_NAGEL, AKT={}, SET_BAUER=defaultdict(lambda: lambda: None),
              REQ_BAUER=defaultdict(lambda: lambda: None), set_house_front_einsam=lambda: None, kasten=lambda *a, **k: None, tisch=lambda: None, spiegelrahmen=lambda: None,
              aufschrift=lambda *a, **k: None, stelle_zeit=lambda z: None, lichter_dimmen=lambda *a: None,
-             stelle_flamme=lambda z, an: flamme.append(an), stelle_morgen=lambda z, p: morgen.append(p), leer=lambda ort: _an(Ding(), ort))
+             stelle_flamme=lambda z, an: flamme.append(an), stelle_morgen=lambda z, p: morgen.append(p), telefonlicht=lambda: None, stelle_klingel=lambda k: None, leer=lambda ort: _an(Ding(), ort))
     sammlungen, flamme, morgen = {}, [], []
 
     def sammlung(sc, name, ox=0.0):

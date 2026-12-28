@@ -28,6 +28,8 @@ STECKBRIEF = {
     "giant": dict(fell="#7A8EA6", hell="#EEF3F7", ohr="#647890", ohren="rund", schwanz="kurz", gr=2.0, kleid="#8C9DC4",
                   extra=("buschbrauen", "kurzbart", "schlafmuetze"), iris="#34466A", dick=1.3, pfote="#EEF3F7"),
     "stranger": dict(gr=1.0),   # exakt wie bruno (die Geschichten brauchen den Doppelgaenger)
+    # eigene Bauweise (stadt_roboter.py); von hier nur Groesse, Ohren und Schwanz
+    "robot": dict(fell="#E9E6DE", hell="#E9E6DE", ohr="#F29A3A", ohren="keine", schwanz=None, gr=1.18, kleid=None, iris="#7FF2DC", extra=()),
 }
 # Lidwinkel (Grad; groesser = weiter zu), Brauen-Neigung, Brauen-Hoehe, Mund (+1 Laecheln, -1 traurig, 0 gerade), Grundoeffnung, Augengroesse, Ohren
 MIMIK = {
@@ -215,6 +217,9 @@ BOMMEL = (0.75, -0.09, 0.12)
 
 def baue_figur(name, wurzel=None, farbe=None):
     """Liefert die Teile der Figur; `farbe` ueberschreibt das Fell (Statisten)."""
+    if name == "robot":
+        import stadt_roboter
+        return stadt_roboter.baue(wurzel)
     p = dict(STECKBRIEF[name])
     if farbe:
         p["fell"] = p["ohr"] = farbe

@@ -31,6 +31,8 @@ ZEITFARBEN = {
     "@licht3": (("#5FD0E8", 0.25), ("#5FD0E8", 2.0), ("#5FD0E8", 3.5)),
     "@tuerlicht": (("#FFC266", 1.5), ("#FFBC5E", 1.6), ("#FFB452", 1.7)),
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
+    "@klingel": (("#E4F4FF", 5.0), ("#E4F4FF", 5.0), ("#E4F4FF", 5.0)),   # klingelndes Telefon: hellste Stelle im Bild
+    "@roboter": (("#7FF2DC", 1.6), ("#7FF2DC", 1.6), ("#7FF2DC", 1.6)),   # Leuchtgesicht und Antenne der Figur robot
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
@@ -167,13 +169,15 @@ def lachkugel(pos, achsen, farbe, form, eltern=None):
 
 
 def kasten(pos, groesse, farbe, bevel=0.05, eltern=None, rot=None):
+    """AKT["weich"]: so viele Segmente der Fase, glatt schattiert (sonst zwei flache)."""
+    weich = AKT.get("weich", 0)
     g = tuple(round(x, 3) for x in groesse)
 
     def f(bm):
         bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Diagonal((g[0], g[1], g[2], 1.0)))
         if bevel:
-            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(g) * 0.45), segments=2, profile=0.5, affect="EDGES")
-    return _obj(_mesh(("q", g, bevel, farbe), f, farbe, glatt=False), pos, rot, None, eltern)
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(g) * 0.45), segments=weich or 2, profile=0.5, affect="EDGES")
+    return _obj(_mesh(("q", g, bevel, farbe, *([weich] if weich else [])), f, farbe, glatt=bool(weich), scharf=50 if weich else None), pos, rot, None, eltern)
 
 
 def kegel(pos, r, h, farbe, r2=None, eltern=None, rot=None, seg=20):
@@ -675,11 +679,12 @@ def set_bedroom():
     _raum("#C3B3EA", "#C89A6E", "#B7A5E0")
     for i in range(14):
         kasten((-4.2 + i * 0.65, 3.49, 4.5), (0.14, 0.02, 9), "#CDBFF0", 0.0)
-    kasten((2.1, 2.4, 0.3), (2.6, 2.1, 0.55), "#8B5E3C", 0.1)
-    kasten((2.1, 2.4, 0.72), (2.45, 2.0, 0.34), "#F7F4EF", 0.15)
-    kasten((2.1, 1.95, 0.9), (2.55, 1.2, 0.3), "#5BA8D9", 0.14)
-    kasten((2.1, 3.3, 0.95), (2.7, 0.22, 1.7), "#8B5E3C", 0.1)
-    kugel((2.1, 2.95, 1.1), (0.75, 0.35, 0.22), "#FFFFFF")
+    if not AKT.get("ohne_bett"):   # Blockszene mit Tuer: das Bett stuende im Tuerrahmen
+        kasten((2.1, 2.4, 0.3), (2.6, 2.1, 0.55), "#8B5E3C", 0.1)
+        kasten((2.1, 2.4, 0.72), (2.45, 2.0, 0.34), "#F7F4EF", 0.15)
+        kasten((2.1, 1.95, 0.9), (2.55, 1.2, 0.3), "#5BA8D9", 0.14)
+        kasten((2.1, 3.3, 0.95), (2.7, 0.22, 1.7), "#8B5E3C", 0.1)
+        kugel((2.1, 2.95, 1.1), (0.75, 0.35, 0.22), "#FFFFFF")
     _zimmerfenster(-1.3, 2.7)
     kasten((-3.2, 2.9, 0.5), (1.1, 0.8, 1.0), "#B5835A", 0.06)
     kegel((-3.2, 2.8, 1.2), 0.07, 0.4, "#39404F")
@@ -858,8 +863,47 @@ def aufsicht_fenster():
         kasten((x + s * 0.47, y - 0.14, z), (0.36, 0.05, 0.78), "#FFF6E5", 0.01, rot=(0, 0, -s * 0.9))
 
 
+def set_hallway():
+    """Schmaler Flur, nach vorn offen wie eine Buehne: Rueckwand mit Tueroeffnung, dahinter ein kleines dunkles Zimmer, schraege
+    Seitenwaende (dort stehen die zwei anderen Tueren, stadt_tueren) und rechts eine Treppe."""
+    y, lang = (VORN + 3.5) / 2, 3.5 - VORN
+    kasten((0, y, -0.15), (13, lang, 0.3), "#B98A62", 0.0)
+    for i in range(17):
+        kasten((-6 + i * 0.75, y, 0.002), (0.02, lang, 0.004), "#8C6A4C", 0.0)
+    kasten((0, 0.6, 0.012), (1.3, 5.6, 0.012), "#A8474A", 0.0)   # Laeufer zur mittleren Tuer
+    for s in (-1, 1):
+        kasten((s * 3.65, 3.6, 4.0), (6.1, 0.2, 8.0), "#D9C7A0", 0.0)
+        kasten((s * 1.67, 2.25, 4.0), (0.2, 3.1, 8.0), "#CDB98F", 0.0, rot=(0, 0, s * 0.54))
+    kasten((0, 3.6, 5.3), (1.2, 0.2, 5.4), "#D9C7A0", 0.0)
+    kasten((0, 4.55, -0.15), (2.4, 1.9, 0.3), "#3A2F33", 0.0)   # das Zimmer dahinter
+    kasten((0, 5.5, 1.6), (2.4, 0.1, 3.4), "#221D2A", 0.0)
+    for s in (-1, 1):
+        kasten((s * 1.2, 4.6, 1.6), (0.1, 1.9, 3.4), "#2A2433", 0.0)
+    kasten((0.35, 5.1, 0.3), (0.6, 0.5, 0.6), "#4A3A35", 0.04)
+    for i in range(6):   # Treppe am rechten Rand
+        kasten((2.4, -0.6 + i * 0.36, 0.11 + i * 0.22), (0.7, 0.38, 0.22 + 0.001), "#8A5A36", 0.02)
+    punktlicht((0.0, 0.3, 3.6), 120, "#FFE2BC", innen=True, radius=0.9)
+
+
+def set_school_front():
+    """Schulhaus von vorn: Ziegelwand, zwei Stufen und hohe Fenster; die Doppeltuer kommt aus stadt_tueren, davor ein fahler Balken mit Schloss."""
+    wiese(blumen=30)
+    pflaster_vorn(bereich=(-3.0, 3.0, -9, 3), zelle=0.55)
+    kasten((0, 3.75, 2.6), (8.4, 0.5, 5.2), "#C7725A", 0.05)
+    kasten((0, 3.6, 5.3), (8.8, 0.8, 0.3), "#8E4A3C", 0.05)
+    for i, (d, h) in enumerate(((1.2, 0.18), (0.8, 0.36))):
+        kasten((0, 3.5 - d / 2, h / 2), (3.8 - i * 0.4, d, h), "#C9BFB2", 0.04)
+    for s in (-1, 1):
+        for z in (1.6, 3.6):
+            fenster(s * 2.8, 3.45, z, 0.9, 1.2)
+    fenster(0, 3.45, 4.5, 1.6, 0.7)
+    huegel(30)
+    wolken(6)
+
+
 SET_BAUER = {"square": set_square, "street": set_street, "house_front": set_house_front, "hilltop": set_hilltop,
              "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar}
+BLOCK_BAUER = {"hallway": set_hallway, "school_front": set_school_front}   # nur stil block
 INNEN = ("school", "bedroom", "kitchen", "cellar")
 
 
@@ -942,6 +986,16 @@ def req_phone():
     kasten((0, -0.03, 0.22), (0.2, 0.01, 0.37), "@himmel", 0.0)
 
 
+def req_list():
+    """Zettel mit Liste, hochkant: sechs Schreiblinien mit Kaestchen, kein lesbarer Text; die Ueberschrift kommt von aufschrift("list")."""
+    kasten((0, 0, 0.34), (0.5, 0.035, 0.68), "#FFF6E5", 0.008)
+    for i, laenge in enumerate((0.26, 0.3, 0.22, 0.28, 0.2, 0.25)):
+        z = 0.59 - 0.1 * i
+        kasten((-0.17, -0.022, z), (0.05, 0.008, 0.05), "#2B2530", 0.0)
+        kasten((-0.17, -0.027, z), (0.028, 0.006, 0.028), "#FFF6E5", 0.0)
+        kasten((-0.11 + laenge / 2, -0.022, z), (laenge, 0.008, 0.022), "#2B2530", 0.0)
+
+
 def req_calendar():
     """Kalenderblatt: helles Blatt, roter Kopf, zwei Ringe; das Tagesfeld beschriftet aufschrift("calendar")."""
     kasten((0, 0, 0.3), (0.6, 0.04, 0.6), "#FFF6E5", 0.015)
@@ -959,8 +1013,25 @@ def stelle_morgen(zeit, p):
         n = m.node_tree.nodes.get("Principled BSDF")
         n.inputs["Base Color"].default_value = farbe
         n.inputs["Emission Color"].default_value = farbe
-        n.inputs["Emission Strength"].default_value = glut + (1.3 - glut) * p
+        n.inputs["Emission Strength"].default_value = glut + (1.0 - glut) * p
         m.diffuse_color = farbe
+
+
+def telefonlicht():
+    """Schwaches kuehles Licht vor dem klingelnden Bildschirm. Nicht in AKT["lichter"]: haengt am Telefon, nicht an der Kulisse."""
+    d = bpy.data.lights.new("k", "POINT")
+    d.use_shadow, d.color, d.energy, d.shadow_soft_size = False, lin("#CFE6FF")[:3], KLINGEL_W, 0.15
+    return _obj(d, (0, -0.22, 0.24), name="licht")
+
+
+def stelle_klingel(kraft):
+    """Leuchtstaerke des klingelnden Bildschirms, 1 = Grundwert."""
+    if "@klingel" in _ZMAT:
+        p = _ZMAT["@klingel"].node_tree.nodes.get("Principled BSDF")
+        p.inputs["Emission Strength"].default_value = ZEITFARBEN["@klingel"][0][1] * kraft
+
+
+KLINGEL_W = 7.0   # Watt des Telefonlichts
 
 
 def req_sofa():
@@ -1089,8 +1160,11 @@ AUFSCHRIFT_ORT = {
     "lantern": (0, -0.2, 0.05, 0.34, 0.11, "#FFF6E5"), "sofa": (0, -0.49, 0.32, 0.9, 0.25, "#FFF6E5"),
     "cup": (0, -0.125, 0.11, 0.19, 0.11, "#FFF6E5"),
     "calendar": (0, -0.04, 0.23, 0.54, 0.38, "#FFF6E5"),
+    "list": (0, -0.04, 0.53, 0.46, 0.13, "#FFF6E5"),
+    "poster": (0, -0.035, 0.72, 0.6, 0.18, "#FFFFFF"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
     "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
+    "robot": (0, -0.414, 0.52, 0.92, 0.64, "#16252F"),   # Bildschirm der Figur robot (stadt_roboter.py): helle Schrift, kein Schild
 }
 
 
@@ -1119,7 +1193,7 @@ def _textkurve(text, farbe, font=None):
 STRICH_FARBE, STRICH_UEBER, STRICH_DICKE = "#D81E26", 1.14, 0.19   # "=": Farbe, Laenge je Wortbreite, Dicke je Schildhoehe
 
 
-def aufschrift(req, text, font=None):
+def aufschrift(req, text, font=None, rand=None):
     """Schild mit Text vorn am Requisit (Blick nach -y). "~" vorn: in Leder eingeritzt, mit Kratzern. "=" vorn: rot durchgestrichen."""
     x, y, z, b, h, farbe = aufschrift_ort(req, text)
     ritz, durch = text.startswith("~"), text.startswith("=")
@@ -1127,23 +1201,31 @@ def aufschrift(req, text, font=None):
     tafel = req == "board"
     if tafel:
         text = "\n".join(tafel_zeilen(text))
-    elif len(text) > 12 and " " in text:   # zwei Zeilen
+    elif len(text) > {"list": 9, "robot": 6}.get(req, 12) and " " in text:   # zwei Zeilen
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
-        text, z, h = text[:mitte] + "\n" + text[mitte + 1:], z + h * 0.3, h * 1.6
-    kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
-    c = _textkurve(text, "#3A1F14" if ritz else "#24140E", font)
+        text = text[:mitte] + "\n" + text[mitte + 1:]
+        if req != "robot":   # der Bildschirm ist schon hoch genug
+            z, h = z + h * 0.3, h * 1.6
+    if req != "robot":
+        kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
+    if req == "robot":   # je Seite rund 7 Prozent Rand auf dem Bildschirm, mittig nach der Schrift selbst
+        rand = 0.83
+    c = _textkurve(text, "#3A1F14" if ritz else "@roboter" if req == "robot" else "#24140E", font)
     o = _obj(c, (x, y - 0.018, z), rot=(math.pi / 2, 0, 0), name="text")
     bpy.context.view_layer.update()
     xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]
-    f = min(b * 0.9 / max(max(xs) - min(xs), 1e-3), h * 0.82 / max(max(ys) - min(ys), 1e-3))
+    f = min(b * (rand or 0.9) / max(max(xs) - min(xs), 1e-3), h * 0.82 / max(max(ys) - min(ys), 1e-3))
     fx = f
+    if rand:   # Innenabstand: auch die Schrift selbst mittig ausrichten, nicht nur ihren Vorschub
+        x_t = x - (max(xs) + min(xs)) / 2 * f
+        o.location = (x_t, y - 0.018, z)
     if tafel:   # schmalere Buchstaben, dafuer hoeher
         bb, hh, eng = TAFEL_SCHRIFT
         f = min(b * bb / (eng * max(max(xs) - min(xs), 1e-3)), h * hh / max(max(ys) - min(ys), 1e-3))
         fx = f * eng
     o.scale = (fx, f, f)
     for dx in () if ritz else (-0.012, 0.012):   # fett durch Versatz; curve.offset liesse die Buchstaben zulaufen
-        _obj(c, (x + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (fx, f, f), name="text")
+        _obj(c, ((x_t if rand else x) + dx * f, y - 0.018, z), (math.pi / 2, 0, 0), (fx, f, f), name="text")
     if durch:   # je Zeile ein leicht schraeger Strich vor der Schrift, etwas ueber die Wortbreite hinaus
         breite, zeilen = (max(xs) - min(xs)) * f * STRICH_UEBER, text.count("\n") + 1
         for n in range(zeilen):
@@ -1157,8 +1239,46 @@ def aufschrift(req, text, font=None):
             strang((u, y - 0.022, v), (u + r.uniform(0.06, 0.16) * b, y - 0.022, v + r.uniform(-0.14, 0.14) * h), 0.0022, "#FFF0D8")
 
 
-REQ_BAUER = {n: globals()["req_" + n] for n in ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
-                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar")}
+def req_coat():
+    """Kleiner Kindermantel am Garderobenstaender, der auf dem Boden steht."""
+    kegel((0, 0.09, 0.03), 0.24, 0.06, "#6B4A30", seg=20)
+    kegel((0, 0.09, 0.49), 0.032, 0.94, "#8A5A36")
+    kugel((0, 0.09, 0.98), (0.05, 0.05, 0.05), "#8A5A36", seg=10)
+    kasten((0, 0.03, 0.8), (0.07, 0.12, 0.05), "#8A5A36", 0.01)
+    kugel((0, -0.03, 0.8), (0.035, 0.035, 0.035), "#D9B36A", seg=8)
+    kasten((0, 0, 0.72), (0.2, 0.09, 0.08), "#B03A2E", 0.03)
+    kasten((0, 0, 0.42), (0.38, 0.1, 0.56), "#D9483B", 0.05)
+    for s in (-1, 1):
+        kasten((s * 0.24, 0, 0.45), (0.12, 0.09, 0.46), "#D9483B", 0.04, rot=(0, -s * 0.22, 0))
+    for z in (0.56, 0.43, 0.3):
+        kugel((0, -0.06, z), (0.028, 0.02, 0.028), "#F2C14E", seg=8)
+
+
+def req_shoe():
+    """Ein einzelner kleiner Schuh, Spitze zur Seite."""
+    kasten((0, 0, 0.025), (0.4, 0.2, 0.05), "#FFF6E5", 0.015)
+    kasten((0.02, 0, 0.09), (0.36, 0.18, 0.09), "#2F9C95", 0.04)
+    kasten((-0.08, 0, 0.16), (0.18, 0.17, 0.08), "#2F9C95", 0.03)
+    for x in (0.03, 0.09):
+        kasten((x, 0, 0.14), (0.03, 0.14, 0.02), "#FFFFFF", 0.005)
+
+
+def req_poster():
+    """Aushang: helles Blatt, oben die Aufschrift (aufschrift("poster")), darunter ein gezeichnetes Kindergesicht aus Klotzen."""
+    kasten((0, 0, 0.45), (0.66, 0.03, 0.9), "#FBF6E8", 0.01)
+    kasten((0, -0.02, 0.33), (0.36, 0.01, 0.34), "#F2C29C", 0.02)
+    kasten((0, -0.025, 0.52), (0.42, 0.012, 0.11), "#7A4526", 0.02)
+    for s in (-1, 1):
+        kasten((s * 0.2, -0.025, 0.42), (0.06, 0.012, 0.16), "#7A4526", 0.01)
+        kasten((s * 0.08, -0.028, 0.35), (0.06, 0.006, 0.07), "#3B2A26", 0.0)
+    kasten((0, -0.028, 0.23), (0.13, 0.006, 0.025), "#3B2A26", 0.0)
+    kasten((0, -0.02, 0.1), (0.46, 0.01, 0.08), "#E4572E", 0.01)
+    for s in (-1, 1):
+        kugel((s * 0.28, -0.02, 0.86), (0.028, 0.02, 0.028), "#D9363E", seg=8)
+
+
+REQ_BAUER = {n: globals()["req_" + n] for n in ("list", "collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
+                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "coat", "shoe", "poster")}
 GROSS = ("door_open", "door_closed", "sofa", "board")   # stehen am Platz, werden nie in der Pfote gehalten
 
 

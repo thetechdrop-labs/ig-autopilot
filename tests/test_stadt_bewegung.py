@@ -5,7 +5,7 @@ import math
 
 import pytest
 
-from .stadt_attrappe import laufe
+from .stadt_attrappe import bildort, laufe
 from .test_stadt_block import bau, ecken  # noqa: F401  (bau ist eine Fixture)
 from .test_stadt_nebel import stadt, stadt_sets  # noqa: F401
 
@@ -117,8 +117,16 @@ def test_klingel_wackelt_und_leuchtet(monkeypatch, bau):
     b = bilder(monkeypatch, szene([fig()], ["phone"], [e("klingel", "phone")]))
     assert len({ort(b[k], "req_phone")[1] for k in range(0, 10)}) == 1
     assert len({ort(b[k], "req_phone")[1] for k in range(14, 30)}) > 3
-    leuchtet = {"bew_klingel" in b[k]["orte"] for k in range(14, 36)}
-    assert leuchtet == {True, False}
+    assert all("bew_klingel" in b[k]["orte"] for k in range(12, 36))   # durchgehend hell, nie dunkel
+    assert "bew_klingel" not in b[0]["orte"]
+
+
+def test_klingel_leuchtet_ab_dem_ersten_bild_bis_das_telefon_am_ohr_ist(monkeypatch, bau):
+    b = bilder(monkeypatch, szene([fig(aktion="hold")], ["phone"], [e("klingel", "phone", None), e("arm", "kid", ziel="ohr")]))
+    assert all("bew_klingel" in b[k]["orte"] for k in range(0, 14))
+    assert "bew_klingel" not in b[NACHHER]["orte"]
+    liegt = bilder(monkeypatch, szene([], ["phone"], [e("klingel", "phone", None)], kamera="detail"))
+    assert all("bew_klingel" in liegt[k]["orte"] for k in liegt)
 
 
 def test_zwei_sitzen_nebeneinander_in_der_kueche(monkeypatch, bau):
@@ -238,3 +246,74 @@ def test_automatik_kennt_weder_block_noch_bewegung_noch_telefonklang():
     assert not {"stil", "bewegung"} & set(stadt_story._baue_folge(d, plan, [])["szenen"][0])
     assert not {"klingeln", "ticken"} & set(stadt_story.KLAENGE_AUTOMATIK) and set(stadt_story.KLAENGE_AUTOMATIK) < set(stadt_story.KLAENGE)
     assert welt
+
+
+def punkte_im_bild(b, punkte):
+    return [bildort(stadt, b, p) for p in punkte]
+
+
+@pytest.mark.parametrize("hand", ["links", "rechts"])
+def test_nah_mit_telefon_am_ohr_kopf_und_telefon_ganz_im_bild(monkeypatch, bau, hand):
+    b = bilder(monkeypatch, szene([fig(aktion="hold")], ["phone"], [e("arm", "kid", ziel="ohr", hand=hand)], kamera="close"))
+    assert all(math.dist(b[k]["kamera"], b[k + 1]["kamera"]) < 0.03 for k in range(35))   # kein Ruck
+    o, _, sk = ort(b[NACHHER], "req_phone")
+    kind, _, g = ort(b[NACHHER], "block_kid")
+    rand = [(o[0] + q * 0.12 * sk[0], o[1], o[2] + z * sk[2]) for q in (-1, 1) for z in (0.0, 0.44)]
+    kopf = [(kind[0] + q * 0.6 * g[0], kind[1], kind[2] + 1.6 * g[2]) for q in (-1, 1)]
+    assert all(0.0 <= x <= 1.0 and 0.0 <= y <= 1.0 for x, y in punkte_im_bild(b[NACHHER], rand + kopf))
+
+
+def test_blockmund_neutral_fast_gerade_happy_klar():
+    from stadt_figuren import MIMIK
+    hoehe = {n: 0.032 * stadt.block.BLOCK_MUND.get(m[3], m[3]) for n, m in MIMIK.items()}
+    assert 0 <= hoehe["neutral"] < 0.01 and hoehe["happy"] > 0.05
+
+
+def test_liste_je_halter_ein_blatt(monkeypatch, bau):
+    s = szene([fig("kid", "links", "hold"), fig("mother", "mitte", "hold"), fig("neighbour", "rechts", "hold")], ["list"],
+              [e("arm", f, ziel="vor") for f in ("kid", "mother", "neighbour")], set_="street", kamera="wide", reihe=True, weit=True)
+    b = bilder(monkeypatch, s)[NACHHER]
+    orte = [v[0] for k, v in b["orte"].items() if k.startswith("req_list")]
+    assert len(orte) == 3 and len({round(o[0], 1) for o in orte}) == 3
+    assert stadt.MASSE["list"][2] > 1.5 * stadt.MASSE["letter"][2]
+
+
+@pytest.mark.parametrize("stil", ["block", None])
+def test_liste_in_beiden_pruefungen(monkeypatch, bau, stil):
+    s = szene([fig("bruno", aktion="hold")], ["list"], None, stil=stil, aufschrift={"list": "SAMPLE PAGE"})
+    assert not pruefe(s)
+    assert ort(bilder(monkeypatch, s)[NACHHER], "req_list")
+
+
+@pytest.mark.parametrize("figs,req", [([("kid", "hold")], ["calendar", "phone"]), ([("kid", "idle")], ["cup", "phone"])])
+def test_telefon_steht_vor_dem_abheben_nie_lose_am_boden(monkeypatch, bau, figs, req):
+    b = bilder(monkeypatch, szene([fig(f, aktion=a) for f, a in figs], req, [e("arm", "kid", ziel="ohr")]))
+    for k in (0, VORHER, NACHHER):
+        t = ort(b[k], "req_phone")
+        assert t is None or t[0][2] > 0.15, (k, t)
+    assert ort(b[NACHHER], "req_phone")[0][2] > 0.5
+
+
+def test_tuer_ohne_bett_und_gehen_zur_tuer(monkeypatch, bau):
+    s = szene([fig(aktion="hold")], ["door_open", "phone"], [e("gehen", "kid")], kamera="low")
+    assert stadt.welt_name(s) == "bedroom_ohnebett" and stadt.welt_name({**s, "stil": None}) == "bedroom"
+    b = bilder(monkeypatch, s)
+    vor, nach = ort(b[VORHER], "block_kid"), ort(b[NACHHER], "block_kid")
+    assert nach[0][1] > vor[0][1] + 0.2   # von der Kamera weg, zur Tuer
+    assert 0.8 < abs(nach[1][2] - vor[1][2]) < 1.5   # Dreiviertelprofil, nicht Ruecken
+    x, y = bildort(stadt, b[NACHHER], (nach[0][0], nach[0][1], nach[0][2] + 1.6 * nach[2][2]))
+    assert 0.1 < x < 0.9 and 0.1 < y < 0.9
+
+
+def test_schulterblick_zwei_sitzende(monkeypatch, bau):
+    s = szene([fig("kid", "rechts", "look_left"), fig("granddad", "links")], ["sofa"],
+              [e("sitz", "granddad", None), e("sitz", "kid", None)], set_="kitchen", kamera="over_shoulder", sprecher="kid")
+    b = bilder(monkeypatch, s)[NACHHER]
+    kind, opa = ort(b, "block_kid"), ort(b, "block_granddad")
+    x, _ = bildort(stadt, b, (kind[0][0], kind[0][1], kind[0][2] + 1.5 * kind[2][2]))
+    for q in (-1, 1):   # Kopf des Kindes ganz im Bild
+        assert 0.0 < bildort(stadt, b, (kind[0][0] + q * 0.57 * kind[2][0], kind[0][1], kind[0][2] + 1.5 * kind[2][2]))[0] < 1.0
+    ox, _ = bildort(stadt, b, (opa[0][0], opa[0][1], opa[0][2] + 1.2 * opa[2][2]))
+    assert 0.25 < x < 0.75 and (ox < 0.1 or ox > 0.9), "Grandad nur angeschnitten am Rand"
+    innen = opa[0][0] - math.copysign(0.45 * opa[2][0], opa[0][0] - kind[0][0])
+    assert 0.0 < bildort(stadt, b, (innen, opa[0][1], opa[0][2] + 1.2 * opa[2][2]))[0] < 1.0, "seine Schulter ist im Bild"
