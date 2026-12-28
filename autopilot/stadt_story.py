@@ -366,7 +366,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: requisiten muss eine Liste sein")
         else:
             for r in s["requisiten"]:
-                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar"])
+                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar", "list"])
     if "wetter" in s:
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":
