@@ -37,7 +37,7 @@ KOPFRAUM_DB = -1.5   # ganze Spur, damit "dringend" nicht uebersteuert
 INNEN_PAUSE = 0.35
 # Leise Saetze (gefluestert) sind am Handy kaum zu hoeren: nur die Stimme, nur diese Saetze anheben
 LEISE_ABSTAND_DB = 6.0    # hoechstens so weit unter dem Median aller Saetze der Folge
-LEISE_MAX_DB = 12.0       # staerkste Anhebung je Satz
+LEISE_MAX_DB = 15.0       # staerkste Anhebung je Satz
 LEISE_RAMPE_S = 0.045     # Ein- und Ausblenden der Verstaerkung
 LEISE_DECKEL_DB = -1.0    # Spitze der angehobenen Stimme (dBFS)
 BETT_ABSTAND_DB = 18.0   # Klangbett unter der Stimme, in den Sprechpausen

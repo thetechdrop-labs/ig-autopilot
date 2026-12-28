@@ -66,10 +66,10 @@ def test_rauschen_in_der_pause_wird_nicht_angehoben_und_nichts_knackt(tmp_path):
     assert np.abs(np.diff(neu)).max() <= max(np.abs(np.diff(alt)).max(), 1e-9) * faktor
 
 
-def test_fast_stummer_satz_hoechstens_zwoelf_db(tmp_path, caplog):
+def test_fast_stummer_satz_hoechstens_bis_zur_obergrenze(tmp_path, caplog):
     segs, v = bauen(tmp_path, [-18, -50, -18])
     p = pegel(stadt_ton.leise_anheben(segs, v, tmp_path / "l.wav"), segs)
-    assert abs(p[1] - (-50 + 12)) < 0.1 and "angehoben nur" in caplog.text
+    assert abs(p[1] - (-50 + 15)) < 0.1 and "angehoben nur" in caplog.text
 
 
 def test_spitze_bleibt_unter_minus_eins(tmp_path):
