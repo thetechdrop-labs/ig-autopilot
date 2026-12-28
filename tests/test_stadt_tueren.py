@@ -1,4 +1,7 @@
 """Bewegte Tueren und Riegel, Flur, Schulfront, neue Figur, Requisiten und Gehen ohne Blender."""
+import json
+from pathlib import Path
+
 import pytest
 
 from .stadt_attrappe import laufe  # noqa: F401
@@ -6,7 +9,7 @@ from .test_stadt_bewegung import NACHHER, VORHER, WELT, bilder, e, fig, szene  #
 from .test_stadt_block import bau  # noqa: F401
 from .test_stadt_nebel import stadt, stadt_sets  # noqa: F401
 
-from autopilot import stadt_story
+from autopilot import dreid, stadt_story
 
 
 def tuer(ziel, ab="three", **kw):
@@ -142,3 +145,17 @@ def test_schulfront_reihe_vor_der_doppeltuer(monkeypatch, bau):
     assert len({round(b[f"block_{f['id']}"][0][0], 1) for f in figs}) == 3
     b = bilder(monkeypatch, szene(figs, [], [riegel()], set_="school_front", reihe=True))
     assert "riegel_schule" in b[NACHHER]["orte"]
+
+
+def test_probeszenen_laufen_durch(monkeypatch, bau):
+    saetze = "eins zwei drei vier fuenf sechs"
+    worte = [[w, 0.5 * k, 0.5 * k + 0.4] for k, w in enumerate(saetze.split())]
+    probe = json.loads((Path(__file__).resolve().parents[1] / "probe" / "szenen_tuer.json").read_text(encoding="utf-8"))
+    assert 10 <= len(probe) <= 12
+    for p in probe:
+        s = {**p["szene"], "satz": saetze}
+        assert not stadt.bew.fehler(s), p["name"]
+        aufgeloest = dreid.loese_handlungen(s, worte, 0.0, 3.0)
+        job = {"art": "stadt", "fps": 6, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 3.0,
+               "frames": 18, "rms": [0.0], "rms_hz": 60, "design": {}, "ausgabe": "x", "segs": [{"start": 0.0, "dauer": 3.0, "szene": aufgeloest}]}
+        assert len(laufe(stadt, monkeypatch, job)) == 18, p["name"]
