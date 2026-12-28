@@ -488,7 +488,7 @@ def test_klaenge_abgelehnt(klaenge, meldung):
 
 def test_klaenge_im_schema_auftrag_und_neuer_folge(root):
     assert "klaenge" not in stadt_story.folge_schema(WELT, "town")["required"]
-    assert stadt_story.folge_schema(WELT, "town")["properties"]["klaenge"]["items"]["properties"]["klang"]["enum"] == list(stadt_story.KLAENGE)
+    assert stadt_story.folge_schema(WELT, "town")["properties"]["klaenge"]["items"]["properties"]["klang"]["enum"] == list(stadt_story.KLAENGE_AUTOMATIK)
     plan = stadt_story._plane("A", [], WELT)
     assert "klaenge" in stadt_story._prompt(WELT, plan, [])[1]
     ohne = stadt_story._baue_folge(fixtur(), plan, [])

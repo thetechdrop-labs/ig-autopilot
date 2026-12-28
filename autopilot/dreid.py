@@ -243,12 +243,16 @@ def loese_handlungen(szene, woerter, start, ende):
         out.append({"art": art, "t0": round(t0, 4), "t1": round(min(t1, ende), 4), **({"wer": wer} if wer else {})})
     neu = {**szene, "handlungen": out} if out else dict(szene)
     if szene.get("bewegung"):
-        neu["bewegung"] = []
-        for b in szene["bewegung"]:
-            t0 = None
-            if b.get("ab") is not None:   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
-                t0 = round(max(start, min(finde(b["ab"], b.get("n", 1))[1], ende - BEWEGUNG_S)), 4)
-            neu["bewegung"].append({**{k: v for k, v in b.items() if k not in ("ab", "n")}, "t0": t0})
+        worte = [None if b.get("ab") is None else finde(b["ab"], b.get("n", 1))[1] for b in szene["bewegung"]]
+        zeit = [None if w is None else round(max(start, min(w, ende - BEWEGUNG_S)), 4) for w in worte]   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
+        belegt = {}
+        for k in sorted((k for k, w in enumerate(worte) if w is not None), key=lambda k: worte[k]):   # am Szenenende auf denselben Beginn geklemmt: Reihenfolge der Woerter behalten
+            b = szene["bewegung"][k]
+            teil = ("da" if b["art"] == "weg" else b["art"], b.get("wer"), b.get("hand"))
+            while belegt.get((*teil, zeit[k]), worte[k]) != worte[k]:   # zweimal dasselbe Wort bleibt ein Fehler
+                zeit[k] = round(zeit[k] + 0.05, 4)
+            belegt[(*teil, zeit[k])] = worte[k]
+        neu["bewegung"] = [{**{k: v for k, v in b.items() if k not in ("ab", "n")}, "t0": t0} for b, t0 in zip(szene["bewegung"], zeit)]
     if isinstance(band, list):
         gesprochen = {z[0] for z in zeiten}
         neu["reihen"] = sorted(([n, round(max(start, finde(n)[1] - REIHE_VORLAUF), 4)] for n in dict.fromkeys(band) if _wort_kern(n) in gesprochen),

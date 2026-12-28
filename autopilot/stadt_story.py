@@ -77,6 +77,7 @@ KLAENGE = {
     "husten": "a cough", "niesen": "a sneeze", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
     "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch",
     "klingeln": "a phone rings", "ticken": "a clock ticks"}
+KLAENGE_AUTOMATIK = {k: v for k, v in KLAENGE.items() if k not in ("klingeln", "ticken")}   # die automatisch geschriebenen Folgen kennen kein Telefonklingeln und keine Uhr
 MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
 _WANN_WORT = "wort:"
 _LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|de|co|tv|ly|me|app|gg)\b|\blink in (?:the |my )?bio\b", re.I)
@@ -995,7 +996,7 @@ def folge_schema(welt, serie):
                     "items": {"type": "object", "additionalProperties": False, "required": ["szene", "klang", "wann"],
                               "properties": {
                                   "szene": {"type": "integer", "minimum": 1, "description": "scene number, first scene is 1"},
-                                  "klang": wahl(KLAENGE),
+                                  "klang": wahl(KLAENGE_AUTOMATIK),
                                   "wann": {"type": "string", "pattern": r"^(anfang|ende|wort:\S+)$",
                                            "description": "anfang = scene starts, ende = sound ends with the scene, "
                                                           "wort:<word> = at that word of the sentence"}}}}}}
@@ -1038,7 +1039,7 @@ def _prompt(welt, plan, vorgaenger):
     muster += " The twist must follow from the clues: a viewer who watches again can see each clue pointing to it. Nothing appears out of nowhere."
     muster += (f" Add klaenge: 3 to 6 sound effects, only where the scene really shows or tells that sound, the first one "
                f"in scene 1 or 2; at most {MAX_KLAENGE_JE_SZENE} per scene. Sounds: "
-               + "; ".join(f"{k} = {v}" for k, v in KLAENGE.items()) + ".")
+               + "; ".join(f"{k} = {v}" for k, v in KLAENGE_AUTOMATIK.items()) + ".")
     muster += (" The caption ends with a real question about the rule that a viewer can answer in one sentence. "
                "Never ask to comment, to tag someone or to follow.")
     teile = ""
@@ -1104,6 +1105,8 @@ def _baue_folge(d, plan, vorgaenger):
             for k in FIGURENFELDER if isinstance(s, dict) else ():
                 if s.get(k, 0) in ([], "", None):
                     s.pop(k, None)
+            for k in ("stil", "bewegung") if isinstance(s, dict) else ():   # nur fuer von Hand geschriebene Folgen
+                s.pop(k, None)
     glatt = lambda x: " ".join(x.split()) if isinstance(x, str) else x   # Zeilenumbrueche und Doppelleerzeichen des Modells
     d = {**d, "titel": glatt(d.get("titel")), "caption": glatt(d.get("caption"))}
     folge = {k: plan[k] for k in ("id", "serie", "linie", "folge", "teil", "teile", "schluss")}
