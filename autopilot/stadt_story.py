@@ -75,7 +75,8 @@ KLAENGE = {
     "schluessel": "keys jingle", "glocke": "a bell rings once", "wind": "wind in the trees",
     "wind_fenster": "wind howls at a window", "grillen": "crickets at night", "bellen": "a small dog yaps",
     "husten": "a cough", "niesen": "a sneeze", "herzschlag": "a heartbeat", "spannung": "a rising tension swell", "schlag": "a deep hit",
-    "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch"}
+    "papier": "a page or paper", "stoff": "cloth rustling", "fenster_auf": "a window opens", "schalter": "a light switch",
+    "klingeln": "a phone rings", "ticken": "a clock ticks"}
 MAX_KLAENGE, MAX_KLAENGE_JE_SZENE = 8, 2
 _WANN_WORT = "wort:"
 _LINK = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|net|org|io|de|co|tv|ly|me|app|gg)\b|\blink in (?:the |my )?bio\b", re.I)
