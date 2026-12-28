@@ -34,17 +34,19 @@ STADT_SLOTS = {"14:10": "A", "18:10": "E", "23:10": "B"}   # Slot -> Linie der S
 
 
 def stadt_test(config):
-    """{"slot", "ab", "reihe"} aus `stadt.test`, None ohne vollstaendigen Block."""
+    """{"slot", "ab", "reihe", "pause"} aus `stadt.test`, None ohne vollstaendigen Block. pause = Tage (UTC) ohne Testfolge."""
     block = config.get("stadt")
     t = block.get("test") if isinstance(block, dict) else None
     if not (isinstance(t, dict) and t.get("slot") and t.get("ab") and isinstance(t.get("reihe"), list)):
         return None
-    return {"slot": str(t["slot"]), "ab": str(t["ab"]), "reihe": [str(x) for x in t["reihe"]]}
+    pause = t.get("pause") or []
+    pause = [str(x) for x in (pause if isinstance(pause, list) else [pause])]
+    return {"slot": str(t["slot"]), "ab": str(t["ab"]), "reihe": [str(x) for x in t["reihe"]], "pause": pause}
 
 
 def stadt_slots(config, env):
     """{slot: linie} der Serie, nur bei STADT_AN=ja (sonst {}); ohne gueltigen Block `stadt.slots` der Standard.
-    Mit STADT_TEST_AN=ja dazu der Testplatz (Linie T); das Startdatum prueft run.py."""
+    Mit STADT_TEST_AN=ja dazu der Testplatz (Linie T); Startdatum und Pausentage prueft run.py."""
     if env.get("STADT_AN") != "ja":
         return {}
     block = config.get("stadt")

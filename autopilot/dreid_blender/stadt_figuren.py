@@ -28,6 +28,8 @@ STECKBRIEF = {
     "giant": dict(fell="#7A8EA6", hell="#EEF3F7", ohr="#647890", ohren="rund", schwanz="kurz", gr=2.0, kleid="#8C9DC4",
                   extra=("buschbrauen", "kurzbart", "schlafmuetze"), iris="#34466A", dick=1.3, pfote="#EEF3F7"),
     "stranger": dict(gr=1.0),   # exakt wie bruno (die Geschichten brauchen den Doppelgaenger)
+    # Stoffpuppe: eigene Bauweise (stadt_puppen.py)
+    "doll": dict(fell="#E9D0A9", hell="#E9D0A9", ohr="#E9D0A9", ohren="keine", schwanz=None, gr=1.12, kleid=None, iris="#33241F", extra=()),
     # eigene Bauweise (stadt_roboter.py); von hier nur Groesse, Ohren und Schwanz
     "robot": dict(fell="#E9E6DE", hell="#E9E6DE", ohr="#F29A3A", ohren="keine", schwanz=None, gr=1.18, kleid=None, iris="#7FF2DC", extra=()),
 }
@@ -217,6 +219,9 @@ BOMMEL = (0.75, -0.09, 0.12)
 
 def baue_figur(name, wurzel=None, farbe=None):
     """Liefert die Teile der Figur; `farbe` ueberschreibt das Fell (Statisten)."""
+    if name == "doll":
+        import stadt_puppen
+        return stadt_puppen.baue(wurzel)
     if name == "robot":
         import stadt_roboter
         return stadt_roboter.baue(wurzel)
@@ -274,6 +279,9 @@ def baue_figur(name, wurzel=None, farbe=None):
         kugel((0, -0.652, 0.385), (0.095, 0.06, 0.066), "#E0707E" if name in ("emma", "teacher") else "#2B1B18", kopf, rau=0.3)
         kugel((-0.03, -0.71, 0.41), (0.02, 0.008, 0.014), "#FFFFFF", kopf, seg=8)
     augen = [_auge(kopf, sx, p) + (sx,) for sx in (-1, 1)]
+    lidlinie = [schlauch(lidstrich(lidmass(p)), 0.013, "#2A1F1B", g, seg=8) for g, *_ in augen] if name in LIDLINIE else []
+    for o in lidlinie:
+        o.hide_render = True
     brauen = []
     for sx in (-1, 1):
         br = leer((sx * 0.26, -0.5, 0.87), kopf)
@@ -379,7 +387,7 @@ def baue_figur(name, wurzel=None, farbe=None):
                 kugel((x0, 0, z0), (r0 * 0.97,) * 3, farbe_m, m, seg=16)
         kugel((BOMMEL[0], 0, BOMMEL[1]), (BOMMEL[2],) * 3, "#FFFFFF", m, seg=14)
     return dict(wurzel=w, gr=p["gr"], name=name, p=p, koerper=koerper, kopf=kopf, kopf_z=kopf_z, kopf_y=kopf_y, beine=beine, arme=arme, ohren=ohren,
-                schwanz=schwanz, augen=augen, brauen=brauen, mund=(lach, offen), lachen=lachen, zunge=zunge, halstuch=halstuch, linie=linie,
+                schwanz=schwanz, augen=augen, lidlinie=lidlinie, brauen=brauen, mund=(lach, offen), lachen=lachen, zunge=zunge, halstuch=halstuch, linie=linie,
                 pfoten=pfoten)
 
 
@@ -422,8 +430,10 @@ def schlafstriche(f):
     return teile
 
 
+LIDLINIE = ("teacher",)   # hinter der Brille wirkt das geschlossene Auge sonst wie eine leere weisse Kugel
 SCHLAF_NICK, SCHLAF_SEITE = 0.3, 0.2   # Kopf gesenkt und zur Seite (Radiant)
 SCHLAF_TEMPO, SCHLAF_ATEM = 1.5, 0.03   # ein Atemzug gut 4 s; so weit hebt sich der Koerper
+BLICK_HOCH_BLOCK = -0.62   # flaches Wuerfelgesicht: mit dem Winkel der runden Figuren kaum zu sehen
 BLICK_HOCH, KOPF_MITTE = -0.42, 0.52   # Gegenstueck zu look_down; Hoehe der Kopfmitte ueber dem Halsgelenk
 
 
@@ -472,7 +482,7 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         for b in f["beine"]:
             b.rotation_euler, b.scale = (0.0, 0.0, 0.0), (0.001,) * 3
     gier = {"look_left": -0.75, "look_right": 0.75}.get(aktion, 0.0)
-    nick = {"look_down": 0.42, "look_up": BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
+    nick = {"look_down": 0.42, "look_up": BLICK_HOCH_BLOCK if f.get("block") else BLICK_HOCH}.get(aktion, 0.0) + (0.1 if ausdruck == "sad" else 0.0)
     nick = min(nick, f.get("nick_max", 1.0))
     if f.get("spiegel"):
         gier, nick = 0.0, -0.1
@@ -496,6 +506,8 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     blinz = math.sin((p - 3.2) / 0.18 * math.pi) if 3.2 <= p <= 3.38 and blinzelt else 0.0
     if lidschlag is not None:
         blinz = lidschlag
+    for o in f.get("lidlinie", ()):   # nur bei (fast) geschlossenem Lid; schlafend zeigen die Lidstriche dasselbe
+        o.hide_render = blinz < 0.85 or bool(schlaf and f.get("striche"))
     basis = f["p"].get("lid")
     for g, l, glanz, sx in f["augen"]:
         if basis is None:

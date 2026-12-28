@@ -2,6 +2,7 @@
 import json
 import math
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -325,7 +326,7 @@ def test_flur_dunkle_oeffnung_vor_der_wand(monkeypatch):
     import stadt_tueren as t
     waende = []
     for name in ("kasten", "kegel", "kugel", "punktlicht"):
-        monkeypatch.setattr(stadt_sets, name, (lambda *a, **k: waende.append((a, k))) if name == "kasten" else lambda *a, **k: None)
+        monkeypatch.setattr(stadt_sets, name, (lambda *a, **k: waende.append((a, k)) or SimpleNamespace()) if name == "kasten" else lambda *a, **k: None)
     stadt_sets.set_hallway()
     schraeg = [(a[0], a[1], k["rot"][2]) for a, k in waende if k.get("rot")]
     assert len(schraeg) == 2
@@ -357,3 +358,91 @@ def test_roboter_schrift_laesst_rand(monkeypatch, text, zeile):
     stadt_sets.aufschrift("robot", text)
     breite = 0.6 * zeile * alle[0].scale[0] + 0.024 * alle[0].scale[1]   # samt Versatz der fetten Kopien
     assert breite <= 0.92 * (1 - 2 * 0.07)
+
+
+# ---------- Innenraum: kein Himmel im Bild ----------
+def kulisse(monkeypatch, name):
+    """Die Quader eines Sets als (Ort, Masse, Drehung um z, Objekt)."""
+    quader = []
+
+    def kasten(pos, groesse, farbe, bevel=0.05, eltern=None, rot=None):
+        quader.append((pos, groesse, rot[2] if rot else 0.0, SimpleNamespace(visible_shadow=True)))
+        return quader[-1][3]
+    with monkeypatch.context() as m:
+        for n in ("kegel", "kugel", "bogen", "strang", "kette", "punktlicht", "_zimmerfenster", "_mesh", "_obj", "leer"):
+            if hasattr(stadt_sets, n):
+                m.setattr(stadt_sets, n, MagicMock())
+        m.setattr(stadt_sets, "kasten", kasten)
+        stadt_sets.SET_BAUER.get(name, getattr(stadt_sets, "set_" + name, None))()
+    return quader
+
+
+def trifft(q, start, richtung):
+    (mx, my, mz), groesse, dreh, _ = q
+    c, s = math.cos(dreh), math.sin(dreh)
+    ab, weg = 0.0, math.inf
+    ort = (start[0] - mx, start[1] - my, start[2] - mz)
+    for o, d, g in zip((c * ort[0] + s * ort[1], c * ort[1] - s * ort[0], ort[2]),
+                       (c * richtung[0] + s * richtung[1], c * richtung[1] - s * richtung[0], richtung[2]), groesse):
+        if abs(d) < 1e-9:
+            if abs(o) > g / 2:
+                return False
+            continue
+        a, b = sorted(((-g / 2 - o) / d, (g / 2 - o) / d))
+        ab, weg = max(ab, a), min(weg, b)
+    return ab <= weg
+
+
+def loecher(bild, quader):
+    """Bildpunkte (x, y), deren Sehstrahl keinen Quader trifft: dort steht Himmel. Raster mit den vier Ecken."""
+    cp, linse, ziel_f = bild["kamera"], bild["linse"], bild["ziel_f"]
+    f = [v / math.hypot(*bild["blick"]) for v in bild["blick"]]
+    q = math.hypot(f[0], f[1])
+    r = (f[1] / q, -f[0] / q, 0.0)
+    o = (r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0])
+    out = []
+    for x in (i / 8 for i in range(9)):
+        for y in (j / 16 for j in range(17)):
+            d = [a + ((x - 0.5) * stadt.BREITE * b + (ziel_f - y) * c) * 36.0 / linse for a, b, c in zip(f, r, o)]
+            if not any(trifft(k, cp, d) for k in quader):
+                out.append((x, y))
+    return out
+
+
+FLUR = {"leer": ([], None), "kind": ([fig("kid")], None), "zwei": ([fig("kid", "links"), fig("mother", "rechts")], None),
+        "herein": ([fig("kid")], [tuer("auf", "two"), e("gehen", "kid", "four", ziel="herein")]),
+        "treppe": ([fig("kid")], [e("sitz", "kid", "two")])}
+
+
+@pytest.mark.parametrize("kamera", ["wide", "medium", "high", "low", "close"])
+@pytest.mark.parametrize("fall", FLUR)
+def test_flur_ohne_himmel(monkeypatch, bau, kamera, fall):
+    quader, schlimm = kulisse(monkeypatch, "hallway"), []
+    figs, bewegung = FLUR[fall]
+    echt = stadt.variante
+    for k in range(len(stadt.VARIANTEN)):
+        monkeypatch.setattr(stadt, "variante", lambda i, kam, k=k: echt(k, kam))
+        for zeit in ("tag", "abend"):
+            b = bilder(monkeypatch, {**szene(figs, [], bewegung, set_="hallway", kamera=kamera), "zeit": zeit})
+            for n in b:
+                schlimm += [(k, zeit, n, p) for p in loecher(b[n], quader)][:1]
+    assert not schlimm, (len(schlimm), schlimm[:4])
+
+
+@pytest.mark.parametrize("kamera", ["wide", "medium", "high", "low", "close"])
+def test_flur_ohne_himmel_auch_bei_fahrten(monkeypatch, kamera):
+    """Weiter herum als GIER_MAX steht keine Kamera; dazu Ausschnitte bis 40 % weiter und verschieden hohe Blickziele."""
+    quader = kulisse(monkeypatch, "hallway")
+    hoehe, linse, kam_h, _, ziel_f, _ = stadt.KAMERAS[kamera]
+    for gier in (-stadt.GIER_MAX, -0.4, 0.0, 0.4, stadt.GIER_MAX):
+        for weit, x, y, z in ((1.0, 0.0, 0.0, 1.2), (1.4, -1.5, 1.5, 2.6), (1.4, 1.5, 0.0, 0.6)):
+            cp = stadt.kamera_ort((x, y, z), hoehe * weit, linse, kam_h, gier)
+            bild = {"kamera": cp, "blick": [a - b for a, b in zip((x, y, z), cp)], "linse": linse, "ziel_f": ziel_f}
+            assert not loecher(bild, quader), (gier, weit, x, y, z, loecher(bild, quader)[:4])
+
+
+def test_flur_waende_ueber_der_alten_hoehe_werfen_keinen_schatten(monkeypatch):
+    quader = kulisse(monkeypatch, "hallway")
+    for (x, _, z), (_, _, hoch), _, obj in quader:
+        assert obj.visible_shadow == (abs(x) < 6.7 and z - hoch / 2 < 7.9)
+    assert sum(not q[3].visible_shadow for q in quader) == 5

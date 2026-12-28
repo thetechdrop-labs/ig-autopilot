@@ -75,8 +75,8 @@ def bau(monkeypatch):
     monkeypatch.setattr(stadt_sets, "leer", lambda pos, eltern=None, rot=None, skala=None: Teil(pos, eltern, rot, skala))
     echt = stadt_block.baue_figur
 
-    def baue(name, wurzel=None, farbe=None):
-        f = echt(name, None, farbe)
+    def baue(name, wurzel=None, farbe=None, **zusatz):
+        f = echt(name, None, farbe, **zusatz)
         gebaut.append(f)
         return f
     monkeypatch.setattr(stadt_block, "baue_figur", baue)
@@ -109,6 +109,16 @@ def figur(fid, ausdruck="neutral", platz="mitte", aktion="idle"):
 
 def szene(figuren, stil="block", **kw):
     return {"set": "street", "zeit": "abend", "figuren": figuren, "requisiten": [], "kamera": "medium", **({"stil": stil} if stil else {}), **kw}
+
+
+def test_blick_nach_oben_ist_bei_blockfiguren_deutlicher(bau):
+    f = bau.baue("kid")
+    kopf = {}
+    for aktion in ("idle", "look_up"):
+        stadt_figuren.bewege(f, 1.3, "neutral", aktion, False, 0.0)
+        kopf[aktion] = f["kopf"].rotation_euler[0]
+    assert kopf["look_up"] - kopf["idle"] == pytest.approx(stadt_figuren.BLICK_HOCH_BLOCK)
+    assert stadt_figuren.BLICK_HOCH_BLOCK < stadt_figuren.BLICK_HOCH
 
 
 @pytest.mark.parametrize("name", stadt_block.FIGUREN)
@@ -151,7 +161,7 @@ def test_masse_passen_zur_kamera(bau, name):
     assert max(abs(p[0]) for p in alle) <= stadt.HALB[name] + 0.01
     wuerfel = next(t for t in bau.teile if t.parent is f["kopf"] and t.form[0] == stadt_block.KOPF)
     z = [p[2] for p in ecken(wuerfel)]
-    unten = 0.36 if name == "town_mayor" else 0.39 if name == "teen" else 0.40   # Zylinder und Tolle zaehlen zur Hoehe
+    unten = {"town_mayor": 0.36, "teen": 0.39, "tutor": 0.35}.get(name, 0.40)   # Zylinder, Tolle und Haarknoten zaehlen zur Hoehe
     assert unten <= (max(z) - min(z)) / hoehe <= 0.50
     assert (max(z) + min(z)) / 2 == pytest.approx(stadt.KOPF_Z, abs=0.04)
 

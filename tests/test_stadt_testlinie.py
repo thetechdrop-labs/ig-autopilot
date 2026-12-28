@@ -5,7 +5,7 @@ import json
 import re
 import shutil
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 import yaml
@@ -240,7 +240,7 @@ def test_slots_nur_mit_beiden_schaltern():
         assert taktgeber.lade_slots(CFG, env, utc("2027-01-05 10:00")) == ["14:10", "18:10", "23:10"]
     assert takt.stadt_slots(CFG, {"STADT_TEST_AN": "ja"}) == {}
     assert taktgeber.lade_slots(CFG, AN, utc("2027-01-05 10:00")) == ["14:10", "18:10", "21:10", "23:10"]
-    assert takt.stadt_test(CFG) == {"slot": "21:10", "ab": "2026-12-30", "reihe": REIHE}
+    assert takt.stadt_test(CFG) == {"slot": "21:10", "ab": "2026-12-30", "reihe": REIHE, "pause": ["2026-12-31"]}
 
 
 def test_testplatz_postet_in_reihenfolge_und_logt_linie_t(welt):
@@ -262,15 +262,29 @@ def test_fehlerfall_schalter_aus_oder_zu_frueh(welt, wann, env, cron):
     assert r.rc == 0 and r.ig.reels == [] and r.log == []
 
 
-def test_start_am_30_12_und_jahreswechsel_ohne_luecke_und_doppelpost(welt):
+def test_start_am_30_12_pause_am_31_12_und_kein_doppelpost(welt):
     welt["gh"] = voll(tests=("c02", "k01", "r03"))
     lege(welt["gh"], lange("d01"))
     assert welt["los"]("2026-12-29 21:12").log == []
-    for tag in ("2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"):
+    for tag in ("2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"):
         welt["los"](f"{tag} 21:12")
         r = welt["los"](f"{tag} 21:40")
     assert [(x["datum"], x["folge_id"]) for x in r.log if x.get("media_id")] == [
-        ("2026-12-30", "c02"), ("2026-12-31", "k01"), ("2027-01-01", "d01"), ("2027-01-02", "r03")]
+        ("2026-12-30", "c02"), ("2027-01-01", "k01"), ("2027-01-02", "d01"), ("2027-01-03", "r03")]
+
+
+# externer Ausloeser und geplanter Lauf (bis 90 min spaet)
+@pytest.mark.parametrize("wann,cron", [("2026-12-31 21:10", None), ("2026-12-31 21:59", None), ("2026-12-31 22:35", "10 21 * * *")])
+def test_fehlerfall_pausentag_kein_post_serie_laeuft(welt, wann, cron):
+    r = welt["los"](wann, slot="21:10", cron=cron)
+    assert r.rc == 0 and r.ig.reels == [] and r.log == []
+    assert gepostete(welt["los"]("2026-12-31 23:12")) == ["b01"]
+
+
+@pytest.mark.parametrize("roh,soll", [(None, []), ([], []), ("2026-12-31", ["2026-12-31"]), ([date(2026, 12, 31)], ["2026-12-31"])])
+def test_pause_fehlt_oder_ohne_anfuehrungszeichen(roh, soll):
+    block = {"slot": "21:10", "ab": "2026-12-30", "reihe": ["c02"], **({"pause": roh} if roh is not None else {})}
+    assert takt.stadt_test({"stadt": {"test": block}})["pause"] == soll
 
 
 def test_fehlerfall_zweiter_ausloeser_kein_zweiter_post(welt):

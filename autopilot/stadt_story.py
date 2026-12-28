@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import pruefen, texte
 from .dreid import DreidFehler
-from .dreid_blender import stadt_bewegung
+from .dreid_blender import stadt_bewegung, stadt_puppen
 from .dreid_story import woerter
 from .stadt_ids import BUCHSTABEN, ID, TEST_LINIE, grenze, ist_test_eintrag, linie_von
 from .konfig import lade_config
@@ -33,12 +33,12 @@ MAX_SATZ_SCHNITT = 11
 MAX_WOERTER_TITEL = 5
 MAX_FIGUREN = 4
 STILE = ("block",)   # Szenenfeld stil, wie dreid_blender/stadt.py
-BLOCK_MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman")   # nur mit stil block, wie dreid_blender/stadt_block.py
+BLOCK_MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman", "small_kid", "tutor")   # nur mit stil block, wie dreid_blender/stadt_block.py
 BLOCK_FIGUREN = (*BLOCK_MENSCHEN, "bruno", "emma", "max")
 BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")
 BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
 # nur fuer Folgen von Hand, wie dreid_blender/stadt.py: nicht in content/barkington.json, damit Schema und Prompt des Autors gleich bleiben
-ZUSATZ_FIGUREN = ("elder", "giant", "robot")
+ZUSATZ_FIGUREN = ("elder", "giant", "robot", "doll")
 RIESE_NEBEN = ("bruno", "emma", "pup_a", "pup_b", "stranger", "elder")
 AUF_DINGE = ("lantern", "photo", "letter")
 AEHNLICH_AB = 0.6   # Anteil gemeinsamer Kernwoerter zweier erster Saetze (Schnitt / Vereinigung)
@@ -53,12 +53,14 @@ GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROS
 SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`, FIGURENFELDER
 FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender/stadt.py
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
-BLOCK_SETS = ("hallway", "school_front")   # nur mit stil block und ohne door_-Requisiten, wie dreid_blender/stadt.py
+BLOCK_SETS = ("hallway", "school_front", "clock_tower")   # nur mit stil block und ohne door_-Requisiten, wie dreid_blender/stadt.py
 INNEN = ("school", "bedroom", "kitchen", "cellar")   # wie dreid_blender/stadt_sets.py
 VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN}   # wie dreid_blender/stadt.py
 DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahinter, wie dreid_blender/stadt.py
 DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
                  "alle_laternen", "menge")
+VORN_OHNE = ("reihe", "schild", "umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen",
+             "leerer_tisch", "dahinter")   # Feld vorn, wie dreid_blender/stadt.py
 MAX_AUFSCHRIFT = 24
 MAX_POSTER = 12   # nur requisit poster, wie dreid_blender/stadt.py
 MAX_TAFEL = 40   # nur requisit board (Regeltafel), wie dreid_blender/stadt.py
@@ -351,6 +353,8 @@ def _pruefe_szene(i, s, welt):
         f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN and x not in figuren_ids]
     f += [f"szene {i}: bewegung: {g}" for g in stadt_bewegung.fehler(s)]
     f += [f"szene {i}: {g}" for g in stadt_bewegung.roboter_fehler(s)]
+    f += [f"szene {i}: {g}" for g in stadt_bewegung.szenen_fehler(s)]
+    f += [f"szene {i}: {g}" for g in stadt_puppen.fehler(s)]
     if "vortrag" in s:
         f += _pruefe_vortrag(i, s)
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
@@ -437,6 +441,13 @@ def _pruefe_szene(i, s, welt):
         if (s["reihe"] is not True or len(roh) not in (3, 4) or len(set(ids)) != len(roh) or "mirror" in liste or "sofa" in liste
                 or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
             f.append(f"szene {i}: reihe muss true sein, nur mit 3 oder 4 Figuren, ohne mirror, sofa und handlungen, nicht bei kamera detail oder above")
+    if "vorn" in s:   # wie dreid_blender/stadt.py
+        v = s["vorn"]
+        if not (s.get("stil") and isinstance(v, str) and v in ids and len(roh) in (3, 4) and len(set(ids)) == len(roh)
+                and s.get("kamera", "medium") in ("medium", "low") and s.get("menge") is not True and not {"mirror", "sofa"} & set(liste)
+                and not any(k in s for k in VORN_OHNE)):
+            f.append(f"szene {i}: vorn muss eine Figur der Szene sein: nur mit stil block, 3 oder 4 Figuren, kamera medium oder low, "
+                     f"ohne menge, mirror, sofa und {', '.join(VORN_OHNE)}")
     if "zuletzt" in s:   # wie dreid_blender/stadt.py
         z = s["zuletzt"]
         if (z not in ids or len(set(ids)) < 2 or z == s.get("sprecher") or s.get("kamera") not in ("wide", "medium", "close", "low", "high")
