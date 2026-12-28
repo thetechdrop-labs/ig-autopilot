@@ -1,9 +1,9 @@
 [
  {
-  "name": "p780",
+  "name": "p820",
   "dauer": 3.0,
   "szene": {
-   "set": "square",
+   "set": "house_front",
    "zeit": "tag",
    "figuren": [
     {
@@ -11,43 +11,226 @@
      "ausdruck": "neutral",
      "aktion": "idle",
      "platz": "links"
-    },
-    {
-     "id": "robot",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "rechts"
     }
    ],
    "menge": false,
-   "requisiten": [],
-   "kamera": "close",
+   "requisiten": [
+    "board",
+    "door_closed"
+   ],
+   "kamera": "medium",
    "sprecher": null,
+   "aufschrift": {
+    "board": "ABC DEFGH"
+   },
    "bewegung": [
     {
      "art": "arm",
      "wer": "bruno",
      "ziel": "zeigen",
-     "ab": "vier",
-     "auf": "robot"
+     "ab": "drei",
+     "auf": "board"
     },
     {
      "art": "text",
-     "wer": "robot",
-     "text": "ABC DEFGHIK:",
-     "ab": "vier"
+     "wer": "board",
+     "text": "ABCD EFGH",
+     "ab": "acht"
     },
     {
+     "art": "mimik",
+     "wer": "bruno",
+     "ausdruck": "happy",
+     "ab": "acht"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p821",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "door_closed"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "ruetteln",
+     "ab": "zwei"
+    },
+    {
+     "art": "riegel",
+     "wer": null,
+     "ziel": "auf",
+     "ab": "fuenf"
+    },
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "auf",
+     "ab": "acht"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p822",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "coat",
+    "shoe",
+    "poster"
+   ],
+   "kamera": "high",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "da",
+     "wer": "coat",
+     "ab": "fuenf"
+    },
+    {
+     "art": "da",
+     "wer": "shoe",
+     "ab": "sieben"
+    },
+    {
+     "art": "da",
+     "wer": "poster",
+     "ab": "sieben"
+    }
+   ],
+   "aufschrift": {
+    "poster": "?"
+   }
+  }
+ },
+ {
+  "name": "p823",
+  "dauer": 3.0,
+  "szene": {
+   "set": "square",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "teacher",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "photo"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "mimik",
+     "wer": "teacher",
+     "ausdruck": "happy",
+     "ab": "fuenf"
+    },
+    {
+     "art": "mimik",
+     "wer": "teacher",
+     "ausdruck": "sad",
+     "ab": "acht"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p824",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "town_mayor",
+     "ausdruck": "sad",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "door_open"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "zu",
+     "ab": null
+    },
+    {
+     "art": "riegel",
+     "wer": null,
+     "ziel": "zu",
+     "ab": null
+    },
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "ruetteln",
+     "ab": "sieben"
+    }
+   ],
+   "aufschrift": {
+    "door_open": "ABCDEFGH"
+   },
+   "im_bett": "town_mayor"
+  }
+ },
+ {
+  "name": "p825",
+  "dauer": 3.0,
+  "szene": {
+   "set": "cellar",
+   "zeit": "abend",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "board"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "aufschrift": {
+    "board": "8,888 ABCDE"
+   },
+   "bewegung": [
+    {
      "art": "text",
-     "wer": "robot",
-     "text": "A BCD'E FGHI",
+     "wer": "board",
+     "text": "ABCD EF 8",
      "ab": "sechs"
     }
    ]
   }
  },
  {
-  "name": "p781",
+  "name": "p826",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
@@ -77,893 +260,78 @@
    },
    "bewegung": [
     {
-     "art": "text",
-     "wer": "robot",
-     "text": "ABCDE!",
-     "ab": "zwei"
-    },
-    {
-     "art": "text",
-     "wer": "robot",
-     "text": "8 AB 888",
-     "ab": "sechs"
-    }
-   ]
-  }
- },
- {
-  "name": "p782",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "letter"
-   ],
-   "kamera": "close",
-   "sprecher": "bruno",
-   "aufschrift": {
-    "letter": "ABCD EF?"
-   },
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "letter",
-     "text": "8 AB 888",
-     "ab": "fuenf"
-    },
-    {
-     "art": "text",
-     "wer": "letter",
-     "text": "=8 AB 888",
-     "ab": "sieben"
-    }
-   ]
-  }
- },
- {
-  "name": "p783",
-  "dauer": 3.0,
-  "szene": {
-   "set": "house_front",
-   "zeit": "tag",
-   "figuren": [],
-   "menge": false,
-   "requisiten": [
-    "door_open"
-   ],
-   "kamera": "detail",
-   "sprecher": null,
-   "stil": "block"
-  }
- },
- {
-  "name": "p784",
-  "dauer": 3.0,
-  "szene": {
-   "set": "school",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "robot",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "low",
-   "sprecher": null,
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "robot",
-     "text": "ABC DEFGH?",
-     "ab": "zwei"
-    },
-    {
-     "art": "text",
-     "wer": "robot",
-     "text": "ABC DEFG",
-     "ab": "fuenf"
-    }
-   ]
-  }
- },
- {
-  "name": "p785",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [],
-   "menge": false,
-   "requisiten": [
-    "board"
-   ],
-   "kamera": "detail",
-   "sprecher": null,
-   "aufschrift": {
-    "board": "AB CDE'FG HIK LMNO, PRST UV."
-   },
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "board",
-     "text": "AB CDEFGH IK LMNOPR STUV W YZABC DEF.",
-     "ab": "vier"
-    }
-   ]
-  }
- },
- {
-  "name": "p786",
-  "dauer": 3.0,
-  "szene": {
-   "set": "school",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "robot",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "robot",
-     "text": "A BCD'E FGHI",
-     "ab": "fuenf"
-    },
-    {
-     "art": "text",
-     "wer": "robot",
-     "text": "8",
-     "ab": "acht"
-    },
-    {
-     "art": "mimik",
-     "wer": "bruno",
-     "ausdruck": "sad",
-     "ab": "acht"
-    }
-   ]
-  }
- },
- {
-  "name": "p787",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "neighbour",
-     "ausdruck": "neutral",
-     "aktion": "talk",
-     "platz": "links"
-    },
-    {
-     "id": "shopkeeper",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "door_closed"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "tuer",
-     "wer": null,
-     "ziel": "ruetteln",
-     "ab": "zwei"
-    },
-    {
-     "art": "riegel",
-     "wer": null,
-     "ziel": "auf",
-     "ab": "fuenf"
-    },
-    {
-     "art": "tuer",
-     "wer": null,
-     "ziel": "auf",
-     "ab": "acht"
-    },
-    {
-     "art": "mimik",
-     "wer": "neighbour",
-     "ausdruck": "sad",
-     "ab": "vier"
-    }
-   ]
-  }
- },
- {
-  "name": "p788",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "look_down",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "coat",
-    "shoe",
-    "poster",
-    "door_open"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "da",
-     "wer": "coat",
-     "ab": "fuenf"
-    },
-    {
-     "art": "da",
-     "wer": "shoe",
-     "ab": "sieben"
-    },
-    {
-     "art": "da",
-     "wer": "poster",
-     "ab": "acht"
-    }
-   ],
-   "weit": true
-  }
- },
- {
-  "name": "p789",
-  "dauer": 3.0,
-  "szene": {
-   "set": "hallway",
-   "zeit": "abend",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
-    },
-    {
-     "id": "mother",
-     "ausdruck": "sad",
-     "aktion": "talk",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "riegel",
-     "wer": null,
-     "ziel": "zu",
-     "ab": null,
-     "nr": "alle"
-    }
-   ]
-  }
- },
- {
-  "name": "p790",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "board"
-   ],
-   "kamera": "medium",
-   "sprecher": "bruno",
-   "aufschrift": {
-    "board": "ABC DEFG: HIKLM"
-   },
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "board",
-     "text": "ABC DEFG",
-     "ab": "drei"
-    },
-    {
-     "art": "text",
-     "wer": "board",
-     "text": "ABC DEFG HIKLM",
-     "ab": "fuenf"
-    },
-    {
      "art": "arm",
      "wer": "bruno",
      "ziel": "zeigen",
-     "ab": "fuenf",
-     "auf": "board"
-    }
-   ]
-  }
- },
- {
-  "name": "p791",
-  "dauer": 3.0,
-  "szene": {
-   "set": "school_front",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "brother_a",
-     "ausdruck": "sad",
-     "aktion": "look_up",
-     "platz": "links"
-    },
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "look_up",
-     "platz": "mitte"
-    },
-    {
-     "id": "brother_b",
-     "ausdruck": "sad",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "wide",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "riegel",
-     "wer": null,
-     "ziel": "zu",
-     "ab": null
-    },
-    {
-     "art": "tuer",
-     "wer": null,
-     "ziel": "ruetteln",
-     "ab": "sechs"
-    },
-    {
-     "art": "arm",
-     "wer": "brother_b",
-     "ziel": "vor",
-     "ab": "zwei"
-    }
-   ],
-   "reihe": true
-  }
- },
- {
-  "name": "p792",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "neighbour",
-     "ausdruck": "happy",
-     "aktion": "talk",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "door_open"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "tuer",
-     "wer": null,
-     "ziel": "knall",
-     "ab": "sechs"
-    },
-    {
-     "art": "riegel",
-     "wer": null,
-     "ziel": "zu",
-     "ab": "sechs"
-    }
-   ]
-  }
- },
- {
-  "name": "p793",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "links"
-    },
-    {
-     "id": "teacher",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "letter"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "letter",
-     "text": "ABCDE",
-     "ab": "zwei"
+     "ab": "zwei",
+     "auf": "robot"
     },
     {
      "art": "text",
-     "wer": "letter",
-     "text": "ABCDE",
-     "ab": "drei"
-    },
-    {
-     "art": "text",
-     "wer": "letter",
-     "text": "ABCDEFGHI",
-     "ab": "vier"
-    },
-    {
-     "art": "text",
-     "wer": "letter",
-     "text": "ABCDEFGHI",
-     "ab": "sechs"
-    }
-   ],
-   "zuletzt": "teacher"
-  }
- },
- {
-  "name": "p794",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "town_mayor",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "door_closed"
-   ],
-   "kamera": "low",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "arm",
-     "wer": "kid",
-     "ziel": "hoch",
-     "ab": "zwei"
-    },
-    {
-     "art": "tuer",
-     "wer": null,
-     "ziel": "auf",
-     "ab": "sechs"
-    }
-   ]
-  }
- },
- {
-  "name": "p795",
-  "dauer": 3.0,
-  "szene": {
-   "set": "house_front",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "teen",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "door_closed"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "aufschrift": {
-    "door_closed": "A"
-   },
-   "nummer_dann": {
-    "text": "AB",
-    "ab": 0.25
-   },
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "arm",
-     "wer": "teen",
-     "ziel": "hoch",
-     "ab": "zwei"
-    },
-    {
-     "art": "arm",
-     "wer": "teen",
-     "ziel": "runter",
+     "wer": "robot",
+     "text": "ABC DEFG",
      "ab": "fuenf"
-    },
-    {
-     "art": "mimik",
-     "wer": "teen",
-     "ausdruck": "happy",
-     "ab": "acht"
-    }
-   ]
-  }
- },
- {
-  "name": "p796",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "town_mayor",
-     "ausdruck": "sad",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "door_closed"
-   ],
-   "kamera": "high",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "tuer",
-     "wer": null,
-     "ziel": "ruetteln",
-     "ab": "sieben"
-    },
-    {
-     "art": "riegel",
-     "wer": null,
-     "ziel": "zu",
-     "ab": "sieben"
-    }
-   ],
-   "aufschrift": {
-    "door_closed": "ABCDEFGH"
-   }
-  }
- },
- {
-  "name": "p797",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "tag",
-   "figuren": [],
-   "menge": false,
-   "requisiten": [
-    "door_open"
-   ],
-   "kamera": "detail",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "tuer",
-     "wer": null,
-     "ziel": "knall",
-     "ab": "eins"
-    },
-    {
-     "art": "riegel",
-     "wer": null,
-     "ziel": "zu",
-     "ab": "eins"
-    }
-   ]
-  }
- },
- {
-  "name": "p798",
-  "dauer": 3.0,
-  "szene": {
-   "set": "hallway",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "scared",
-     "aktion": "look_right",
-     "platz": "links"
-    },
-    {
-     "id": "mother",
-     "ausdruck": "sad",
-     "aktion": "look_down",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "tuer",
-     "wer": null,
-     "ziel": "auf",
-     "ab": null,
-     "nr": "alle"
-    }
-   ]
-  }
- },
- {
-  "name": "p799",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "letter"
-   ],
-   "kamera": "high",
-   "sprecher": "bruno",
-   "aufschrift": {
-    "letter": "ABCDE?"
-   },
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "letter",
-     "text": "ABCDEFGHI?",
-     "ab": "fuenf"
-    },
-    {
-     "art": "text",
-     "wer": "letter",
-     "text": "ABC?",
-     "ab": "acht"
     },
     {
      "art": "mimik",
      "wer": "bruno",
      "ausdruck": "happy",
-     "ab": "sieben"
+     "ab": "sechs"
     }
    ]
   }
  },
  {
-  "name": "p800",
+  "name": "p827",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "teacher",
+     "id": "bruno",
      "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "mitte"
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
     }
    ],
    "menge": false,
    "requisiten": [
-    "letter"
+    "cake"
    ],
-   "kamera": "wide",
+   "kamera": "medium",
    "sprecher": null,
-   "aufschrift": {
-    "letter": "ABCDEFGHI"
-   },
    "bewegung": [
     {
-     "art": "arm",
-     "wer": "teacher",
-     "ziel": "hoch",
-     "ab": "fuenf",
-     "hand": "links"
+     "art": "mimik",
+     "wer": "bruno",
+     "ausdruck": "sad",
+     "ab": "vier"
     },
     {
      "art": "mimik",
-     "wer": "teacher",
+     "wer": "mum",
      "ausdruck": "happy",
      "ab": "fuenf"
+    },
+    {
+     "art": "arm",
+     "wer": "mum",
+     "ziel": "zeigen",
+     "ab": "sieben",
+     "auf": "cake"
     }
    ]
   }
  },
  {
-  "name": "p801",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "abend",
-   "figuren": [
-    {
-     "id": "teacher",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "rechts"
-    },
-    {
-     "id": "max",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "zuletzt": "max"
-  }
- },
- {
-  "name": "p802",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "sad",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "high",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "arm",
-     "wer": "kid",
-     "ziel": "vor",
-     "ab": null
-    },
-    {
-     "art": "arm",
-     "wer": "kid",
-     "ziel": "runter",
-     "ab": "fuenf"
-    },
-    {
-     "art": "arm",
-     "wer": "kid",
-     "ziel": "vor",
-     "ab": "acht"
-    }
-   ]
-  }
- },
- {
-  "name": "p803",
-  "dauer": 3.0,
-  "szene": {
-   "set": "house_front",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "woman",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "door_open"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "gehen",
-     "wer": "woman",
-     "ziel": "rahmen",
-     "ab": null
-    }
-   ]
-  }
- },
- {
-  "name": "p804",
+  "name": "p828",
   "dauer": 3.0,
   "szene": {
    "set": "house_front",
@@ -972,26 +340,14 @@
     {
      "id": "kid",
      "ausdruck": "neutral",
-     "aktion": "idle",
+     "aktion": "talk",
      "platz": "links"
     },
     {
-     "id": "teen",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "mitte"
-    },
-    {
-     "id": "brother_a",
+     "id": "town_mayor",
      "ausdruck": "neutral",
      "aktion": "idle",
      "platz": "rechts"
-    },
-    {
-     "id": "brother_b",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "hinten"
     }
    ],
    "menge": false,
@@ -1000,210 +356,37 @@
     "door_closed"
    ],
    "kamera": "medium",
-   "sprecher": null,
+   "sprecher": "town_mayor",
    "aufschrift": {
     "board": "ABC DEFGHI KLMNOPRST UVWYZ ABC DEFGH"
    },
    "stil": "block",
    "bewegung": [
-    {
-     "art": "mimik",
-     "wer": "kid",
-     "ausdruck": "sad",
-     "ab": "fuenf"
-    }
-   ]
-  }
- },
- {
-  "name": "p805",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "list"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "aufschrift": {
-    "list": "A B C D E"
-   },
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "arm",
-     "wer": "kid",
-     "ziel": "vor",
-     "ab": null
-    },
     {
      "art": "mimik",
      "wer": "kid",
      "ausdruck": "sad",
      "ab": "vier"
-    }
-   ]
-  }
- },
- {
-  "name": "p806",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "teacher",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "mitte"
-    }
-   ],
-   "menge": true,
-   "requisiten": [
-    "cake",
-    "box"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "aufschrift": {
-    "box": "ABCDE"
-   },
-   "bewegung": [
-    {
-     "art": "da",
-     "wer": "cake",
-     "ab": "fuenf"
-    },
-    {
-     "art": "da",
-     "wer": "box",
-     "ab": "sieben"
     },
     {
      "art": "arm",
-     "wer": "teacher",
-     "ziel": "hoch",
-     "ab": "acht"
-    }
-   ]
-  }
- },
- {
-  "name": "p807",
-  "dauer": 3.0,
-  "szene": {
-   "set": "hallway",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "links"
-    },
-    {
-     "id": "mother",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "cup"
-   ],
-   "kamera": "high",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "riegel",
-     "wer": null,
-     "ziel": "zu",
-     "ab": null,
-     "nr": "alle"
-    },
-    {
-     "art": "sitz",
-     "wer": "kid",
-     "ab": null
-    },
-    {
-     "art": "sitz",
-     "wer": "mother",
-     "ab": null
-    }
-   ]
-  }
- },
- {
-  "name": "p808",
-  "dauer": 3.0,
-  "szene": {
-   "set": "house_front",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "scared",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "town_mayor",
-     "ausdruck": "suspicious",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "board",
-    "door_closed"
-   ],
-   "kamera": "medium",
-   "sprecher": "kid",
-   "aufschrift": {
-    "board": "ABC DEFGHI KLMNOPRST UVWYZ ABC DEFGH"
-   },
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "arm",
-     "wer": "kid",
+     "wer": "town_mayor",
      "ziel": "zeigen",
      "ab": "acht",
      "auf": "board"
-    },
-    {
-     "art": "mimik",
-     "wer": "kid",
-     "ausdruck": "neutral",
-     "ab": "sechs"
     }
    ]
   }
  },
  {
-  "name": "p809",
+  "name": "p829",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "teacher",
+     "id": "kid",
      "ausdruck": "happy",
      "aktion": "idle",
      "platz": "mitte"
@@ -1213,22 +396,65 @@
    "requisiten": [
     "cake"
    ],
-   "kamera": "high",
+   "kamera": "medium",
    "sprecher": null,
-   "aufschrift": {
-    "cake": "ABCDE"
-   },
+   "stil": "block",
    "bewegung": [
-    {
-     "art": "arm",
-     "wer": "teacher",
-     "ziel": "vor",
-     "ab": "vier"
-    },
     {
      "art": "da",
      "wer": "cake",
-     "ab": "sieben"
+     "ab": "fuenf"
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ziel": "zeigen",
+     "ab": "fuenf",
+     "auf": "cake"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p830",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "teacher",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "box"
+   ],
+   "kamera": "high",
+   "sprecher": null,
+   "aufschrift": {
+    "box": "ABCDE"
+   },
+   "bewegung": [
+    {
+     "art": "da",
+     "wer": "box",
+     "ab": "zwei"
+    },
+    {
+     "art": "mimik",
+     "wer": "teacher",
+     "ausdruck": "sad",
+     "ab": "vier"
+    },
+    {
+     "art": "mimik",
+     "wer": "teacher",
+     "ausdruck": "neutral",
+     "ab": "acht"
     }
    ]
   }
