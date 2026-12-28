@@ -1,278 +1,422 @@
 [
  {
-  "name": "p1150",
+  "name": "p1160",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "kid",
+     "id": "emma",
      "ausdruck": "neutral",
-     "aktion": "look_right",
+     "aktion": "hold",
      "platz": "links"
     },
     {
-     "id": "small_kid",
-     "ausdruck": "sad",
-     "aktion": "talk",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": "small_kid",
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "haar",
-     "wer": "small_kid",
-     "ab": null,
-     "ziel": "grau"
-    },
-    {
-     "art": "alt",
-     "wer": "small_kid",
-     "ab": null,
-     "ziel": "an"
-    }
-   ]
-  }
- },
- {
-  "name": "p1151",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "sad",
-     "aktion": "look_right",
-     "platz": "links"
-    },
-    {
-     "id": "small_kid",
-     "ausdruck": "sad",
-     "aktion": "talk",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": "small_kid",
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "haar",
-     "wer": "small_kid",
-     "ab": null,
-     "ziel": "grau"
-    },
-    {
-     "art": "alt",
-     "wer": "small_kid",
-     "ab": null,
-     "ziel": "an"
-    },
-    {
-     "art": "mimik",
-     "wer": "small_kid",
-     "ausdruck": "scared",
-     "ab": "fuenf"
-    },
-    {
-     "art": "arm",
-     "wer": "small_kid",
-     "ab": "acht",
-     "ziel": "vor"
-    }
-   ]
-  }
- },
- {
-  "name": "p1152",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
-    },
-    {
-     "id": "small_kid",
-     "ausdruck": "sad",
+     "id": "max",
+     "ausdruck": "happy",
      "aktion": "idle",
      "platz": "rechts"
     }
    ],
    "menge": false,
-   "requisiten": [],
+   "requisiten": [
+    "letter"
+   ],
    "kamera": "medium",
    "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "haar",
-     "wer": "small_kid",
-     "ab": null,
-     "ziel": "grau"
-    },
-    {
-     "art": "alt",
-     "wer": "small_kid",
-     "ab": null,
-     "ziel": "an"
-    }
-   ]
+   "aufschrift": {
+    "letter": "88 : 8"
+   }
   }
  },
  {
-  "name": "p1153",
+  "name": "p1161",
   "dauer": 3.0,
   "szene": {
-   "set": "square",
+   "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "woman",
-     "ausdruck": "sad",
-     "aktion": "look_right",
-     "platz": "links"
+     "id": "max",
+     "ausdruck": "scared",
+     "aktion": "look_down",
+     "platz": "rechts"
     },
     {
-     "id": "neighbour",
+     "id": "emma",
      "ausdruck": "neutral",
-     "aktion": "look_left",
-     "platz": "rechts"
+     "aktion": "look_right",
+     "platz": "links"
     }
    ],
    "menge": false,
-   "requisiten": [],
+   "requisiten": [
+    "sofa"
+   ],
    "kamera": "wide",
    "sprecher": null,
-   "stil": "block",
-   "bewegung": [
+   "weit": true,
+   "handlungen": [
     {
-     "art": "haar",
-     "wer": "woman",
-     "ab": null,
-     "ziel": "grau"
-    },
-    {
-     "art": "alt",
-     "wer": "woman",
-     "ab": null,
-     "ziel": "an"
-    },
-    {
-     "art": "licht",
-     "wer": "woman",
-     "ab": "fuenf",
-     "nach": "neighbour"
-    },
-    {
-     "art": "mimik",
-     "wer": "neighbour",
-     "ausdruck": "happy",
-     "ab": "acht"
+     "art": "sinken",
+     "wer": "max",
+     "wort": "sechs"
     }
    ]
   }
  },
  {
-  "name": "p1154",
+  "name": "p1162",
   "dauer": 3.0,
   "szene": {
-   "set": "street",
+   "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "woman",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "neighbour",
-     "ausdruck": "neutral",
+     "id": "max",
+     "ausdruck": "happy",
      "aktion": "talk",
      "platz": "rechts"
+    },
+    {
+     "id": "emma",
+     "ausdruck": "suspicious",
+     "aktion": "hold",
+     "platz": "links"
     }
    ],
    "menge": false,
-   "requisiten": [],
+   "requisiten": [
+    "letter"
+   ],
    "kamera": "medium",
-   "sprecher": "neighbour",
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "haar",
-     "wer": "woman",
-     "ab": null,
-     "ziel": "grau"
-    },
-    {
-     "art": "alt",
-     "wer": "woman",
-     "ab": null,
-     "ziel": "an"
-    },
-    {
-     "art": "arm",
-     "wer": "neighbour",
-     "ab": "vier",
-     "ziel": "vor"
-    }
-   ]
+   "sprecher": "max",
+   "aufschrift": {
+    "letter": "88 : 8"
+   }
   }
  },
  {
-  "name": "p1155",
+  "name": "p1163",
   "dauer": 3.0,
   "szene": {
-   "set": "house_front",
+   "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "shopkeeper",
-     "ausdruck": "happy",
-     "aktion": "idle",
+     "id": "max",
+     "ausdruck": "suspicious",
+     "aktion": "talk",
+     "platz": "rechts"
+    },
+    {
+     "id": "emma",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "close",
+   "sprecher": "max",
+   "aufschrift": {
+    "letter": "88 : 8"
+   }
+  }
+ },
+ {
+  "name": "p1164",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "max",
+     "ausdruck": "scared",
+     "aktion": "look_down",
+     "platz": "rechts"
+    },
+    {
+     "id": "emma",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter",
+    "sofa"
+   ],
+   "kamera": "wide",
+   "sprecher": null,
+   "aufschrift": {
+    "letter": "88 : 8"
+   }
+  }
+ },
+ {
+  "name": "p1165",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "max",
+     "ausdruck": "neutral",
+     "aktion": "hold",
      "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [
-    "cake"
+    "letter"
+   ],
+   "kamera": "close",
+   "sprecher": "max",
+   "weit": true
+  }
+ },
+ {
+  "name": "p1166",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "emma",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "links"
+    },
+    {
+     "id": "max",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
    ],
    "kamera": "medium",
    "sprecher": null,
-   "stil": "block",
-   "bewegung": [
+   "aufschrift": {
+    "letter": "88 : 8"
+   }
+  }
+ },
+ {
+  "name": "p1167",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
     {
-     "art": "haar",
-     "wer": "shopkeeper",
-     "ab": "sechs",
-     "ziel": "grau"
+     "id": "max",
+     "ausdruck": "scared",
+     "aktion": "look_down",
+     "platz": "rechts"
     },
     {
-     "art": "alt",
-     "wer": "shopkeeper",
-     "ab": "sieben",
-     "ziel": "an"
+     "id": "emma",
+     "ausdruck": "neutral",
+     "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "sofa"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "weit": true,
+   "handlungen": [
+    {
+     "art": "sinken",
+     "wer": "max",
+     "wort": "sechs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1168",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "emma",
+     "ausdruck": "happy",
+     "aktion": "look_right",
+     "platz": "links"
     },
     {
-     "art": "mimik",
-     "wer": "shopkeeper",
+     "id": "max",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "aufschrift": {
+    "letter": "ABCD EFGHIKL: 88"
+   }
+  }
+ },
+ {
+  "name": "p1169",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "emma",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "close",
+   "sprecher": "emma",
+   "aufschrift": {
+    "letter": "88 : 8"
+   }
+  }
+ },
+ {
+  "name": "p1170",
+  "dauer": 3.0,
+  "szene": {
+   "set": "cellar",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "aufschrift": {
+    "letter": "ABC DEFG"
+   }
+  }
+ },
+ {
+  "name": "p1171",
+  "dauer": 3.0,
+  "szene": {
+   "set": "cellar",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "teacher",
+     "ausdruck": "happy",
+     "aktion": "hold",
+     "platz": "rechts"
+    },
+    {
+     "id": "bruno",
+     "ausdruck": "scared",
+     "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "wide",
+   "sprecher": null,
+   "aufschrift": {
+    "letter": "ABC DEFG"
+   },
+   "weit": true
+  }
+ },
+ {
+  "name": "p1172",
+  "dauer": 3.0,
+  "szene": {
+   "set": "cellar",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
      "ausdruck": "sad",
-     "ab": "sechs"
+     "aktion": "talk",
+     "platz": "links"
+    },
+    {
+     "id": "teacher",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "medium",
+   "sprecher": "bruno",
+   "weit": true
+  }
+ },
+ {
+  "name": "p1173",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "max",
+     "ausdruck": "scared",
+     "aktion": "look_down",
+     "platz": "rechts"
+    },
+    {
+     "id": "emma",
+     "ausdruck": "neutral",
+     "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "sofa"
+   ],
+   "kamera": "high",
+   "sprecher": null,
+   "weit": true,
+   "handlungen": [
+    {
+     "art": "sinken",
+     "wer": "max",
+     "wort": "sechs"
     }
    ]
   }
