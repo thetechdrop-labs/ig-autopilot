@@ -3865,6 +3865,8 @@ def main():
                 ziel = [x, y, bew.SITZ_Z - bew.HUEFTE * g + 1.5 * g]
         if bew.bordstein(s):   # die Sitzende ist tiefer als die Stehende: Blick etwas nach unten, sonst fehlen die Fuesse
             ziel = [ziel[0], ziel[1], ziel[2] - schule.BORD_BLICK]
+        if len(figs) == 1 and not motiv:   # von Anfang an kleine Figur: sonst steht sie samt Zettel im verdeckten unteren Rand
+            ziel = [ziel[0], ziel[1], ziel[2] - schule.klein_blick(s, figs[0]["id"]) * GROESSE[figs[0]["id"]]]
         nah_r = s["requisiten"][0] if motiv and s.get("bewegung") else None
         if nah_r in ("phone", "calendar") and bew.texte(s, nah_r):   # Detail: Buchstaben mindestens BUCHSTABEN der Bildhoehe
             ort_s = sets.AUFSCHRIFT_ORT[nah_r]
