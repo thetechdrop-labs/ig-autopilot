@@ -22,3 +22,6 @@
 {"folge_id": "e04", "video_id": "xYBZdudNLZY", "zeit": "2026-12-27T18:17:50Z", "fehler": null}
 {"folge_id": "b04", "video_id": null, "zeit": "2026-12-27T23:14:44Z", "fehler": "unklar"}
 {"folge_id": "b04", "video_id": "7gVHgZL3AHs", "zeit": "2026-12-27T23:14:44Z", "fehler": null}
+{"folge_id": "gesamt-a01-a03", "video_id": null, "zeit": "2026-12-28T04:56:48Z", "fehler": "unklar", "lauf": "52227738583", "versuch": "1"}
+{"folge_id": "gesamt-a01-a03", "video_id": null, "zeit": "2026-12-28T04:56:50Z", "fehler": "unklar", "lauf": "52227738583", "versuch": "1", "gesendet": true}
+{"folge_id": "gesamt-a01-a03", "video_id": "GldERcXIeo0", "zeit": "2026-12-28T04:56:50Z", "fehler": null, "lauf": "52227738583", "versuch": "1"}
