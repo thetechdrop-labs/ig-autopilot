@@ -12,7 +12,8 @@ import stadt_tueren as tueren_
 KIPP, HUEFTE_Z, KOPF_TIEF = 0.42, 0.42, 0.12   # alt: Neigung des Oberkoerpers, Drehpunkt, so viel sinkt der Kopf zusaetzlich
 BRUST, BRUST_V = 0.74, -0.42                  # Start und Ziel eines Lichtpunkts vor der Brust (Figurmasse)
 KINN = 1.08                                   # darunter fliegt der Bogen, damit die Gesichter frei bleiben
-LICHT_R, BOGEN_MIN, BOGEN_MAX = 0.12, 0.15, 0.45
+LICHT_R, BOGEN_MIN, BOGEN_MAX = 0.085, 0.15, 0.45
+HOF_R, SCHWEBEN = 0.36, 0.03                  # Schein um den Lichtpunkt, so weit schwebt er auf und ab
 STOCK_X, STOCK_Y, STOCK_Z = 0.64, -0.4, 0.76  # Griff des Stocks
 KLASSE_MAX = 8                                # so viele Ziele kann ein Szenenfeld klasse bei nach "alle" zusaetzlich liefern
 ZURUECK, TIEFER, STUHL_HOCH = 0.35, 0.14, 0.17   # Stuhl: so weit hinter dem Stand, so viel sinkt die Figur (je Groesse), Sitzflaeche
@@ -146,6 +147,8 @@ def baue(sc, szenen, sammlung):
     for n in range(max(map(zahl, szenen), default=0)):
         col, w = sammlung(sc, f"licht{n}")
         stadt_sets.kugel((0, 0, 0), (LICHT_R,) * 3, "@lichtpunkt", w)
+        if "EEVEE" in str(sc.render.engine):
+            stadt_sets.lichthof(HOF_R, w)
         out.append({"col": col, "w": w})
     return out
 
@@ -202,7 +205,8 @@ def stelle(lichter, s, t, ox, figs, lage, hoch, kader, dinge, haelt, zweite, ext
     for n, punkt in enumerate(lichter):
         punkt["col"].hide_render = n >= len(orte)
         if n < len(orte):
-            punkt["w"].location = orte[n]
+            x, y, z = orte[n]
+            punkt["w"].location = (x, y, z + SCHWEBEN * math.sin(2.6 * t + 1.7 * n))
 
 
 # ---------- feste Kamera: Uhrturm und Klassenzimmer mit Tuer ----------

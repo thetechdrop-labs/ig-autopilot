@@ -1034,6 +1034,43 @@ def stelle_morgen(zeit, p):
         m.diffuse_color = farbe
 
 
+def _hof_mat():
+    """Durchsichtige Huelle, zur Mitte hin dichter: Mischung aus Durchsicht und Glut nach dem Blickwinkel."""
+    if "hof" not in _ZMAT_UMRISS:
+        m = bpy.data.materials.new("hof")
+        m.use_nodes = True
+        m.surface_render_method, m.use_backface_culling = "BLENDED", True
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        blick, um, hoch, dicht, frei, glut, mix, aus = (nt.nodes.new("ShaderNode" + n) for n in (
+            "LayerWeight", "Math", "Math", "Math", "BsdfTransparent", "Emission", "MixShader", "OutputMaterial"))
+        blick.inputs["Blend"].default_value = 0.5
+        um.operation, um.inputs[0].default_value = "SUBTRACT", 1.0
+        hoch.operation, hoch.inputs[1].default_value = "POWER", HOF_ABFALL
+        dicht.operation, dicht.inputs[1].default_value = "MULTIPLY", HOF_DICHTE
+        glut.inputs["Color"].default_value, glut.inputs["Strength"].default_value = lin("#FFB93C"), 2.2
+        for a, b in ((blick.outputs["Facing"], um.inputs[1]), (um.outputs[0], hoch.inputs[0]), (hoch.outputs[0], dicht.inputs[0]),
+                     (dicht.outputs[0], mix.inputs[0]), (frei.outputs[0], mix.inputs[1]), (glut.outputs[0], mix.inputs[2]),
+                     (mix.outputs[0], aus.inputs["Surface"])):
+            nt.links.new(a, b)
+        _ZMAT_UMRISS["hof"] = m
+    return _ZMAT_UMRISS["hof"]
+
+
+def lichthof(radius, eltern=None):
+    """Weicher warmer Schein um einen Lichtpunkt, wirft keinen Schatten. Nur fuer EEVEE: Workbench zeigt keine Durchsicht."""
+    me = _mesh(("hof",), lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=20, radius=1.0), "@lichtpunkt")
+    me.materials.clear()
+    me.materials.append(_hof_mat())
+    o = _obj(me, (0, 0, 0), None, (radius,) * 3, eltern)
+    o.visible_shadow = False
+    return o
+
+
+HOF_ABFALL, HOF_DICHTE = 2.2, 0.85   # Abfall zum Rand, Deckung in der Mitte
+
+
 def telefonlicht():
     """Schwaches kuehles Licht vor dem klingelnden Bildschirm. Nicht in AKT["lichter"]: haengt am Telefon, nicht an der Kulisse."""
     d = bpy.data.lights.new("k", "POINT")

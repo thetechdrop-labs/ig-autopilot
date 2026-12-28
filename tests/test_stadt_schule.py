@@ -42,6 +42,7 @@ def e(art, wer, ziel=None, ab="three", **kw):
 @pytest.fixture
 def kugeln(bau, monkeypatch):
     monkeypatch.setattr(stadt_sets, "kugel", lambda pos, achsen, farbe, eltern=None, **kw: Teil(pos, eltern, form=(achsen,), farbe=farbe))
+    monkeypatch.setattr(stadt_sets, "lichthof", lambda radius, eltern=None: Teil((0, 0, 0), eltern, form=((radius,) * 3,), farbe="hof"))
 
 
 def lauf(monkeypatch, s, stand=None):
