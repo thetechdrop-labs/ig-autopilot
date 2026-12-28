@@ -279,6 +279,9 @@ def stadt_lauf(args, config, env, root, client, session, jetzt, extern):
     if slots[slot] == stadt_ids.TEST_LINIE and datum < takt.stadt_test(config)["ab"]:
         print(f"::notice::Testplatz {slot}: erst ab {takt.stadt_test(config)['ab']}, kein Post", flush=True)
         return 0
+    if slots[slot] == stadt_ids.TEST_LINIE and datum in takt.stadt_test(config)["pause"]:
+        print(f"::notice::Testplatz {slot}: {datum} ist ein Pausentag, kein Post", flush=True)
+        return 0
     try:
         eintraege = pruefen.lese_log(root / "log" / "posts.jsonl") + origin_log(root, env)
     except Exception as e:   # ohne Log lieber kein Post als ein doppelter

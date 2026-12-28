@@ -111,6 +111,16 @@ def szene(figuren, stil="block", **kw):
     return {"set": "street", "zeit": "abend", "figuren": figuren, "requisiten": [], "kamera": "medium", **({"stil": stil} if stil else {}), **kw}
 
 
+def test_blick_nach_oben_ist_bei_blockfiguren_deutlicher(bau):
+    f = bau.baue("kid")
+    kopf = {}
+    for aktion in ("idle", "look_up"):
+        stadt_figuren.bewege(f, 1.3, "neutral", aktion, False, 0.0)
+        kopf[aktion] = f["kopf"].rotation_euler[0]
+    assert kopf["look_up"] - kopf["idle"] == pytest.approx(stadt_figuren.BLICK_HOCH_BLOCK)
+    assert stadt_figuren.BLICK_HOCH_BLOCK < stadt_figuren.BLICK_HOCH
+
+
 @pytest.mark.parametrize("name", stadt_block.FIGUREN)
 @pytest.mark.parametrize("ausdruck", stadt.AUSDRUECKE)
 def test_bewege_alle_figuren_alle_ausdruecke(bau, name, ausdruck):
