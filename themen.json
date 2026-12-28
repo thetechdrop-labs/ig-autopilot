@@ -2138,6 +2138,24 @@
       "score_grund": "A trending open-source repo that bundles several popular agents for mobile use is a timely tools-list item, though details on the page are thin.",
       "quelle": "https://aitoolly.com/ai-news/article/2026-12-27-dsh-go-put-deepseek-claude-code-and-codex-agents-into-your-pocket-for-mobile-and-pc-control",
       "version": 2
+    },
+    {
+      "id": "claude-desktop-umber-finch-device-check-off",
+      "saeule": "claude",
+      "thema": "Anthropic switches off a hidden Claude Desktop device check: 136 fields, no opt-out found",
+      "fakten": "- Anthropic switched off a hidden device check in Claude Desktop, called `Umber Finch`.\n- Developers found it could produce a report with `136` fields about a Windows PC.\n- Anthropic's Addy Osmani said it was a test on some Claude Desktop accounts to catch account farms and people who resell access to Claude, which breaks policy.\n- LiteLoaderCC, an unofficial plugin project for Claude Desktop, published the long report on it.\n- In the one live session they recorded, Anthropic's server asked for `26` checks.\n- No setting was found that let users turn the check off.\n- Anthropic has not said how many accounts were tested or how long data is kept.",
+      "nutzen": "You can explain in one breath what was found, what Anthropic says it was for, and which questions are still open, before you decide how much to trust any desktop AI app with your files.",
+      "ueberraschung": "The check was not a bug: a staff member confirmed it as a deliberate anti-abuse test, and the report says no user setting existed to turn it off.",
+      "teilgrund": "Send it to the friend who runs Claude Desktop on a work laptop: it shows what a desktop AI app can look at, and which questions are still unanswered.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2026-12-30",
+      "viral_score": 8,
+      "score_grund": "A fresh, widely covered Claude story with hard numbers (136 fields, 26 checks) and a privacy angle that gets shared.",
+      "quelle": "https://arageek.com/en/anthropic-switches-off-hidden-claude-desktop-check-that-could-profile-users-computers",
+      "version": 2
     }
   ]
 }

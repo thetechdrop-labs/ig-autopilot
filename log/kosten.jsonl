@@ -1633,3 +1633,4 @@
 {"datum": "2026-12-26", "modul": "themen_trend", "input": 96833, "output": 4640, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5", "websuchen": 5}
 {"datum": "2026-12-27", "modul": "strategie", "input": 6876, "output": 1584}
 {"datum": "2026-12-27", "modul": "themen_trend", "input": 94579, "output": 4120, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5", "websuchen": 5}
+{"datum": "2026-12-28", "modul": "themen_trend", "input": 83619, "output": 4655, "cache_read": 0, "cache_write": 0, "modell": "claude-sonnet-5-5", "websuchen": 5}
