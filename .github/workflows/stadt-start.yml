@@ -27,7 +27,7 @@ jobs:
       fail-fast: false
       max-parallel: 17   # 3 Plaetze bleiben fuer die Post-Laeufe
       matrix:
-        id: ["a01", "a03"]
+        id: ["c02"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -81,8 +81,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          STADT_MAX_FOLGEN: "2"
-          STADT_NEU: "a01 a03"   # already posted: only allowed together with STADT_PRUEFEN
+          STADT_MAX_FOLGEN: "1"
+          STADT_NEU: "c02"   # second render with corrected faces, waits for a check
           STADT_PRUEFEN: "ja"
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
