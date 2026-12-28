@@ -96,7 +96,7 @@ def befunde(posten, jetzt, zeit_fn=git_zeit, config=None, insights=()):
         if z is not None and jetzt - z > MAX_ALTER and _slot_war_faellig(config, insights, posten, jetzt):
             out.append(f"Seit über 24 h keine neue media_id (letzte: {z.strftime('%Y-%m-%d %H:%M')} UTC)")
     heute = jetzt.strftime("%Y-%m-%d")
-    n = sum(1 for p in posten if p.get("datum") == heute and p.get("fehler"))
+    n = sum(1 for p in posten if p.get("datum") == heute and p.get("fehler") and not stadt_ids.ist_test_eintrag(p))
     if n >= MAX_FEHLER:
         out.append(f"{n} Fehler-Einträge am {heute}")
     return out
