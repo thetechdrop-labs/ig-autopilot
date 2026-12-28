@@ -132,3 +132,13 @@ def test_neue_requisiten_im_detail(monkeypatch, bau, ding):
     assert not [x for x in stadt_story._pruefe_szene(1, s, WELT) if "requisiten" in x or "aufschrift:" in x]
     assert f"req_{ding}" in bilder(monkeypatch, s)[NACHHER]["orte"]
     assert stadt.normalisiere({**s, "aufschrift": {ding: "ABCDEFGHIJKLMNOP"}})["aufschrift"] == ({"poster": "ABCDEFGHIJKL"} if ding == "poster" else {})
+
+
+def test_schulfront_reihe_vor_der_doppeltuer(monkeypatch, bau):
+    figs = [fig("kid", "links"), fig("brother_a", "mitte"), fig("brother_b", "rechts")]
+    s = szene(figs, [], None, set_="school_front", kamera="wide", reihe=True)
+    b = bilder(monkeypatch, s)[NACHHER]["orte"]
+    assert {"tuer_schule", "eisen_schule"} <= set(b) and "riegel_schule" not in b
+    assert len({round(b[f"block_{f['id']}"][0][0], 1) for f in figs}) == 3
+    b = bilder(monkeypatch, szene(figs, [], [riegel()], set_="school_front", reihe=True))
+    assert "riegel_schule" in b[NACHHER]["orte"]

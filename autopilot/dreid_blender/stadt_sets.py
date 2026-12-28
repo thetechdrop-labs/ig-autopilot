@@ -882,8 +882,24 @@ def set_hallway():
     punktlicht((0.0, 0.3, 3.6), 120, "#FFE2BC", innen=True, radius=0.9)
 
 
+def set_school_front():
+    """Schulhaus von vorn: Ziegelwand, zwei Stufen und hohe Fenster; die Doppeltuer kommt aus stadt_tueren, davor ein fahler Balken mit Schloss."""
+    wiese(blumen=30)
+    pflaster_vorn(bereich=(-3.0, 3.0, -9, 3), zelle=0.55)
+    kasten((0, 3.75, 2.6), (8.4, 0.5, 5.2), "#C7725A", 0.05)
+    kasten((0, 3.6, 5.3), (8.8, 0.8, 0.3), "#8E4A3C", 0.05)
+    for i, (d, h) in enumerate(((1.2, 0.18), (0.8, 0.36))):
+        kasten((0, 3.5 - d / 2, h / 2), (3.8 - i * 0.4, d, h), "#C9BFB2", 0.04)
+    for s in (-1, 1):
+        for z in (1.6, 3.6):
+            fenster(s * 2.8, 3.45, z, 0.9, 1.2)
+    fenster(0, 3.45, 4.5, 1.6, 0.7)
+    huegel(30)
+    wolken(6)
+
+
 SET_BAUER = {"square": set_square, "street": set_street, "house_front": set_house_front, "hilltop": set_hilltop,
-             "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar, "hallway": set_hallway}
+             "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar, "hallway": set_hallway, "school_front": set_school_front}
 INNEN = ("school", "bedroom", "kitchen", "cellar", "hallway")
 
 

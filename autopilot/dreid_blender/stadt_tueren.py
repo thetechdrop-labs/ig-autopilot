@@ -130,7 +130,13 @@ def _einheit(sets, sammlung, sc, art):
     sets.kasten((lang * 0.72, -0.09, 0), (0.14, 0.1, 0.44), "#9E1520", 0.03, pivot)
     for x in (-lang / 2, lang / 2 - 0.06):
         sets.kasten((x, -0.16, z), (0.2, 0.2, 0.42), "#39404F", 0.03)
-    return {"col": col, "w": w, "blaetter": blaetter, "rcol": rcol, "rw": rw, "pivot": pivot}
+    out = {"col": col, "w": w, "blaetter": blaetter, "rcol": rcol, "rw": rw, "pivot": pivot}
+    if doppelt:   # verriegelt auch ohne Feld: ein stumpfer Eisenbalken mit Schloss, nicht der rote Riegel
+        out["ecol"], ew = sammlung(sc, "eisen_" + art)
+        ew.parent = w
+        sets.kasten((0, -0.15, 1.15), (2.6, 0.07, 0.13), "#4A4F5C", 0.02)
+        sets.kasten((0, -0.2, 0.98), (0.26, 0.1, 0.28), "#39404F", 0.05)
+    return out
 
 
 def baue(sc, szenen, sets, sammlung):
@@ -161,7 +167,7 @@ def arten_der(s):
 
 
 def sammlungen(tueren):
-    return [u[k] for u in tueren.values() for k in ("col", "rcol") if k in u]
+    return [u[k] for u in tueren.values() for k in ("col", "rcol", "ecol") if k in u]
 
 
 # Standorte der eingebauten Tueren: (x, y, z, Gieren)
@@ -200,6 +206,8 @@ def stelle(tueren, s, t, ox, dinge, schriften):
         for blatt, seite, x in u["blaetter"]:
             blatt.location = (x + zittern, -0.02, 0)
             blatt.rotation_euler = (0, 0, seite * w)
+        if "ecol" in u:
+            u["ecol"].hide_render = any(e["ziel"] == "auf" for e in tuer)
         sichtbar, zu = riegel_lage(riegel, t)
         u["rcol"].hide_render = not sichtbar
         u["pivot"].rotation_euler = (0, -math.pi / 2 * (1.0 - zu), 0)
