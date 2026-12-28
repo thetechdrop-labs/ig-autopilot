@@ -277,7 +277,7 @@ def test_probebilder_alles_im_bild(monkeypatch, bau):
                 welt = lambda p: tuple(a + c for a, c in zip(dreh(tuple(a * c for a, c in zip(p, skala)), rot), ort))
                 bild = [[stadt.bildpunkt(cp, ziel, b["linse"], b["ziel_f"], welt(p)) for p in punkte] for punkte in b["mehr"][wer]]
                 kasten[wer] = [(min(x for x, _ in q), min(y for _, y in q), max(x for x, _ in q), max(y for _, y in q)) for q in bild]
-            nah = name == "p618"
+            nah = name == "p618" or next(e for e in PROBE if e["name"] == name)["szene"]["kamera"] == "close"   # nah: nur der Kopf muss ins Bild
             for wer, (kopf, ganz) in kasten.items():
                 soll = kopf if nah else ganz
                 if name in ("p616", "p617"):   # Blockkueche nah: Koepfe und Fuesse ganz, Arme duerfen den Rand beruehren
