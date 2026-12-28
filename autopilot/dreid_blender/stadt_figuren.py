@@ -28,6 +28,8 @@ STECKBRIEF = {
     "giant": dict(fell="#7A8EA6", hell="#EEF3F7", ohr="#647890", ohren="rund", schwanz="kurz", gr=2.0, kleid="#8C9DC4",
                   extra=("buschbrauen", "kurzbart", "schlafmuetze"), iris="#34466A", dick=1.3, pfote="#EEF3F7"),
     "stranger": dict(gr=1.0),   # exakt wie bruno (die Geschichten brauchen den Doppelgaenger)
+    # Stoffpuppe: eigene Bauweise (stadt_puppen.py)
+    "doll": dict(fell="#E9D0A9", hell="#E9D0A9", ohr="#E9D0A9", ohren="keine", schwanz=None, gr=1.12, kleid=None, iris="#33241F", extra=()),
     # eigene Bauweise (stadt_roboter.py); von hier nur Groesse, Ohren und Schwanz
     "robot": dict(fell="#E9E6DE", hell="#E9E6DE", ohr="#F29A3A", ohren="keine", schwanz=None, gr=1.18, kleid=None, iris="#7FF2DC", extra=()),
 }
@@ -217,6 +219,9 @@ BOMMEL = (0.75, -0.09, 0.12)
 
 def baue_figur(name, wurzel=None, farbe=None):
     """Liefert die Teile der Figur; `farbe` ueberschreibt das Fell (Statisten)."""
+    if name == "doll":
+        import stadt_puppen
+        return stadt_puppen.baue(wurzel)
     if name == "robot":
         import stadt_roboter
         return stadt_roboter.baue(wurzel)
