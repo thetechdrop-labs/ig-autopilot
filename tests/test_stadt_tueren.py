@@ -74,3 +74,25 @@ def test_neue_figur(monkeypatch, bau):
     for ausdruck in stadt_bewegung.AUSDRUECKE:
         s = szene([fig("woman", aktion="walk", ausdruck=ausdruck), fig("kid", "links")], ["sofa"], [e("sitz", "kid")], sprecher="woman")
         assert "fig_woman" not in bilder(monkeypatch, s)[NACHHER]["orte"] and "block_woman" in bilder(monkeypatch, s)[NACHHER]["orte"]
+
+
+def test_flur_drei_tueren_einzeln(monkeypatch, bau):
+    s = szene([], [], [tuer("auf", nr=1), riegel(nr=3)], set_="hallway", kamera="wide")
+    assert pruefe(s) == ([], []) and stadt.normalisiere({k: v for k, v in s.items() if k != "bewegung"})["set"] == "hallway"
+    b = bilder(monkeypatch, s)
+    assert {"tuer_flur1", "tuer_flur2", "tuer_flur3"} <= set(b[NACHHER]["orte"])
+    assert [n for n in b[NACHHER]["orte"] if n.startswith("riegel_")] == ["riegel_flur3"] and "stufe" not in b[NACHHER]["orte"]
+
+
+def test_flur_sitzen_auf_der_treppe(monkeypatch, bau):
+    s = szene([fig("kid", "links"), fig("mother", "rechts")], [], [e("sitz", "kid", None), e("sitz", "mother", None)], set_="hallway")
+    assert pruefe(s) == ([], [])
+    b = bilder(monkeypatch, s)[NACHHER]["orte"]
+    assert "stufe" in b and b["block_kid"][0][2] > 0.2
+
+
+def test_flur_regeln():
+    for roh in ({"set": "hallway"}, {"set": "hallway", "stil": "block", "requisiten": ["door_open"]}):
+        with pytest.raises(ValueError):
+            stadt.normalisiere(roh)
+        assert any("hallway" in x for x in stadt_story._pruefe_szene(1, roh, WELT))

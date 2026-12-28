@@ -860,9 +860,31 @@ def aufsicht_fenster():
         kasten((x + s * 0.47, y - 0.14, z), (0.36, 0.05, 0.78), "#FFF6E5", 0.01, rot=(0, 0, -s * 0.9))
 
 
+def set_hallway():
+    """Schmaler Flur, nach vorn offen wie eine Buehne: Rueckwand mit Tueroeffnung, dahinter ein kleines dunkles Zimmer, schraege
+    Seitenwaende (dort stehen die zwei anderen Tueren, stadt_tueren) und rechts eine Treppe."""
+    y, lang = (VORN + 3.5) / 2, 3.5 - VORN
+    kasten((0, y, -0.15), (13, lang, 0.3), "#B98A62", 0.0)
+    for i in range(17):
+        kasten((-6 + i * 0.75, y, 0.002), (0.02, lang, 0.004), "#8C6A4C", 0.0)
+    kasten((0, 0.6, 0.012), (1.3, 5.6, 0.012), "#A8474A", 0.0)   # Laeufer zur mittleren Tuer
+    for s in (-1, 1):
+        kasten((s * 3.65, 3.6, 4.0), (6.1, 0.2, 8.0), "#D9C7A0", 0.0)
+        kasten((s * 1.95, 2.25, 4.0), (0.2, 3.1, 8.0), "#CDB98F", 0.0, rot=(0, 0, s * 0.54))
+    kasten((0, 3.6, 5.35), (1.2, 0.2, 5.3), "#D9C7A0", 0.0)
+    kasten((0, 4.55, -0.15), (2.4, 1.9, 0.3), "#3A2F33", 0.0)   # das Zimmer dahinter
+    kasten((0, 5.5, 1.6), (2.4, 0.1, 3.4), "#221D2A", 0.0)
+    for s in (-1, 1):
+        kasten((s * 1.2, 4.6, 1.6), (0.1, 1.9, 3.4), "#2A2433", 0.0)
+    kasten((0.35, 5.1, 0.3), (0.6, 0.5, 0.6), "#4A3A35", 0.04)
+    for i in range(6):   # Treppe am rechten Rand
+        kasten((1.95, -0.6 + i * 0.36, 0.11 + i * 0.22), (0.9, 0.38, 0.22 + 0.001), "#8A5A36", 0.02)
+    punktlicht((0.0, 0.3, 3.6), 120, "#FFE2BC", innen=True, radius=0.9)
+
+
 SET_BAUER = {"square": set_square, "street": set_street, "house_front": set_house_front, "hilltop": set_hilltop,
-             "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar}
-INNEN = ("school", "bedroom", "kitchen", "cellar")
+             "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar, "hallway": set_hallway}
+INNEN = ("school", "bedroom", "kitchen", "cellar", "hallway")
 
 
 # ---------- Requisiten (Ursprung = Unterkante Mitte, Groesse fuer die Pfote) ----------

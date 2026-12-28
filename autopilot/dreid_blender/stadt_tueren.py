@@ -92,19 +92,28 @@ def baue(sc, szenen, sets, sammlung):
     arten = []
     for s in szenen:
         arten += arten_der(s)
-    return {a: _einheit(sets, sammlung, sc, a) for a in dict.fromkeys(arten)}
+    return {a: _stufe(sets, sammlung, sc) if a == "stufe" else _einheit(sets, sammlung, sc, a) for a in dict.fromkeys(arten)}
+
+
+def _stufe(sets, sammlung, sc):
+    """Breite unterste Treppenstufe im Flur, nur wenn dort jemand sitzt (Sitzhoehe wie das Sofa)."""
+    col, w = sammlung(sc, "stufe")
+    h, y = bew.SITZ_Z, bew.SOFA_D
+    sets.kasten((0, y + 0.05, h / 2), (3.9, 0.6, h), "#8A5A36", 0.03)
+    sets.kasten((0, y + 0.55, h * 0.75), (3.9, 0.45, h * 1.5), "#7A4E2C", 0.03)
+    return {"col": col, "w": w}
 
 
 def arten_der(s):
     if s["set"] == "hallway":
-        return ["flur1", "flur2", "flur3"]
+        return ["flur1", "flur2", "flur3", *(["stufe"] if bew.eintraege(s, "sitz") else [])]
     if s["set"] == "school_front":
         return ["schule"]
     return ["tuer"] if bew.eintraege(s, "tuer") or bew.eintraege(s, "riegel") else []
 
 
 def sammlungen(tueren):
-    return [c for u in tueren.values() for c in (u["col"], u["rcol"])]
+    return [u[k] for u in tueren.values() for k in ("col", "rcol") if k in u]
 
 
 # Standorte der eingebauten Tueren: (x, y, z, Gieren)
@@ -117,6 +126,9 @@ def stelle(tueren, s, t, ox, dinge, schriften):
     req = next((r for r in s["requisiten"] if r.startswith("door_")), None)
     for art in arten_der(s):
         u = tueren[art]
+        if art == "stufe":
+            u["col"].hide_render, u["w"].location = False, (ox, 0, 0)
+            continue
         if art == "tuer":
             alt = dinge[req]["w"]
             u["w"].location, u["w"].rotation_euler, u["w"].scale = alt.location, alt.rotation_euler, alt.scale

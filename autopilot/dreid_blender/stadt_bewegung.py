@@ -10,10 +10,10 @@ ZIELE = ("ohr", "hoch", "vor", "zeigen", "runter")
 TEXT_REQUISITEN = ("phone", "letter", "calendar", "board")
 NACH = ("tisch", "boden")
 AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
-INNEN = ("school", "bedroom", "kitchen", "cellar")
+INNEN = ("school", "bedroom", "kitchen", "cellar", "hallway")
 TUER_ARTEN = ("tuer", "riegel")   # an der Tuer statt an Figur oder Requisit
 TUER_ZIELE = {"tuer": ("auf", "zu", "knall", "ruetteln"), "riegel": ("zu", "auf")}
-TUER_SETS = ()   # Sets mit fest eingebauten Tueren
+TUER_SETS = ("hallway",)   # Sets mit fest eingebauten Tueren
 MAX_EINTRAEGE, MAX_TEXT, MAX_TAFEL = 4, 24, 40
 DAUER = 0.45   # Sekunden je Uebergang
 SITZ_U, SOFA_BREIT, SOFA_D = 0.92, 1.45, 0.9   # Sitzplaetze neben der Mitte, Sofa so viel breiter, Tiefe
@@ -90,7 +90,7 @@ def fehler(s):
             out.append("klingel: wer muss phone sein")
         if art == "sitz":
             sitzen.append(wer)
-            if "sofa" not in req:
+            if "sofa" not in req and s.get("set") != "hallway":   # im Flur sitzt man auf der Treppe
                 out.append("sitz: nur mit sofa in requisiten")
         teil = ("da" if art == "weg" else art, str(wer), str(e.get("hand")), str(e.get("nr")), str(ab), str(n), str(e.get("t0")))
         if teil in da:

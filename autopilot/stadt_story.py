@@ -53,7 +53,8 @@ GROSSE_REQUISITEN = ("door_open", "door_closed", "sofa")   # wie stadt_sets.GROS
 SZENENFELDER = ("satz", "set", "zeit", "figuren", "menge", "requisiten", "kamera", "sprecher")   # dazu optional `aufschrift`: {requisit: text}, `wetter`, FIGURENFELDER
 FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender/stadt.py
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
-INNEN = ("school", "bedroom", "kitchen", "cellar")   # wie dreid_blender/stadt_sets.py
+BLOCK_SETS = ("hallway",)   # nur mit stil block und ohne door_-Requisiten, wie dreid_blender/stadt.py
+INNEN = ("school", "bedroom", "kitchen", "cellar", "hallway")   # wie dreid_blender/stadt_sets.py
 VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN}   # wie dreid_blender/stadt.py
 DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahinter, wie dreid_blender/stadt.py
 DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
@@ -353,7 +354,9 @@ def _pruefe_szene(i, s, welt):
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
         f.append(f"szene {i}: satz leer oder kein Text")
     if "set" in s:
-        erlaubt("set", s["set"], list(welt["orte"]))
+        erlaubt("set", s["set"], [*welt["orte"], *(BLOCK_SETS if stil else ())])
+        if s["set"] in BLOCK_SETS and any(str(r).startswith("door_") for r in (s.get("requisiten") if isinstance(s.get("requisiten"), list) else [])):
+            f.append(f"szene {i}: {s['set']}: hat eigene Tueren, ohne door_open und door_closed")
     for k in ("zeit", "kamera"):
         if k in s:
             erlaubt(k, s[k], werte[k])

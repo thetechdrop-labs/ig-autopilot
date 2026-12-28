@@ -16,7 +16,8 @@ import stadt_tueren as tueren_  # noqa: E402
 import stadt_sets as sets  # noqa: E402
 from mg import bpy, lin  # noqa: E402
 
-SETS = ("square", "street", "house_front", "hilltop", "forest_edge", "school", "bedroom", "kitchen", "cellar")
+SETS = ("square", "street", "house_front", "hilltop", "forest_edge", "school", "bedroom", "kitchen", "cellar", "hallway")
+BLOCK_SETS = ("hallway",)   # nur mit stil block, eigene Tueren (stadt_tueren)
 ZEITEN = ("tag", "abend", "nacht")
 WETTER = ("klar", "nebel", "fenster")
 FIGUREN = ("bruno", "mum", "emma", "max", "mayor", "teacher", "shopkeeper", "pup_a", "pup_b", "stranger", "elder", "giant")
@@ -126,6 +127,7 @@ MENGE_ORTE = ((-2.3, 2.0), (2.1, 2.4), (-1.2, 3.0), (1.1, 2.9), (-3.1, 3.6), (3.
 MENGE_WEGE, MENGE_TEMPO, MENGE_RADIUS = (0.8, 0.5, 0.3), 0.2, 0.6
 # feste Dinge je Set, an denen Statisten sonst haengen: (x0, x1, y0, y1), von Hand aus stadt_sets abgelesen
 HINDERNISSE = {
+    "hallway": (),
     "square": ((-3.6, -1.1, 3.9, 5.3), (2.3, 2.7, 2.8, 3.2), (-4.1, -3.7, 1.0, 1.4), (2.95, 4.05, 1.35, 2.45), (-5.05, -3.95, -0.95, 0.15)),
     "street": ((-2.5, -2.1, 1.8, 2.2), (2.1, 2.5, 5.3, 5.7), (2.1, 3.7, 0.8, 2.4), (-3.9, -2.1, 5.6, 7.4), (-6.0, -3.2, 1.0, 14.0), (3.2, 6.0, 1.0, 14.0)),
     "house_front": ((-1.75, 2.65, 3.1, 6.0), (-1.2, 0.35, 2.0, 3.1), (-4.6, -1.8, 1.55, 1.7), (1.8, 4.6, 1.55, 1.7), (-3.0, -1.8, 1.8, 3.0),
@@ -633,6 +635,11 @@ def normalisiere(szene):
         fehler = tafel_fehler(s, out["set"], req)
         if fehler:
             raise ValueError(f"board: {fehler}")
+    if out["set"] in BLOCK_SETS:
+        if not stil:
+            raise ValueError(f"{out['set']}: nur mit stil block")
+        if any(r.startswith("door_") for r in req):
+            raise ValueError(f"{out['set']}: hat eigene Tueren, ohne door_open und door_closed")
     if stil:
         out["stil"] = stil
         nicht = [k for k in BLOCK_OHNE if k in s] + [h["art"] for h in out.get("handlungen") or [] if h["art"] in BLOCK_OHNE_HANDLUNG]
@@ -3497,7 +3504,7 @@ def main():
             d["w"].location, d["w"].rotation_euler, d["w"].scale = (ox + ort[0], ort[1], ort[2]), (0, 0, gier), (1, 1, 1)
             gestellt.append((s["requisiten"][0], (ox + ort[0], ort[1], ort[2] + 0.3)))
         sitzen = bool(bew.eintraege(s, "sitz"))
-        if sitzen and not spiegeln:
+        if sitzen and not spiegeln and "sofa" in s["requisiten"]:   # im Flur: Treppe statt Sofa
             x, y = welt_xy(0.0, bew.SOFA_D, kam_gier)
             d = dinge["sofa"]
             d["w"].location, d["w"].rotation_euler, d["w"].scale = (ox + x, y, 0.0), (0, 0, kam_gier), (bew.SOFA_BREIT, 1, 1)
