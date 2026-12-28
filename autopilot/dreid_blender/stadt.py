@@ -122,6 +122,9 @@ TAFEL_SETS = {"house_front": 2.4, "kitchen": 2.2, "cellar": 1.6}
 TAFEL_X, TAFEL_TUER_X, TAFEL_TUER_GR = 0.95, -1.0, 0.9
 TAFEL_X_KELLER = 1.3   # stil block: rechts neben der Deckenlampe des Kellers (x = 0)
 TAFEL_OHNE = ("umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch", "dahinter")
+VORN_KAMERAS = ("medium", "low")   # Feld vorn
+VORN_TIEFE, VORN_TAFEL = 1.0, 1.35   # Abstand der hinteren Reihe in die Tiefe; Faktor auf die Regeltafel
+VORN_ENG, VORN_RAND = 0.96, 0.95   # hintere Koepfe dicht an dicht; Bildrand je aeusserem Kopf (mal halbe Kopfbreite)
 BLOCK_GIER = 0.3   # stil block: so weit dreht sich der Rumpf hoechstens von der Kamera weg (Kopf zusaetzlich stadt_block.KOPF_GIER)
 WAND_X = 4.1       # Seitenwaende der Innenraeume bei 4.45
 MENGE_ORTE = ((-2.3, 2.0), (2.1, 2.4), (-1.2, 3.0), (1.1, 2.9), (-3.1, 3.6), (3.0, 3.8), (0.1, 3.0), (-1.9, 4.6), (1.9, 4.9))
@@ -317,6 +320,11 @@ def _handlungsfelder(s, da):
                 or s.get("handlungen") or s.get("kamera") in ("detail", "above")):
             raise ValueError("reihe muss true sein: nur mit 3 oder 4 Figuren, ohne mirror, sofa und handlungen, nicht bei kamera detail oder above")
         out["reihe"] = True
+    if "vorn" in s:
+        fehler = vorn_fehler(s, da, req)
+        if fehler:
+            raise ValueError(f"vorn: {fehler}")
+        out["vorn"] = s["vorn"]
     if "zuletzt" in s:   # diese Figur ist erst in der letzten Einstellung zu sehen
         z = s["zuletzt"]
         if (not isinstance(z, str) or z not in da or len(da) < 2 or z == s.get("sprecher") or s.get("kamera") not in ZULETZT_KAMERAS
@@ -579,6 +587,22 @@ def tafel_fehler(s, setname, req):
     if any(r != "board" and not r.startswith("door_") for r in req):
         return "nur zusammen mit door_closed oder door_open"
     nicht = [k for k in TAFEL_OHNE if k in s] + (["menge"] if s.get("menge") is True else [])
+    return f"nicht zusammen mit {', '.join(nicht)}" if nicht else None
+
+
+def vorn_fehler(s, da, req):
+    """Regeln fuer das Feld vorn (wie stadt_story): eine Figur vorn in der Mitte, die anderen dicht dahinter auf einer Stufe."""
+    figs = s.get("figuren") if isinstance(s.get("figuren"), list) else []
+    if not s.get("stil"):
+        return "nur mit stil block"
+    if not isinstance(s["vorn"], str) or s["vorn"] not in da:
+        return "muss eine Figur der Szene sein"
+    if len(figs) not in (3, 4) or len(da) != len(figs):
+        return "nur mit 3 oder 4 Figuren"
+    if s.get("kamera", "medium") not in VORN_KAMERAS:
+        return f"nur kamera {', '.join(VORN_KAMERAS)}"
+    nicht = [k for k in (*TAFEL_OHNE, "reihe", "schild") if k in s] + (["menge"] if s.get("menge") is True else [])
+    nicht += [r for r in ("mirror", "sofa") if r in req]
     return f"nicht zusammen mit {', '.join(nicht)}" if nicht else None
 
 
@@ -1516,6 +1540,8 @@ def stellung(s, i, lt, innen):
     dg, dh = variante(i, kam)
     kam_gier = 0.0 if spiegeln or eigene_kamera(s) else (KAMERAS[kam][3] + dg) * (0.7 if innen else 1.0)
     kam_gier = nummer_frei(s, kam_gier)
+    if s.get("vorn"):
+        return vorn_stellung(s)
     if "board" in s["requisiten"]:
         return tafel_stellung(s)
     if nah_stellbar(s):
@@ -1601,7 +1627,7 @@ def nah_stellbar(s):
     haelt = any(f["aktion"] == "hold" for f in figs)
     return bool(s.get("stil") and s["set"] == "kitchen" and s["kamera"] in ("medium", "wide") and 2 <= len(figs) <= 3
                 and all(r.startswith("door_") for r in req[1 if haelt else 0:]) and not any(f["aktion"] == "walk" for f in figs)
-                and not s.get("menge") and not any(s.get(k) for k in (*TAFEL_OHNE, "schild", "schlaeft")))
+                and not s.get("menge") and not any(s.get(k) for k in (*TAFEL_OHNE, "schild", "schlaeft", "vorn")))
 
 
 def kopf_halb(fid):
@@ -1649,7 +1675,60 @@ def nah_ausschnitt(s, st):
     return {"ziel": ziel, "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": KAMERAS[s["kamera"]][5], "dh": 0.0}
 
 
+def vorn_stellung(s):
+    """Figur `vorn` in der Mitte, die anderen in der Reihenfolge ihrer Plaetze dicht dahinter auf einer Stufe, so hoch, dass
+    jedes Gesicht ueber dem vorderen Kopf frei bleibt. Kamera frontal."""
+    figs = s["figuren"]
+    v = next(k for k, f in enumerate(figs) if f["id"] == s["vorn"])
+    hinten = sorted((k for k in range(len(figs)) if k != v), key=lambda k: PLAETZE[figs[k]["platz"]][0])
+    kopf = [kopf_halb(f["id"]) for f in figs]
+    if len(hinten) == 2:   # die Mitte bleibt hinter der vorderen Figur fast frei: beide schauen links und rechts vorbei
+        xs = {k: q * (0.6 * kopf[v] + kopf[k]) for q, k in zip((-1, 1), hinten)}
+    else:
+        a, m, b = hinten
+        xs = {a: -(kopf[a] + kopf[m]), m: 0.0, b: kopf[m] + kopf[b]}
+    xs = {k: x * VORN_ENG for k, x in xs.items()}
+    xs[v] = 0.0
+    y = TAFEL_SETS[s["set"]] - 0.7 - VORN_TIEFE if "board" in s["requisiten"] else -0.3
+    lift = max(0.3, OBEN[s["vorn"]] * GROESSE[s["vorn"]] - 1.3 * min(GROESSE[figs[k]["id"]] for k in hinten))
+    orte = [(xs[k], y if k == v else y + VORN_TIEFE, 0.0 if k == v else lift) for k in range(len(figs))]
+    return {"figs": figs, "plan": [{"u": x, "d": d, "hoch": h} for x, d, h in orte], "lage": [[x, d, 0.0] for x, d, _ in orte],
+            "hoch": [h for *_, h in orte], "fi": v, "hinten": None, "zu": None, "sitz": None, "spiegeln": False, "kam_gier": 0.0,
+            "dh": 0.0, "vorn": True, **({"tafel": True} if "board" in s["requisiten"] else {})}
+
+
+def vorn_ausschnitt(s, st):
+    """So nah wie moeglich: alle Koepfe und die Tafel ganz im Bild, die Tafel ueber den Koepfen."""
+    linse, kam_h, tafel = 55, 1.2 if s["kamera"] == "medium" else 0.35, st.get("tafel")
+    teile = [(x, y, kopf_halb(f["id"]) * VORN_RAND, h, h + OBEN[f["id"]] * GROESSE[f["id"]])
+             for f, (x, y, _), h in zip(st["figs"], st["lage"], st["hoch"])]
+    z = max(t[4] for t in teile) + 0.6
+    weit = 1.0
+    for _ in range(60):
+        ecken = [(x * VORN_TAFEL, y, z + (w - z) * VORN_TAFEL) for x, y, w in tafel_ecken(s, z)] if tafel else []
+        alle = ecken + [(x + q * halb, y, w) for x, y, halb, unten, oben in teile for q in (-1, 1) for w in (unten, oben)]
+        rand = max(abs(p[0]) for p in alle)
+        dach = max(p[2] for p in alle)
+        hoehe = max(dach / 0.66, 2 * rand * 1.02 / BREITE) * weit
+        ziel = [0.0, teile[0][1] + VORN_TIEFE, dach / 2]
+        cp = kamera_ort(ziel, hoehe, linse, kam_h, 0.0)
+        bild = lambda p: bildpunkt(cp, ziel, linse, ziel_f, p)
+        ziel_f = 0.6
+        oberste = min(alle, key=lambda p: bild(p)[1])
+        ziel_f += (0.3 if tafel else KOPF_OBEN) - bild(oberste)[1]
+        if tafel and min(bild((x, y, o))[1] for x, y, _, _, o in teile) < max(bild(p)[1] for p in ecken) + 0.01:
+            z += 0.15
+        elif any(not (0.01 <= bild(p)[0] <= 0.99 and bild(p)[1] <= 0.96) for p in alle):
+            weit *= 1.03
+        else:
+            break
+    return {"ziel": ziel, "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": None, "dh": 0.0,
+            **({"tafel_z": z} if tafel else {})}
+
+
 def tafel_x(s):
+    if s.get("vorn"):
+        return 0.0
     return TAFEL_X_KELLER if s.get("stil") and s["set"] == "cellar" else TAFEL_X
 
 
@@ -1865,6 +1944,8 @@ def grundausschnitt(s, st, innen):
     fest = tueren_.ausschnitt(s, KAMERAS.get(s["kamera"]))
     if fest:
         return fest
+    if st.get("vorn"):
+        return vorn_ausschnitt(s, st)
     if st.get("tafel"):
         return tafel_ausschnitt(s, st)
     if st.get("nah"):
@@ -2062,7 +2143,7 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     st = stellung(s, i, 0.0, innen)
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
-    if st.get("tafel") or st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
+    if st.get("tafel") or st.get("vorn") or st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
         if s.get("naeher"):   # die Kamera steht, sonst wirkt die Silhouette kleiner
             return [("basis", 1.0, 0.0, None, basis)] * n
         return [("basis", 1.06 if k % 2 else 1.0, 0.0, None, (1.06 if k % 2 else 1.0) * basis) for k in range(n)]
@@ -3312,12 +3393,19 @@ def main():
             if sitzt_:
                 for bein in fig.get("beine", ()):
                     bein.rotation_euler = (-1.45 * sitzt_, 0, 0)
-            if auf_podest(st, k) and kam != "detail":
+            if auf_podest(st, k) and kam != "detail" and not st.get("vorn"):
                 col, w = podeste[nr]
                 nr += 1
                 col.hide_render = not sichtbar or k in weg
                 w.location, w.rotation_euler = (ox + x, y, 0), (0, 0, kam_gier)
                 w.scale = (1.7 * HALB[f["id"]] * g, 1.0, hoch[k])
+        if st.get("vorn"):   # eine gemeinsame Stufe unter der hinteren Reihe
+            oben = [(x, y, hoch[k], HALB[f["id"]] * kader[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage)) if hoch[k] > 0]
+            links, rechts = min(x - h for x, _, _, h in oben), max(x + h for x, _, _, h in oben)
+            col, w = podeste[0]
+            col.hide_render = not sichtbar
+            w.location, w.rotation_euler = (ox + (links + rechts) / 2, oben[0][1], 0), (0, 0, 0)
+            w.scale = (rechts - links, 1.0, oben[0][2])
         if spiegeln:
             g = kader[figs[0]["id"]]["gr"]
             spiegel_col.hide_render = False
@@ -3403,6 +3491,8 @@ def main():
             d["w"].scale = (1, 1, 1)
             if st.get("tafel") and r == "board":
                 ort = (tafel_x(s), TAFEL_SETS[s["set"]], grundausschnitt(s, st, innen)["tafel_z"])
+                if st.get("vorn"):
+                    d["w"].scale = (VORN_TAFEL,) * 3
             elif st.get("tafel") and s["set"] != "house_front":   # freie Tuer neben der Tafel
                 ort = (TAFEL_TUER_X, TAFEL_SETS[s["set"]], 0.0)
                 d["w"].scale = (TAFEL_TUER_GR, 1, TAFEL_TUER_GR)

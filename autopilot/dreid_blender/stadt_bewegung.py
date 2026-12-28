@@ -56,6 +56,10 @@ def fehler(s):
     req = s.get("requisiten") if isinstance(s.get("requisiten"), list) else []
     figs = [f.get("id") for f in s.get("figuren") or [] if isinstance(f, dict)]
     worte = [wort_kern(w) for w in s["satz"].split()] if isinstance(s.get("satz"), str) else None
+    if "vorn" in s:   # die Stufe unter der hinteren Reihe steht fest: dort laeuft, faellt und sitzt niemand
+        stoert = sorted({str(e.get("art")) for e in liste if e.get("art") in ("gehen", "sitz")} | {"stoss" for e in liste if "stoss" in e})
+        if stoert:
+            out.append(f"nicht zusammen mit vorn: {', '.join(stoert)}")
     da, sitzen = set(), []
     for e in liste:
         art, wer, ab, n = e.get("art"), e.get("wer"), e.get("ab"), e.get("n", 1)
@@ -247,6 +251,9 @@ def texte(s, r):
     return [x for x in (s["aufschrift"].get(r), *(e["text"] for e in eintraege(s, "text", r))) if x]
 
 
+BLINZ_S = 0.18   # so lange schliessen die Lider beim Mimikwechsel (wie der Takt in stadt_figuren)
+
+
 def mimik(s, fid, ausdruck, t):
     """(Ausdruck, Lidschlag oder None): der Wechsel liegt hinter einem Lidschlag."""
     lid = None
@@ -254,8 +261,10 @@ def mimik(s, fid, ausdruck, t):
         p = anteil(e, t)
         if p >= 0.5:
             ausdruck = e["ausdruck"]
-        if 0.0 < p < 1.0:
-            lid = math.sin(p * math.pi)
+        if e.get("t0") is not None:
+            x = (t - e["t0"] - DAUER / 2) / BLINZ_S
+            if abs(x) < 0.5:
+                lid = max(lid or 0.0, math.cos(x * math.pi))   # zwei Wechsel kurz hintereinander: das Auge bleibt zu
     return ausdruck, lid
 
 
