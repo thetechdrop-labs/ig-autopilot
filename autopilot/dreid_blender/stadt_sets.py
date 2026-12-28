@@ -30,8 +30,6 @@ ZEITFARBEN = {
     "@licht2": (("#FF7FB0", 0.25), ("#FF7FB0", 2.0), ("#FF7FB0", 3.5)),
     "@licht3": (("#5FD0E8", 0.25), ("#5FD0E8", 2.0), ("#5FD0E8", 3.5)),
     "@tuerlicht": (("#FFC266", 1.5), ("#FFBC5E", 1.6), ("#FFB452", 1.7)),
-    "@lichtpunkt": (("#FFD066", 3.0), ("#FFC85C", 3.5), ("#FFC052", 4.0)),
-    "@zifferblatt": (("#FFF6E0", 0.1), ("#FFE3A8", 0.8), ("#FFEBBD", 1.1)),   # Turmuhr: nachts hell
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
     "@klingel": (("#E4F4FF", 5.0), ("#E4F4FF", 5.0), ("#E4F4FF", 5.0)),   # klingelndes Telefon: hellste Stelle im Bild
     "@roboter": (("#7FF2DC", 1.6), ("#7FF2DC", 1.6), ("#7FF2DC", 1.6)),   # Leuchtgesicht und Antenne der Figur robot
@@ -903,24 +901,9 @@ def set_school_front():
     wolken(6)
 
 
-def set_clock_tower():
-    """Oben am Uhrturm: Umgang, dahinter die Turmwand fuer das Zifferblatt (stadt_schule) mit Dach, rechts Gelaender, tief unten Huegel."""
-    kasten((0, 0.55, -0.15), (5.6, 2.9, 0.3), "#C9BFB2", 0.05)
-    kasten((0, 0.75, -2.8), (4.8, 2.3, 5.0), "#B5654C", 0.05)
-    kasten((-0.8, 1.66, 2.0), (2.9, 0.9, 4.2), "#C7725A", 0.05)
-    kasten((-0.8, 1.66, 4.2), (3.2, 1.1, 0.25), "#FFF2DC", 0.04)
-    kegel((-0.8, 1.66, 5.05), 2.1, 1.5, "#4E6E9E", 0.05, rot=(0, 0, math.pi / 4), seg=4)
-    for x in (0.9, 1.5, 2.1, 2.65):
-        kasten((x, 1.8, 0.35), (0.09, 0.09, 0.7), "#6A4330", 0.02)
-    kasten((1.8, 1.8, 0.74), (1.9, 0.12, 0.1), "#8A5A36", 0.03)
-    punktlicht((0.8, -1.6, 3.2), 70, "#FFE2BC", radius=0.9)
-    huegel(34, -5.0)
-    wolken(3)
-
-
 SET_BAUER = {"square": set_square, "street": set_street, "house_front": set_house_front, "hilltop": set_hilltop,
              "forest_edge": set_forest_edge, "school": set_school, "bedroom": set_bedroom, "kitchen": set_kitchen, "cellar": set_cellar}
-BLOCK_BAUER = {"hallway": set_hallway, "school_front": set_school_front, "clock_tower": set_clock_tower}   # nur stil block
+BLOCK_BAUER = {"hallway": set_hallway, "school_front": set_school_front}   # nur stil block
 INNEN = ("school", "bedroom", "kitchen", "cellar")
 
 
@@ -1032,43 +1015,6 @@ def stelle_morgen(zeit, p):
         n.inputs["Emission Color"].default_value = farbe
         n.inputs["Emission Strength"].default_value = glut + (1.0 - glut) * p
         m.diffuse_color = farbe
-
-
-def _hof_mat():
-    """Durchsichtige Huelle, zur Mitte hin dichter: Mischung aus Durchsicht und Glut nach dem Blickwinkel."""
-    if "hof" not in _ZMAT_UMRISS:
-        m = bpy.data.materials.new("hof")
-        m.use_nodes = True
-        m.surface_render_method, m.use_backface_culling = "BLENDED", True
-        nt = m.node_tree
-        for n in list(nt.nodes):
-            nt.nodes.remove(n)
-        blick, um, hoch, dicht, frei, glut, mix, aus = (nt.nodes.new("ShaderNode" + n) for n in (
-            "LayerWeight", "Math", "Math", "Math", "BsdfTransparent", "Emission", "MixShader", "OutputMaterial"))
-        blick.inputs["Blend"].default_value = 0.5
-        um.operation, um.inputs[0].default_value = "SUBTRACT", 1.0
-        hoch.operation, hoch.inputs[1].default_value = "POWER", HOF_ABFALL
-        dicht.operation, dicht.inputs[1].default_value = "MULTIPLY", HOF_DICHTE
-        glut.inputs["Color"].default_value, glut.inputs["Strength"].default_value = lin("#FFB93C"), 2.2
-        for a, b in ((blick.outputs["Facing"], um.inputs[1]), (um.outputs[0], hoch.inputs[0]), (hoch.outputs[0], dicht.inputs[0]),
-                     (dicht.outputs[0], mix.inputs[0]), (frei.outputs[0], mix.inputs[1]), (glut.outputs[0], mix.inputs[2]),
-                     (mix.outputs[0], aus.inputs["Surface"])):
-            nt.links.new(a, b)
-        _ZMAT_UMRISS["hof"] = m
-    return _ZMAT_UMRISS["hof"]
-
-
-def lichthof(radius, eltern=None):
-    """Weicher warmer Schein um einen Lichtpunkt, wirft keinen Schatten. Nur fuer EEVEE: Workbench zeigt keine Durchsicht."""
-    me = _mesh(("hof",), lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=20, radius=1.0), "@lichtpunkt")
-    me.materials.clear()
-    me.materials.append(_hof_mat())
-    o = _obj(me, (0, 0, 0), None, (radius,) * 3, eltern)
-    o.visible_shadow = False
-    return o
-
-
-HOF_ABFALL, HOF_DICHTE = 2.2, 0.85   # Abfall zum Rand, Deckung in der Mitte
 
 
 def telefonlicht():

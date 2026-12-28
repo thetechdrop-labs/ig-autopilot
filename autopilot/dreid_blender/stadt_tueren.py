@@ -17,7 +17,6 @@ RAHMEN_KLEIN, FLUR_KLEIN = 0.72, 0.64   # so passt die Figur in den Rahmen bzw. 
 FLUR_X, FLUR_Y = 1.3, 0.3
 # Schwelle der eingebauten Tueren und der Haustuer: (x, y, z)
 SCHWELLE = {"house_front": (-0.43, 2.15, 0.24), "hallway": (0.0, 3.9, 0.0), "school_front": (0.0, 2.9, 0.36)}
-SCHUL_SCHWELLE, SCHUL_GROSS = (1.6, 2.85, 0.0), (1.25, 1.0, 1.25)   # Tuer im Klassenzimmer (stil block)
 HAUS_TUER = (-0.43, 2.4, 0.24), (1.1, 0.6, 1.1)   # Ort und Groesse, wenn jemand durch die Haustuer kommt: so gross wie die Figur
 
 
@@ -41,7 +40,7 @@ def gehweg(s, fid, t, ort, tuer, kam_gier):
         return None
     art, seit = g
     x, y, gier, z = ort
-    tx, ty, tz = (SCHUL_SCHWELLE if arten_der(s) == ["klasse_tuer"] else SCHWELLE.get(s["set"])) or (tuer[0], tuer[1] - 0.3, 0.0)
+    tx, ty, tz = SCHWELLE.get(s["set"]) or (tuer[0], tuer[1] - 0.3, 0.0)
     if art == "rahmen":   # von vor der Stufe mit dem Ruecken zur Kamera hinein, im Rahmen umdrehen
         p = min(1.0, max(0.0, seit / RAHMEN_S))
         dreh = min(1.0, max(0.0, seit / DREH_S)) - min(1.0, max(0.0, (seit - RAHMEN_S) / DREH_S))
@@ -183,7 +182,7 @@ def _einheit(sets, sammlung, sc, art):
     sets.kasten((0, 0, hoch + 0.09), (2 * halb + 0.37, 0.26, 0.18), "#FFF2DC", 0.04)
     if art != "flur2":   # hinter der mittleren Flurtuer liegt das Zimmer der Kulisse
         sets.kasten((0, 0.12, hoch / 2), (2 * halb, 0.02, hoch - 0.01), "#1D1826", 0.0)
-    seite = -1 if art in ("flur3", "klasse_tuer") else 1   # Scharnier bei den Seitentueren kameranah, im Klassenzimmer rechts
+    seite = -1 if art == "flur3" else 1   # das Scharnier sitzt bei beiden Seitentueren an der kameranahen Kante
     blaetter = [(_blatt(sets, -seite * halb, halb if doppelt else 2 * halb, hoch, seite), seite, -seite * halb)]
     if doppelt:
         blaetter.append((_blatt(sets, halb, halb, hoch, -1), -1, halb))
@@ -227,8 +226,6 @@ def arten_der(s):
     if s["set"] == "school_front":
         return ["schule"]
     herein = any(e.get("ziel") in ("herein", "rahmen") for e in bew.eintraege(s, "gehen"))   # dann auch die groessere Haustuer
-    if s["set"] == "school" and bew.fest_tuer(s):
-        return ["klasse_tuer"] if herein or bew.eintraege(s, "tuer") or bew.eintraege(s, "riegel") else []
     tuer = bew.eintraege(s, "tuer") or bew.eintraege(s, "riegel") or herein and s["set"] == "house_front"
     return ["tuer"] if tuer and any(r.startswith("door_") for r in s["requisiten"]) else []
 
@@ -239,7 +236,7 @@ def sammlungen(tueren):
 
 # Standorte der eingebauten Tueren: (x, y, z, Gieren)
 ORTE = {"flur1": (-1.41, 2.17, 0.0, 1.03), "flur2": (0.0, 3.42, 0.0, 0.0), "flur3": (1.41, 2.17, 0.0, -1.03),
-        "schule": (0.0, 3.3, 0.36, 0.0), "klasse_tuer": (1.6, 3.18, 0.0, 0.0)}
+        "schule": (0.0, 3.3, 0.36, 0.0)}
 
 
 def stelle(tueren, s, t, ox, dinge, schriften):
@@ -266,8 +263,6 @@ def stelle(tueren, s, t, ox, dinge, schriften):
         else:
             x, y, z, gier = ORTE[art]
             u["w"].location, u["w"].rotation_euler = (ox + x, y, z), (0, 0, gier)
-            if art == "klasse_tuer":
-                u["w"].scale = SCHUL_GROSS
         nr = int(art[4]) if art.startswith("flur") else None
         tuer, riegel = ([e for e in bew.eintraege(s, a) if nr is None or e.get("nr", 2) in (nr, "alle")] for a in ("tuer", "riegel"))
         w, zittern, offen = winkel(tuer, req == "door_open", t, s["t0"])
