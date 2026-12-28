@@ -1,0 +1,46 @@
+name: youtube-gesamt
+# Uploads the one combined film. Started by hand: push to branch youtube-gesamt. Before the upload the log on the default
+# branch gets an "unklar" line with this run's id and attempt; without that push nothing is uploaded. A finished upload or a line
+# of another run or attempt stops the run. If a run dies after the mark: check YouTube Studio, and only if the video is not there,
+# remove all lines of that run on the default branch.
+on:
+  push:
+    branches: [youtube-gesamt]
+
+concurrency:
+  group: youtube   # never together with the normal upload run
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # draft release stadt-vorrat needs write access; commit of the log
+
+jobs:
+  youtube:
+    if: vars.YOUTUBE_AN == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ZIEL: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Vormerken
+        run: python -m autopilot.gesamt_log vormerken gesamt-a01-a03
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YOUTUBE_AN: ${{ vars.YOUTUBE_AN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python -m autopilot.youtube --gesamt gesamt-a01-a03
+      - name: Log sichern
+        if: ${{ always() }}
+        run: python -m autopilot.gesamt_log sichern gesamt-a01-a03

@@ -3,6 +3,7 @@
 CLI: python -m autopilot.youtube (.github/workflows/youtube.yml). Ohne YOUTUBE_AN=ja oder ohne die drei Secrets passiert nichts.
 YouTube Data API v3, Resumable Upload: https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
 Log-Ausgaben sind oeffentlich: nie Titel/Texte, Tokens, Sitzungs-URLs oder Googles Meldungstext, nur Status und `reason`."""
+import argparse
 import json
 import logging
 import os
@@ -15,7 +16,7 @@ from pathlib import Path
 
 import requests
 
-from . import pruefen, stadt_vorrat
+from . import gesamt_log, pruefen, stadt_vorrat
 from .konfig import ROOT, lade_config
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -264,9 +265,9 @@ def lade_hoch(session, token, meta, pfad, vor_senden, sleep=time.sleep):
 
 
 # ---------- Lauf ----------
-def _schreibe(root, fid, video_id=None, fehler=None, zeit=None):
+def _schreibe(root, fid, video_id=None, fehler=None, zeit=None, **mehr):
     with open(Path(root) / "log" / "youtube.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps({"folge_id": fid, "video_id": video_id, "zeit": zeit, "fehler": fehler}) + "\n")
+        f.write(json.dumps({"folge_id": fid, "video_id": video_id, "zeit": zeit, "fehler": fehler, **mehr}) + "\n")
 
 
 def _lade_folge(gh, namen, fid, ordner):
@@ -287,9 +288,67 @@ def _lade_folge(gh, namen, fid, ordner):
     return folge, mp4
 
 
-def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.sleep):
+def _meta(cfg, titel_, text):
+    return {"snippet": {"title": titel_, "description": text, "categoryId": str(cfg.get("categoryId") or "1"),
+                        "defaultLanguage": "en", "defaultAudioLanguage": "en"},
+            "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True,
+                       "containsSyntheticMedia": True}}   # Bilder und Stimme sind erzeugt
+
+
+def _lade_gesamt(name, root, env, session, gh, stempel, sleep):
+    """Genau den Gesamtfilm `name` (autopilot.stadt_gesamt), nur mit dem Vormerk dieses Laufs (autopilot.gesamt_log).
+    Jeder Fehlschlag ist rot: Start ist Handarbeit."""
+    if not gesamt_log.GESAMT.fullmatch(name):
+        print("::error::YouTube: kein Name eines Gesamtfilms")
+        return 1
+    marke = gesamt_log.kennung(env)
+    if not gesamt_log.eigene_marke([e for e in pruefen.lese_log(root / "log" / "youtube.jsonl") if e.get("folge_id") == name], marke):
+        print(f"::error::YouTube: {name}: kein Vormerk dieses Laufs (schon hochgeladen, unklar oder nicht vorgemerkt), kein Upload")
+        return 1
+
+    def ergebnis(video_id=None, fehler=None, **mehr):
+        _schreibe(root, name, video_id=video_id, fehler=fehler, zeit=stempel, **marke, **mehr)
+    gesendet = []
+
+    def vor_senden():
+        ergebnis(fehler="unklar", gesendet=True)
+        gesendet.append(True)
+    try:
+        if env.get("YOUTUBE_AN") != "ja" or not all(env.get(k) for k in SECRETS):
+            raise UploadFehler("kein_zugang")
+        cfg = lade_config(root / "config.yaml", overlay=False).get("youtube") or {}
+        session = session or requests.Session()
+        token = zugriffstoken(env, session)
+        gh = gh or stadt_vorrat.Gh(root, env)
+        with tempfile.TemporaryDirectory() as tmp:
+            folge, mp4 = _lade_folge(gh, gh.liste(), name, tmp)
+            eigen = eigener_titel(folge)
+            if not eigen:
+                raise UploadFehler("titel_fehlt")
+            vid = lade_hoch(session, token, _meta(cfg, eigen, beschreibung(folge.get("beschreibung"))), mp4, vor_senden, sleep)
+    except Unklar:   # "unklar" steht schon im Log
+        print(f"::error::YouTube: {name}: Ausgang unklar, wird nicht erneut hochgeladen (im Studio pruefen)", flush=True)
+        return 1
+    except (Kontingent, UploadFehler) as e:
+        ergebnis(fehler=str(e))
+        print(f"::error::YouTube: {name}: {e}", flush=True)
+        return 1
+    except Exception as e:
+        if not gesendet:   # nichts gesendet: ein neuer Lauf darf es versuchen
+            ergebnis(fehler="vor_upload")
+        print(f"::error::YouTube: {name}: {e if isinstance(e, Abbruch) else type(e).__name__}", flush=True)
+        return 1
+    ergebnis(video_id=vid)
+    print(f"YouTube: {name} hochgeladen, video_id {vid}", flush=True)
+    return 0
+
+
+def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.sleep, gesamt=None):
     env = os.environ if env is None else env
     root = Path(root)
+    if gesamt is not None:
+        stempel = (jetzt or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return _lade_gesamt(gesamt, root, env, session, gh, stempel, sleep)
     if env.get("YOUTUBE_AN") != "ja":
         print("YouTube: Schalter YOUTUBE_AN ist nicht 'ja', kein Upload")
         return 0
@@ -321,12 +380,7 @@ def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.slee
                 with tempfile.TemporaryDirectory() as tmp:
                     folge, mp4 = _lade_folge(gh, namen, fid, tmp)
                     versucht += 1
-                    meta = {"snippet": {"title": titel(folge), "description": beschreibung(p.get("caption")),
-                                        "categoryId": str(cfg.get("categoryId") or "1"),
-                                        "defaultLanguage": "en", "defaultAudioLanguage": "en"},
-                            "status": {"privacyStatus": "public",
-                                       "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True,
-                                       "containsSyntheticMedia": True}}   # Bilder und Stimme sind erzeugt
+                    meta = _meta(cfg, titel(folge), beschreibung(p.get("caption")))
                     vid = lade_hoch(session, token, meta, mp4,
                                     lambda: _schreibe(root, fid, fehler="unklar", zeit=stempel), sleep)
                 _schreibe(root, fid, video_id=vid, zeit=stempel)
@@ -353,5 +407,11 @@ def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.slee
     return rc
 
 
+def cli(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m autopilot.youtube")
+    ap.add_argument("--gesamt", help="nur diesen Gesamtfilm hochladen, z. B. gesamt-a01-a03")
+    return main(gesamt=ap.parse_args(argv).gesamt)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

@@ -1,0 +1,39 @@
+name: stadt-gesamt
+# One film from the checked parts, for YouTube only. Started by hand: push to branch stadt-gesamt. Uploads nothing to YouTube.
+on:
+  push:
+    branches: [stadt-gesamt]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stadt-render-schedule   # never together with a stock run
+  cancel-in-progress: false
+
+jobs:
+  gesamt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write   # draft releases are visible with write access only
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Assets-Cache (Schriften, Kokoro-Modell)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: assets
+          key: assets-v2-${{ hashFiles('autopilot/assets_laden.py') }}
+      - run: python -m autopilot.assets_laden
+      - name: Gesamtfilm bauen und ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m autopilot.stadt_gesamt a01 a02 a03
