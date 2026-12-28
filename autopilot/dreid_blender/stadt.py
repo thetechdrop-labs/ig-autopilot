@@ -1137,7 +1137,7 @@ def rahmen(kamera, figuren, lage, gier, kam_h):
 MASSE = {"list": (0.26, 0.04, 0.69), "collar": (0.25, 0.08, 0.47), "key": (0.3, 0.05, 0.28), "letter": (0.26, 0.04, 0.35), "lantern": (0.19, 0.19, 0.65),
          "mirror": (0.3, 0.1, 0.85), "photo": (0.22, 0.05, 0.53), "box": (0.3, 0.29, 0.49), "bell": (0.2, 0.2, 0.62),
          "cake": (0.38, 0.38, 0.63), "phone": (0.12, 0.05, 0.44), "gift": (0.24, 0.24, 0.55), "cup": (0.16, 0.11, 0.23),
-         "calendar": (0.31, 0.05, 0.66), "coat": (0.34, 0.08, 0.86), "shoe": (0.2, 0.16, 0.2), "poster": (0.33, 0.04, 0.9)}
+         "calendar": (0.31, 0.05, 0.66), "coat": (0.34, 0.24, 1.03), "shoe": (0.2, 0.16, 0.2), "poster": (0.33, 0.04, 0.9)}
 UNTEN = {"key": 0.025, "bell": 0.02}
 FREI_X, FREI_Y = (0.04, 0.96), (0.34, 0.97)   # sichtbarer Teil des Bilds: ueber FREI_Y[0] liegen Untertitel und Serienname
 SICHT_S = 0.8                                  # so lange muss ein Requisit am Stueck ganz zu sehen sein
@@ -1862,6 +1862,9 @@ def tuer_platz(s, i, innen):
 
 def grundausschnitt(s, st, innen):
     """Bildausschnitt der Szenenkamera: ziel, hoehe, linse, kam_h, ziel_f, blende, dh (Schilder und Detail-Motiv kommen in main dazu)."""
+    fest = tueren_.ausschnitt(s, KAMERAS.get(s["kamera"]))
+    if fest:
+        return fest
     if st.get("tafel"):
         return tafel_ausschnitt(s, st)
     if st.get("nah"):
@@ -3189,6 +3192,7 @@ def main():
             stand["pegel"] = stand["pegel"] * 0.35 + min(1.0, rms(t) * 1.15) * 0.65
         kam = s["kamera"]
         st = stellung(s, i, lt, innen)
+        tueren_.richten(s, st)
         figs, plan, lage, hoch, sitz, spiegeln, kam_gier = (st[k] for k in ("figs", "plan", "lage", "hoch", "sitz", "spiegeln", "kam_gier"))
         if not wb and s["set"]:
             sc.eevee.taa_render_samples = min(32, samples + 4) if kam in ("detail", "above") else samples   # Raster in der Unschaerfe
@@ -3207,7 +3211,7 @@ def main():
             lage, hoch = list(lage), list(hoch)
             for k, f in enumerate(figs):
                 for e_ in bew.eintraege(s, "gehen", f["id"]):
-                    if e_.get("ziel") == "herein":   # eigener Weg von der Schwelle zum Platz: gehweg
+                    if e_.get("ziel") in ("herein", "rahmen"):   # eigener Weg von der Schwelle zum Platz: gehweg
                         continue
                     seit = lt if e_.get("t0") is None else max(0.0, t - e_["t0"])
                     geht_s = {**s, "figuren": [{**q, "aktion": "walk"} if q["id"] == f["id"] else q for q in s["figuren"]]}
@@ -3237,7 +3241,7 @@ def main():
             fig["col"].hide_render = not sichtbar or k in weg
             fig["tat"], fig["band"] = figur_tat(s, f, st, k, t), f["id"] in s.get("traegt", ())
             fig["laterne"] = bool(s.get("alle_laternen"))
-            g = fig["gr"]
+            g = fig["gr"] * tueren_.klein(s, f["id"])
             sitzt_, u_ = bew.sitz_platz(s, f["id"], t)
             if sitzt_:
                 sx_, sy_ = welt_xy(u_, bew.SOFA_D - 0.1, kam_gier)

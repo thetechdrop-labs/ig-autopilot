@@ -10,6 +10,10 @@ KNALL_S, FALL_S = 0.12, 0.18
 RUETTEL_S = 1.2
 ROT = "#E0262F"
 HEREIN_S, STOSS_S = 1.6, 1.0
+RAHMEN_S, DREH_S = 1.4, 0.35   # gehen rahmen: Weg zur Tuer hinein, dann Umdrehen zur Kamera
+VOR_STUFE, IM_RAHMEN = (-0.43, 1.2, 0.0), (-0.43, 2.35, 0.24)
+RAHMEN_KLEIN, FLUR_KLEIN = 0.72, 0.64   # so passt die Figur in den Rahmen bzw. neben die mittlere Flurtuer
+FLUR_X, FLUR_Y = 1.3, 0.3
 # Schwelle der eingebauten Tueren und der Haustuer: (x, y, z)
 SCHWELLE = {"house_front": (-0.43, 2.15, 0.24), "hallway": (0.0, 3.9, 0.0), "school_front": (0.0, 2.9, 0.36)}
 HAUS_TUER = (-0.43, 2.4, 0.24), (1.1, 0.6, 1.1)   # Ort und Groesse, wenn jemand durch die Haustuer kommt: so gross wie die Figur
@@ -18,6 +22,8 @@ HAUS_TUER = (-0.43, 2.4, 0.24), (1.1, 0.6, 1.1)   # Ort und Groesse, wenn jemand
 def _gang(s, fid, t):
     """(Art, Sekunden seit Beginn) fuer herein oder stoss dieser Figur, sonst None."""
     for e in bew.eintraege(s, "gehen", fid):
+        if e.get("ziel") == "rahmen":   # ohne Wort: sie steht von Anfang an im Rahmen
+            return "rahmen", 1e9 if e.get("t0") is None else t - e["t0"]
         if e.get("ziel") == "herein":
             return "herein", t - (s["t0"] if e.get("t0") is None else e["t0"])
     for e in bew.eintraege(s, "tuer"):
@@ -34,6 +40,12 @@ def gehweg(s, fid, t, ort, tuer, kam_gier):
     art, seit = g
     x, y, gier, z = ort
     tx, ty, tz = SCHWELLE.get(s["set"]) or (tuer[0], tuer[1] - 0.3, 0.0)
+    if art == "rahmen":   # von vor der Stufe mit dem Ruecken zur Kamera hinein, im Rahmen umdrehen
+        p = min(1.0, max(0.0, seit / RAHMEN_S))
+        dreh = min(1.0, max(0.0, seit / DREH_S)) - min(1.0, max(0.0, (seit - RAHMEN_S) / DREH_S))
+        ox_, oy, oz = VOR_STUFE
+        ix, iy, iz = IM_RAHMEN
+        return ix, oy + (iy - oy) * p, kam_gier + math.pi * dreh, oz + (iz - oz) * min(1.0, p * 1.6)
     if art == "herein":
         p = min(1.0, max(0.0, seit / HEREIN_S))
     else:   # erst schnell, dann faengt sie sich; Blick im Dreiviertelprofil zur Tuer: die Schritte gehen rueckwaerts
@@ -44,7 +56,48 @@ def gehweg(s, fid, t, ort, tuer, kam_gier):
 
 def laeuft(s, fid, t):
     g = _gang(s, fid, t)
-    return None if not g else 0.0 < g[1] < (HEREIN_S if g[0] == "herein" else STOSS_S)
+    return None if not g else 0.0 < g[1] < {"herein": HEREIN_S, "stoss": STOSS_S, "rahmen": RAHMEN_S}[g[0]]
+
+
+def _rahmen(s):
+    return s["set"] == "house_front" and any(e.get("ziel") == "rahmen" for e in bew.eintraege(s, "gehen"))
+
+
+def _beiseite(s):
+    """Flur, wide, eine Figur: sie steht neben der mittleren Tuer."""
+    return (s["set"] == "hallway" and s["kamera"] == "wide" and len(s["figuren"]) == 1
+            and not bew.eintraege(s, "sitz") and not bew.eintraege(s, "gehen"))
+
+
+def klein(s, fid):
+    """Faktor auf die Groesse der Figur."""
+    if _rahmen(s) and any(e.get("ziel") == "rahmen" for e in bew.eintraege(s, "gehen", fid)):
+        return RAHMEN_KLEIN
+    return FLUR_KLEIN if _beiseite(s) and not s["requisiten"] else 1.0
+
+
+def richten(s, st):
+    """Vor dem Stellen: Figur im Flur zur Seite, Kamera bei festem Ausschnitt frontal."""
+    if _beiseite(s):
+        x = FLUR_X if s["figuren"][0].get("platz") == "rechts" else -FLUR_X
+        st["lage"] = [(x, FLUR_Y, 0.0)]
+    if ausschnitt(s, (0, 0, 0, 0, 0, None)):
+        st["kam_gier"] = 0.0
+
+
+def ausschnitt(s, kamera):
+    """Fester Bildausschnitt: alle drei Flurtueren ganz (ohne Figur oder eine zur Seite) bzw. die Haustuer mit der Figur im Rahmen.
+    kamera = Eintrag aus KAMERAS; None = die uebliche Kamera."""
+    if not kamera or s["kamera"] not in ("wide", "medium", "low", "high"):
+        return None
+    _, linse, kam_h = kamera[:3]
+    if _beiseite(s) or s["set"] == "hallway" and not s["figuren"] and not s["requisiten"]:
+        ziel, hoehe = [0.0, 2.4, 1.45], 9.0
+    elif _rahmen(s) and len(s["figuren"]) == 1:
+        ziel, hoehe = [IM_RAHMEN[0], IM_RAHMEN[1], 1.5], {"medium": 5.2}.get(s["kamera"], 6.4)
+    else:
+        return None
+    return {"ziel": ziel, "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": 0.6, "blende": None, "dh": 0.0}
 
 
 def rudern(s, fig, fid, t):
@@ -88,6 +141,9 @@ def riegel_lage(liste, t):
     if not liste:
         return False, 0.0
     zu = 1.0 if liste[0]["ziel"] == "auf" else 0.0
+    letzt = [e for e in liste if e.get("t0") is None or t >= e["t0"]]
+    if letzt and letzt[-1]["ziel"] == "auf" and (letzt[-1].get("t0") is None or t >= letzt[-1]["t0"] + FALL_S + 0.2):
+        return False, 0.0   # aufgeklappt verschwindet er: sonst stuende er als roter Balken ueber der Tuer
     sichtbar = zu > 0
     for e in liste:
         t0 = e.get("t0")
@@ -161,7 +217,7 @@ def arten_der(s):
         return ["flur1", "flur2", "flur3", *(["stufe"] if bew.eintraege(s, "sitz") else [])]
     if s["set"] == "school_front":
         return ["schule"]
-    herein = any(e.get("ziel") == "herein" for e in bew.eintraege(s, "gehen"))   # dann auch die groessere Haustuer
+    herein = any(e.get("ziel") in ("herein", "rahmen") for e in bew.eintraege(s, "gehen"))   # dann auch die groessere Haustuer
     tuer = bew.eintraege(s, "tuer") or bew.eintraege(s, "riegel") or herein and s["set"] == "house_front"
     return ["tuer"] if tuer and any(r.startswith("door_") for r in s["requisiten"]) else []
 
@@ -171,7 +227,7 @@ def sammlungen(tueren):
 
 
 # Standorte der eingebauten Tueren: (x, y, z, Gieren)
-ORTE = {"flur1": (-1.83, 2.25, 0.0, 1.03), "flur2": (0.0, 3.42, 0.0, 0.0), "flur3": (1.83, 2.25, 0.0, -1.03),
+ORTE = {"flur1": (-1.55, 2.25, 0.0, 1.03), "flur2": (0.0, 3.42, 0.0, 0.0), "flur3": (1.55, 2.25, 0.0, -1.03),
         "schule": (0.0, 3.3, 0.36, 0.0)}
 
 
@@ -188,7 +244,7 @@ def stelle(tueren, s, t, ox, dinge, schriften):
             u["w"].location, u["w"].rotation_euler, u["w"].scale = alt.location, alt.rotation_euler, alt.scale
             versteckt = dinge[req]["col"].hide_render
             if s["set"] == "house_front" and any("stoss" in e for e in bew.eintraege(s, "tuer")) or (
-                    s["set"] == "house_front" and any(e.get("ziel") == "herein" for e in bew.eintraege(s, "gehen"))):
+                    s["set"] == "house_front" and any(e.get("ziel") in ("herein", "rahmen") for e in bew.eintraege(s, "gehen"))):
                 (x, y, z), u["w"].scale = HAUS_TUER
                 u["w"].location = (ox + x, y, z)
             for r in s["requisiten"]:
@@ -200,7 +256,7 @@ def stelle(tueren, s, t, ox, dinge, schriften):
             x, y, z, gier = ORTE[art]
             u["w"].location, u["w"].rotation_euler = (ox + x, y, z), (0, 0, gier)
         nr = int(art[4]) if art.startswith("flur") else None
-        tuer, riegel = ([e for e in bew.eintraege(s, a) if nr is None or e.get("nr", 2) == nr] for a in ("tuer", "riegel"))
+        tuer, riegel = ([e for e in bew.eintraege(s, a) if nr is None or e.get("nr", 2) in (nr, "alle")] for a in ("tuer", "riegel"))
         w, zittern, offen = winkel(tuer, req == "door_open", t, s["t0"])
         u["col"].hide_render = False
         for blatt, seite, x in u["blaetter"]:

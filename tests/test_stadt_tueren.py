@@ -1,10 +1,11 @@
 """Bewegte Tueren und Riegel, Flur, Schulfront, neue Figur, Requisiten und Gehen ohne Blender."""
 import json
+import math
 from pathlib import Path
 
 import pytest
 
-from .stadt_attrappe import laufe  # noqa: F401
+from .stadt_attrappe import bildort, laufe  # noqa: F401
 from .test_stadt_bewegung import NACHHER, VORHER, WELT, bilder, e, fig, szene  # noqa: F401
 from .test_stadt_block import bau  # noqa: F401
 from .test_stadt_nebel import stadt, stadt_sets  # noqa: F401
@@ -160,7 +161,7 @@ def test_probeszenen_laufen_durch(monkeypatch, bau):
     saetze = "eins zwei drei vier fuenf sechs"
     worte = [[w, 0.5 * k, 0.5 * k + 0.4] for k, w in enumerate(saetze.split())]
     probe = json.loads((Path(__file__).resolve().parents[1] / "probe" / "szenen_tuer.json").read_text(encoding="utf-8"))
-    assert 10 <= len(probe) <= 12
+    assert 12 <= len(probe) <= 21
     for p in probe:
         s = {**p["szene"], "satz": saetze}
         assert not stadt.bew.fehler(s), p["name"]
@@ -168,3 +169,61 @@ def test_probeszenen_laufen_durch(monkeypatch, bau):
         job = {"art": "stadt", "fps": 6, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 3.0,
                "frames": 18, "rms": [0.0], "rms_hz": 60, "design": {}, "ausgabe": "x", "segs": [{"start": 0.0, "dauer": 3.0, "szene": aufgeloest}]}
         assert len(laufe(stadt, monkeypatch, job)) == 18, p["name"]
+
+
+def tueren_im_bild(b):
+    """Bildorte der Ecken aller drei Flurtueren."""
+    out = []
+    for n in ("tuer_flur1", "tuer_flur2", "tuer_flur3"):
+        (x, y, z), (_, _, g), _ = b["orte"][n]
+        x -= b["orte"]["set_hallway"][0][0]
+        ox = b["orte"]["set_hallway"][0][0]
+        out += [bildort(stadt, b, (ox + x + q * 0.77 * math.cos(g), y + q * 0.77 * math.sin(g), z + h)) for q in (-1, 1) for h in (0.0, 2.67)]
+    return out
+
+
+@pytest.mark.parametrize("kamera", ["wide", "medium", "low", "high"])
+def test_flur_alle_tueren_ganz_im_bild(monkeypatch, bau, kamera):
+    b = bilder(monkeypatch, szene([], [], [riegel(nr="alle")], set_="hallway", kamera=kamera))[NACHHER]
+    ecken_ = tueren_im_bild(b)
+    assert all(0.0 <= x <= 1.0 and 0.0 <= y <= 1.0 for x, y in ecken_), ecken_
+
+
+@pytest.mark.parametrize("fid,platz", [("kid", "mitte"), ("woman", "rechts")])
+def test_flur_figur_laesst_die_mittlere_tuer_frei(monkeypatch, bau, fid, platz):
+    import stadt_block as block
+    b = bilder(monkeypatch, szene([fig(fid, platz)], [], None, set_="hallway", kamera="wide"))[NACHHER]
+    ecken_ = tueren_im_bild(b)
+    assert all(0.0 <= x <= 1.0 for x, _ in ecken_), ecken_
+    ort, _, skala = b["orte"][f"block_{fid}"]
+    ox = b["orte"]["set_hallway"][0][0]
+    halb = block.MASSE[fid][1] * block.MASSE[fid][0] * 0.64
+    rand = [bildort(stadt, b, (ort[0] + q * halb, ort[1], 1.0))[0] for q in (-1, 1)]
+    mitte = [x for x, _ in ecken_[4:8]]
+    assert min(rand) >= max(mitte) or max(rand) <= min(mitte), (rand, mitte)
+    assert 0.0 <= min(rand) and max(rand) <= 1.0 and skala[0] < stadt.GROESSE[fid]
+
+
+def test_riegel_alle_und_offen_unsichtbar(monkeypatch, bau):
+    b = bilder(monkeypatch, szene([], [], [riegel(ab=None, nr="alle")], set_="hallway"))[NACHHER]["orte"]
+    assert {"riegel_flur1", "riegel_flur2", "riegel_flur3"} <= set(b)
+    a, c = pruefe(szene([], [], [riegel(nr="alle"), riegel(nr=2)], set_="hallway"))
+    assert a and c
+    b = bilder(monkeypatch, szene([], ["door_closed"], [riegel("auf", "two")], set_="kitchen"))
+    assert "riegel_tuer" in b[0]["orte"] and "riegel_tuer" not in b[NACHHER]["orte"]
+
+
+def test_rahmen_steht_und_geht_hinein(monkeypatch, bau):
+    for ab in (None, "three"):
+        s = szene([fig("woman")], ["door_open"], [e("gehen", "woman", ab, ziel="rahmen")], set_="house_front", kamera="wide")
+        assert pruefe(s) == ([], [])
+        b = bilder(monkeypatch, s)
+        start, ende = (b[n]["orte"]["block_woman"] for n in (0, NACHHER))
+        assert ende[0][1] == pytest.approx(2.35) and abs(ende[1][2]) < 0.01   # im Rahmen, Gesicht zur Kamera
+        assert start[0][1] == pytest.approx(2.35 if ab is None else 1.2)
+        ox, tuer_ = b[NACHHER]["orte"]["set_house_front"][0][0], b[NACHHER]["orte"]["tuer_tuer"]
+        for q, h in ((-1, 0.24), (1, 0.24), (-1, 3.2), (1, 3.2)):
+            x, y = bildort(stadt, b[NACHHER], (ox - 0.43 + q * 0.85, 2.4, h))
+            assert 0.0 <= x <= 1.0 and 0.0 <= y <= 1.0, (x, y, tuer_)
+    a, c = pruefe(szene([fig("woman")], ["door_closed"], [e("gehen", "woman", ziel="rahmen")], set_="house_front"))
+    assert a and c

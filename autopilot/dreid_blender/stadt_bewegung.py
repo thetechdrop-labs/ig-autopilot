@@ -87,8 +87,10 @@ def fehler(s):
         elif wer not in req:
             out.append(f"{art}: Requisit {str(wer)[:40]!r} steht nicht in requisiten")
         if art == "gehen":
-            if e.get("ziel") not in (None, "tuer", "herein"):
-                out.append("gehen: ziel muss tuer oder herein sein")
+            if e.get("ziel") not in (None, "tuer", "herein", "rahmen"):
+                out.append("gehen: ziel muss tuer, herein oder rahmen sein")
+            if e.get("ziel") == "rahmen" and (s.get("set") != "house_front" or "door_open" not in req):
+                out.append("gehen: rahmen nur im Set house_front mit door_open")
             offen = "door_open" in req or any(x.get("art") == "tuer" and x.get("ziel") == "auf" for x in liste)
             if e.get("ziel") == "herein" and not offen:
                 out.append("gehen: herein braucht eine offene Tuer")
@@ -150,8 +152,8 @@ def _tuer_eintrag(s, e, req):
         out.append(f"{art}: ziel muss {', '.join(TUER_ZIELE[art])} sein, nicht {str(e.get('ziel'))[:40]!r}")
     if s.get("set") not in TUER_SETS and not any(str(r).startswith("door_") for r in req):
         out.append(f"{art}: in dieser Szene gibt es keine Tuer (door_open, door_closed)")
-    if "nr" in e and (s.get("set") != "hallway" or e["nr"] not in (1, 2, 3) or isinstance(e["nr"], bool)):
-        out.append(f"{art}: nr muss 1 bis 3 sein, nur im Set hallway")
+    if "nr" in e and (s.get("set") != "hallway" or e["nr"] not in (1, 2, 3, "alle") or isinstance(e["nr"], bool)):
+        out.append(f"{art}: nr muss 1 bis 3 oder alle sein, nur im Set hallway")
     if any(k in s for k in ("umriss", "board")) or "board" in req:
         out.append(f"{art}: nicht zusammen mit umriss oder board")
     return out
@@ -176,10 +178,14 @@ def _tuer_folge(s, liste, req, worte):
             t = _zeit(e, worte)
             if t is None:
                 return []
-            nach_tuer.setdefault(e.get("nr", 2), []).append((t, e["art"] == "riegel", e["ziel"]))
+            nr = e.get("nr", 2)
+            for k in (1, 2, 3) if nr == "alle" else (nr,):
+                nach_tuer.setdefault(k, []).append((t, e["art"] == "riegel", e["ziel"]))
     out = []
     for teile in nach_tuer.values():
         teile.sort()
+        if len({x[:2] for x in teile}) < len(teile):
+            out.append("tuer/riegel: dieselbe Tuer zweimal zur selben Zeit")
         erst = next((z for _, riegel, z in teile if not riegel and z != "ruetteln"), None)
         offen = erst != "auf" if erst else s.get("set") not in TUER_SETS and "door_open" in req
         zu = next((z for _, riegel, z in teile if riegel), None) == "auf"
