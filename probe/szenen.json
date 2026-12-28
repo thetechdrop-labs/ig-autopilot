@@ -1,78 +1,13 @@
 [
  {
-  "name": "p1200",
+  "name": "p1220",
   "dauer": 3.0,
   "szene": {
-   "set": "cellar",
+   "set": "school",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "teacher",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "rechts"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "suspicious",
-     "aktion": "look_right",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "letter"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "weit": true
-  }
- },
- {
-  "name": "p1201",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "max",
-     "ausdruck": "scared",
-     "aktion": "look_down",
-     "platz": "rechts"
-    },
-    {
-     "id": "emma",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "sofa"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "weit": true,
-   "handlungen": [
-    {
-     "art": "sinken",
-     "wer": "max",
-     "wort": "fuenf"
-    }
-   ]
-  }
- },
- {
-  "name": "p1202",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mum",
+     "id": "kid",
      "ausdruck": "sad",
      "aktion": "hold",
      "platz": "mitte"
@@ -80,15 +15,38 @@
    ],
    "menge": false,
    "requisiten": [
-    "photo"
+    "letter"
    ],
    "kamera": "high",
    "sprecher": null,
-   "weit": true
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "groesse",
+     "wer": "kid",
+     "ab": null,
+     "ziel": 0.6
+    },
+    {
+     "art": "text",
+     "wer": "letter",
+     "ab": "sieben",
+     "text": "ABCDE"
+    },
+    {
+     "art": "text",
+     "wer": "letter",
+     "ab": "acht",
+     "text": ""
+    }
+   ],
+   "aufschrift": {
+    "letter": "ABCDE FGHIKLM"
+   }
   }
  },
  {
-  "name": "p1203",
+  "name": "p1221",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
@@ -96,7 +54,7 @@
    "figuren": [
     {
      "id": "emma",
-     "ausdruck": "neutral",
+     "ausdruck": "scared",
      "aktion": "hold",
      "platz": "mitte"
     }
@@ -107,102 +65,11 @@
    ],
    "kamera": "high",
    "sprecher": "emma",
-   "aufschrift": {
-    "letter": "88 : 8"
-   }
-  }
- },
- {
-  "name": "p1204",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mayor",
-     "ausdruck": "sad",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "letter"
-   ],
-   "kamera": "high",
-   "sprecher": null,
-   "aufschrift": {
-    "letter": "ABC DEFG"
-   },
    "weit": true
   }
  },
  {
-  "name": "p1205",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "max",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "letter"
-   ],
-   "kamera": "high",
-   "sprecher": "max",
-   "weit": true
-  }
- },
- {
-  "name": "p1206",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [],
-   "menge": false,
-   "requisiten": [
-    "letter"
-   ],
-   "kamera": "detail",
-   "sprecher": null,
-   "aufschrift": {
-    "letter": "ABCDE FGHI KLMNOPR: 8"
-   }
-  }
- },
- {
-  "name": "p1207",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "emma",
-     "ausdruck": "scared",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "letter"
-   ],
-   "kamera": "high",
-   "sprecher": "emma"
-  }
- },
- {
-  "name": "p1208",
+  "name": "p1222",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
@@ -225,7 +92,7 @@
   }
  },
  {
-  "name": "p1209",
+  "name": "p1223",
   "dauer": 3.0,
   "szene": {
    "set": "square",
@@ -234,7 +101,7 @@
     {
      "id": "mayor",
      "ausdruck": "sad",
-     "aktion": "talk",
+     "aktion": "hold",
      "platz": "mitte"
     }
    ],
@@ -251,51 +118,61 @@
   }
  },
  {
-  "name": "p1210",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "phone"
-   ],
-   "kamera": "high",
-   "sprecher": "bruno",
-   "weit": true
-  }
- },
- {
-  "name": "p1211",
+  "name": "p1224",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "max",
-     "ausdruck": "neutral",
+     "id": "mum",
+     "ausdruck": "happy",
      "aktion": "hold",
      "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [
-    "letter"
+    "photo"
    ],
    "kamera": "high",
    "sprecher": null,
-   "aufschrift": {
-    "letter": "AB'C DEFG"
-   }
+   "weit": true
+  }
+ },
+ {
+  "name": "p1225",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "sad",
+     "aktion": "look_down",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "low",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "groesse",
+     "wer": "kid",
+     "ab": null,
+     "ziel": 0.6
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ab": "drei",
+     "ziel": "vor"
+    }
+   ]
   }
  }
 ]
