@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import pruefen, texte
 from .dreid import DreidFehler
+from .dreid_blender import stadt_bewegung
 from .dreid_story import woerter
 from .stadt_ids import BUCHSTABEN, ID, TEST_LINIE, grenze, ist_test_eintrag, linie_von
 from .konfig import lade_config
@@ -144,6 +145,8 @@ def _aufschriften(szene):
     a = szene.get("aufschrift") if isinstance(szene, dict) else None
     n = szene.get("nummer_dann") if isinstance(szene, dict) else None
     dann = [n["text"]] if isinstance(n, dict) and isinstance(n.get("text"), str) else []
+    b = szene.get("bewegung") if isinstance(szene, dict) else None
+    dann += [e["text"] for e in b if isinstance(e, dict) and isinstance(e.get("text"), str) and e["text"]] if isinstance(b, list) else []
     return ([v.removeprefix("=") for v in a.values() if isinstance(v, str)] if isinstance(a, dict) else []) + dann
 
 
@@ -342,6 +345,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: stil block: {', '.join(nicht)} noch nicht gebaut")
     else:
         f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN and x not in figuren_ids]
+    f += [f"szene {i}: bewegung: {g}" for g in stadt_bewegung.fehler(s)]
     if "vortrag" in s:
         f += _pruefe_vortrag(i, s)
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
@@ -360,7 +364,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: requisiten muss eine Liste sein")
         else:
             for r in s["requisiten"]:
-                erlaubt("requisiten", r, [*werte["requisiten"], "board"])
+                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar"])
     if "wetter" in s:
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":

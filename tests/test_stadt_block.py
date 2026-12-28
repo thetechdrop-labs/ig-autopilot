@@ -180,7 +180,8 @@ def test_regeln():
     lehnt_ab(szene([figur("mayor")]), "stil block: keine Blockfigur")
     lehnt_ab(szene([figur("bruno")], leerer_tisch=True, set="school"), "stil block: leerer_tisch")
     for e in PROBE:
-        out = stadt.normalisiere(e["szene"])
+        worte = [[w, 0.3 * k, 0.3 * k + 0.2] for k, w in enumerate("eins zwei drei vier fuenf sechs sieben acht".split())]
+        out = stadt.normalisiere(dreid.loese_handlungen(e["szene"], worte, 0.0, 3.0))
         assert out["stil"] == "block" and len(out["figuren"]) == len(e["szene"]["figuren"])
         fehler = stadt_story._pruefe_szene(3, {**e["szene"], "satz": "x"}, WELT)
         assert not [f for f in fehler if "stil" in f or "figuren" in f or "sprecher" in f], fehler
