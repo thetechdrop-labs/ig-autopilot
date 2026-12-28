@@ -675,3 +675,50 @@ def test_zurueckgestellter_bogen_faellt_ganz_aus(tmp_path):
     weg = {"nische": "barkington", "folge_id": "a01", "zurueckgestellt": True}
     assert hole(gh, tmp_path, log=[weg])["folge"]["id"] == "a03"
     assert hole(gh, tmp_path / "2", log=[post("a01"), {**weg, "folge_id": "a02"}])["folge"]["id"] == "a03"
+
+
+def _gh_upload(monkeypatch, tmp_path, scheitert):
+    """Echte Klasse Gh, nur `_lauf` ersetzt: die ersten `scheitert` Uploads brechen ab."""
+    gh, uploads, pausen = stadt_vorrat.Gh(tmp_path), [], []
+    gh._entwuerfe = [[stadt_vorrat.TAG, 0]]
+
+    def lauf(*args):
+        uploads.append(args)
+        if len(uploads) <= scheitert:
+            raise stadt_vorrat.NichtErreichbar("Vorrat nicht erreichbar: gh release upload rc 1")
+        return ""
+    monkeypatch.setattr(gh, "_lauf", lauf)
+    monkeypatch.setattr(stadt_vorrat.time, "sleep", pausen.append)
+    return gh, uploads, pausen
+
+
+@pytest.mark.parametrize("scheitert", [0, 1, 2])
+def test_upload_wird_nach_netzfehler_wiederholt(monkeypatch, tmp_path, scheitert):
+    gh, uploads, pausen = _gh_upload(monkeypatch, tmp_path, scheitert)
+    gh.hoch(tmp_path / "x9.json")
+    assert uploads == [("upload", stadt_vorrat.TAG, str(tmp_path / "x9.json"), "--clobber")] * (scheitert + 1)
+    assert pausen == list(stadt_vorrat.HOCH_PAUSEN)[:scheitert]
+    assert gh.orte["x9.json"] == stadt_vorrat.TAG and gh._entwuerfe == [[stadt_vorrat.TAG, 1]]
+
+
+def test_upload_gibt_nach_drei_versuchen_auf(monkeypatch, tmp_path):
+    gh, uploads, _ = _gh_upload(monkeypatch, tmp_path, 9)
+    with pytest.raises(stadt_vorrat.NichtErreichbar):
+        gh.hoch(tmp_path / "x9.json")
+    assert len(uploads) == 3 and "x9.json" not in gh.orte and gh._entwuerfe == [[stadt_vorrat.TAG, 0]]
+
+
+def test_upload_nach_zeitlimit_nicht_wiederholt(monkeypatch, tmp_path):
+    """Das Zeitlimit ist eine halbe Stunde: ein zweiter Versuch wuerde nur das Zeitlimit des Jobs reissen."""
+    rufe = []
+
+    def run(cmd, **kw):
+        rufe.append(cmd)
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+    monkeypatch.setattr(stadt_vorrat.subprocess, "run", run)
+    monkeypatch.setattr(stadt_vorrat.time, "sleep", lambda s: pytest.fail("keine Pause erwartet"))
+    gh = stadt_vorrat.Gh(tmp_path)
+    gh._entwuerfe = [[stadt_vorrat.TAG, 0]]
+    with pytest.raises(stadt_vorrat.NichtErreichbar):
+        gh.hoch(tmp_path / "x9.json")
+    assert len(rufe) == 1

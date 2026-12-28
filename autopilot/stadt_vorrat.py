@@ -43,6 +43,7 @@ MIN_JE_LINIE = 2                            # darunter Warnung je Linie
 MONATSDECKEL_USD = 90.0                     # darueber keine neuen API-Aufrufe
 MAX_JE_LAUF = 6                             # Folgen je Workflow-Lauf (Verbrauch: 3 am Tag)
 GH_TIMEOUT = 1800
+HOCH_PAUSEN = (20, 60)   # Sekunden vor dem zweiten und dritten Versuch eines Uploads
 
 
 # ---------- Zugriff auf den Entwurf ----------
@@ -142,7 +143,14 @@ class Gh:
             if anzahl >= ENTWURF_VOLL and not name.startswith(ARBEIT):
                 tag = f"{TAG}-{len(self._entwuerfe) + 1}"
                 self._anlegen(tag)
-        self._lauf("upload", tag, str(pfad), "--clobber")
+        for pause in (*HOCH_PAUSEN, None):   # ein Netzfehler kostet sonst alle Bilder einer Folge; --clobber ersetzt den halben Rest
+            try:
+                self._lauf("upload", tag, str(pfad), "--clobber")
+                break
+            except NichtErreichbar as e:
+                if pause is None or isinstance(e.__cause__, subprocess.TimeoutExpired):
+                    raise
+                time.sleep(pause)
         if name not in self.orte and not name.startswith(ARBEIT):
             self._entwuerfe[-1][1] += 1
         self.orte[name] = tag
