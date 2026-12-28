@@ -21,6 +21,8 @@ TUER_SETS = ("hallway", "school_front")   # Sets mit fest eingebauten Tueren
 SITZER = ("kid", "small_kid", "tutor")   # sitz und aufstehen auf einem Stuhl im Set school (ohne sofa)
 KLASSE_ARTEN, KLASSE_KAMERAS = ("ruhig", "schlaff", "hand", "froh"), ("wide", "medium", "high")
 KLASSE_OHNE = ("menge", "im_bett", "hinter_sofa", "umriss", "vorn", "leerer_tisch", "viele")
+BORD_KAMERAS = ("high", "medium", "wide", "low")   # sitz auf street: auf der Bordsteinkante
+EINSCHUH = ("kid", "small_kid", "teen")
 UHR_SET, UHR_KAMERAS = "clock_tower", ("wide", "medium", "low", "high")
 UHRZEIT = re.compile(r"(1[0-2]|[1-9]):[0-5]\d")
 ZEIGER_S = 1.2   # so lange drehen die Zeiger
@@ -148,7 +150,7 @@ def fehler(s):
             out.append("klingel: wer muss phone sein")
         if art == "sitz":
             sitzen.append(wer)
-            if "sofa" not in req and s.get("set") != "hallway" and not _schulstuhl(s, wer):   # im Flur sitzt man auf der Treppe
+            if "sofa" not in req and s.get("set") != "hallway" and not _schulstuhl(s, wer) and not bordstein(s):   # im Flur sitzt man auf der Treppe
                 out.append("sitz: nur mit sofa in requisiten")
         if art == "aufstehen":
             sitzen.append(wer)
@@ -174,6 +176,8 @@ def fehler(s):
             hin, auf = ([_zeit(e, worte) for e in liste if e.get("art") == a and str(e.get("wer")) == w] for a in ("sitz", "aufstehen"))
             if len(hin) > 1 or len(auf) > 1 or hin and auf and None not in hin + auf and auf[0] <= hin[0]:
                 out.append("aufstehen: je Figur hoechstens einmal sitz und einmal aufstehen, erst sitz")
+    if sitzen and bordstein(s):
+        out += _bord_fehler(s, req, sitzen)
     haltung = sorted({str(e.get("art")) for e in liste if e.get("art") in ("alt", "groesse")})
     sperrt = [k for k in ("im_bett", "hinter_sofa", "vorn") if k in s]
     if haltung and sperrt:
@@ -210,6 +214,34 @@ def stuhl_anteil(s, fid, t):
     return v
 
 
+def bordstein(s):
+    """Wer auf street sitzt (stil block, ohne sofa), sitzt vorn auf der Bordsteinkante."""
+    req = s.get("requisiten") if isinstance(s.get("requisiten"), list) else []
+    return s.get("set") == "street" and s.get("stil") == "block" and "sofa" not in req \
+        and any(isinstance(e, dict) and e.get("art") == "sitz" for e in s.get("bewegung") or [])
+
+
+def bordstein_anteil(s, fid, t):
+    """0 = steht an der Kante, 1 = sitzt."""
+    liste = eintraege(s, "sitz", fid) if bordstein(s) else []
+    return anteil(liste[0], t) if liste else 0.0
+
+
+def _bord_fehler(s, req, sitzen):
+    figs = [f for f in s.get("figuren") or [] if isinstance(f, dict)]
+    out = []
+    if len(figs) > 1:
+        out.append("sitz: auf der Strasse hoechstens eine Figur in der Szene")
+    if s.get("kamera", "medium") not in BORD_KAMERAS:
+        out.append(f"sitz: auf der Strasse nur kamera {', '.join(BORD_KAMERAS)}")
+    if len(sitzen) > 1 or any(f.get("aktion") in ("walk", "turn_away") for f in figs):
+        out.append("sitz: auf der Strasse einmal, nicht mit aktion walk oder turn_away")
+    stoert = [k for k in ("scheuche", "bus_stop", "puppen") if k in s] + [r for r in ("board", "mirror") if r in req]
+    if stoert:
+        out.append(f"sitz: auf der Strasse nicht mit {', '.join(stoert)}")
+    return out
+
+
 def fest_tuer(s):
     """Das Set bringt seine Tuer mit: hallway, school_front und (stil block, ohne door_-Requisit) school."""
     req = s.get("requisiten") if isinstance(s.get("requisiten"), list) else []
@@ -237,6 +269,9 @@ def szenen_fehler(s):
     """Fehlertexte zu den Szenenfeldern klasse, klasse_art, klasse_ab, turm und zum Set clock_tower; leer = ok."""
     out, block, kam = [], s.get("stil") == "block", s.get("kamera", "medium")
     req = s.get("requisiten") if isinstance(s.get("requisiten"), list) else []
+    for f in s.get("figuren") or []:
+        if isinstance(f, dict) and "ein_schuh" in f and not (f["ein_schuh"] is True and block and f.get("id") in EINSCHUH):
+            out.append(f"ein_schuh: muss true sein, nur mit stil block fuer {', '.join(EINSCHUH)}")
     if any(k in s for k in ("klasse", "klasse_art", "klasse_ab", "klasse_t0")):
         if s.get("klasse") is not True:
             out.append("klasse: muss true sein (klasse_art und klasse_ab nur zusammen mit klasse)")
@@ -417,7 +452,7 @@ def mimik(s, fid, ausdruck, t):
 
 def sitz_platz(s, fid, t):
     """(Anteil des Hinsetzens, Platz u neben der Sofamitte); (0, 0) ohne Eintrag. Die erste rutscht zur Seite, wenn die zweite kommt."""
-    liste = [] if stuhl(s) else eintraege(s, "sitz")
+    liste = [] if stuhl(s) or bordstein(s) else eintraege(s, "sitz")
     ids = [e["wer"] for e in liste]
     if fid not in ids:
         return 0.0, 0.0
