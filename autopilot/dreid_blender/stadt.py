@@ -284,7 +284,7 @@ def _handlungsfelder(s, da):
         for e in s["bewegung"]:
             if e.get("ab") is not None and "t0" not in e:
                 raise ValueError("bewegung: t0 fehlt (Woerter werden vor Blender aufgeloest)")
-            neu = {"art": e["art"], "wer": e["wer"], "t0": e.get("t0"), **{k: e[k] for k in bew.EXTRA.get(e["art"], ()) if k in e}}
+            neu = {"art": e["art"], "wer": e.get("wer"), "t0": e.get("t0"), **{k: e[k] for k in bew.EXTRA.get(e["art"], ()) if k in e}}
             if e["art"] == "text":
                 neu["text"] = _aufschrift({e["wer"]: e["text"]}, [e["wer"]]).get(e["wer"], "")
             out["bewegung"].append(neu)
@@ -3252,7 +3252,7 @@ def main():
             schulter = (vorn, -math.copysign(1.0, u_vorn), u_vorn)
         for k, (f, (x, y, gier)) in enumerate(zip(figs, lage)):
             fig = kader[("~" if s.get("umriss") == f["id"] else "") + f["id"]]
-            fig["col"].hide_render = not sichtbar or k in weg
+            fig["col"].hide_render = not sichtbar or k in weg or tueren_.verborgen(s, f["id"], t)
             fig["tat"], fig["band"] = figur_tat(s, f, st, k, t), f["id"] in s.get("traegt", ())
             fig["laterne"] = bool(s.get("alle_laternen"))
             g = fig["gr"] * tueren_.klein(s, f["id"])

@@ -91,9 +91,9 @@ def fehler(s):
                 out.append("gehen: ziel muss tuer, herein oder rahmen sein")
             if e.get("ziel") == "rahmen" and (s.get("set") != "house_front" or "door_open" not in req):
                 out.append("gehen: rahmen nur im Set house_front mit door_open")
-            offen = "door_open" in req or any(x.get("art") == "tuer" and x.get("ziel") == "auf" for x in liste)
+            offen = "door_open" in req or any(x.get("art") == "tuer" and x.get("ziel") == "auf" and x.get("nr", 2) in (2, "alle") for x in liste)
             if e.get("ziel") == "herein" and not offen:
-                out.append("gehen: herein braucht eine offene Tuer")
+                out.append("gehen: herein braucht eine offene Tuer (im Flur die mittlere, nr 2 oder alle)")
         if "stoss" in e and art == "tuer":
             stoss = e["stoss"]
             if e.get("ziel") != "knall" or s.get("set") != "house_front":
@@ -182,6 +182,20 @@ def _tuer_folge(s, liste, req, worte):
             for k in (1, 2, 3) if nr == "alle" else (nr,):
                 nach_tuer.setdefault(k, []).append((t, e["art"] == "riegel", e["ziel"]))
     out = []
+    for g in liste:   # herein: die (mittlere) Tuer ist in diesem Augenblick offen, nicht erst danach und nicht schon wieder zu
+        if g.get("art") != "gehen" or g.get("ziel") != "herein":
+            continue
+        wann = _zeit(g, worte)
+        if wann is None:
+            continue
+        teile = sorted(nach_tuer.get(2, []))
+        erst = next((z for _, riegel, z in teile if not riegel and z != "ruetteln"), None)
+        offen = erst != "auf" if erst else s.get("set") not in TUER_SETS and "door_open" in req
+        for t, riegel, ziel in teile:
+            if t <= wann and not riegel and ziel != "ruetteln":
+                offen = ziel == "auf"
+        if not offen:
+            out.append("gehen: herein braucht in diesem Augenblick eine offene Tuer (erst auf, dann herein, vor dem naechsten zu)")
     for teile in nach_tuer.values():
         teile.sort()
         if len({x[:2] for x in teile}) < len(teile):
@@ -203,7 +217,7 @@ def _tuer_folge(s, liste, req, worte):
 
 def eintraege(s, art=None, wer=None):
     """Eintraege der Szene in zeitlicher Folge (t0 null zuerst)."""
-    return sorted((e for e in s.get("bewegung") or [] if art in (None, e["art"]) and wer in (None, e["wer"])),
+    return sorted((e for e in s.get("bewegung") or [] if art in (None, e["art"]) and wer in (None, e.get("wer"))),
                   key=lambda e: -1e9 if e.get("t0") is None else e["t0"])
 
 

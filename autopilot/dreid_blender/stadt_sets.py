@@ -1208,6 +1208,8 @@ def aufschrift(req, text, font=None, rand=None):
             z, h = z + h * 0.3, h * 1.6
     if req != "robot":
         kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
+    if req == "robot":   # je Seite rund 7 Prozent Rand auf dem Bildschirm, mittig nach der Schrift selbst
+        rand = 0.83
     c = _textkurve(text, "#3A1F14" if ritz else "@roboter" if req == "robot" else "#24140E", font)
     o = _obj(c, (x, y - 0.018, z), rot=(math.pi / 2, 0, 0), name="text")
     bpy.context.view_layer.update()

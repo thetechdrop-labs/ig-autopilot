@@ -9,6 +9,7 @@ OFFEN = -1.9          # Winkel des offenen Blatts
 KNALL_S, FALL_S = 0.12, 0.18
 RUETTEL_S = 1.2
 ROT = "#E0262F"
+SEITE_AUF = -2.9 / OFFEN   # Seitentueren im Flur gehen fast bis an die Wand: sonst steht das Blatt vor der eigenen Oeffnung
 HEREIN_S, STOSS_S = 1.6, 1.0
 RAHMEN_S, DREH_S = 1.4, 0.35   # gehen rahmen: Weg zur Tuer hinein, dann Umdrehen zur Kamera
 VOR_STUFE, IM_RAHMEN = (-0.43, 1.2, 0.0), (-0.43, 2.35, 0.24)
@@ -52,6 +53,12 @@ def gehweg(s, fid, t, ort, tuer, kam_gier):
         p = 1.0 - (1.0 - min(1.0, max(0.0, seit / STOSS_S))) ** 2
         gier = kam_gier + math.copysign(1.15, tx - x or 1.0)
     return tx + (x - tx) * p, ty + (y - ty) * p, gier, tz + (z - tz) * p
+
+
+def verborgen(s, fid, t):
+    """Vor dem Wort bei herein: ausserhalb des Flurs (dort steht sie im Zimmer dahinter) ist die Figur noch nicht zu sehen."""
+    g = _gang(s, fid, t)
+    return bool(g) and g[0] == "herein" and g[1] < 0 and s["set"] != "hallway"
 
 
 def laeuft(s, fid, t):
@@ -175,7 +182,8 @@ def _einheit(sets, sammlung, sc, art):
     sets.kasten((0, 0, hoch + 0.09), (2 * halb + 0.37, 0.26, 0.18), "#FFF2DC", 0.04)
     if art != "flur2":   # hinter der mittleren Flurtuer liegt das Zimmer der Kulisse
         sets.kasten((0, 0.12, hoch / 2), (2 * halb, 0.02, hoch - 0.01), "#1D1826", 0.0)
-    blaetter = [(_blatt(sets, -halb, halb if doppelt else 2 * halb, hoch, 1), 1, -halb)]
+    seite = -1 if art == "flur3" else 1   # das Scharnier sitzt bei beiden Seitentueren an der kameranahen Kante
+    blaetter = [(_blatt(sets, -seite * halb, halb if doppelt else 2 * halb, hoch, seite), seite, -seite * halb)]
     if doppelt:
         blaetter.append((_blatt(sets, halb, halb, hoch, -1), -1, halb))
     rcol, rw = sammlung(sc, "riegel_" + art)
@@ -227,7 +235,7 @@ def sammlungen(tueren):
 
 
 # Standorte der eingebauten Tueren: (x, y, z, Gieren)
-ORTE = {"flur1": (-1.55, 2.25, 0.0, 1.03), "flur2": (0.0, 3.42, 0.0, 0.0), "flur3": (1.55, 2.25, 0.0, -1.03),
+ORTE = {"flur1": (-1.41, 2.17, 0.0, 1.03), "flur2": (0.0, 3.42, 0.0, 0.0), "flur3": (1.41, 2.17, 0.0, -1.03),
         "schule": (0.0, 3.3, 0.36, 0.0)}
 
 
@@ -261,9 +269,9 @@ def stelle(tueren, s, t, ox, dinge, schriften):
         u["col"].hide_render = False
         for blatt, seite, x in u["blaetter"]:
             blatt.location = (x + zittern, -0.02, 0)
-            blatt.rotation_euler = (0, 0, seite * w)
+            blatt.rotation_euler = (0, 0, seite * w * (SEITE_AUF if art in ("flur1", "flur3") else 1.0))
         if "ecol" in u:
-            u["ecol"].hide_render = any(e["ziel"] == "auf" for e in tuer)
+            u["ecol"].hide_render = offen > 0.05   # der Balken gehoert an die geschlossene Tuer
         sichtbar, zu = riegel_lage(riegel, t)
         u["rcol"].hide_render = not sichtbar
         u["pivot"].rotation_euler = (0, -math.pi / 2 * (1.0 - zu), 0)

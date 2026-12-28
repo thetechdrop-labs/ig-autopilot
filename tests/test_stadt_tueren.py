@@ -2,6 +2,7 @@
 import json
 import math
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -161,7 +162,7 @@ def test_probeszenen_laufen_durch(monkeypatch, bau):
     saetze = "eins zwei drei vier fuenf sechs"
     worte = [[w, 0.5 * k, 0.5 * k + 0.4] for k, w in enumerate(saetze.split())]
     probe = json.loads((Path(__file__).resolve().parents[1] / "probe" / "szenen_tuer.json").read_text(encoding="utf-8"))
-    assert 12 <= len(probe) <= 21
+    assert 12 <= len(probe) <= 27
     for p in probe:
         s = {**p["szene"], "satz": saetze}
         assert not stadt.bew.fehler(s), p["name"]
@@ -227,3 +228,132 @@ def test_rahmen_steht_und_geht_hinein(monkeypatch, bau):
             assert 0.0 <= x <= 1.0 and 0.0 <= y <= 1.0, (x, y, tuer_)
     a, c = pruefe(szene([fig("woman")], ["door_closed"], [e("gehen", "woman", ziel="rahmen")], set_="house_front"))
     assert a and c
+
+
+def aufgeloest(bew_, ende, set_="kitchen", req=("door_closed",), worte=(("one", 2.0), ("two", 2.5))):
+    """Wie der echte Weg: Woerter aufloesen (mit Klemmen ans Szenenende), dann die Pruefung im Renderer."""
+    satz = " ".join(w for w, _ in worte)
+    s = szene([fig()] if any(x["art"] == "gehen" for x in bew_) else [], list(req), bew_, set_=set_, satz=satz)
+    s["satz"] = satz
+    out = dreid.loese_handlungen(s, [[w, t, t + 0.2] for w, t in worte], 0.0, ende)
+    stadt.normalisiere(out)
+    return out["bewegung"]
+
+
+@pytest.mark.parametrize("ende", [3.0, 2.6, 2.4, 2.3])
+@pytest.mark.parametrize("paar", [(("riegel", "auf"), ("tuer", "auf")), (("tuer", "zu"), ("riegel", "zu")), (("tuer", "knall"), ("riegel", "zu"))])
+def test_klemmen_behaelt_die_reihenfolge(ende, paar):
+    req = ["door_closed"] if paar[0][1] == "auf" else ["door_open"]
+    a, b = aufgeloest([e(art, None, w, ziel=z) for (art, z), w in zip(paar, ("one", "two"))], ende, req=req)
+    assert a["t0"] < b["t0"]
+
+
+def test_klemmen_alle_und_getrennte_tueren():
+    a, b = aufgeloest([riegel("auf", "one", nr="alle"), tuer("auf", "two", nr=3)], 2.3, "hallway", ())
+    assert a["t0"] < b["t0"]
+    a, b = aufgeloest([riegel("auf", "one", nr=1), tuer("auf", "two", nr=2)], 2.3, "hallway", ())
+    assert a["t0"] == b["t0"]
+    aufgeloest([tuer("auf", "one"), e("gehen", "kid", "two", ziel="herein"), tuer("zu", "three")], 2.4, "hallway", (),
+               (("one", 1.0), ("two", 2.0), ("three", 2.5)))
+
+
+def test_tuer_ohne_wer():
+    s = szene([], ["door_closed"], [{"art": "riegel", "ziel": "zu", "ab": None}], set_="kitchen")
+    assert pruefe(s) == ([], [])
+    assert stadt.normalisiere(dreid.loese_handlungen(s, [["one", 0.0, 1.0]], 0.0, 3.0))["bewegung"][0]["wer"] is None
+
+
+@pytest.mark.parametrize("ziel,vorher,nachher", [("knall", False, True), ("zu", False, True), ("auf", True, False)])
+def test_eisenbalken_nur_an_der_geschlossenen_tuer(monkeypatch, bau, ziel, vorher, nachher):
+    b = bilder(monkeypatch, szene([], [], [tuer(ziel)], set_="school_front"))
+    assert ("eisen_schule" in b[0]["orte"]) is vorher and ("eisen_schule" in b[NACHHER]["orte"]) is nachher
+
+
+@pytest.mark.parametrize("set_,req", [("house_front", ["door_closed"]), ("kitchen", ["door_closed"]), ("school_front", [])])
+def test_herein_vor_dem_wort_nicht_zu_sehen(monkeypatch, bau, set_, req):
+    b = bilder(monkeypatch, szene([fig("woman")], req, [tuer("auf"), e("gehen", "woman", ziel="herein")], set_=set_))
+    assert "block_woman" not in b[0]["orte"] and "block_woman" in b[NACHHER]["orte"]
+
+
+@pytest.mark.parametrize("bew_", [
+    [tuer("auf", "two", nr=1), e("gehen", "kid", "three", ziel="herein")],
+    [e("gehen", "kid", "two", ziel="herein"), tuer("auf", "four")],
+    [tuer("auf", "one"), tuer("zu", "two"), e("gehen", "kid", "four", ziel="herein")],
+])
+def test_herein_braucht_die_richtige_tuer_zur_richtigen_zeit(bew_):
+    a, b = pruefe(szene([fig()], [], bew_, set_="hallway"))
+    assert any("herein" in x for x in a) and any("herein" in x for x in b)
+
+
+def flur_auf(monkeypatch):
+    """Flur mit allen Tueren offen: (Kamera, Einheiten mit ihrem letzten Stand)."""
+    einheiten, echt = {}, stadt.tueren_.baue
+    monkeypatch.setattr(stadt.tueren_, "baue", lambda *a: einheiten.update(echt(*a)) or einheiten)
+    b = bilder(monkeypatch, szene([], [], [tuer("auf", nr="alle")], set_="hallway", kamera="wide"))[NACHHER]
+    return b["kamera"], einheiten
+
+
+def lokal(u, p):
+    """Weltpunkt im System der Tuereinheit."""
+    w, g = u["w"].location, u["w"].rotation_euler[2]
+    x, y = p[0] - w[0], p[1] - w[1]
+    return x * math.cos(g) + y * math.sin(g), y * math.cos(g) - x * math.sin(g), p[2] - w[2]
+
+
+def test_flur_oeffnungen_frei_zu_sehen(monkeypatch, bau):
+    kamera, einheiten = flur_auf(monkeypatch)
+    for ziel in ("flur1", "flur2", "flur3"):
+        u = einheiten[ziel]
+        w, g = u["w"].location, u["w"].rotation_euler[2]
+        for q in (-0.4, 0.0, 0.4):
+            punkt = (w[0] + q * math.cos(g), w[1] + q * math.sin(g), 1.2)
+            for name in ("flur1", "flur2", "flur3"):
+                for blatt, seite, _ in einheiten[name]["blaetter"]:
+                    dreh, ort = blatt.rotation_euler[2], blatt.location
+                    ecken_ = []
+                    for p in (kamera, punkt):
+                        x, y, z = lokal(einheiten[name], p)
+                        x, y = x - ort[0], y - ort[1]
+                        ecken_.append((x * math.cos(dreh) + y * math.sin(dreh), y * math.cos(dreh) - x * math.sin(dreh), z))
+                    a, b = ecken_
+                    if (a[1] < 0) != (b[1] < 0):   # Sehstrahl kreuzt die Blattebene
+                        x, _, z = (i + (j - i) * a[1] / (a[1] - b[1]) for i, j in zip(a, b))
+                        assert not (0.0 < seite * x < 1.18 and 0.0 < z < 2.45), (ziel, q, name)
+
+
+def test_flur_dunkle_oeffnung_vor_der_wand(monkeypatch):
+    import stadt_tueren as t
+    waende = []
+    for name in ("kasten", "kegel", "kugel", "punktlicht"):
+        monkeypatch.setattr(stadt_sets, name, (lambda *a, **k: waende.append((a, k))) if name == "kasten" else lambda *a, **k: None)
+    stadt_sets.set_hallway()
+    schraeg = [(a[0], a[1], k["rot"][2]) for a, k in waende if k.get("rot")]
+    assert len(schraeg) == 2
+    for art, (ort, groesse, rot) in zip(("flur1", "flur3"), schraeg):
+        x, y, _, gier = t.ORTE[art]
+        hinten = (x - 0.11 * math.sin(gier), y + 0.11 * math.cos(gier))   # Vorderseite der dunklen Flaeche (lokal y = 0.11)
+        rueck = (x - 0.13 * math.sin(gier), y + 0.13 * math.cos(gier))
+        normal = (math.sin(gier), -math.cos(gier))
+        for p in (hinten, rueck):
+            assert (p[0] - ort[0]) * normal[0] + (p[1] - ort[1]) * normal[1] >= groesse[0] / 2 + 0.005, art
+
+
+@pytest.mark.parametrize("text,zeile", [("ABC", 3), ("ABCDEF 12345", 6), ("MMMMMMMMMMMM", 12)])
+def test_roboter_schrift_laesst_rand(monkeypatch, text, zeile):
+    class O:
+        bound_box = [(x, y, 0) for x in (-0.3 * zeile, 0.3 * zeile) for y in (-0.5, 0.5)]
+        location = scale = None
+    alle = []
+
+    def obj(*a, **k):
+        o = O()
+        if len(a) > 3:
+            o.scale = a[3]
+        alle.append(o)
+        return o
+    monkeypatch.setattr(stadt_sets, "_obj", obj)
+    monkeypatch.setattr(stadt_sets, "_textkurve", lambda *a: None)
+    monkeypatch.setattr(stadt_sets, "bpy", MagicMock(), raising=False)
+    stadt_sets.aufschrift("robot", text)
+    breite = 0.6 * zeile * alle[0].scale[0] + 0.024 * alle[0].scale[1]   # samt Versatz der fetten Kopien
+    assert breite <= 0.92 * (1 - 2 * 0.07)
