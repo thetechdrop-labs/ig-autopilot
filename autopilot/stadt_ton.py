@@ -35,6 +35,11 @@ ENTHUELLUNG_DB = -4.0
 ENTHUELLUNG_PAUSE = 0.5
 KOPFRAUM_DB = -1.5   # ganze Spur, damit "dringend" nicht uebersteuert
 INNEN_PAUSE = 0.35
+# Leise Saetze (gefluestert) sind am Handy kaum zu hoeren: nur die Stimme, nur diese Saetze anheben
+LEISE_ABSTAND_DB = 6.0    # hoechstens so weit unter dem Median aller Saetze der Folge
+LEISE_MAX_DB = 12.0       # staerkste Anhebung je Satz
+LEISE_RAMPE_S = 0.045     # Ein- und Ausblenden der Verstaerkung
+LEISE_DECKEL_DB = -1.0    # Spitze der angehobenen Stimme (dBFS)
 BETT_ABSTAND_DB = 18.0   # Klangbett unter der Stimme, in den Sprechpausen
 DUCKEN = 0.7             # unter der Sprache rund 3 dB leiser
 VERSTUMMEN_MAX = 0.8
@@ -205,6 +210,87 @@ def _schreibe_wav(pfad, daten, sr, kanaele=1):
         w.setsampwidth(2)
         w.setframerate(sr)
         w.writeframes(daten.tobytes())
+
+
+# ---------- leise Saetze ----------
+def satz_pegel(x, sr):
+    """Mittel der lautesten 40 Prozent der 50-ms-Fenster (RMS) in dB; x auf -1..1."""
+    r = np.sort(_fenster_rms(x, sr, 0.05))[::-1]
+    return float(20 * np.log10(r[:max(1, round(0.4 * len(r)))].mean() + 1e-12))
+
+
+def _huelle(x, sr):
+    """0..1 je Sample: 1 wo gesprochen wird, weiche Rampen davor und danach; Sprechpausen bleiben 0."""
+    h = max(1, int(sr * 0.01))
+    r = _fenster_rms(x, sr, 0.01)
+    an = r > max(reel.STILLE_RMS / 32768 * 0.25, 0.03 * np.percentile(r, 95))
+    idx = np.flatnonzero(an)
+    for i, j in zip(idx[:-1], idx[1:]):
+        if 1 < j - i <= 15:   # Luecken bis 150 ms (Verschlusslaute) nicht pumpen lassen
+            an[i:j] = True
+    voll = np.zeros(len(x), bool)
+    voll[:len(an) * h] = np.repeat(an, h)[:len(x)]
+    rampe = max(1, int(sr * LEISE_RAMPE_S))
+    stelle = np.flatnonzero(voll)
+    if not len(stelle):
+        return np.zeros(len(x))
+    pos = np.arange(len(x))
+    k = np.searchsorted(stelle, pos)
+    abstand = np.minimum(np.abs(pos - stelle[np.minimum(k, len(stelle) - 1)]), np.abs(pos - stelle[np.maximum(k - 1, 0)]))
+    return 0.5 + 0.5 * np.cos(np.pi * np.minimum(abstand / rampe, 1.0))
+
+
+def _begrenzen(y, sr, deckel):
+    """Weicher Spitzenbegrenzer: Verstaerkung nur rund um Ueberschreitungen zuruecknehmen."""
+    if np.abs(y).max(initial=0) <= deckel:
+        return y
+    noetig = np.minimum(1.0, deckel / np.maximum(np.abs(y), 1e-12))
+    b = max(1, int(sr * 0.005))
+    tief = np.lib.stride_tricks.sliding_window_view(np.pad(noetig, 2 * b, mode="edge"), 2 * b + 1).min(axis=1)
+    return y * np.convolve(tief, np.ones(2 * b + 1) / (2 * b + 1), mode="valid")
+
+
+def leise_anheben(segmente, stimme_wav, ziel):
+    """Saetze (je Szene), die mehr als LEISE_ABSTAND_DB unter dem Median liegen, in der Stimmspur auf diesen Abstand
+    anheben. Schreibt nur dann nach `ziel` und gibt `ziel` zurueck; sonst `stimme_wav` unveraendert.
+    Das Klangbett wird weiter aus der urspruenglichen Stimme gebaut."""
+    with wave.open(str(stimme_wav), "rb") as w:
+        sr, kanaele = w.getframerate(), w.getnchannels()
+        roh = np.frombuffer(w.readframes(w.getnframes()), np.int16)
+    x = roh.astype(np.float64) / 32768
+    saetze = []   # (Nummer, Anfang, Ende) in Samples
+    for nr, seg in enumerate(segmente or [], 1):
+        woerter = seg.get("woerter")
+        if not woerter:
+            continue
+        a, b = max(0, int(woerter[0][1] * sr)), min(len(x), int(woerter[-1][2] * sr))
+        if b - a >= int(0.05 * sr) and np.abs(x[a:b]).max() > 0:
+            saetze.append((nr, a, b))
+        else:
+            log.warning("Satz %d ist stumm: nicht angehoben", nr)
+    if kanaele != 1 or not saetze:
+        log.warning("Leise Saetze nicht geprueft: %s", "Stimme nicht mono" if kanaele != 1 else "keine Satzzeiten")
+        return Path(stimme_wav)
+    pegel = [satz_pegel(x[a:b], sr) for _, a, b in saetze]
+    soll = float(np.median(pegel)) - LEISE_ABSTAND_DB
+    neu = x.copy()
+    rand = int(sr * LEISE_RAMPE_S)
+    for (nr, a, b), p in zip(saetze, pegel):
+        if p >= soll - 0.05:
+            continue
+        db = soll - p
+        if db > LEISE_MAX_DB:
+            log.warning("Satz %d braeuchte %.1f dB, angehoben nur %.1f dB", nr, db, LEISE_MAX_DB)
+            db = LEISE_MAX_DB
+        von, bis = max(0, a - rand), min(len(x), b + rand)
+        huelle = _huelle(x[a:b], sr)
+        huelle = np.concatenate([huelle[0] * np.linspace(0, 1, a - von), huelle, huelle[-1] * np.linspace(1, 0, bis - b)])
+        neu[von:bis] = _begrenzen(x[von:bis] * 10 ** (db * huelle / 20), sr, 10 ** (LEISE_DECKEL_DB / 20))
+        log.info("Satz %d um %.1f dB angehoben", nr, db)
+    if np.array_equal(neu, x):
+        return Path(stimme_wav)
+    _schreibe_wav(ziel, np.clip(np.round(neu * 32768), -32768, 32767).astype(np.int16), sr)
+    return Path(ziel)
 
 
 # ---------- Klangbett ----------
@@ -394,15 +480,16 @@ def hoerprobe(folge_pfad, aus, config, root=reel.ROOT, stimmen=None):
         p = stadt_vorrat.stimme_festlegen(folge, config, {}, arbeit, root, stimmen=stimmen)
         wav, dauer = arbeit / "voice.wav", p["dauer"]
         bett = klangbett(folge, p["segs"], dauer, wav, arbeit / "bett.wav")
-        roh = reel.messe_lautheit(dauer, wav, bett, bett_fertig=True)
+        laut = leise_anheben(p["segs"], wav, arbeit / "voice_laut.wav")
+        roh = reel.messe_lautheit(dauer, laut, bett, bett_fertig=True)
         vor = reel._vorstufe(roh["input_i"]) if roh else ""
-        werte = reel.messe_lautheit(dauer, wav, bett, vor, bett_fertig=True) if roh else None
+        werte = reel.messe_lautheit(dauer, laut, bett, vor, bett_fertig=True) if roh else None
         fc = (reel._audio_graph(dauer, 0, 1, bett_fertig=True)
               + f";[a0]{vor}{reel._loudnorm(werte)},aformat=sample_rates=44100:channel_layouts=stereo[a]")
         Path(aus).parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run([reel.ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-i", str(wav), "-i", str(bett),
+        subprocess.run([reel.ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-i", str(laut), "-i", str(bett),
                         "-filter_complex", fc, "-map", "[a]", "-t", f"{dauer:.2f}", str(aus)], check=True, timeout=300)
-        shutil.copy(wav, Path(aus).with_suffix(".stimme.wav"))
+        shutil.copy(laut, Path(aus).with_suffix(".stimme.wav"))
     return dauer
 
 

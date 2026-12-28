@@ -408,7 +408,8 @@ def tonspur_ohne(folge, segmente, dauer, stimme_wav, arbeit, ziel):
     try:
         from . import reel, stadt_ton
         bett = stadt_ton.klangbett(folge, segmente, dauer, stimme_wav, Path(arbeit) / "klangbett_ohne.wav", teppich=False)
-        return reel.tonspur(dauer, stimme_wav, bett, ziel)
+        laut = stadt_ton.leise_anheben(segmente, stimme_wav, Path(arbeit) / "voice_laut_ohne.wav")
+        return reel.tonspur(dauer, laut, bett, ziel)
     except Exception as e:
         print(f"::warning::{folge.get('id')}: Tonspur ohne Musik fehlt ({type(e).__name__})", flush=True)
         return None
@@ -838,7 +839,8 @@ def _baue(gh, root, lauf, fid, namen, arbeit):
     mp4, cover = arbeit / "video.mp4", arbeit / "cover.jpg"
     bett = stadt_ton.klangbett(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit / "klangbett.wav")
     ohne = tonspur_ohne(folge, plan["segs"], dauer, arbeit / "voice.wav", arbeit, arbeit / "ohne.m4a")
-    reel.rendere(renderer, dauer, arbeit / "voice.wav", bett, mp4, bett_fertig=True)
+    laut = stadt_ton.leise_anheben(plan["segs"], arbeit / "voice.wav", arbeit / "voice_laut.wav")
+    reel.rendere(renderer, dauer, laut, bett, mp4, bett_fertig=True)
     renderer.cover(cover)
     fehler = reel.pruefe_ausgabe(mp4, float(grenze(fid, "max_dauer", cfg["max_dauer"])))
     if fehler:
