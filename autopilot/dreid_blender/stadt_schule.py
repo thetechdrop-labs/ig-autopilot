@@ -122,7 +122,7 @@ def _beugen(fig, s, f, a, frei):
         o.hide_render = not mit
     if not a:
         return
-    fig["kopf"].location.z = fig["kopf_z"] - KOPF_TIEF * a
+    fig["kopf"].location.z -= KOPF_TIEF * a   # look_up hebt den Kopf schon an
     r = fig["kopf"].rotation_euler
     fig["kopf"].rotation_euler = (r[0] - w, r[1], r[2])
     if frei:   # die Arme haengen senkrecht; ein Arm mit Ding oder Bewegung geht mit dem Oberkoerper

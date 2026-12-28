@@ -2182,7 +2182,7 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
         art = "halb" if s["kamera"] == "close" else "nah"
         return [(art, 1.0, seite * 0.12, k_, h[art]) if k % 2 else ("basis", 1.0, seite * 0.15 if k else 0.0, None, basis)
                 for k in range(n)]
-    if (s.get("bewegung") or any(f["id"] == "giant" for f in st["figs"])) and not s.get("zuletzt"):   # immer ganz im Bild: kein Schnitt auf ein Gesicht
+    if (s.get("bewegung") or s.get("klasse") or s["set"] == bew.UHR_SET or any(f["id"] == "giant" for f in st["figs"])) and not s.get("zuletzt"):   # immer ganz im Bild: kein Schnitt auf ein Gesicht
         return [("basis", 1.08 if k % 2 else 1.0, seite * 0.2 if k % 2 else 0.0, None, (1.08 if k % 2 else 1.0) * basis) for k in range(n)]
     if s["aufschrift"] or s.get("weit") or st["spiegeln"] or (s["kamera"] == "detail" and s["requisiten"]) or not st["figs"]:
         # Schild und Spiegel ganz im Bild: nur weiter weg, nie seitlich; sonst zwei Ausschnitte desselben Motivs

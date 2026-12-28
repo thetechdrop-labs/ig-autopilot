@@ -688,3 +688,39 @@ def test_tutor_passt_unter_den_tuersturz(monkeypatch, bau):
     _, _, haupt = bei_bild(monkeypatch, bau, szene([fig("tutor")], None, kamera="medium"), NACHHER)
     kopf = max(p[2] for q in teile_von(bau, haupt["tutor"][1]) for p in ecken(q))
     assert kopf + 0.15 < 2.49 * stadt_tueren.SCHUL_GROSS[2]   # Unterkante Sturz = Tuerhoehe
+
+
+# ---------- Befunde der Gegenpruefung ----------
+@pytest.mark.parametrize("figs", [[], [fig("tutor")], [fig("tutor", "links"), fig("small_kid", "rechts")]], ids=["leer", "eine", "zwei"])
+@pytest.mark.parametrize("anfang,vorher", [(True, None), (False, 2.0)], ids=["erste", "spaeter"])
+@pytest.mark.parametrize("feld", [{"klasse": True, "klasse_art": "hand", "klasse_ab": "five"}, {"set_": "clock_tower"}], ids=["klasse", "uhr"])
+def test_kein_schnitt_auf_ein_gesicht_ohne_bewegung(figs, anfang, vorher, feld):
+    if "set_" in feld and len(figs) > 1:
+        pytest.skip("Uhrturm: hoechstens eine Figur")
+    s = szene(figs, None, kamera="wide", **feld)
+    n = stadt.normalisiere(dreid.loese_handlungen(s, WORTE, 0.0, 3.0))
+    n.setdefault("t0", 0.0)
+    wahl = stadt._auswahl(n, 1, [0.0, 1.4, 2.2, 3.0], n["set"] == "school", vorher, anfang)
+    assert len(wahl) == 3 and all(art == "basis" and 1.0 <= faktor <= 1.08 and fokus is None for art, faktor, _, fokus, _ in wahl)
+
+
+def test_sitz_und_aufstehen_auf_den_letzten_woertern():
+    worte = [["one", 0.0, 0.3], ["two", 2.2, 2.35], ["three", 2.4, 2.55]]
+    s = szene([fig("tutor")], [{"art": "sitz", "wer": "tutor", "ab": "two"}, {"art": "aufstehen", "wer": "tutor", "ab": "three"}], satz="one two three")
+    n = dreid.loese_handlungen(s, worte, 0.0, 2.6)
+    hin, auf = (b["t0"] for b in n["bewegung"])
+    assert hin < auf
+    stadt.normalisiere(n)
+
+
+def test_gebeugt_behaelt_den_ausgleich_von_look_up(monkeypatch, bau):
+    def hoehe(aktion, alt):
+        r, _ = lauf(monkeypatch, szene([fig("tutor", aktion=aktion)], [{"art": "alt", "wer": "tutor", "ziel": "an", "ab": None}] if alt else None),
+                    lambda g: g["tutor"]["kopf"].location.z)
+        return r[NACHHER]["mehr"]
+    assert hoehe("look_up", True) - hoehe("look_up", False) == pytest.approx(hoehe("idle", True) - hoehe("idle", False), abs=0.01)
+
+
+def test_wer_als_liste_gibt_eine_meldung():
+    s = szene([fig("tutor")], [{"art": "sitz", "wer": "tutor", "ab": None}, {"art": "aufstehen", "wer": ["tutor"], "ab": "three"}])
+    assert stadt_story._pruefe_szene(1, s, WELT)

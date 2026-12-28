@@ -168,7 +168,7 @@ def fehler(s):
         out.append("groesse: nicht zusammen mit sitz")
     if stuhl(s):
         figur = {f.get("id"): f for f in s.get("figuren") or [] if isinstance(f, dict)}
-        if any(figur.get(w, {}).get("aktion") in ("walk", "turn_away") for w in sitzen):
+        if any(figur.get(str(w), {}).get("aktion") in ("walk", "turn_away") for w in sitzen):
             out.append("sitz: auf dem Stuhl nicht mit aktion walk oder turn_away")
         for w in dict.fromkeys(map(str, sitzen)):
             hin, auf = ([_zeit(e, worte) for e in liste if e.get("art") == a and str(e.get("wer")) == w] for a in ("sitz", "aufstehen"))
