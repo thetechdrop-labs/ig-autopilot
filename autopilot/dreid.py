@@ -260,7 +260,7 @@ def loese_handlungen(szene, woerter, start, ende):
                         zeit[k] = round(max(zeit[k], davor if wort == worte[k] else davor + 0.05), 4)
                 tueren.update({n: (zeit[k], worte[k]) for n in nrn})
                 continue
-            teil = ("da" if b["art"] == "weg" else b["art"], b.get("wer"), b.get("hand"))
+            teil = ({"weg": "da", "aufstehen": "sitz"}.get(b["art"], b["art"]), b.get("wer"), b.get("hand"))
             while belegt.get((*teil, zeit[k]), worte[k]) != worte[k]:   # zweimal dasselbe Wort bleibt ein Fehler
                 zeit[k] = round(zeit[k] + 0.05, 4)
             belegt[(*teil, zeit[k])] = worte[k]

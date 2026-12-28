@@ -123,7 +123,7 @@ def _beugen(fig, s, f, a, frei):
         o.hide_render = not mit
     if not a:
         return
-    fig["kopf"].location.z = fig["kopf_z"] - KOPF_TIEF * a
+    fig["kopf"].location.z -= KOPF_TIEF * a   # look_up hebt den Kopf schon an
     r = fig["kopf"].rotation_euler
     fig["kopf"].rotation_euler = (r[0] - w, r[1], r[2])
     if frei:   # die Arme haengen senkrecht; ein Arm mit Ding oder Bewegung geht mit dem Oberkoerper
@@ -266,6 +266,22 @@ def beine_vor(fig, a):
                 bein.rotation_euler = (0, 0, 0)
         fig["beine_vor"] = bool(a)
     return bool(a)
+
+
+BORD_X, BORD_Z, BORD_GIER = 1.74, 0.13, 0.85   # Bordsteinkante der Strasse: Mitte, Oberkante, Drehung zur Fahrbahn
+BORD_BLICK = 0.35   # so viel tiefer zielt die Kamera
+
+
+def an_die_kante(figs, lage):
+    """Sitzen auf der Strasse: die Figur steht schon vorn am Rand (platz rechts = rechts, sonst links)."""
+    for k, f in enumerate(figs):
+        lage[k] = [BORD_X if f.get("platz") == "rechts" else -BORD_X, -0.3, lage[k][2]]
+
+
+def bordsitz(x, hoch, gier, g, a):
+    """(Hoehe, Drehung) beim Sitzen auf der Kante (Anteil a): Huefte knapp ueber dem Stein, Fuesse auf der Fahrbahn."""
+    ziel = BORD_GIER if x < 0 else -BORD_GIER   # unabhaengig von der Kamera: die Fuesse bleiben auf der Fahrbahn
+    return hoch + (BORD_Z - 0.3 * g - hoch) * a, gier + (ziel - gier) * a
 
 
 def richten(s, st):

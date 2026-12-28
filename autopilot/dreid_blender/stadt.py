@@ -632,7 +632,8 @@ def normalisiere(szene):
         da.add(fid)
         figuren.append({"id": fid, "ausdruck": _wahl(f.get("ausdruck"), AUSDRUECKE, "neutral", "ausdruck"),
                         "aktion": _wahl(f.get("aktion"), AKTIONEN, "idle", "aktion"),
-                        "platz": _wahl(f.get("platz"), tuple(PLAETZE), "mitte", "platz"), **({"schaut": f["schaut"]} if f.get("schaut") else {})})
+                        "platz": _wahl(f.get("platz"), tuple(PLAETZE), "mitte", "platz"), **({"schaut": f["schaut"]} if f.get("schaut") else {}),
+                        **({"ein_schuh": True} if f.get("ein_schuh") is True else {})})
     for f in figuren:
         if "schaut" in f and f["schaut"] not in da - {f["id"]}:
             raise ValueError(f"schaut: {f['schaut']!r} steht nicht neben {f['id']!r} in der Szene")
@@ -1629,6 +1630,8 @@ def stellung(s, i, lt, innen):
         for k, f in enumerate(figs):
             if f["id"] == s["sprecher"] or f["aktion"] != "turn_away" and not (kam == "over_shoulder" and len(lage) == 2 and k == zu):
                 lage[k][2] = nah_zur_kamera(lage[k][2], kam_gier)
+    if bew.bordstein(s):
+        schule.an_die_kante(figs, lage)
     return {"figs": figs, "plan": plan, "lage": lage, "hoch": hoch, "fi": fi, "hinten": hinten, "zu": zu if len(lage) == 2 else None,
             "sitz": sitz, "spiegeln": spiegeln, "kam_gier": kam_gier, "dh": dh}
 
@@ -2182,7 +2185,7 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
         art = "halb" if s["kamera"] == "close" else "nah"
         return [(art, 1.0, seite * 0.12, k_, h[art]) if k % 2 else ("basis", 1.0, seite * 0.15 if k else 0.0, None, basis)
                 for k in range(n)]
-    if (s.get("bewegung") or any(f["id"] == "giant" for f in st["figs"])) and not s.get("zuletzt"):   # immer ganz im Bild: kein Schnitt auf ein Gesicht
+    if (s.get("bewegung") or s.get("klasse") or s["set"] == bew.UHR_SET or any(f["id"] == "giant" for f in st["figs"])) and not s.get("zuletzt"):   # immer ganz im Bild: kein Schnitt auf ein Gesicht
         return [("basis", 1.08 if k % 2 else 1.0, seite * 0.2 if k % 2 else 0.0, None, (1.08 if k % 2 else 1.0) * basis) for k in range(n)]
     if s["aufschrift"] or s.get("weit") or st["spiegeln"] or (s["kamera"] == "detail" and s["requisiten"]) or not st["figs"]:
         # Schild und Spiegel ganz im Bild: nur weiter weg, nie seitlich; sonst zwei Ausschnitte desselben Motivs
@@ -3076,6 +3079,8 @@ def main():
                 col, w = _sammlung(sc, vor + f["id"])
                 kader[f["id"]] = {"col": col, **bau(f["id"], w, **(schule.wunsch(szenen, f["id"]) if s.get("stil") else {}))}
                 kader[f["id"]]["halter"] = w
+                if s.get("stil") and any(g.get("ein_schuh") for q in szenen for g in q["figuren"] if g["id"] == f["id"]):
+                    kader[f["id"]]["socke"] = block.socke(kader[f["id"]])
                 if any(q.get("sahne") == f["id"] for q in szenen):   # gleich nach der Figur: in ihre Sammlung
                     kader[f["id"]]["sahne"] = figuren.klecks(kader[f["id"]])
                 if any(f["id"] in q.get("schlaeft", ()) for q in szenen):
@@ -3380,6 +3385,12 @@ def main():
             if stuhl_:
                 y, hoch[k] = y + schule.ZURUECK * stuhl_, hoch[k] - schule.TIEFER * g * stuhl_
                 lage[k] = (x, y, gier)
+            bord_ = bew.bordstein_anteil(s, f["id"], t)
+            if bord_:
+                hoch[k], gier = schule.bordsitz(x, hoch[k], gier, g, bord_)
+                lage[k] = (x, y, gier)
+            if "socke" in fig:
+                block.ein_schuh(fig, f.get("ein_schuh") is True)
             fig["halter"].location = (ox + x, y, hoch[k])
             im_bett = k == st.get("bett")
             fig["halter"].rotation_euler = (-BETT_KIPP if im_bett else 0, 0, gier)
@@ -3413,7 +3424,7 @@ def main():
                 puppen_.stelle_figur(fig, s)
             else:
                 figuren.bewege(fig, t * NAEHER_GANG if geht else t, ausdruck_,
-                               "walk" if geht or los else "idle" if spiegeln or f.get("schaut") or sitzt_ or stuhl_ else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
+                               "walk" if geht or los else "idle" if spiegeln or f.get("schaut") or sitzt_ or stuhl_ or bord_ else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
                                starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
                                lidschlag=1.0 if schlaf else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
                                **({"schlaf": True} if schlaf else {}))
@@ -3430,9 +3441,9 @@ def main():
                 nick = fig["kopf"].rotation_euler
                 fig["kopf"].rotation_euler = (nick[0], nick[1], schulter[1] * 0.5 * sitzt_)
             vor_ = schule.beine_vor(fig, stuhl_)
-            if (sitzt_ or stuhl_) and not vor_:
+            if (sitzt_ or stuhl_ or bord_) and not vor_:
                 for bein in fig.get("beine", ()):
-                    bein.rotation_euler = (-1.45 * (sitzt_ or stuhl_), 0, 0)
+                    bein.rotation_euler = (-1.45 * (sitzt_ or stuhl_ or bord_), 0, 0)
             if auf_podest(st, k) and kam != "detail" and not st.get("vorn"):
                 col, w = podeste[nr]
                 nr += 1
@@ -3651,6 +3662,8 @@ def main():
                     u = (0.55, -0.55, 1.15, -1.15)[frei % 4] if not s.get("halsbaender") else 0.0   # zwischen den Gruppen
                     if len(figs) == 2 and frei == 0:
                         u = sum(us) / 2
+                    if bew.bordstein(s):   # neben die sitzende Figur, zur Fahrbahn hin
+                        u += us[0] + (0.1 if us[0] < 0 else -1.2)
                     x, y = welt_xy(u, -0.8, kam_gier)
                     d["w"].rotation_euler = (0, 0, kam_gier)
                     if text:
@@ -3712,7 +3725,7 @@ def main():
                 d["w"].scale = (hoch_ * g / MASSE[r][2],) * 3
                 d["w"].location = (ox + ort[0], ort[1], bew.halte_z(kopf_.scale[0] if kopf_ else 1.0, hoch_) * g + hoch[k])
             gestellt.append((s["requisiten"][0], (ox + ort[0], ort[1], ort[2] + 0.3)))
-        sitzen = bool(bew.eintraege(s, "sitz")) and not bew.stuhl(s)
+        sitzen = bool(bew.eintraege(s, "sitz")) and not bew.stuhl(s) and not bew.bordstein(s)
         if sitzen and not spiegeln and "sofa" in s["requisiten"]:   # im Flur: Treppe statt Sofa
             x, y = welt_xy(0.0, bew.SOFA_D, kam_gier)
             d = dinge["sofa"]
@@ -3834,6 +3847,8 @@ def main():
             else:
                 g = kader[sitzende[0]]["gr"]
                 ziel = [x, y, bew.SITZ_Z - bew.HUEFTE * g + 1.5 * g]
+        if bew.bordstein(s):   # die Sitzende ist tiefer als die Stehende: Blick etwas nach unten, sonst fehlen die Fuesse
+            ziel = [ziel[0], ziel[1], ziel[2] - schule.BORD_BLICK]
         nah_r = s["requisiten"][0] if motiv and s.get("bewegung") else None
         if nah_r in ("phone", "calendar") and bew.texte(s, nah_r):   # Detail: Buchstaben mindestens BUCHSTABEN der Bildhoehe
             ort_s = sets.AUFSCHRIFT_ORT[nah_r]

@@ -200,13 +200,14 @@ def stelle(f, ausdruck):
 
 
 # ---------- Koerper ----------
-def _glieder(koerper, breit, aermel, hand, hose, schuh, spitze, oben=None):
+def _glieder(koerper, breit, aermel, hand, hose, schuh, spitze, oben=None, schuhe=None):
     beine, arme, haende = [], [], []
     for sx in (-1, 1):
         b = stadt_sets.leer((sx * 0.19, 0, 0.42), koerper)
         quader((0, 0, -0.17), (0.23, 0.25, 0.32), hose, b, 0.035)
-        quader((0, -0.07, -0.34), (0.31, 0.44, 0.16), schuh, b, 0.05)
-        quader((0, -0.27, -0.36), (0.3, 0.07, 0.1), spitze, b, 0.02)
+        paar = (quader((0, -0.07, -0.34), (0.31, 0.44, 0.16), schuh, b, 0.05), quader((0, -0.27, -0.36), (0.3, 0.07, 0.1), spitze, b, 0.02))
+        if schuhe is not None:
+            schuhe.append(paar)
         beine.append(b)
     for sx in (-1, 1):
         a = stadt_sets.leer((sx * breit, -0.02, 0.96), oben or koerper)
@@ -217,6 +218,20 @@ def _glieder(koerper, breit, aermel, hand, hose, schuh, spitze, oben=None):
         arme.append((a, sx))
         haende.append(h)
     return beine, arme, haende
+
+
+def socke(fig):
+    """Heller Strumpf am bildrechten Fuss, etwas kleiner als der Schuh und zunaechst versteckt."""
+    out = quader((0, -0.06, -0.36), (0.26, 0.36, 0.12), "#F4EFE6", fig["beine"][1], 0.04)
+    out.hide_render = True
+    return out
+
+
+def ein_schuh(fig, ohne):
+    """Je Bild: ohne = am bildrechten Fuss Strumpf statt Schuh."""
+    for o in fig["teile"]["schuhe"][1]:
+        o.hide_render = ohne
+    fig["socke"].hide_render = not ohne
 
 
 def _brauen(kopf, farbe, breit=0.3, dick=0.075):
@@ -464,8 +479,9 @@ def _mensch(name, w, grau=False, rumpf=False, anders=None):
     koerper = stadt_sets.leer((0, 0, 0), w)
     hell = name in ("kid", "teen", "brother_a", "brother_b", "small_kid")   # Turnschuhe mit heller Kappe
     oben = stadt_sets.leer((0, 0, 0), koerper) if rumpf else None   # alles ueber den Beinen: kippt bei bewegung alt
+    schuhe = []
     beine, arme, haende = _glieder(koerper, m["schulter"], m["kleid"], haut, m["hose"], m["schuh"], "#FFF6E5" if hell else dunkler(m["schuh"]),
-                                   oben)
+                                   oben, schuhe=schuhe)
     _kleidung(name, oben or koerper, m)
     quader((0, 0, 1.08), (0.3, 0.28, 0.16), dunkler(haut, 0.9), oben or koerper, 0.02)
     kopf_z, kopf_y = 1.06 + KOPF_MITTE_Z * (1.0 - sk), m.get("kopf_y", 0.0)   # kleinerer Kopf, gleiche Kopfmitte: die Kamera rechnet damit
@@ -514,6 +530,7 @@ def _mensch(name, w, grau=False, rumpf=False, anders=None):
         teile["grau"] = list(zip(eigen, weiss))
     if oben:
         teile.update(oben=oben, stock=_stock(w))
+    teile["schuhe"] = schuhe
     return _fertig(w, name, p, koerper, kopf, kopf_z, kopf_y, beine, arme, haende, augen, teile, brauen, mundwerk,
                    klecks_ort=(VORN - 0.11, 0.43))
 
