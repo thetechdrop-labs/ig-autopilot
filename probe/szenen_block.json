@@ -1,0 +1,409 @@
+[
+ {
+  "name": "p621",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "gehen",
+     "wer": "kid",
+     "ab": "drei"
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ab": "vier",
+     "ziel": "ohr",
+     "hand": "links"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p622",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "granddad",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "granddad",
+     "ab": "vier",
+     "ziel": "ohr"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p623",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "aufschrift": {
+    "phone": "1:00"
+   },
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "phone",
+     "ab": "vier",
+     "text": "0:59"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p624",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "calendar"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "aufschrift": {
+    "calendar": "1:00"
+   },
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "calendar",
+     "ab": "drei",
+     "text": ""
+    },
+    {
+     "art": "text",
+     "wer": "calendar",
+     "ab": "sechs",
+     "text": "SAMPLE"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p625",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "da",
+     "wer": "letter",
+     "ab": "vier"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p626",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "granddad",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "weg",
+     "wer": "letter",
+     "ab": "vier",
+     "nach": "tisch"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p627",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "granddad",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "mimik",
+     "wer": "granddad",
+     "ab": "vier",
+     "ausdruck": "scared"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p628",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "klingel",
+     "wer": "phone",
+     "ab": "vier"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p629",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "granddad",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "sofa"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "sitz",
+     "wer": "kid",
+     "ab": "zwei"
+    },
+    {
+     "art": "sitz",
+     "wer": "granddad",
+     "ab": "drei"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p630",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "morgen",
+     "wer": null,
+     "ab": "vier"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p631",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "granddad",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "calendar"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ab": "drei",
+     "ziel": "zeigen",
+     "auf": "granddad"
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ab": "sechs",
+     "ziel": "runter"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p632",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "stil": "block",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "calendar"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "aufschrift": {
+    "calendar": "SAMPLE"
+   },
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ab": "drei",
+     "ziel": "hoch"
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ab": "sechs",
+     "ziel": "vor"
+    }
+   ]
+  }
+ }
+]
