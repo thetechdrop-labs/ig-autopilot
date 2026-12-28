@@ -32,6 +32,8 @@ ZEITFARBEN = {
     "@tuerlicht": (("#FFC266", 1.5), ("#FFBC5E", 1.6), ("#FFB452", 1.7)),
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
     "@klingel": (("#E4F4FF", 5.0), ("#E4F4FF", 5.0), ("#E4F4FF", 5.0)),   # klingelndes Telefon: hellste Stelle im Bild
+    "@roboter": (("#7FF2DC", 1.6), ("#7FF2DC", 1.6), ("#7FF2DC", 1.6)),   # Leuchtgesicht und Antenne der Figur robot
+    "@roboterschrift": (("#C9F7EE", 0.7), ("#C9F7EE", 0.7), ("#C9F7EE", 0.7)),   # Grund ihrer Aufschrift
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
@@ -1121,6 +1123,7 @@ AUFSCHRIFT_ORT = {
     "list": (0, -0.04, 0.53, 0.46, 0.13, "#FFF6E5"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
     "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
+    "robot": (0, -0.432, 0.52, 0.86, 0.6, "@roboterschrift"),   # Kopf der Figur robot (stadt_roboter.py)
 }
 
 
@@ -1157,9 +1160,11 @@ def aufschrift(req, text, font=None, rand=None):
     tafel = req == "board"
     if tafel:
         text = "\n".join(tafel_zeilen(text))
-    elif len(text) > (9 if req == "list" else 12) and " " in text:   # zwei Zeilen
+    elif len(text) > {"list": 9, "robot": 6}.get(req, 12) and " " in text:   # zwei Zeilen
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
-        text, z, h = text[:mitte] + "\n" + text[mitte + 1:], z + h * 0.3, h * 1.6
+        text = text[:mitte] + "\n" + text[mitte + 1:]
+        if req != "robot":   # der Bildschirm ist schon hoch genug
+            z, h = z + h * 0.3, h * 1.6
     kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
     c = _textkurve(text, "#3A1F14" if ritz else "#24140E", font)
     o = _obj(c, (x, y - 0.018, z), rot=(math.pi / 2, 0, 0), name="text")

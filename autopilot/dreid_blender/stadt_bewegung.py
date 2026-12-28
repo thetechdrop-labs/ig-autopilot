@@ -17,11 +17,28 @@ SITZ_U, SOFA_BREIT, SOFA_D = 0.92, 1.45, 0.9   # Sitzplaetze neben der Mitte, So
 SITZ_Z, HUEFTE = 0.68, 0.3                     # Sitzflaeche; so weit ueber den Fuessen sitzt die Huefte (je Groesse)
 SITZ_BILD = 6.4                                # sichtbare Hoehe, mit der zwei Sitzende ins Hochformat passen
 BUCHSTABEN = 0.055                             # Versalhoehe im Detailbild, Anteil der Bildhoehe
+MAX_SCHIRM = 12   # Aufschrift auf dem Bildschirm der Figur robot
+SCHIRM_TEXT = re.compile(r"(?![~=])[A-Za-zÄÖÜäöüß0-9 .,:;!?+\-*/=%#&'’()]*")
+FLACH = ("list", "letter", "calendar", "photo")   # flache Dinge mit Aufschrift
 EXTRA = {"arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",)}
 
 
 def wort_kern(w):
     return re.sub(r"[^\w']+", "", str(w).replace("’", "'").lower())
+
+
+def roboter_fehler(s):
+    """Die Figur robot traegt kein Halsband: Fehlertexte; leer = ok."""
+    liste = lambda k: s[k] if isinstance(s.get(k), list) else []
+    mit = [k for k, ja in (("traegt", "robot" in liste("traegt")), ("halter", s.get("halter") == "robot"),
+                           ("handlungen anlegen", any(isinstance(h, dict) and h.get("art") == "anlegen" and h.get("wer") == "robot"
+                                                      for h in liste("handlungen")))) if ja]
+    return [f"robot traegt kein Halsband ({', '.join(mit)})"] if mit else []
+
+
+def halte_z(kopf, hoch):
+    """Unterkante eines flachen Dings in der Hand einer Blockfigur (Figurmasse): Oberkante unter dem Kinn. kopf: Kopfmassstab."""
+    return min(0.73, 1.52 - 0.49 * kopf - hoch)
 
 
 def fehler(s):
@@ -58,6 +75,9 @@ def fehler(s):
                 out.append("morgen: wer muss null sein")
             if s.get("set") not in INNEN:
                 out.append("morgen: nur in Innenraeumen")
+        elif art == "text" and wer == "robot":
+            if wer not in figs:
+                out.append("text: Figur robot steht nicht in der Szene")
         elif wer not in req:
             out.append(f"{art}: Requisit {str(wer)[:40]!r} steht nicht in requisiten")
         if art == "arm":
@@ -72,9 +92,12 @@ def fehler(s):
                 out.append("arm: zeigen braucht auf = andere Figur oder Requisit der Szene")
         if art == "text":
             text, grenze = e.get("text"), MAX_TAFEL if wer == "board" else MAX_TEXT
-            if wer not in TEXT_REQUISITEN:
+            if wer == "robot":
+                if not isinstance(text, str) or len(text) > MAX_SCHIRM or not SCHIRM_TEXT.fullmatch(text):
+                    out.append(f"text: robot zeigt 0 bis {MAX_SCHIRM} Zeichen (Buchstaben, Ziffern, Satzzeichen; ohne ~ oder = vorn)")
+            elif wer not in TEXT_REQUISITEN:
                 out.append(f"text: nur {', '.join(TEXT_REQUISITEN)}")
-            if not isinstance(text, str) or len(text) > grenze or not text.isprintable():
+            if wer != "robot" and (not isinstance(text, str) or len(text) > grenze or not text.isprintable()):
                 out.append(f"text: Text 0 bis {grenze} druckbare Zeichen")
         if art == "weg" and e.get("nach") not in (None, *NACH):
             out.append("weg: nach muss tisch oder boden sein")

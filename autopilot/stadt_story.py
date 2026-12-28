@@ -38,7 +38,7 @@ BLOCK_FIGUREN = (*BLOCK_MENSCHEN, "bruno", "emma", "max")
 BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")
 BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
 # nur fuer Folgen von Hand, wie dreid_blender/stadt.py: nicht in content/barkington.json, damit Schema und Prompt des Autors gleich bleiben
-ZUSATZ_FIGUREN = ("elder", "giant")
+ZUSATZ_FIGUREN = ("elder", "giant", "robot")
 RIESE_NEBEN = ("bruno", "emma", "pup_a", "pup_b", "stranger", "elder")
 AUF_DINGE = ("lantern", "photo", "letter")
 AEHNLICH_AB = 0.6   # Anteil gemeinsamer Kernwoerter zweier erster Saetze (Schnitt / Vereinigung)
@@ -348,6 +348,7 @@ def _pruefe_szene(i, s, welt):
     else:
         f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN and x not in figuren_ids]
     f += [f"szene {i}: bewegung: {g}" for g in stadt_bewegung.fehler(s)]
+    f += [f"szene {i}: {g}" for g in stadt_bewegung.roboter_fehler(s)]
     if "vortrag" in s:
         f += _pruefe_vortrag(i, s)
     if "satz" in s and not (_text(s["satz"]) and woerter(s["satz"])):
