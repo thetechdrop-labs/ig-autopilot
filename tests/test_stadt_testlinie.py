@@ -240,7 +240,7 @@ def test_slots_nur_mit_beiden_schaltern():
         assert taktgeber.lade_slots(CFG, env, utc("2027-01-05 10:00")) == ["14:10", "18:10", "23:10"]
     assert takt.stadt_slots(CFG, {"STADT_TEST_AN": "ja"}) == {}
     assert taktgeber.lade_slots(CFG, AN, utc("2027-01-05 10:00")) == ["14:10", "18:10", "21:10", "23:10"]
-    assert takt.stadt_test(CFG) == {"slot": "21:10", "ab": "2027-01-03", "reihe": REIHE}
+    assert takt.stadt_test(CFG) == {"slot": "21:10", "ab": "2026-12-30", "reihe": REIHE}
 
 
 def test_testplatz_postet_in_reihenfolge_und_logt_linie_t(welt):
@@ -254,12 +254,23 @@ def test_testplatz_postet_in_reihenfolge_und_logt_linie_t(welt):
     assert gepostete(welt["los"]("2027-01-04 21:12")) == ["k01", "c02"]
 
 
-@pytest.mark.parametrize("wann,env", [("2027-01-02 21:12", {}), ("2027-01-05 21:12", {"STADT_TEST_AN": "nein"}),
+@pytest.mark.parametrize("wann,env", [("2026-12-29 21:12", {}), ("2027-01-05 21:12", {"STADT_TEST_AN": "nein"}),
                                       ("2027-01-05 21:12", {"STADT_TEST_AN": None}), ("2027-01-05 21:12", {"STADT_AN": "nein"})])
 @pytest.mark.parametrize("cron", [None, "10 21 * * *"])
 def test_fehlerfall_schalter_aus_oder_zu_frueh(welt, wann, env, cron):
     r = welt["los"](wann, env=env, cron=cron)
     assert r.rc == 0 and r.ig.reels == [] and r.log == []
+
+
+def test_start_am_30_12_und_jahreswechsel_ohne_luecke_und_doppelpost(welt):
+    welt["gh"] = voll(tests=("c02", "k01", "r03"))
+    lege(welt["gh"], lange("d01"))
+    assert welt["los"]("2026-12-29 21:12").log == []
+    for tag in ("2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"):
+        welt["los"](f"{tag} 21:12")
+        r = welt["los"](f"{tag} 21:40")
+    assert [(x["datum"], x["folge_id"]) for x in r.log if x.get("media_id")] == [
+        ("2026-12-30", "c02"), ("2026-12-31", "k01"), ("2027-01-01", "d01"), ("2027-01-02", "r03")]
 
 
 def test_fehlerfall_zweiter_ausloeser_kein_zweiter_post(welt):
@@ -361,7 +372,7 @@ def test_workflows_und_mac_ausloeser(tmp_path):
     zsh = shutil.which("zsh")
     if zsh:
         rc = lambda d: subprocess.run([zsh, str(skript), "--pruefe", d, "21:10"], capture_output=True).returncode
-        assert [rc("2027-01-02"), rc("2027-01-03"), rc("2027-02-01")] == [1, 0, 0]
+        assert [rc("2026-12-29"), rc("2026-12-30"), rc("2027-02-01")] == [1, 0, 0]
 
 
 def test_waechter_testpost_verdeckt_keinen_ausfall():
