@@ -1,8 +1,229 @@
 [
-{"name": "a04_15", "szene": {"satz": "Placeholder.", "set": "cellar", "zeit": "nacht", "figuren": [{"id": "mum", "ausdruck": "happy", "aktion": "walk", "platz": "mitte"}, {"id": "bruno", "ausdruck": "neutral", "aktion": "walk", "platz": "links"}], "menge": false, "requisiten": ["lantern"], "kamera": "tracking", "sprecher": null}},
-{"name": "b02_42", "szene": {"satz": "Placeholder.", "set": "forest_edge", "zeit": "nacht", "figuren": [{"id": "bruno", "ausdruck": "scared", "aktion": "talk", "platz": "mitte"}], "menge": false, "requisiten": [], "kamera": "close", "sprecher": "bruno"}},
-{"name": "b02_30", "szene": {"satz": "Placeholder.", "set": "forest_edge", "zeit": "nacht", "figuren": [], "menge": false, "requisiten": ["cake"], "kamera": "detail", "sprecher": null}},
-{"name": "a04_30", "szene": {"satz": "Placeholder.", "set": "kitchen", "zeit": "tag", "figuren": [{"id": "bruno", "ausdruck": "scared", "aktion": "walk", "platz": "links"}], "menge": false, "requisiten": ["door_open"], "kamera": "wide", "sprecher": null}},
-{"name": "a02_12", "szene": {"satz": "Placeholder.", "set": "house_front", "zeit": "abend", "figuren": [{"id": "mayor", "ausdruck": "suspicious", "aktion": "idle", "platz": "rechts"}, {"id": "bruno", "ausdruck": "scared", "aktion": "walk", "platz": "links"}], "menge": false, "requisiten": ["bell"], "kamera": "low", "sprecher": null}},
-{"name": "e02_10", "szene": {"satz": "Placeholder.", "set": "street", "zeit": "tag", "figuren": [{"id": "emma", "ausdruck": "suspicious", "aktion": "walk", "platz": "mitte"}, {"id": "mayor", "ausdruck": "happy", "aktion": "idle", "platz": "hinten"}], "menge": true, "requisiten": [], "kamera": "tracking", "sprecher": null}}
+ {
+  "name": "p761",
+  "dauer": 3.0,
+  "szene": {
+   "set": "hallway",
+   "zeit": "abend",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "auf",
+     "ab": "zwei",
+     "nr": "alle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p762",
+  "dauer": 3.0,
+  "szene": {
+   "set": "hallway",
+   "zeit": "nacht",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "high",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "auf",
+     "ab": "zwei",
+     "nr": 1
+    },
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "auf",
+     "ab": "drei",
+     "nr": 3
+    }
+   ]
+  }
+ },
+ {
+  "name": "p763",
+  "dauer": 3.0,
+  "szene": {
+   "set": "hallway",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "mother",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "auf",
+     "ab": "zwei",
+     "nr": "alle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p764",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school_front",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "knall",
+     "ab": "drei"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p765",
+  "dauer": 3.0,
+  "szene": {
+   "set": "house_front",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "woman",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "door_closed"
+   ],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "auf",
+     "ab": "zwei"
+    },
+    {
+     "art": "gehen",
+     "wer": "woman",
+     "ziel": "herein",
+     "ab": "drei"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p766",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "robot",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "close",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "robot",
+     "ab": null,
+     "text": "ABCDEF 12345"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p767",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "robot",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "robot",
+     "ab": null,
+     "text": "ABC"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p768",
+  "dauer": 3.0,
+  "szene": {
+   "set": "hallway",
+   "zeit": "nacht",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "low",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ziel": "auf",
+     "ab": "zwei",
+     "nr": "alle"
+    }
+   ]
+  }
+ }
 ]
