@@ -1,9 +1,299 @@
 [
-{"name": "p950", "dauer": 3.0, "szene": {"satz": "eins zwei drei vier fuenf sechs sieben acht", "set": "school", "zeit": "tag", "figuren": [{"id": "small_kid", "ausdruck": "happy", "aktion": "idle", "platz": "links"}, {"id": "kid", "ausdruck": "neutral", "aktion": "idle", "platz": "mitte"}, {"id": "tutor", "ausdruck": "happy", "aktion": "idle", "platz": "rechts"}], "menge": false, "requisiten": [], "kamera": "medium", "sprecher": null, "stil": "block", "bewegung": [{"art": "mimik", "wer": "tutor", "ab": "fuenf", "ausdruck": "neutral"}]}},
-{"name": "p951", "dauer": 3.0, "szene": {"satz": "eins zwei drei vier fuenf sechs sieben acht", "set": "school", "zeit": "tag", "figuren": [{"id": "mother", "ausdruck": "neutral", "aktion": "idle", "platz": "links"}, {"id": "tutor", "ausdruck": "neutral", "aktion": "idle", "platz": "rechts"}], "menge": false, "requisiten": [], "kamera": "medium", "sprecher": null, "stil": "block", "bewegung": [{"art": "haar", "wer": "mother", "ab": "drei", "ziel": "grau"}, {"art": "haar", "wer": "tutor", "ab": "fuenf", "ziel": "grau"}]}},
-{"name": "p952", "dauer": 3.0, "szene": {"satz": "eins zwei drei vier fuenf sechs sieben acht", "set": "kitchen", "zeit": "abend", "figuren": [{"id": "woman", "ausdruck": "neutral", "aktion": "idle", "platz": "mitte"}], "menge": false, "requisiten": [], "kamera": "close", "sprecher": null, "stil": "block", "bewegung": [{"art": "haar", "wer": "woman", "ab": "drei", "ziel": "eigen"}, {"art": "alt", "wer": "woman", "ab": "drei", "ziel": "aus"}]}},
-{"name": "p953", "dauer": 3.0, "szene": {"satz": "eins zwei drei vier fuenf sechs sieben acht", "set": "square", "zeit": "tag", "figuren": [{"id": "shopkeeper", "ausdruck": "neutral", "aktion": "idle", "platz": "links"}, {"id": "neighbour", "ausdruck": "neutral", "aktion": "idle", "platz": "rechts"}], "menge": false, "requisiten": [], "kamera": "wide", "sprecher": null, "stil": "block", "bewegung": [{"art": "alt", "wer": "shopkeeper", "ab": "drei", "ziel": "an"}, {"art": "alt", "wer": "neighbour", "ab": "fuenf", "ziel": "an"}, {"art": "haar", "wer": "neighbour", "ab": null, "ziel": "grau"}]}},
-{"name": "p954", "dauer": 3.0, "szene": {"satz": "eins zwei drei vier fuenf sechs sieben acht", "set": "school", "zeit": "tag", "figuren": [{"id": "tutor", "ausdruck": "neutral", "aktion": "hold", "platz": "mitte"}], "menge": false, "requisiten": ["letter"], "kamera": "medium", "sprecher": null, "stil": "block", "aufschrift": {"letter": "PAGE TWO"}, "bewegung": [{"art": "alt", "wer": "tutor", "ab": "drei", "ziel": "an"}, {"art": "haar", "wer": "tutor", "ab": "vier", "ziel": "grau"}]}},
-{"name": "p955", "dauer": 3.0, "szene": {"satz": "eins zwei drei vier fuenf sechs sieben acht", "set": "bedroom", "zeit": "nacht", "figuren": [{"id": "kid", "ausdruck": "neutral", "aktion": "hold", "platz": "links"}, {"id": "small_kid", "ausdruck": "neutral", "aktion": "idle", "platz": "rechts"}], "menge": false, "requisiten": ["cup"], "kamera": "medium", "sprecher": null, "stil": "block", "bewegung": [{"art": "groesse", "wer": "kid", "ab": "drei", "ziel": 0.6}]}},
-{"name": "p956", "dauer": 3.0, "szene": {"satz": "eins zwei drei vier fuenf sechs sieben acht", "set": "school", "zeit": "abend", "figuren": [{"id": "tutor", "ausdruck": "neutral", "aktion": "idle", "platz": "links"}, {"id": "kid", "ausdruck": "neutral", "aktion": "idle", "platz": "mitte"}, {"id": "small_kid", "ausdruck": "neutral", "aktion": "idle", "platz": "rechts"}], "menge": false, "requisiten": [], "kamera": "medium", "sprecher": null, "stil": "block", "bewegung": [{"art": "licht", "wer": "kid", "ab": "zwei", "nach": "tutor"}, {"art": "licht", "wer": "tutor", "ab": "fuenf", "nach": "alle"}]}}
+ {
+  "name": "p960",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "klasse": true
+  }
+ },
+ {
+  "name": "p961",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "sad",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "klasse": true,
+   "klasse_art": "schlaff",
+   "klasse_ab": "drei"
+  }
+ },
+ {
+  "name": "p962",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "klasse": true,
+   "klasse_art": "hand",
+   "klasse_ab": "drei"
+  }
+ },
+ {
+  "name": "p963",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "small_kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "klasse": true,
+   "klasse_art": "froh",
+   "klasse_ab": "drei",
+   "bewegung": [
+    {
+     "art": "licht",
+     "wer": "tutor",
+     "ab": "fuenf",
+     "nach": "alle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p964",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "small_kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "sitz",
+     "wer": "tutor",
+     "ab": "zwei"
+    },
+    {
+     "art": "aufstehen",
+     "wer": "small_kid",
+     "ab": "fuenf"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p965",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "clock_tower",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "scared",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "zeiger",
+     "wer": null,
+     "ab": "drei",
+     "von": "8:10",
+     "ziel": "8:00"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p966",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "square",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "neutral",
+     "aktion": "walk",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "turm": true,
+   "bewegung": [
+    {
+     "art": "gehen",
+     "wer": "tutor",
+     "ab": "zwei"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p967",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "small_kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ab": "zwei",
+     "ziel": "auf"
+    },
+    {
+     "art": "gehen",
+     "wer": "small_kid",
+     "ab": "vier",
+     "ziel": "herein"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p968",
+  "dauer": 3.0,
+  "szene": {
+   "satz": "eins zwei drei vier fuenf sechs sieben acht",
+   "set": "school",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "mitte"
+    },
+    {
+     "id": "small_kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "licht",
+     "wer": "kid",
+     "ab": "zwei",
+     "nach": "tutor"
+    },
+    {
+     "art": "licht",
+     "wer": "tutor",
+     "ab": "fuenf",
+     "nach": "alle"
+    }
+   ]
+  }
+ }
 ]
