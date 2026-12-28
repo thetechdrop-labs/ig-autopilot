@@ -432,7 +432,7 @@ def baue_orte(sc, szenen, sammlung):
     out = {}
     for s in szenen:
         if s.get("klasse") and ("klasse", plaetze(s)) not in out:
-            grau = any(q.get("klasse_art") == "schlaff" for q in szenen)
+            grau = any(q.get("klasse_art") == "schlaff" or q.get("klasse_grau") for q in szenen)
             out["klasse", plaetze(s)] = _klasse(sc, sammlung, {SITZE: "klasse", SITZE_TUER: "klasse_tuer_seite", SITZE_WEIT: "klasse_weit",
                                                 SITZE_WEIT_TUER: "klasse_weit_tuer"}[plaetze(s)],
                                                 plaetze(s), grau)
@@ -455,8 +455,8 @@ def sammlungen(orte):
     return [o["col"] for o in orte.values()]
 
 
-def _kind(fig, halter, platz, n, art, p, t, lt):
-    """Ein Klassenkind zur Zeit t; p = Anteil des Uebergangs in die Art. Rueckgabe: Brustpunkt ohne ox."""
+def _kind(fig, halter, platz, n, art, p, t, lt, grau=False):
+    """Ein Klassenkind zur Zeit t; p = Anteil des Uebergangs in die Art, grau = in jeder Haltung graue Haare. Rueckgabe: Brustpunkt ohne ox."""
     x, y, z = platz
     steht = p if art == "froh" else 0.0
     fig["lt"], fig["sitzt"] = lt, steht < 0.5
@@ -486,7 +486,7 @@ def _kind(fig, halter, platz, n, art, p, t, lt):
     if matt:
         r = fig["kopf"].rotation_euler
         fig["kopf"].rotation_euler = (r[0] + 0.4 * matt, r[1], r[2])
-    _haare(fig, matt if n % 3 != 2 else 0.0)
+    _haare(fig, (1.0 if grau else matt) if n % 3 != 2 else 0.0)
     return x, y - 0.42 * KLASSE_G, hoch + BRUST * KLASSE_G
 
 
@@ -512,7 +512,7 @@ def stelle_orte(orte, s, t, ox, figs, lage, kader):
             t0 = s.get("klasse_t0")
             p = 1.0 if t0 is None else bew.anteil({"t0": t0}, t)
             for n, (fig, halter, platz) in enumerate(o["kinder"]):
-                x, y, z = _kind(fig, halter, platz, n, s["klasse_art"] if p else "ruhig", p or 1.0, t, t - s["t0"])
+                x, y, z = _kind(fig, halter, platz, n, s["klasse_art"] if p else "ruhig", p or 1.0, t, t - s["t0"], bool(s.get("klasse_grau")))
                 brust.append((ox + x, y, z))
     sitzer = [k for k, f in enumerate(figs) if bew.stuhl(s) and (bew.eintraege(s, "sitz", f["id"]) or bew.eintraege(s, "aufstehen", f["id"]))]
     for n in range(2):

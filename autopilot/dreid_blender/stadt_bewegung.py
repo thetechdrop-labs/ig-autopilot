@@ -266,13 +266,13 @@ def _zeiger_eintrag(s, e):
 
 
 def szenen_fehler(s):
-    """Fehlertexte zu den Szenenfeldern klasse, klasse_art, klasse_ab, turm und zum Set clock_tower; leer = ok."""
+    """Fehlertexte zu den Szenenfeldern klasse, klasse_art, klasse_ab, klasse_grau, turm und zum Set clock_tower; leer = ok."""
     out, block, kam = [], s.get("stil") == "block", s.get("kamera", "medium")
     req = s.get("requisiten") if isinstance(s.get("requisiten"), list) else []
     for f in s.get("figuren") or []:
         if isinstance(f, dict) and "ein_schuh" in f and not (f["ein_schuh"] is True and block and f.get("id") in EINSCHUH):
             out.append(f"ein_schuh: muss true sein, nur mit stil block fuer {', '.join(EINSCHUH)}")
-    if any(k in s for k in ("klasse", "klasse_art", "klasse_ab", "klasse_t0")):
+    if any(k in s for k in ("klasse", "klasse_art", "klasse_ab", "klasse_t0", "klasse_grau")):
         if s.get("klasse") is not True:
             out.append("klasse: muss true sein (klasse_art und klasse_ab nur zusammen mit klasse)")
         if not block:
@@ -284,6 +284,8 @@ def szenen_fehler(s):
         art = s.get("klasse_art", "ruhig")
         if art not in KLASSE_ARTEN:
             out.append(f"klasse: klasse_art muss {', '.join(KLASSE_ARTEN)} sein")
+        if "klasse_grau" in s and s["klasse_grau"] is not True:
+            out.append("klasse: klasse_grau muss true sein")
         if "klasse_ab" in s:
             ab = s["klasse_ab"]
             worte = [wort_kern(w) for w in s["satz"].split()] if isinstance(s.get("satz"), str) else None
