@@ -12,9 +12,15 @@ import stadt_tueren as tueren_
 KIPP, HUEFTE_Z, KOPF_TIEF = 0.42, 0.42, 0.12   # alt: Neigung des Oberkoerpers, Drehpunkt, so viel sinkt der Kopf zusaetzlich
 BRUST, BRUST_V = 0.74, -0.42                  # Start und Ziel eines Lichtpunkts vor der Brust (Figurmasse)
 KINN = 1.08                                   # darunter fliegt der Bogen, damit die Gesichter frei bleiben
+STAFFEL_S = 0.25   # Punkte an "alle" starten nacheinander und kommen gemeinsam an
 LICHT_R, BOGEN_MIN, BOGEN_MAX = 0.085, 0.15, 0.45
-HOF_R, SCHWEBEN = 0.36, 0.03                  # Schein um den Lichtpunkt, so weit schwebt er auf und ab
+HOF_R, SCHWEBEN = 0.22, 0.03                  # Schein um den Lichtpunkt, so weit schwebt er auf und ab
 STOCK_X, STOCK_Y, STOCK_Z = 0.64, -0.4, 0.76  # Griff des Stocks
+STUFE_W = 1.25   # wide: drei Reihen uebereinander, damit seitlich Platz fuer Hauptfiguren bleibt
+SITZE_WEIT = (*((x, 1.5, 0.0) for x in (-1.1, 0.0, 1.1)), *((x, 2.3, STUFE_W) for x in (-1.1, 0.0, 1.1)),
+              *((x, 3.0, 2 * STUFE_W) for x in (-1.1, 1.1)))
+SITZE_WEIT_TUER = (*((x, 1.5, 0.0) for x in (-2.0, -0.9, 0.2)), *((x, 2.3, STUFE_W) for x in (-2.0, -0.9, 0.2)))
+STEHT = 0.55   # Standhoehe eines Kinds: deutlich ueber dem Sitzen
 KLASSE_MAX = 8                                # so viele Ziele kann ein Szenenfeld klasse bei nach "alle" zusaetzlich liefern
 ZURUECK, TIEFER, STUHL_HOCH = 0.35, 0.14, 0.17   # Stuhl: so weit hinter dem Stand, so viel sinkt die Figur (je Groesse), Sitzflaeche
 KLASSE_G, STUFE = 0.72, 0.55                    # Groesse der Klassenkinder, Hoehe der Stufe unter der hinteren Reihe
@@ -147,31 +153,34 @@ def baue(sc, szenen, sammlung):
     for n in range(max(map(zahl, szenen), default=0)):
         col, w = sammlung(sc, f"licht{n}")
         stadt_sets.kugel((0, 0, 0), (LICHT_R,) * 3, "@lichtpunkt", w)
-        if "EEVEE" in str(sc.render.engine):
-            stadt_sets.lichthof(HOF_R, w)
-        out.append({"col": col, "w": w})
+        hof = stadt_sets.lichthof(HOF_R, w) if "EEVEE" in str(sc.render.engine) else None
+        out.append({"col": col, "w": w, "hof": hof})
     return out
 
 
 def _fluege(s, t, brust, extra):
-    """Ort je sichtbarem Lichtpunkt. brust: {Figur: (Punkt, Kinnhoehe)}; extra: weitere Brustpunkte fuer "alle"."""
+    """Je Lichtpunkt (Ort, Flugzeit 0..1) oder None, solange er noch nicht gestartet ist. brust: {Figur: (Punkt, Kinnhoehe)}; extra: weitere Brustpunkte fuer "alle"."""
     out = []
     for e in bew.eintraege(s, "licht"):
         t0 = e.get("t0")
         if e["wer"] not in brust or t0 is not None and t < t0:
             continue
-        x = 1.0 if t0 is None else min(1.0, (t - t0) / bew.FLUG_S)
-        p = x * x * (3 - 2 * x)
         von, kinn = brust[e["wer"]]
         if e["nach"] == "alle":
             ziele = [v for fid, v in brust.items() if fid != e["wer"]] + [(q, q[2] + 0.3) for q in extra]
         else:
             ziele = [brust[e["nach"]]] if e["nach"] in brust else []
-        for ziel, kinn_z in ziele:
+        for n, (ziel, kinn_z) in enumerate(ziele):
+            ab = STAFFEL_S * n / max(1, len(ziele) - 1)
+            if t0 is not None and t < t0 + ab:
+                out.append(None)
+                continue
+            x = 1.0 if t0 is None else min(1.0, (t - t0 - ab) / (bew.FLUG_S - ab))
+            p = x * x * (3 - 2 * x)
             ort = bew.misch(von, ziel, p)
             hoch = max(BOGEN_MIN, min(BOGEN_MAX, min(kinn, kinn_z) - (von[2] + ziel[2]) / 2 - LICHT_R))
             bogen = math.sin(math.pi * p)
-            out.append((ort[0], ort[1] - 0.3 * bogen, ort[2] + hoch * bogen))
+            out.append(((ort[0], ort[1] - 0.3 * bogen, ort[2] + hoch * bogen), x))
     return out
 
 
@@ -203,9 +212,11 @@ def stelle(lichter, s, t, ox, figs, lage, hoch, kader, dinge, haelt, zweite, ext
             brust[fid] = (ort, hoch[k] + gk * (KINN - 0.3 * a))
     orte = _fluege(s, t, brust, extra) if lichter else []
     for n, punkt in enumerate(lichter):
-        punkt["col"].hide_render = n >= len(orte)
-        if n < len(orte):
-            x, y, z = orte[n]
+        punkt["col"].hide_render = n >= len(orte) or orte[n] is None
+        if not punkt["col"].hide_render:
+            (x, y, z), flug = orte[n]
+            if punkt.get("hof"):
+                punkt["hof"].scale = (0.3 + 0.7 * flug,) * 3
             punkt["w"].location = (x, y, z + SCHWEBEN * math.sin(2.6 * t + 1.7 * n))
 
 
@@ -214,8 +225,55 @@ def _tuer_allein(s):
     return s["set"] == "school" and tueren_.arten_der(s) == ["klasse_tuer"] and len(s["figuren"]) <= 1
 
 
+WEIT_Y = -0.2   # Hauptfiguren im Gesamtbild vor den Tischen der Kulisse (Vorderkante y 0.23)
+
+
+def _weit(s):
+    """klasse bei wide: Klasse in der Mitte, Hauptfiguren an den Seiten. -> ({Figur: (x, y)}, Zielpunkt, Bildhoehe)."""
+    sitze = plaetze(s)
+    links, rechts = min(x for x, _, _ in sitze) - 0.55, max(x for x, _, _ in sitze) + 0.55
+    figs = sorted(s["figuren"], key=lambda f: f.get("platz") == "rechts")
+    orte, lo, hi, gross = {}, links, rechts, 0.0
+    for n, f in enumerate(figs):
+        g = block.MASSE.get(f["id"], (1.0,))[0]
+        gross = max(gross, g)
+        rechts_ = f.get("platz") == "rechts" if len(figs) == 1 else n == len(figs) - 1
+        if 0 < n < len(figs) - 1:   # dritte Figur: vorn in der Mitte, darf verdecken
+            orte[f["id"]] = ((links + rechts) / 2, WEIT_Y)
+            continue
+        x = rechts + 0.9 * g + 0.25 if rechts_ else links - 0.9 * g - 0.25
+        orte[f["id"]] = (x, WEIT_Y)
+        lo, hi = min(lo, x - 0.9 * g), max(hi, x + 0.9 * g)
+    if sitze == SITZE_WEIT_TUER:
+        hi = max(hi, 2.7)   # die Tuer bleibt im Bild
+    hoehe = max((hi - lo + 0.5) / 0.5625, 3.7 * 2.4 * gross, 8.4)   # Figur hoechstens rund ein Drittel
+    mitte = (lo + hi) / 2
+    nah = 1.0 - (2.0 - WEIT_Y) / (hoehe * 38 / 36.0)   # vorn wirkt alles groesser: Ort so zuruecknehmen, dass er im Bild gleich liegt
+    orte = {k: (mitte + (x - mitte) * nah, y) for k, (x, y) in orte.items()}
+    return orte, [mitte, 2.0, 4.7 - 0.25 * hoehe], hoehe
+
+
+def beine_vor(fig, a):
+    """Sitzen auf dem Stuhl (Anteil a) ab Kindgroesse: Beine kurz nach vorn und dann gerade nach unten statt waagerecht zur Kamera."""
+    if not fig.get("block") or fig["gr"] < 1.0:
+        return False
+    if a or fig.get("beine_vor"):
+        for bein, sx in zip(fig["beine"], (-1, 1)):
+            bein.location = (sx * 0.19, -0.34 * a, 0.42)
+            bein.scale = (1.0, 1.0, 1.0 - 0.38 * a)
+            if a:
+                bein.rotation_euler = (0, 0, 0)
+        fig["beine_vor"] = bool(a)
+    return bool(a)
+
+
 def richten(s, st):
     """Vor dem Stellen: Figur neben das Zifferblatt bzw. neben die Klassentuer, Kamera frontal."""
+    if s.get("klasse") and s["kamera"] == "wide":
+        orte = _weit(s)[0]
+        st["lage"] = [(*orte[f["id"]], 0.0) for f in st["figs"]]
+        st["kam_gier"] = 0.0
+        return
     x = UHR_FIGUR_X if s["set"] == bew.UHR_SET else TUER_FIGUR_X if _tuer_allein(s) else None
     if x is None or s["set"] != bew.UHR_SET and s["kamera"] not in bew.UHR_KAMERAS:
         return
@@ -229,7 +287,10 @@ def ausschnitt(s, kamera):
         return None
     _, linse, kam_h = kamera[:3]
     weit = 1.12 if s["kamera"] == "wide" else 1.0
-    if s["set"] == bew.UHR_SET:
+    if s.get("klasse") and s["kamera"] == "wide":
+        _, ziel, hoehe = _weit(s)
+        weit = 1.0
+    elif s["set"] == bew.UHR_SET:
         ziel, hoehe = ([0.0, 0.4, 2.0], 7.0) if s["figuren"] else ([UHR[0] / 2, UHR[1], 2.1], 5.6)
     elif _tuer_allein(s):
         ziel, hoehe = [0.3, 1.2, 1.6], 6.9
@@ -300,18 +361,28 @@ def _stuhl(w):
         block.quader((0, 0.24, z), (0.94, 0.06, 0.14), "#D9704A", w, 0.015)
 
 
-def plaetze(s):
+def _sitzordnung(s):
     return SITZE_TUER if tueren_.arten_der(s) == ["klasse_tuer"] else SITZE
+
+
+def plaetze(s):
+    seite = _sitzordnung(s)
+    if s["kamera"] != "wide":
+        return seite
+    return SITZE_WEIT_TUER if seite == SITZE_TUER else SITZE_WEIT
 
 
 def _klasse(sc, sammlung, name, sitze, grau):
     """Tische, Stuehle, Stufe und je Platz ein Blockkind; gleiche Quader teilen sich ihr Mesh."""
     col, w = sammlung(sc, name)
-    hinten = [x for x, _, z in sitze if z]
-    links, rechts = min(hinten) - 0.55, max(hinten) + 0.55
-    block.quader(((links + rechts) / 2, 2.9, STUFE / 2), (rechts - links, 1.1, STUFE), "#A8764C", w, 0.03)
+    for hoch in sorted({z for _, _, z in sitze if z}):
+        reihe = [(x, y) for x, y, z in sitze if z == hoch]
+        links, rechts = min(x for x, _ in reihe) - 0.55, max(x for x, _ in reihe) + 0.55
+        mitte, tief = (2.9, 1.1) if hoch == STUFE else (reihe[0][1] + 0.05, 0.75)
+        block.quader(((links + rechts) / 2, mitte, hoch / 2), (rechts - links, tief, hoch), "#A8764C", w, 0.03)
     kinder = []
     for n, (x, y, z) in enumerate(sitze):
+        block.quader((x, y - 0.42, z + 0.36), (0.74, 0.05, 0.52), "#C9965E", w, 0.015)   # Blende: verdeckt die Beine
         if not (abs(x) == 2.5 and not z):   # dort steht schon ein Tisch der Kulisse
             block.quader((x, y - 0.44, z + 0.62), (0.8, 0.42, 0.07), "#E8B77A", w, 0.02)
             for sx in (-0.34, 0.34):
@@ -333,7 +404,8 @@ def baue_orte(sc, szenen, sammlung):
     for s in szenen:
         if s.get("klasse") and ("klasse", plaetze(s)) not in out:
             grau = any(q.get("klasse_art") == "schlaff" for q in szenen)
-            out["klasse", plaetze(s)] = _klasse(sc, sammlung, "klasse_tuer_seite" if plaetze(s) == SITZE_TUER else "klasse",
+            out["klasse", plaetze(s)] = _klasse(sc, sammlung, {SITZE: "klasse", SITZE_TUER: "klasse_tuer_seite", SITZE_WEIT: "klasse_weit",
+                                                SITZE_WEIT_TUER: "klasse_weit_tuer"}[plaetze(s)],
                                                 plaetze(s), grau)
         if bew.stuhl(s):
             for n in range(2):
@@ -359,21 +431,26 @@ def _kind(fig, halter, platz, n, art, p, t, lt):
     x, y, z = platz
     steht = p if art == "froh" else 0.0
     fig["lt"], fig["sitzt"] = lt, steht < 0.5
-    hoch = z + (stadt_sets.STUHL_Z - 0.3 * KLASSE_G) * (1.0 - steht) + (0.06 * steht * abs(math.sin(t * 7.0 + n)))
+    hoch = z + (stadt_sets.STUHL_Z - 0.3 * KLASSE_G) * (1.0 - steht) + STEHT * steht + (0.06 * steht * abs(math.sin(t * 7.0 + n)))
     halter.location = (x, y, hoch)
     an = p >= 0.5
     ausdruck = "happy" if art == "froh" and an else "sad" if art == "schlaff" and an else "neutral"
     lacht = art == "froh" and an
     aktion = ("idle", "look_left", "idle", "look_right")[n % 4] if art == "ruhig" else "idle"
-    figuren.bewege(fig, t + 0.37 * n, ausdruck, aktion, lacht, 0.5 + 0.4 * math.sin(t * 11.0 + n) if lacht else 0.0, n + 4, ruhe=1.0)
+    figuren.bewege(fig, t + 0.37 * n, ausdruck, aktion, lacht, 0.75 + 0.2 * math.sin(t * 11.0 + n) if lacht else 0.0, n + 4, ruhe=1.0)
     for bein in fig["beine"]:
         bein.rotation_euler = (-1.45 * (1.0 - steht), 0, 0)
-    heben = p if art == "hand" else 0.0
-    for arm, seite in fig["arme"]:
-        mit = seite == (1 if x <= 0 else -1) and heben
-        arm.scale = (1.0, 1.0, 1.0 + 0.45 * heben) if mit else (1.0, 1.0, 1.0)
-        if mit:
-            arm.rotation_euler = (-0.25 * heben, -seite * 2.3 * heben, 0)
+    schultern = fig.setdefault("schultern", [tuple(a.location) for a, _ in fig["arme"]])
+    aussen = -1 if x < -0.1 else 1   # nach aussen, sonst vor das Gesicht in der Reihe darueber
+    for (arm, seite), ort, hand in zip(fig["arme"], schultern, fig["pfoten"]):
+        ganz = p if art == "hand" and seite == aussen else 0.0   # gestreckt ueber den Kopf
+        halb = p if art == "froh" else 0.0   # beide Arme halb oben
+        lang = 1.0 + 2.6 * ganz + 0.7 * halb
+        arm.location = (ort[0] + seite * (0.24 * ganz + 0.08 * halb), ort[1], ort[2] + 0.2 * ganz + 0.04 * halb)
+        arm.scale = (1.0, 1.0, lang)
+        hand.scale = (figuren.PFOTE[0], figuren.PFOTE[1], figuren.PFOTE[2] / lang)
+        if ganz or halb:
+            arm.rotation_euler = (-0.1 * (ganz + halb), -seite * (3.0 * ganz + 2.6 * halb), 0)
     matt = p if art == "schlaff" else 0.0
     fig["kopf"].location.z = fig["kopf_z"] - 0.12 * matt
     if matt:
