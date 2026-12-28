@@ -63,3 +63,14 @@ def test_ohne_feld_kein_riegel_und_tuer_wie_bisher(monkeypatch, bau):
 def test_fehler_in_beiden_pruefungen(monkeypatch, req, bew_, wort):
     a, b = pruefe(szene([], req, bew_, set_="kitchen"))
     assert any(wort in x for x in a) and any(wort in x for x in b), (a, b)
+
+
+def test_neue_figur(monkeypatch, bau):
+    import stadt_block as block
+    from autopilot.dreid_blender import stadt_bewegung
+    assert block.MENSCH["woman"]["iris"] == block.MENSCH["kid"]["iris"] != block.MENSCH["mother"]["iris"]
+    assert block.MENSCH["woman"]["haar"] != block.MENSCH["mother"]["haar"]
+    assert "woman" in stadt_story.BLOCK_MENSCHEN
+    for ausdruck in stadt_bewegung.AUSDRUECKE:
+        s = szene([fig("woman", aktion="walk", ausdruck=ausdruck), fig("kid", "links")], ["sofa"], [e("sitz", "kid")], sprecher="woman")
+        assert "fig_woman" not in bilder(monkeypatch, s)[NACHHER]["orte"] and "block_woman" in bilder(monkeypatch, s)[NACHHER]["orte"]
