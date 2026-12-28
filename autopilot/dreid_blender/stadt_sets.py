@@ -733,13 +733,14 @@ def set_kitchen():
 
 def set_school():
     _raum("#FBE3A8", "#C9986A", "#F2D58F")
-    kasten((0, 3.46, 2.35), (4.2, 0.1, 2.0), "#8A5A36", 0.04)
-    kasten((0, 3.39, 2.35), (3.95, 0.06, 1.78), "#2F6B5A", 0.0)
+    mx, breit, zx, kx = (-0.85, 2.7, -0.95, -1.6) if AKT.get("tafel_links") else (0.0, 4.2, 0.0, -1.0)   # Schultuer: rechts frei
+    kasten((mx, 3.46, 2.35), (breit, 0.1, 2.0), "#8A5A36", 0.04)
+    kasten((mx, 3.39, 2.35), (breit - 0.25, 0.06, 1.78), "#2F6B5A", 0.0)
     # Kreidezeichnungen
-    bogen((-1.0, 3.33, 2.5), 0.35, 0.02, 0, 360, "#F2FBF8")
+    bogen((kx, 3.33, 2.5), 0.35, 0.02, 0, 360, "#F2FBF8")
     for a, b in (((0.2, 2.1), (0.7, 2.9)), ((0.7, 2.9), (1.2, 2.1)), ((1.2, 2.1), (0.2, 2.1))):
-        strang((a[0], 3.34, a[1]), (b[0], 3.34, b[1]), 0.02, "#F2FBF8")
-    kasten((0, 3.32, 1.38), (4.0, 0.18, 0.08), "#B9885C", 0.02)
+        strang((a[0] + zx, 3.34, a[1]), (b[0] + zx, 3.34, b[1]), 0.02, "#F2FBF8")
+    kasten((mx, 3.32, 1.38), (breit - 0.2, 0.18, 0.08), "#B9885C", 0.02)
     _zimmerfenster(-3.3, 2.7, 0.9, 1.5, "#5BA8D9")
     kegel((3.1, 3.35, 3.4), 0.42, 0.08, "#E5604D", rot=(math.pi / 2, 0, 0), seg=32)
     kegel((3.1, 3.3, 3.4), 0.34, 0.08, "#FFFFFF", rot=(math.pi / 2, 0, 0), seg=32)
@@ -1049,7 +1050,7 @@ def _hof_mat():
         um.operation, um.inputs[0].default_value = "SUBTRACT", 1.0
         hoch.operation, hoch.inputs[1].default_value = "POWER", HOF_ABFALL
         dicht.operation, dicht.inputs[1].default_value = "MULTIPLY", HOF_DICHTE
-        glut.inputs["Color"].default_value, glut.inputs["Strength"].default_value = lin("#FFB93C"), 2.2
+        glut.inputs["Color"].default_value, glut.inputs["Strength"].default_value = lin("#FFB93C"), 1.4
         for a, b in ((blick.outputs["Facing"], um.inputs[1]), (um.outputs[0], hoch.inputs[0]), (hoch.outputs[0], dicht.inputs[0]),
                      (dicht.outputs[0], mix.inputs[0]), (frei.outputs[0], mix.inputs[1]), (glut.outputs[0], mix.inputs[2]),
                      (mix.outputs[0], aus.inputs["Surface"])):
@@ -1068,7 +1069,7 @@ def lichthof(radius, eltern=None):
     return o
 
 
-HOF_ABFALL, HOF_DICHTE = 2.2, 0.85   # Abfall zum Rand, Deckung in der Mitte
+HOF_ABFALL, HOF_DICHTE = 3.0, 0.45   # Abfall zum Rand, Deckung in der Mitte
 
 
 def telefonlicht():

@@ -425,6 +425,8 @@ def welt_name(s):
         return "kitchen_warm"   # eigene Kulisse fuer Blockszenen
     if s.get("stil") and s["set"] == "bedroom" and not s.get("im_bett") and any(r.startswith("door_") for r in s["requisiten"]):
         return "bedroom_ohnebett"
+    if s["set"] == "school" and tueren_.arten_der(s) == ["klasse_tuer"]:
+        return "school_tuer"   # Tafel endet links vor dem Tuerrahmen
     return s["set"] + "_einsam" if s.get("einsam") else s["set"]
 
 
@@ -3049,6 +3051,7 @@ def main():
             sets.AKT["lichter"] = []
             col, w = _sammlung(sc, "set_" + wn, len(welten) * 200.0)
             sets.AKT["warm"], sets.AKT["ohne_bett"] = wn.endswith("_warm"), wn.endswith("_ohnebett")
+            sets.AKT["tafel_links"] = wn == "school_tuer"
             (sets.set_house_front_einsam if wn.endswith("_einsam") else getattr(sets, "BLOCK_BAUER", {}).get(n) or sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
             welten[wn] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
         kader, bau, vor = (bloecke, block.baue_figur, "block_") if s.get("stil") else (leute, figuren.baue_figur, "fig_")
@@ -3404,7 +3407,8 @@ def main():
             if schulter and k == schulter[0]:   # Kopf klar zum Gegenueber
                 nick = fig["kopf"].rotation_euler
                 fig["kopf"].rotation_euler = (nick[0], nick[1], schulter[1] * 0.5 * sitzt_)
-            if sitzt_ or stuhl_:
+            vor_ = schule.beine_vor(fig, stuhl_)
+            if (sitzt_ or stuhl_) and not vor_:
                 for bein in fig.get("beine", ()):
                     bein.rotation_euler = (-1.45 * (sitzt_ or stuhl_), 0, 0)
             if auf_podest(st, k) and kam != "detail" and not st.get("vorn"):

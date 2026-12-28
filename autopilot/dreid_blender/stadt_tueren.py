@@ -17,7 +17,7 @@ RAHMEN_KLEIN, FLUR_KLEIN = 0.72, 0.64   # so passt die Figur in den Rahmen bzw. 
 FLUR_X, FLUR_Y = 1.3, 0.3
 # Schwelle der eingebauten Tueren und der Haustuer: (x, y, z)
 SCHWELLE = {"house_front": (-0.43, 2.15, 0.24), "hallway": (0.0, 3.9, 0.0), "school_front": (0.0, 2.9, 0.36)}
-SCHUL_SCHWELLE, SCHUL_GROSS = (1.6, 2.85, 0.0), (1.25, 1.0, 1.25)   # Tuer im Klassenzimmer (stil block)
+SCHUL_SCHWELLE, SCHUL_GROSS = (1.6, 2.85, 0.0), (1.25, 1.0, 1.36)   # Tuer im Klassenzimmer (stil block)
 HAUS_TUER = (-0.43, 2.4, 0.24), (1.1, 0.6, 1.1)   # Ort und Groesse, wenn jemand durch die Haustuer kommt: so gross wie die Figur
 
 
