@@ -2,10 +2,11 @@ name: youtube-gesamt
 # Uploads the one combined film. Started by hand: push to branch youtube-gesamt. Before the upload the log on the default
 # branch gets an "unklar" line with this run's id and attempt; without that push nothing is uploaded. A finished upload or a line
 # of another run or attempt stops the run. If a run dies after the mark: check YouTube Studio, and only if the video is not there,
-# remove all lines of that run on the default branch.
+# remove all lines of that run on the default branch. YouTube itself publishes the film at AB (UTC), so no run has to be on time.
+# Branch youtube-gesamt-probe: checks access, checksum, title and date, uploads nothing and writes no log.
 on:
   push:
-    branches: [youtube-gesamt]
+    branches: [youtube-gesamt, youtube-gesamt-probe]
 
 concurrency:
   group: youtube   # never together with the normal upload run
@@ -21,6 +22,8 @@ jobs:
     timeout-minutes: 30
     env:
       ZIEL: ${{ github.event.repository.default_branch }}
+      SHA: 59ca43619072f26e23536568a84b6c1c4202ccd4e648f422a19fbdec0752b204   # the checked file, nothing else
+      AB: "2026-12-31T11:10:00Z"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -31,16 +34,29 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Vormerken
-        run: python -m autopilot.gesamt_log vormerken gesamt-a01-a03
-      - name: Upload
+      - name: Probe
+        if: ${{ github.ref_name != 'youtube-gesamt' }}
         env:
           GH_TOKEN: ${{ github.token }}
           YOUTUBE_AN: ${{ vars.YOUTUBE_AN }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: python -m autopilot.youtube --gesamt gesamt-a01-a03
+        run: |
+          git fetch --no-tags origin "$ZIEL" && git show "FETCH_HEAD:log/youtube.jsonl" > log/youtube.jsonl
+          python -m autopilot.youtube --gesamt gesamt-a01-a03 --sha "$SHA" --ab "$AB" --trocken
+      - name: Vormerken
+        if: ${{ github.ref_name == 'youtube-gesamt' }}
+        run: python -m autopilot.gesamt_log vormerken gesamt-a01-a03
+      - name: Upload
+        if: ${{ github.ref_name == 'youtube-gesamt' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YOUTUBE_AN: ${{ vars.YOUTUBE_AN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python -m autopilot.youtube --gesamt gesamt-a01-a03 --sha "$SHA" --ab "$AB"
       - name: Log sichern
-        if: ${{ always() }}
+        if: ${{ always() && github.ref_name == 'youtube-gesamt' }}
         run: python -m autopilot.gesamt_log sichern gesamt-a01-a03

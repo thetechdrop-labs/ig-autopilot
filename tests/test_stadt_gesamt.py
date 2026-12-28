@@ -4,6 +4,7 @@ import json
 import subprocess
 import tarfile
 import wave
+from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
@@ -488,8 +489,8 @@ def merke(root, lauf="100", versuch="1", **mehr):
         f.write(json.dumps(e) + "\n")
 
 
-def hoch(root, s, gh=None, name=NAME, env=LAUF):
-    return youtube.main(root, env, s, gh or Ablage(), JETZT, lambda _: None, gesamt=name)
+def hoch(root, s, gh=None, name=NAME, env=LAUF, **mehr):
+    return youtube.main(root, env, s, gh or Ablage(), JETZT, lambda _: None, gesamt=name, **mehr)
 
 
 def test_fehlerfall_eigener_vormerk_genau_ein_upload(root):
@@ -527,6 +528,54 @@ def test_upload_sauber_gescheitert_gibt_den_vormerk_frei(root, was, fehler):
     assert hoch(root, s, Ablage(summe="0" * 64) if was == "summe" else None,
                 env={**LAUF, "YOUTUBE_AN": "nein"} if was == "schalter" else LAUF) == 1 and not s.meta
     assert yt_log(root)[-1]["fehler"] == fehler and not gesamt_log.gesperrt(yt_log(root))
+
+
+GUT = hashlib.sha256(VIDEO).hexdigest()
+SPAETER = (JETZT + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_termin_laedt_privat_und_youtube_veroeffentlicht(root):
+    merke(root)
+    s = Sitzung()
+    assert hoch(root, s, sha=GUT, ab=SPAETER) == 0 and s.koerper == [VIDEO]
+    assert s.meta[0]["status"]["privacyStatus"] == "private" and s.meta[0]["status"]["publishAt"] == SPAETER
+    merke(root, lauf="101")
+    assert hoch(root, s, env={**LAUF, "GITHUB_RUN_ID": "101"}, sha=GUT, ab=SPAETER) == 1 and len(s.meta) == 1
+
+
+def test_ohne_termin_sofort_oeffentlich(root):
+    merke(root)
+    s = Sitzung()
+    assert hoch(root, s) == 0 and s.meta[0]["status"]["privacyStatus"] == "public" and "publishAt" not in s.meta[0]["status"]
+
+
+@pytest.mark.parametrize("opt,fehler", [
+    ({"sha": "0" * 64}, "nicht_abgenommen"), ({"sha": ""}, "nicht_abgenommen"), ({"ab": "2020-01-01T00:00:00Z"}, "termin_zu_nah"),
+    ({"ab": (JETZT + timedelta(minutes=59)).strftime("%Y-%m-%dT%H:%M:%SZ")}, "termin_zu_nah"), ({"ab": ""}, "termin_ungueltig"),
+    ({"ab": "31.12."}, "termin_ungueltig")])
+@pytest.mark.parametrize("trocken", [False, True])
+def test_fehlerfall_falsche_datei_oder_termin_kein_upload(root, capsys, opt, fehler, trocken):
+    merke(root) if not trocken else None
+    s = Sitzung()
+    assert hoch(root, s, trocken=trocken, **opt) == 1 and not s.meta and not s.koerper
+    assert fehler in capsys.readouterr().out
+    assert trocken or yt_log(root)[-1]["fehler"] == fehler and not gesamt_log.gesperrt(yt_log(root))
+
+
+def test_trockenlauf_prueft_alles_und_laedt_nichts(root, capsys):
+    s = Sitzung()
+    assert hoch(root, s, sha=GUT, ab=SPAETER, trocken=True) == 0
+    assert s.aufrufe == [youtube.TOKEN_URL] and not s.meta and not s.koerper
+    aus = capsys.readouterr().out
+    assert "nichts hochgeladen" in aus and "neutral title" not in aus and not (root / "log" / "youtube.jsonl").exists()
+
+
+def test_fehlerfall_trockenlauf_rot(root):
+    assert hoch(root, Sitzung(token=Antwort(400, {"error": "invalid_grant"})), trocken=True) == 1
+    assert hoch(root, Sitzung(), Ablage(summe="0" * 64), trocken=True) == 1
+    merke(root, video_id="v", fehler=None)
+    s = Sitzung()
+    assert hoch(root, s, trocken=True) == 1 and not s.aufrufe
 
 
 def test_upload_falscher_name(root):
@@ -629,6 +678,8 @@ def test_runner_tot_nach_upload_bleibt_gesperrt(repos):
 def test_workflow_merkt_vor_dem_upload_vor():
     schritte = yaml.safe_load((ROOT / ".github/workflows/youtube-gesamt.yml").read_text())["jobs"]["youtube"]["steps"]
     befehle = [(s.get("run", ""), s.get("if")) for s in schritte][-3:]
-    assert [b[0].split("autopilot.")[1] for b in befehle] == [f"gesamt_log vormerken {NAME}", f"youtube --gesamt {NAME}",
+    probe = next(s for s in schritte if s.get("name") == "Probe")
+    assert probe["if"] == "${{ github.ref_name != 'youtube-gesamt' }}" and probe["run"].rstrip().endswith("--trocken")
+    assert [b[0].split("autopilot.")[1] for b in befehle] == [f"gesamt_log vormerken {NAME}", f'youtube --gesamt {NAME} --sha "$SHA" --ab "$AB"',
                                                               f"gesamt_log sichern {NAME}"]
-    assert [b[1] for b in befehle] == [None, None, "${{ always() }}"]
+    assert [b[1] for b in befehle] == ["${{ github.ref_name == 'youtube-gesamt' }}"] * 2 + ["${{ always() && github.ref_name == 'youtube-gesamt' }}"]

@@ -24,6 +24,7 @@ UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=res
 SITZUNG_PRAEFIX = "https://www.googleapis.com/"   # nur dorthin geht das Zugriffstoken
 SECRETS = ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
 FENSTER = timedelta(hours=72)
+VORLAUF = timedelta(hours=1)   # so weit muss ein geplanter Termin mindestens weg sein
 MAX_JE_LAUF = 3
 MAX_VERSUCHE = 3
 KONTINGENT = {"quotaExceeded", "uploadLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}
@@ -217,7 +218,10 @@ def _fertig(r):
     vid = d.get("id")
     if not isinstance(vid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", vid):
         raise Unklar()
-    if (d.get("status") or {}).get("privacyStatus") not in (None, "public"):
+    status = d.get("status") if isinstance(d.get("status"), dict) else {}
+    if status.get("publishAt"):
+        print("YouTube: Veroeffentlichung geplant fuer " + re.sub(r"[^0-9TZ:.+-]", "", str(status["publishAt"]))[:40], flush=True)
+    elif status.get("privacyStatus") not in (None, "public"):
         print("::warning::YouTube hat das Video nicht oeffentlich gestellt (API-Projekt ohne Audit?)", flush=True)
     return vid
 
@@ -288,26 +292,47 @@ def _lade_folge(gh, namen, fid, ordner):
     return folge, mp4
 
 
-def _meta(cfg, titel_, text):
+def _meta(cfg, titel_, text, ab=None):
+    """`ab` (Zeit in UTC): privat hochladen, YouTube stellt das Video dann selbst oeffentlich."""
     return {"snippet": {"title": titel_, "description": text, "categoryId": str(cfg.get("categoryId") or "1"),
                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
-            "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True,
+            "status": {**({"privacyStatus": "private", "publishAt": ab} if ab else {"privacyStatus": "public"}),
+                       "selfDeclaredMadeForKids": cfg.get("selfDeclaredMadeForKids") is True,
                        "containsSyntheticMedia": True}}   # Bilder und Stimme sind erzeugt
 
 
-def _lade_gesamt(name, root, env, session, gh, stempel, sleep):
+def _termin(ab, jetzt):
+    """Termin pruefen: liegt er in der Vergangenheit, wuerde YouTube sofort veroeffentlichen."""
+    if ab is None:
+        return
+    try:
+        wann = datetime.strptime(ab, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise UploadFehler("termin_ungueltig") from None
+    if wann < jetzt + VORLAUF:
+        raise UploadFehler("termin_zu_nah")
+
+
+def _lade_gesamt(name, root, env, session, gh, jetzt, sleep, sha=None, ab=None, trocken=False):
     """Genau den Gesamtfilm `name` (autopilot.stadt_gesamt), nur mit dem Vormerk dieses Laufs (autopilot.gesamt_log).
-    Jeder Fehlschlag ist rot: Start ist Handarbeit."""
+    Jeder Fehlschlag ist rot: Start ist Handarbeit. `sha`: nur genau diese Datei. `ab`: YouTube veroeffentlicht erst dann.
+    `trocken`: Zugang, Datei, Titel und Termin pruefen, dann aufhoeren; schreibt nichts ins Log."""
+    stempel = jetzt.strftime("%Y-%m-%dT%H:%M:%SZ")
     if not gesamt_log.GESAMT.fullmatch(name):
         print("::error::YouTube: kein Name eines Gesamtfilms")
         return 1
     marke = gesamt_log.kennung(env)
-    if not gesamt_log.eigene_marke([e for e in pruefen.lese_log(root / "log" / "youtube.jsonl") if e.get("folge_id") == name], marke):
+    eintraege = [e for e in pruefen.lese_log(root / "log" / "youtube.jsonl") if e.get("folge_id") == name]
+    if trocken and gesamt_log.gesperrt(eintraege):
+        print(f"::error::YouTube: {name} ist schon hochgeladen oder vorgemerkt")
+        return 1
+    if not trocken and not gesamt_log.eigene_marke(eintraege, marke):
         print(f"::error::YouTube: {name}: kein Vormerk dieses Laufs (schon hochgeladen, unklar oder nicht vorgemerkt), kein Upload")
         return 1
 
     def ergebnis(video_id=None, fehler=None, **mehr):
-        _schreibe(root, name, video_id=video_id, fehler=fehler, zeit=stempel, **marke, **mehr)
+        if not trocken:
+            _schreibe(root, name, video_id=video_id, fehler=fehler, zeit=stempel, **marke, **mehr)
     gesendet = []
 
     def vor_senden():
@@ -316,6 +341,7 @@ def _lade_gesamt(name, root, env, session, gh, stempel, sleep):
     try:
         if env.get("YOUTUBE_AN") != "ja" or not all(env.get(k) for k in SECRETS):
             raise UploadFehler("kein_zugang")
+        _termin(ab, jetzt)
         cfg = lade_config(root / "config.yaml", overlay=False).get("youtube") or {}
         session = session or requests.Session()
         token = zugriffstoken(env, session)
@@ -325,7 +351,14 @@ def _lade_gesamt(name, root, env, session, gh, stempel, sleep):
             eigen = eigener_titel(folge)
             if not eigen:
                 raise UploadFehler("titel_fehlt")
-            vid = lade_hoch(session, token, _meta(cfg, eigen, beschreibung(folge.get("beschreibung"))), mp4, vor_senden, sleep)
+            if sha is not None and stadt_vorrat._sha(mp4) != sha:   # die Ablage kann seit der Abnahme neu gebaut sein
+                raise UploadFehler("nicht_abgenommen")
+            meta = _meta(cfg, eigen, beschreibung(folge.get("beschreibung")), ab)
+            if trocken:
+                print(f"YouTube: Trockenlauf {name} in Ordnung: Zugang, Pruefsumme, Titel ({len(eigen)} Zeichen), "
+                      f"{mp4.stat().st_size} Bytes, Termin {ab or 'sofort'}; nichts hochgeladen", flush=True)
+                return 0
+            vid = lade_hoch(session, token, meta, mp4, vor_senden, sleep)
     except Unklar:   # "unklar" steht schon im Log
         print(f"::error::YouTube: {name}: Ausgang unklar, wird nicht erneut hochgeladen (im Studio pruefen)", flush=True)
         return 1
@@ -343,12 +376,11 @@ def _lade_gesamt(name, root, env, session, gh, stempel, sleep):
     return 0
 
 
-def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.sleep, gesamt=None):
+def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.sleep, gesamt=None, **gesamt_opt):
     env = os.environ if env is None else env
     root = Path(root)
     if gesamt is not None:
-        stempel = (jetzt or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        return _lade_gesamt(gesamt, root, env, session, gh, stempel, sleep)
+        return _lade_gesamt(gesamt, root, env, session, gh, jetzt or datetime.now(timezone.utc), sleep, **gesamt_opt)
     if env.get("YOUTUBE_AN") != "ja":
         print("YouTube: Schalter YOUTUBE_AN ist nicht 'ja', kein Upload")
         return 0
@@ -410,7 +442,15 @@ def main(root=ROOT, env=None, session=None, gh=None, jetzt=None, sleep=time.slee
 def cli(argv=None):
     ap = argparse.ArgumentParser(prog="python -m autopilot.youtube")
     ap.add_argument("--gesamt", help="nur diesen Gesamtfilm hochladen, z. B. gesamt-a01-a03")
-    return main(gesamt=ap.parse_args(argv).gesamt)
+    ap.add_argument("--sha", help="nur zu --gesamt: Pruefsumme der abgenommenen Datei")
+    ap.add_argument("--ab", help="nur zu --gesamt: Veroeffentlichung in UTC, z. B. 2030-01-31T11:10:00Z")
+    ap.add_argument("--trocken", action="store_true", help="nur zu --gesamt: alles pruefen, nichts hochladen")
+    a = ap.parse_args(argv)
+    if a.gesamt is None:
+        if a.sha or a.ab or a.trocken:
+            ap.error("--sha, --ab und --trocken nur zusammen mit --gesamt")
+        return main()
+    return main(gesamt=a.gesamt, sha=a.sha, ab=a.ab, trocken=a.trocken)
 
 
 if __name__ == "__main__":
