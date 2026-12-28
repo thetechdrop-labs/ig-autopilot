@@ -33,7 +33,6 @@ ZEITFARBEN = {
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
     "@klingel": (("#E4F4FF", 5.0), ("#E4F4FF", 5.0), ("#E4F4FF", 5.0)),   # klingelndes Telefon: hellste Stelle im Bild
     "@roboter": (("#7FF2DC", 1.6), ("#7FF2DC", 1.6), ("#7FF2DC", 1.6)),   # Leuchtgesicht und Antenne der Figur robot
-    "@roboterschrift": (("#C9F7EE", 0.7), ("#C9F7EE", 0.7), ("#C9F7EE", 0.7)),   # Grund ihrer Aufschrift
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
@@ -170,13 +169,15 @@ def lachkugel(pos, achsen, farbe, form, eltern=None):
 
 
 def kasten(pos, groesse, farbe, bevel=0.05, eltern=None, rot=None):
+    """AKT["weich"]: so viele Segmente der Fase, glatt schattiert (sonst zwei flache)."""
+    weich = AKT.get("weich", 0)
     g = tuple(round(x, 3) for x in groesse)
 
     def f(bm):
         bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Diagonal((g[0], g[1], g[2], 1.0)))
         if bevel:
-            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(g) * 0.45), segments=2, profile=0.5, affect="EDGES")
-    return _obj(_mesh(("q", g, bevel, farbe), f, farbe, glatt=False), pos, rot, None, eltern)
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(g) * 0.45), segments=weich or 2, profile=0.5, affect="EDGES")
+    return _obj(_mesh(("q", g, bevel, farbe, *([weich] if weich else [])), f, farbe, glatt=bool(weich), scharf=50 if weich else None), pos, rot, None, eltern)
 
 
 def kegel(pos, r, h, farbe, r2=None, eltern=None, rot=None, seg=20):
@@ -1163,7 +1164,7 @@ AUFSCHRIFT_ORT = {
     "poster": (0, -0.035, 0.72, 0.6, 0.18, "#FFFFFF"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
     "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
-    "robot": (0, -0.432, 0.52, 0.86, 0.6, "@roboterschrift"),   # Kopf der Figur robot (stadt_roboter.py)
+    "robot": (0, -0.414, 0.52, 0.92, 0.64, "#16252F"),   # Bildschirm der Figur robot (stadt_roboter.py): helle Schrift, kein Schild
 }
 
 
@@ -1205,8 +1206,9 @@ def aufschrift(req, text, font=None, rand=None):
         text = text[:mitte] + "\n" + text[mitte + 1:]
         if req != "robot":   # der Bildschirm ist schon hoch genug
             z, h = z + h * 0.3, h * 1.6
-    kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
-    c = _textkurve(text, "#3A1F14" if ritz else "#24140E", font)
+    if req != "robot":
+        kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
+    c = _textkurve(text, "#3A1F14" if ritz else "@roboter" if req == "robot" else "#24140E", font)
     o = _obj(c, (x, y - 0.018, z), rot=(math.pi / 2, 0, 0), name="text")
     bpy.context.view_layer.update()
     xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]
