@@ -25,7 +25,7 @@ AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 LICHTER_AUS_S = 0.25   # so lange dauert das Ausgehen (Szenenfeld lichter_aus), es endet am genannten Anteil
 AKTIONEN = ("idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold", "look_up")
 PLAETZE = {"links": (-0.82, 0.1), "mitte": (0.0, -0.1), "rechts": (0.82, 0.1), "hinten": (0.2, 1.7)}
-REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "list")
+REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "list", "coat", "shoe", "poster")
 HANDLUNGEN = ("laeuten", "husten", "sinken", "kratzen", "schreiben", "anlegen", "klatschen", "tragen")
 # Kamera: (sichtbare Hoehe am Motiv, Linse, Kamerahoehe ueber Ziel, Gieren, Ziel im Bild von oben, Blende fuer Unschaerfe)
 KAMERAS = {
@@ -115,6 +115,7 @@ SITZ_Z = 0.68      # Sitzflaeche des Sofas
 STAPEL_SKALA, TASSE_AUF_BRIEF = 1.5, (0.18, 0.30)
 BRIEF_DICK, BRIEF_FALZ, BRIEF_SCHILD = 0.02, 0.036, 0.088   # ueber der Briefmitte: Rueckseite, Falzlinien, Schild der Aufschrift
 MAX_TEXT = 24
+MAX_POSTER = 12   # nur requisit poster
 MAX_TAFEL = 40   # nur requisit board (Regeltafel)
 # Tafel: Sets mit Tuerplatz und ihre Tiefe (vor Vordach, Schraenken, Treppengelaender); x der Tafelmitte, Tuer daneben (ausser am Haus)
 TAFEL_SETS = {"house_front": 2.4, "kitchen": 2.2, "cellar": 1.6}
@@ -230,6 +231,10 @@ def _aufschrift(roh, requisiten):
             rein = rein[:grenze].rstrip()
         if rein:
             out[r] = ("~" if ritz else "=" if durch else "") + rein
+    for r in ("coat", "shoe"):
+        out.pop(r, None)
+    if "poster" in out:
+        out["poster"] = out["poster"][:MAX_POSTER]
     return out
 
 
@@ -1125,7 +1130,7 @@ def rahmen(kamera, figuren, lage, gier, kam_h):
 MASSE = {"list": (0.26, 0.04, 0.69), "collar": (0.25, 0.08, 0.47), "key": (0.3, 0.05, 0.28), "letter": (0.26, 0.04, 0.35), "lantern": (0.19, 0.19, 0.65),
          "mirror": (0.3, 0.1, 0.85), "photo": (0.22, 0.05, 0.53), "box": (0.3, 0.29, 0.49), "bell": (0.2, 0.2, 0.62),
          "cake": (0.38, 0.38, 0.63), "phone": (0.12, 0.05, 0.44), "gift": (0.24, 0.24, 0.55), "cup": (0.16, 0.11, 0.23),
-         "calendar": (0.31, 0.05, 0.66)}
+         "calendar": (0.31, 0.05, 0.66), "coat": (0.34, 0.08, 0.86), "shoe": (0.2, 0.16, 0.2), "poster": (0.33, 0.04, 0.9)}
 UNTEN = {"key": 0.025, "bell": 0.02}
 FREI_X, FREI_Y = (0.04, 0.96), (0.34, 0.97)   # sichtbarer Teil des Bilds: ueber FREI_Y[0] liegen Untertitel und Serienname
 SICHT_S = 0.8                                  # so lange muss ein Requisit am Stueck ganz zu sehen sein

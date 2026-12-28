@@ -123,3 +123,12 @@ def test_hinausgestossen(monkeypatch, bau):
 def test_gang_fehler(set_, req, bew_):
     a, b = pruefe(szene([fig()], req, bew_, set_=set_))
     assert a and b
+
+
+@pytest.mark.parametrize("ding", ["coat", "shoe", "poster"])
+def test_neue_requisiten_im_detail(monkeypatch, bau, ding):
+    auf = {"aufschrift": {"poster": "ABC"}} if ding == "poster" else {}
+    s = szene([], [ding], None, set_="cellar", kamera="detail", **auf)
+    assert not [x for x in stadt_story._pruefe_szene(1, s, WELT) if "requisiten" in x or "aufschrift:" in x]
+    assert f"req_{ding}" in bilder(monkeypatch, s)[NACHHER]["orte"]
+    assert stadt.normalisiere({**s, "aufschrift": {ding: "ABCDEFGHIJKLMNOP"}})["aufschrift"] == ({"poster": "ABCDEFGHIJKL"} if ding == "poster" else {})

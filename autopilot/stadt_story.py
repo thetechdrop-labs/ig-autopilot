@@ -60,6 +60,7 @@ DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahint
 DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
                  "alle_laternen", "menge")
 MAX_AUFSCHRIFT = 24
+MAX_POSTER = 12   # nur requisit poster, wie dreid_blender/stadt.py
 MAX_TAFEL = 40   # nur requisit board (Regeltafel), wie dreid_blender/stadt.py
 TAFEL_SETS = ("house_front", "kitchen", "cellar")
 TAFEL_OHNE = ("umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch", "dahinter")
@@ -369,7 +370,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: requisiten muss eine Liste sein")
         else:
             for r in s["requisiten"]:
-                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar", "list"])
+                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar", "list", "coat", "shoe", "poster"])
     if "wetter" in s:
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":
@@ -463,6 +464,8 @@ def _pruefe_szene(i, s, welt):
         if not isinstance(a, dict) or not all(isinstance(r, str) and _text(v) and _text(v.removeprefix("=")) and len(v.removeprefix("=")) <= (MAX_TAFEL if r == "board" else MAX_AUFSCHRIFT)
                                               for r, v in a.items()):
             f.append(f"szene {i}: aufschrift muss {{requisit: text}} sein, Text 1 bis {MAX_AUFSCHRIFT} Zeichen")
+        elif any(r in ("coat", "shoe") or r == "poster" and len(v) > MAX_POSTER for r, v in a.items()):
+            f.append(f"szene {i}: aufschrift: nicht an coat und shoe, an poster hoechstens {MAX_POSTER} Zeichen")
         elif any(v.startswith("=") and (r not in ("letter", "photo") or v[1:].startswith(("~", "="))) for r, v in a.items()):
             f.append(f'szene {i}: aufschrift mit "=" (durchgestrichen) nur bei letter und photo, ohne weiteres Vorzeichen')
         elif not isinstance(req, list) or any(r not in req for r in a):
