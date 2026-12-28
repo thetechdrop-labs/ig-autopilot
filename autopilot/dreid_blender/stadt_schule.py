@@ -77,6 +77,18 @@ def faktor(s, fid, t):
     return _stand(s, "groesse", fid, t)
 
 
+KLEIN_BLICK = 1.1   # je Figurgroesse, mal dem fehlenden Anteil
+
+
+def klein_blick(s, fid):
+    """So viel tiefer (je Figurgroesse) zielt die Kamera, wenn die Figur schon ab dem ersten Bild kleiner ist. Schrumpft sie erst
+    an einem Wort, bleibt die Kamera stehen, sonst saehe man das Schrumpfen nicht."""
+    liste = bew.eintraege(s, "groesse", fid)
+    if not liste or any(e.get("t0") is not None for e in liste):
+        return 0.0
+    return KLEIN_BLICK * max(0.0, 1.0 - float(liste[-1]["ziel"]))
+
+
 def gebeugt(s, fid, t):
     return _stand(s, "alt", fid, t, ALT)
 
