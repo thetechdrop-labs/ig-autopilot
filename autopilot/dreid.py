@@ -245,9 +245,18 @@ def loese_handlungen(szene, woerter, start, ende):
     if szene.get("bewegung"):
         worte = [None if b.get("ab") is None else finde(b["ab"], b.get("n", 1))[1] for b in szene["bewegung"]]
         zeit = [None if w is None else round(max(start, min(w, ende - BEWEGUNG_S)), 4) for w in worte]   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
-        belegt = {}
+        belegt, tueren = {}, {}
         for k in sorted((k for k, w in enumerate(worte) if w is not None), key=lambda k: worte[k]):   # am Szenenende auf denselben Beginn geklemmt: Reihenfolge der Woerter behalten
             b = szene["bewegung"][k]
+            if b["art"] in ("tuer", "riegel") or b["art"] == "gehen" and b.get("ziel") == "herein":
+                # je Tuer bleibt die Reihenfolge der Woerter ueber alle Arten erhalten: sonst ginge nach dem Klemmen die Tuer vor dem Riegel auf
+                nrn = (1, 2, 3) if b.get("nr") == "alle" else (b.get("nr", 2),)
+                for n in nrn:
+                    if n in tueren:
+                        davor, wort = tueren[n]
+                        zeit[k] = round(max(zeit[k], davor if wort == worte[k] else davor + 0.05), 4)
+                tueren.update({n: (zeit[k], worte[k]) for n in nrn})
+                continue
             teil = ("da" if b["art"] == "weg" else b["art"], b.get("wer"), b.get("hand"))
             while belegt.get((*teil, zeit[k]), worte[k]) != worte[k]:   # zweimal dasselbe Wort bleibt ein Fehler
                 zeit[k] = round(zeit[k] + 0.05, 4)
