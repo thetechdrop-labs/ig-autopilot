@@ -203,6 +203,9 @@ FALSCH = [
     rund([fig("bruno")], set_="hilltop", scheuche="yes"),
     rund([fig("bruno")], set_="forest_edge", bus_stop=True),
     rund([fig("bruno")], set_="hilltop", bus_stop=True),
+    rund([fig("bruno")], set_="street", bus_stop=True),
+    voll(puppen=4, kamera="wide", req=["door_closed"]),
+    voll(puppen=4, kamera="wide", set="square", figuren=[fig("bruno"), fig("mum", "links"), fig("emma", "rechts")], reihe=True),
     rund([fig("bruno")], bus_stop=True, an_haltestelle="sitzt"),
     voll(an_haltestelle="steht"),
     voll(bus_stop=True, an_haltestelle="liegt"),
@@ -229,9 +232,92 @@ def test_ohne_die_neuen_felder_keine_neuen_eintraege():
 def test_gruppe_ist_in_der_totalen_zu_sehen(monkeypatch, bau, set_):
     b = lauf(monkeypatch, bau, rund([fig("bruno")], set_=set_, puppen=8, kamera="wide"))[0]
     if set_ == "school":
-        punkte = [(x, y, 1.1) for x, y, _ in puppen.SCHUL_ORTE[:8]]
+        punkte = [(x, y, 1.1) for x, y, _ in puppen.WEIT_SCHUL_ORTE[:8]]
     else:
         punkte = [(v[0][0], v[0][1], v[0][2] + 1.58 * puppen.GRUPPE_GR) for k, v in b["orte"].items() if k.startswith("puppe")]
     sicht = sum(im_bild(b, p) for p in punkte)
     print(set_, sicht, "von", len(punkte))
     assert sicht >= 5
+
+
+# ---------- Nachbesserung: Totale, Platte, Scheuche, Strasse ----------
+def gesicht_frei(b, ort, gr, koepfe_):
+    """Augen und Mund der Puppe im Bild und von keinem naeheren Kopf verdeckt. koepfe_ = [(x, y, z Kopfmitte, Halbmesser)]."""
+    cp, ziel = b["kamera"], tuple(a + c for a, c in zip(b["kamera"], b["blick"]))
+    for dx, z in ((-0.2, 1.65), (0.2, 1.65), (0.0, 1.35)):
+        p = (ort[0] + dx * gr, ort[1] - 0.4 * gr, ort[2] + z * gr)
+        px, py = bildort(stadt, b, p)
+        if not (0 <= px <= 1 and 0.2 <= py <= 1):
+            return False
+        for x, y, hz, r in koepfe_:
+            if (x, y) == (ort[0], ort[1]) or math.dist(cp, (x, y, hz)) > math.dist(cp, p) - 0.3:
+                continue
+            qx, qy = bildort(stadt, b, (x, y, hz))
+            m = b["linse"] / 36.0 / stadt.tiefe(cp, ziel, (x, y, hz))
+            if ((px - qx) * 0.5625 / (r * m)) ** 2 + ((py - qy) / (1.1 * r * m)) ** 2 < 1:
+                return False
+    return True
+
+
+@pytest.mark.parametrize("set_", puppen.PUPPEN_SETS)
+@pytest.mark.parametrize("n", (3, 8, 12))
+@pytest.mark.parametrize("figs", ([], ["mitte"], ["rechts"], ["rechts", "links"]), ids=("leer", "mitte", "rechts", "zwei"))
+def test_totale_mit_gruppe(monkeypatch, bau, set_, n, figs):
+    wer = ["bruno", "emma"][:len(figs)]
+    s = rund([fig(w, p) for w, p in zip(wer, figs)], set_=set_, puppen=n, kamera="wide")
+    bilder = lauf(monkeypatch, bau, s)
+    b = bilder[0]
+    assert sum(k.startswith("puppen_") for k in b["orte"]) == n   # keine ausgeblendet
+    if set_ == "school":
+        gr, orte = puppen.SCHUL_GR, [(x, y, 0.15) for x, y, _ in puppen.WEIT_SCHUL_ORTE[:n]]
+    else:
+        gr, orte = puppen.GRUPPE_GR, [(x, y, 0.0) for x, y in puppen.weit_orte(n)]
+    koepfe_ = [(x, y, z + 1.65 * gr, 0.52 * gr) for x, y, z in orte]
+    seiten = []
+    for w in wer:
+        ort, _, skala = b["orte"]["fig_" + w]
+        g = skala[0]
+        hoch = bildort(stadt, b, ort)[1] - bildort(stadt, b, (ort[0], ort[1], 2.15 * g))[1]
+        assert hoch <= 1 / 3 and im_bild(b, ort) and im_bild(b, (ort[0], ort[1], 2.15 * g))
+        seiten.append(ort[0])
+        koepfe_.append((ort[0], ort[1], 1.3 * g, 0.8 * g))
+    if len(figs) == 1:
+        assert (seiten[0] > 0) == (figs[0] == "rechts") and abs(seiten[0]) > 1.0
+    if len(figs) == 2:
+        assert seiten[0] > 1.0 and seiten[1] < -1.0   # bruno steht auf platz rechts
+    frei = sum(gesicht_frei(b, o, gr, koepfe_) for o in orte)
+    assert frei == n if not figs else frei >= math.ceil(2 * n / 3), (frei, n)
+
+
+@pytest.mark.parametrize("set_", [x for x in puppen.PUPPEN_SETS if x != "school"])
+def test_totale_plaetze_frei_von_festen_dingen(set_):
+    for n in range(3, 13):
+        for x, y in puppen.weit_orte(n):
+            assert not any(x0 < x < x1 and y0 < y < y1 for x0, x1, y0, y1 in stadt.HINDERNISSE[set_]), (n, x, y)
+
+
+def test_totale_mit_tempo_bleibt_stehen(monkeypatch, bau):
+    s = rund([fig("bruno")], puppen=9, kamera="wide")
+    job = {"art": "stadt", "fps": FPS, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 6.0, "frames": 6 * FPS,
+           "rms": [0.8], "rms_hz": 60, "design": {}, "ausgabe": "x", "tempo": {}, "segs": [{"start": 0.0, "dauer": 6.0, "szene": s}]}
+    b = laufe(stadt, monkeypatch, job, leute=bau.leute)
+    assert len({(x["kamera"], x["blick"], x["linse"], x["ziel_f"]) for x in b.values()}) == 1
+
+
+def test_platte_nicht_heller_als_das_pflaster():
+    hell = lambda f: sum(int(f[i:i + 2], 16) for i in (1, 3, 5))   # noqa: E731
+    assert hell(puppen.PLATTE) < hell("#E9D3AE") - 60
+
+
+def test_scheuche_traegt_nur_den_strohhut(bau):
+    blau = puppen.KLEIDER["mann"][3]
+    puppen._baue_scheuche(stadt_sets, Teil((0, 0, 0)))
+    farben = [t.farbe for t in bau.teile]
+    assert blau not in farben and "#E5C158" in farben
+    bau.teile.clear()
+    puppen.puppe(stadt_sets, None, "mann")
+    assert blau in [t.farbe for t in bau.teile]
+
+
+def test_bus_stop_nicht_auf_der_strasse():
+    assert puppen.HALT_SETS == ("house_front", "square")

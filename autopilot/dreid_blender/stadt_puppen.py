@@ -9,7 +9,7 @@ AKTIONEN = ("idle", "turn_away")
 PUPPEN_SETS = ("square", "forest_edge", "hilltop", "street", "school")
 PUPPEN_MIN, PUPPEN_MAX = 3, 12
 SCHEUCHE_SETS = ("hilltop", "forest_edge")
-HALT_SETS = ("street", "house_front", "square")
+HALT_SETS = ("house_front", "square")   # street: kein Platz neben der Fahrbahn
 HALT_ARTEN = ("steht", "sitzt")
 FELDER = ("puppe", "puppen", "scheuche", "bus_stop", "an_haltestelle")
 NICHT = ("reihe", "umriss", "im_bett", "hinter_sofa", "vorn", "zuletzt", "auf", "viele", "dahinter", "handlungen", "halsbaender",
@@ -84,7 +84,19 @@ def fehler(s):
         out.append(f"an_haltestelle: {', '.join(HALT_ARTEN)}, nur mit bus_stop und der Figur doll")
     if "puppen" in s and s.get("kamera") == "above":
         out.append("puppen: nicht bei kamera above")
+    if weit(s):
+        if len(figs) > 2:
+            out.append("puppen bei kamera wide: hoechstens zwei Figuren")
+        if any(str(r).startswith("door_") for r in _liste(s, "requisiten")):
+            out.append("puppen bei kamera wide: ohne door_open und door_closed")
+        if any(f.get("aktion") == "walk" for f in figs) or any(isinstance(e, dict) and e.get("art") in ("gehen", "sitz") for e in _liste(s, "bewegung")):
+            out.append("puppen bei kamera wide: die Figuren stehen, ohne walk, gehen und sitz")
     return out
+
+
+def weit(s):
+    """Gruppe in der Totalen: eigene feste Sicht (stellung_weit, ausschnitt_weit)."""
+    return bool(s.get("puppen")) and s.get("kamera") == "wide" and not s.get("scheuche") and not s.get("bus_stop")
 
 
 def uebernehme(roh, out):
@@ -129,7 +141,7 @@ def _gesicht(S, teile, w, fein):
         teile += [S.strang(_vorn(-0.36, 1.33 + 0.13 * k), _vorn(-0.36, 1.46 + 0.13 * k), 0.007, NAHT, w) for k in range(4)]
 
 
-def _kopfschmuck(S, teile, w, fassung, haar, hut):
+def _kopfschmuck(S, teile, w, fassung, haar, hut, bedeckt=True):
     def k(pos, achsen, farbe, seg=12):
         teile.append(S.kugel(pos, achsen, farbe, w, seg=seg))
 
@@ -162,12 +174,15 @@ def _kopfschmuck(S, teile, w, fassung, haar, hut):
         for x in (-0.3, -0.1, 0.1, 0.3):
             k((x, -0.36, 1.87), (0.1, 0.08, 0.07), haar)
         seiten(1.73, 0.46, 0.11)
+        if not bedeckt:   # nur Haar (die Scheuche traegt den Strohhut)
+            k((0, 0.0, 1.96), (0.42, 0.4, 0.17), haar, 24)
+            return
         teile.append(S.halbkugel((0, 0.0, 1.87), (0.51, 0.49, 0.36), hut, w))
         teile.append(S.kegel((0, 0.0, 1.89), 0.47, 0.1, hut, 0.45, eltern=w))
         k((0, 0, 2.26), (0.12, 0.12, 0.12), ZWIRN)
 
 
-def puppe(S, wurzel, fassung, kleid=None, fein=True, arme_quer=False):
+def puppe(S, wurzel, fassung, kleid=None, fein=True, arme_quer=False, bedeckt=True):
     """Eine Puppe unter `wurzel` (Fuesse auf z = 0, Blick nach -y). Rueckgabe (alle Teile, Beine an der Huefte)."""
     k_, hose, haar, hut, flicken, gr = KLEIDER[fassung]
     kleid = kleid or k_
@@ -191,7 +206,7 @@ def puppe(S, wurzel, fassung, kleid=None, fein=True, arme_quer=False):
     teile.append(S.kasten((0.14, -0.22, 0.73 if fassung != "kind" else 0.84), (0.17, 0.025, 0.15), flicken, 0.008, w))
     teile.append(S.kugel((0, 0, KOPF), KOPF_R, STOFF, w, seg=32 if fein else 16, rau=0.95))
     _gesicht(S, teile, w, fein)
-    _kopfschmuck(S, teile, w, fassung, haar, hut)
+    _kopfschmuck(S, teile, w, fassung, haar, hut, bedeckt)
     return teile, beine
 
 
@@ -271,6 +286,45 @@ def ausschnitt(s, st, kameras, halb, groesse, breite):
             "ziel_f": 0.63, "blende": None, "dh": 0.0}
 
 
+# ---------- Totale mit Gruppe: von schraeg oben, Hauptfiguren vorn an den Seiten ----------
+WEIT_HOEHE, WEIT_KAM_H, WEIT_ZIEL_F = 8.5, 7.5, 0.55
+WEIT_ZIEL = {False: (0.0, 1.6, 1.0), True: (0.0, 0.8, 1.0)}   # Schluessel: Schule
+WEIT_FIG_U, WEIT_FIG_D = 1.2, -2.4
+WEIT_REIHEN = (-0.4, 1.35, 2.85)   # Tiefe der Reihen draussen
+WEIT_SCHUL_ORTE = tuple((x, y, True) for y in (0.3, 1.8, 3.2) for x in (-0.48, 0.48, -1.38, 1.38))   # jede Puppe mit eigenem Tisch
+
+
+def weit_orte(n):
+    """n Plaetze (x, y) draussen in ein bis drei versetzten Reihen zu je hoechstens vier."""
+    k = 1 if n <= 4 else 2 if n <= 8 else 3
+    out = []
+    for r in range(k):
+        m = (n + k - 1 - r) // k
+        y, versatz = (WEIT_REIHEN[1], 0.0) if k == 1 else (WEIT_REIHEN[r], (-0.22, 0.22, -0.22)[r])
+        out += [((c - (m - 1) / 2) * 0.95 + versatz, y) for c in range(m)]
+    return out
+
+
+def stellung_weit(s, fi):
+    """Eine Figur seitlich (platz rechts = rechts, sonst links), zwei je eine an jeder Seite; die Gruppe bleibt in der Mitte frei."""
+    figs = s["figuren"]
+    rang = sorted(range(len(figs)), key=lambda k: ({"links": -1.0, "mitte": 0.0, "hinten": 0.5, "rechts": 1.0}[figs[k]["platz"]], k))
+    seite = {k: 1 if len(figs) == 1 and figs[k]["platz"] == "rechts" else -1 for k in rang[:1]}
+    seite.update({k: 1 for k in rang[1:]})
+    lage, plan = [], []
+    for k, f in enumerate(figs):
+        u = seite[k] * WEIT_FIG_U
+        lage.append([u, WEIT_FIG_D, math.pi - 0.3 * seite[k] if f["aktion"] == "turn_away" else -0.15 * seite[k]])
+        plan.append({"u": u, "d": WEIT_FIG_D, "hoch": 0.0})
+    return {"figs": figs, "plan": plan, "lage": lage, "hoch": [0.0] * len(figs), "fi": fi, "hinten": None, "zu": None, "sitz": None,
+            "spiegeln": False, "kam_gier": 0.0, "dh": 0.0, "puppen_bild": True, "fest": True}
+
+
+def ausschnitt_weit(s, kameras):
+    return {"ziel": list(WEIT_ZIEL[s["set"] == "school"]), "hoehe": WEIT_HOEHE, "linse": kameras["wide"][1], "kam_h": WEIT_KAM_H,
+            "ziel_f": WEIT_ZIEL_F, "blende": None, "dh": 0.0}
+
+
 # ---------- Kulisse: Gruppe, Scheuche, Haltestelle ----------
 # Plaetze der Gruppe (u, d): alle klar hinter den Hauptfiguren
 GRUPPE_ORTE = ((-1.25, 2.7), (1.35, 3.0), (-0.5, 4.2), (0.75, 4.6), (-2.2, 3.6), (2.2, 3.9), (-1.5, 5.3), (1.65, 5.6), (0.15, 5.9),
@@ -308,15 +362,16 @@ def _sitzen(beine):
         b.rotation_euler = (-1.5, 0, 0)
 
 
-def _baue_gruppe(S, sc, setname, sammlung, ox):
+def _baue_gruppe(S, sc, name, sammlung, ox, plaetze_=None):
+    """plaetze_: Sitzplaetze in der Schule, sonst stehende Puppen (Platz setzt stelle_kulisse)."""
     out = []
     for k in range(PUPPEN_MAX):
-        col, w = sammlung(sc, f"puppen_{setname}{k}", ox)
+        col, w = sammlung(sc, f"puppen_{name}{k}", ox)
         wurzel = S.leer((0, 0, 0), w)
         fassung, farbe = gruppe_kleidung(k)
         _, beine = puppe(S, wurzel, fassung, farbe, fein=False)
-        if setname == "school":
-            x, y, tisch = SCHUL_ORTE[k]
+        if plaetze_:
+            x, y, tisch = plaetze_[k]
             _sitzen(beine)
             gr = SCHUL_GR
             wurzel.location = (x, y, SCHUL_SITZ + (BEIN_R - HUEFTE * KLEIDER[fassung][5]) * gr)
@@ -335,7 +390,7 @@ def _baue_gruppe(S, sc, setname, sammlung, ox):
 def _baue_scheuche(S, w):
     S.kegel((0, 0.12, 0.85), 0.07, 1.7, "#8A5A36", eltern=w)
     koerper = S.leer((0, 0, SCHEUCHE_HUB), w)
-    _, beine = puppe(S, koerper, "mann", "#9A5B45", arme_quer=True)
+    puppe(S, koerper, "mann", "#9A5B45", arme_quer=True, bedeckt=False)
     S.kasten((0, 0.12, SCHEUCHE_HUB + 1.04), (1.8, 0.08, 0.08), "#8A5A36", 0.02, w)
     stroh = "#E5C158"
     g = KLEIDER["mann"][5]
@@ -343,15 +398,21 @@ def _baue_scheuche(S, w):
     for sx in (-1, 1):   # Stroh an den Handgelenken
         for dz in (-0.14, -0.04, 0.08):
             S.strang((sx * 0.8 * g, -0.01, z), (sx * 1.04 * g, -0.01, z + dz), 0.018, stroh, w)
-    hz = SCHEUCHE_HUB + 2.02 * g
+    hz = SCHEUCHE_HUB + 2.0 * g
     S.kegel((0, 0, hz + 0.05), 0.7, 0.07, stroh, eltern=w, seg=32)   # Strohhut ueber der Muetze
     S.kegel((0, 0, hz + 0.3), 0.55, 0.46, stroh, 0.38, eltern=w)
     S.kegel((0, 0, hz + 0.16), 0.545, 0.1, "#C9473F", 0.52, eltern=w)
+    for sx in (-1, 1):   # Stroh unter der Krempe
+        for dy, dz in ((-0.2, -0.2), (0.0, -0.24), (0.2, -0.17)):
+            S.strang((sx * 0.45, dy, hz + 0.02), (sx * 0.66, dy * 1.2, hz + dz), 0.018, stroh, w)
+
+
+PLATTE = "#B39B7E"   # matt wie die Fugen des Pflasters, dunkler als seine Steine (#E9D3AE)
 
 
 def _baue_halt(S, w):
     holz, dach, mast = "#B5835A", "#3F6F78", "#59606E"
-    S.kasten((0.1, 0.0, 0.015), (2.5, 1.1, 0.03), "#CFC8BC", 0.0, w)
+    S.kasten((0.1, 0.0, 0.015), (2.5, 1.1, 0.03), PLATTE, 0.0, w)
     for sx in (-0.82, 0.82):
         S.kegel((sx, 0.42, 1.45), 0.045, 2.9, mast, eltern=w)
     S.kasten((0, 0.1, 2.92), (1.95, 0.85, 0.1), dach, 0.04, w)
@@ -386,8 +447,10 @@ def baue_kulisse(sc, szenen, welten, sammlung):
     import stadt_sets as S
     for s in szenen:
         n = s["set"]
-        if s.get("puppen") and n not in out["gruppen"]:
-            out["gruppen"][n] = _baue_gruppe(S, sc, n, sammlung, welten[n]["ox"])
+        g = n + "_weit" if n == "school" and weit(s) else n
+        if s.get("puppen") and g not in out["gruppen"]:
+            sitze = (WEIT_SCHUL_ORTE if weit(s) else SCHUL_ORTE) if n == "school" else None
+            out["gruppen"][g] = _baue_gruppe(S, sc, g, sammlung, welten[n]["ox"], sitze)
         if s.get("scheuche") and n not in out["scheuchen"]:
             col, w = sammlung(sc, "scheuche_" + n, welten[n]["ox"])
             _baue_scheuche(S, S.leer((0, 0, 0), w))
@@ -408,20 +471,20 @@ def stelle_kulisse(k, s, st, ox, hindernisse):
     gier = st["kam_gier"]
     gruppe = []
     if s.get("puppen"):
-        figuren_ = k["gruppen"][s["set"]]
+        n_, nah = s["puppen"], not weit(s)
         if s["set"] == "school":
-            for d, (x, y, _) in zip(figuren_[:s["puppen"]], SCHUL_ORTE):
+            for d, (x, y, _) in zip(k["gruppen"]["school" if nah else "school_weit"][:n_], SCHUL_ORTE if nah else WEIT_SCHUL_ORTE):
                 d["col"].hide_render = False
                 gruppe.append((d["col"], (ox + x, y, 0.0), SCHUL_GR))
         else:
             from stadt_sets import huegel_hoehe
-            orte = gruppe_orte(s["puppen"], s["set"], gier, hindernisse)
-            for n, (d, (x, y)) in enumerate(zip(figuren_, orte)):
+            orte = gruppe_orte(n_, s["set"], gier, hindernisse) if nah else weit_orte(n_)
+            for n, (d, (x, y)) in enumerate(zip(k["gruppen"][s["set"]], orte)):
                 z = huegel_hoehe(x, y) if s["set"] == "hilltop" else 0.0
                 d["col"].hide_render = False
                 d["wurzel"].location = (x, y, z)
                 d["wurzel"].scale = (GRUPPE_GR,) * 3
-                d["wurzel"].rotation_euler = (0, 0, gier + 0.3 * math.sin(2.3 * n + 1.0))
+                d["wurzel"].rotation_euler = (0, 0, gier + (0.3 if nah else 0.2) * math.sin(2.3 * n + 1.0))
                 gruppe.append((d["col"], (ox + x, y, z), GRUPPE_GR))
     for feld, art, u, dd in (("scheuche", "scheuchen", SCHEUCHE_U, SCHEUCHE_D), ("bus_stop", "halte", HALT_U, HALT_D)):
         if not s.get(feld):

@@ -1546,6 +1546,8 @@ def stellung(s, i, lt, innen):
     kam_gier = nummer_frei(s, kam_gier)
     if s.get("scheuche") or s.get("bus_stop"):
         return puppen_.stellung(s, kam_gier, fi, GROESSE)
+    if puppen_.weit(s):
+        return puppen_.stellung_weit(s, fi)
     if s.get("vorn"):
         return vorn_stellung(s)
     if "board" in s["requisiten"]:
@@ -1956,6 +1958,8 @@ def grundausschnitt(s, st, innen):
         return tafel_ausschnitt(s, st)
     if st.get("nah"):
         return nah_ausschnitt(s, st)
+    if puppen_.weit(s):
+        return puppen_.ausschnitt_weit(s, KAMERAS)
     if st.get("puppen_bild") and s["kamera"] not in ("close", "detail"):
         return puppen_.ausschnitt(s, st, KAMERAS, HALB, GROESSE, BREITE)
     if s["kamera"] == "above":
@@ -2151,6 +2155,8 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     st = stellung(s, i, 0.0, innen)
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
+    if st.get("fest"):   # Totale mit Puppengruppe: die Kamera steht
+        return [("basis", 1.0, 0.0, None, basis)] * n
     if st.get("tafel") or st.get("vorn") or st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
         if s.get("naeher"):   # die Kamera steht, sonst wirkt die Silhouette kleiner
             return [("basis", 1.0, 0.0, None, basis)] * n
@@ -2419,6 +2425,8 @@ def kamera_bild(e, s, st, basis, t, innen):
         a = dict(e["rahmen"])
         a["hoehe"] *= 1 + e["hub"] * (1 - 2 * min(1.0, max(0.0, (t - e["t0"]) / max(e["t1"] - e["t0"], 1e-6))))
         return a
+    if st.get("fest"):
+        return {**basis, "gier": st["kam_gier"]}
     a = dict(basis) if e["fokus"] is None else figur_ausschnitt(e["art"], st, e["fokus"])
     p = 2 * min(1.0, max(0.0, (t - e["t0"]) / max(e["t1"] - e["t0"], 1e-6))) - 1   # -1 bis 1
     hub, seite, gross = e["hub"], 0.0, 0.0
