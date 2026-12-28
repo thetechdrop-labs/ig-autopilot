@@ -96,3 +96,30 @@ def test_flur_regeln():
         with pytest.raises(ValueError):
             stadt.normalisiere(roh)
         assert any("hallway" in x for x in stadt_story._pruefe_szene(1, roh, WELT))
+
+
+def test_herein_kommt_von_der_schwelle(monkeypatch, bau):
+    s = szene([fig("woman")], ["door_open"], [e("gehen", "woman", None, ziel="herein")], set_="house_front", kamera="wide")
+    assert pruefe(s) == ([], [])
+    b = bilder(monkeypatch, s)
+    ys = [b[n]["orte"]["block_woman"][0][1] for n in (0, VORHER, NACHHER)]
+    assert ys[0] > 1.8 and ys[0] > ys[1] > ys[2] and ys[2] < 1.0
+
+
+def test_hinausgestossen(monkeypatch, bau):
+    s = szene([fig("woman")], ["door_open"], [tuer("knall", stoss="woman")], set_="house_front", kamera="wide")
+    assert pruefe(s) == ([], [])
+    b = bilder(monkeypatch, s)
+    vor, nach = (b[n]["orte"]["block_woman"][0] for n in (VORHER, NACHHER))
+    assert vor[1] > 1.8 and nach[1] < 1.0
+    assert abs(nach[2]) < 0.01   # steht wieder unten, kein Sturz
+
+
+@pytest.mark.parametrize("set_,req,bew_", [
+    ("kitchen", ["door_open"], [tuer("knall", stoss="kid")]),
+    ("house_front", ["door_open"], [tuer("knall", stoss="woman")]),
+    ("house_front", ["door_closed"], [e("gehen", "kid", ziel="herein")]),
+])
+def test_gang_fehler(set_, req, bew_):
+    a, b = pruefe(szene([fig()], req, bew_, set_=set_))
+    assert a and b

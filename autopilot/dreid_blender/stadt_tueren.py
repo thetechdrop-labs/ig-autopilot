@@ -9,7 +9,53 @@ OFFEN = -1.9          # Winkel des offenen Blatts
 KNALL_S, FALL_S = 0.12, 0.18
 RUETTEL_S = 1.2
 ROT = "#E0262F"
+HEREIN_S, STOSS_S = 1.6, 1.0
+# Schwelle der eingebauten Tueren und der Haustuer: (x, y, z)
+SCHWELLE = {"house_front": (-0.43, 2.15, 0.24), "hallway": (0.0, 3.9, 0.0), "school_front": (0.0, 2.9, 0.36)}
+HAUS_TUER = (-0.43, 2.4, 0.24), (1.1, 0.6, 1.1)   # Ort und Groesse, wenn jemand durch die Haustuer kommt: so gross wie die Figur
 
+
+def _gang(s, fid, t):
+    """(Art, Sekunden seit Beginn) fuer herein oder stoss dieser Figur, sonst None."""
+    for e in bew.eintraege(s, "gehen", fid):
+        if e.get("ziel") == "herein":
+            return "herein", t - (s["t0"] if e.get("t0") is None else e["t0"])
+    for e in bew.eintraege(s, "tuer"):
+        if e.get("stoss") == fid:
+            return "stoss", t - (s["t0"] if e.get("t0") is None else e["t0"])
+    return None
+
+
+def gehweg(s, fid, t, ort, tuer, kam_gier):
+    """(x, y, Gieren, z) auf dem Weg von der Schwelle zum eigenen Platz (ort = x, y, Gieren, z); None ohne herein und stoss."""
+    g = _gang(s, fid, t)
+    if not g:
+        return None
+    art, seit = g
+    x, y, gier, z = ort
+    tx, ty, tz = SCHWELLE.get(s["set"]) or (tuer[0], tuer[1] - 0.3, 0.0)
+    if art == "herein":
+        p = min(1.0, max(0.0, seit / HEREIN_S))
+    else:   # erst schnell, dann faengt sie sich; Blick im Dreiviertelprofil zur Tuer: die Schritte gehen rueckwaerts
+        p = 1.0 - (1.0 - min(1.0, max(0.0, seit / STOSS_S))) ** 2
+        gier = kam_gier + math.copysign(1.15, tx - x or 1.0)
+    return tx + (x - tx) * p, ty + (y - ty) * p, gier, tz + (z - tz) * p
+
+
+def laeuft(s, fid, t):
+    g = _gang(s, fid, t)
+    return None if not g else 0.0 < g[1] < (HEREIN_S if g[0] == "herein" else STOSS_S)
+
+
+def rudern(s, fig, fid, t):
+    """Beim Zurueckstolpern kreisen beide Arme."""
+    g = _gang(s, fid, t)
+    if not g or g[0] != "stoss" or not 0.0 < g[1] < STOSS_S:
+        return
+    kraft = 1.0 - (g[1] / STOSS_S) ** 3
+    for arm, seite in fig.get("arme", ()):
+        w = g[1] * 16.0 + (math.pi if seite > 0 else 0.0)
+        arm.rotation_euler = (kraft * (-1.6 + 0.9 * math.sin(w)), kraft * -seite * (1.0 + 0.6 * math.cos(w)), 0)
 
 def winkel(liste, offen, t, t_szene):
     """(Winkel des Blatts, seitliches Zittern, offen 0..1) zur Zeit t; liste = tuer-Eintraege einer Tuer in Zeitfolge."""
@@ -109,7 +155,9 @@ def arten_der(s):
         return ["flur1", "flur2", "flur3", *(["stufe"] if bew.eintraege(s, "sitz") else [])]
     if s["set"] == "school_front":
         return ["schule"]
-    return ["tuer"] if bew.eintraege(s, "tuer") or bew.eintraege(s, "riegel") else []
+    herein = any(e.get("ziel") == "herein" for e in bew.eintraege(s, "gehen"))   # dann auch die groessere Haustuer
+    tuer = bew.eintraege(s, "tuer") or bew.eintraege(s, "riegel") or herein and s["set"] == "house_front"
+    return ["tuer"] if tuer and any(r.startswith("door_") for r in s["requisiten"]) else []
 
 
 def sammlungen(tueren):
@@ -133,6 +181,10 @@ def stelle(tueren, s, t, ox, dinge, schriften):
             alt = dinge[req]["w"]
             u["w"].location, u["w"].rotation_euler, u["w"].scale = alt.location, alt.rotation_euler, alt.scale
             versteckt = dinge[req]["col"].hide_render
+            if s["set"] == "house_front" and any("stoss" in e for e in bew.eintraege(s, "tuer")) or (
+                    s["set"] == "house_front" and any(e.get("ziel") == "herein" for e in bew.eintraege(s, "gehen"))):
+                (x, y, z), u["w"].scale = HAUS_TUER
+                u["w"].location = (ox + x, y, z)
             for r in s["requisiten"]:
                 if r.startswith("door_"):
                     dinge[r]["col"].hide_render = True

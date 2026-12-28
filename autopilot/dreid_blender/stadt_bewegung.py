@@ -21,7 +21,7 @@ SITZ_Z, HUEFTE = 0.68, 0.3                     # Sitzflaeche; so weit ueber den 
 SITZ_BILD = 6.4                                # sichtbare Hoehe, mit der zwei Sitzende ins Hochformat passen
 BUCHSTABEN = 0.055                             # Versalhoehe im Detailbild, Anteil der Bildhoehe
 EXTRA = {"arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",),
-         "tuer": ("ziel", "nr"), "riegel": ("ziel", "nr")}
+         "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss"), "riegel": ("ziel", "nr")}
 
 
 def wort_kern(w):
@@ -66,6 +66,18 @@ def fehler(s):
             out += _tuer_eintrag(s, e, req)
         elif wer not in req:
             out.append(f"{art}: Requisit {str(wer)[:40]!r} steht nicht in requisiten")
+        if art == "gehen":
+            if e.get("ziel") not in (None, "tuer", "herein"):
+                out.append("gehen: ziel muss tuer oder herein sein")
+            offen = "door_open" in req or any(x.get("art") == "tuer" and x.get("ziel") == "auf" for x in liste)
+            if e.get("ziel") == "herein" and not offen:
+                out.append("gehen: herein braucht eine offene Tuer")
+        if "stoss" in e and art == "tuer":
+            stoss = e["stoss"]
+            if e.get("ziel") != "knall" or s.get("set") != "house_front":
+                out.append("tuer: stoss nur bei ziel knall im Set house_front")
+            if stoss not in figs or any(x.get("art") in ("gehen", "sitz") and x.get("wer") == stoss for x in liste):
+                out.append("tuer: stoss braucht eine Figur der Szene, die weder geht noch sitzt")
         if art == "arm":
             ziel, auf = e.get("ziel"), e.get("auf")
             if ziel not in ZIELE:

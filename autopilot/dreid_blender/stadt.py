@@ -3196,6 +3196,11 @@ def main():
                         weit = min(1.0, seit / TUER_GANG_S)
                         dreh = kam_gier + math.copysign(1.15, x_t - x0 or 1.0)
                         lage[k] = [x0 + (x_t - x0) * 0.8 * weit, y0 + (y_t - 0.5 - y0) * 0.8 * weit, g0 + (dreh - g0) * p]
+            for k, f in enumerate(figs):
+                x_t, y_t, _ = tuer_platz(s, i, innen) if s["set"] not in ("house_front", *BLOCK_SETS) else (0.0, 0.0, 1)
+                neu = tueren_.gehweg(s, f["id"], t, (*lage[k], hoch[k]), (x_t, y_t), kam_gier)
+                if neu:
+                    lage[k], hoch[k] = neu[:3], neu[3]
         schulter = None   # (Figur im Fokus, Richtung zum Gegenueber): zwei Sitzende bei over_shoulder
         if s.get("stil") and kam == "over_shoulder" and len(figs) == 2 and len(bew.eintraege(s, "sitz")) == 2:
             vorn = st["fi"] if st["fi"] is not None else 0
@@ -3234,11 +3239,15 @@ def main():
             geht = s.get("naeher") and s["umriss"] == f["id"]   # schwerer Gang in halbem Tempo
             ausdruck_, lid_ = bew.mimik(s, f["id"], f["ausdruck"], t)
             los = any(e_.get("t0") is None or t >= e_["t0"] for e_ in bew.eintraege(s, "gehen", f["id"]))
+            geht_neu = tueren_.laeuft(s, f["id"], t)   # herein und stoss: Schritte nur unterwegs
+            if geht_neu is not None:
+                los = geht_neu
             figuren.bewege(fig, t * NAEHER_GANG if geht else t, ausdruck_,
                            "walk" if geht or los else "idle" if spiegeln or f.get("schaut") or sitzt_ else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
                            starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
                            lidschlag=1.0 if schlaf else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
                            **({"schlaf": True} if schlaf else {}))
+            tueren_.rudern(s, fig, f["id"], t)
             if schulter and k == schulter[0]:   # Kopf klar zum Gegenueber
                 nick = fig["kopf"].rotation_euler
                 fig["kopf"].rotation_euler = (nick[0], nick[1], schulter[1] * 0.5 * sitzt_)
