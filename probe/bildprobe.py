@@ -76,6 +76,17 @@ def baue_film_job(szenen, aus, config):
     return job, bilder
 
 
+def nur_teil(job, bilder, szenen, teil, teile):
+    """Schneidet den Job auf den zusammenhaengenden Teil `teil` (ab 0) von `teile` zu. Szenennummern und Bildnummern bleiben gleich."""
+    grenzen = [round(k * len(szenen) / teile) for k in range(teile + 1)]
+    auswahl = szenen[grenzen[teil]:grenzen[teil + 1]]
+    if not auswahl:
+        raise ValueError("bildprobe: mehr Teile als Szenen")
+    nummern = [n for e in auswahl for n in bilder[e["name"]]]
+    job.update(von=nummern[0], bis=nummern[-1])
+    return job, auswahl
+
+
 def nur_probe(job, datei):
     """Optionale Datei, die nur in diesem Klon liegt: "aufloesung" [breite, hoehe]; "tempo": null = je Szene nur die Szenenkamera."""
     if datei.is_file():
@@ -246,7 +257,8 @@ def main():
     aus = Path(a.aus).resolve()
     job, bilder = baue_film_job(szenen, aus, lade_config(WURZEL / "config.yaml"))
     nur_probe(job, HIER / "nur_probe.json")
-    if not lauf(a.blender, "film", job, 1500):
+    job, szenen = nur_teil(job, bilder, szenen, int(os.environ.get("TEIL") or 0), int(os.environ.get("TEILE") or 1))
+    if not lauf(a.blender, "film", job, 2400):
         sys.exit("Lauf film fehlgeschlagen")
     film_bericht(job, bilder, szenen, aus)
 
