@@ -12,6 +12,7 @@ import stadt_bewegung as bew  # noqa: E402
 import stadt_figuren as figuren  # noqa: E402
 from stadt_figuren import _greife as stadt_figuren_greife  # noqa: E402
 import stadt_block as block  # noqa: E402
+import stadt_tueren as tueren_  # noqa: E402
 import stadt_sets as sets  # noqa: E402
 from mg import bpy, lin  # noqa: E402
 
@@ -3009,6 +3010,7 @@ def main():
                 schriften[(r, text)] = col
     extra = _handlung_bauen(sc, szenen, leute, mengen, job.get("font"))
     schirme = _schirme_bauen(sc, szenen, dinge)
+    tueren = tueren_.baue(sc, szenen, sets, _sammlung)
     kiste, strahler = {}, None   # nur Filme mit kamera above: Zusatzkulisse, offenes Fenster, Scheinwerfer
     if any(s["kamera"] == "above" for s in szenen):
         kiste["stadt"], w = _sammlung(sc, "aufsicht", welten["square"]["ox"])
@@ -3024,7 +3026,7 @@ def main():
         sc.collection.objects.link(strahler)
     alle = [x[0] for x in extra.values()] + list(kiste.values()) + tuerlicht + list(schirme.values())
     alle += [x["col"] for g in (welten, leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
-    alle += [c for c, _ in podeste] + list(schriften.values())
+    alle += [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren)
     alle += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + ([licht_col] if lichter_viele else [])
     umgestellt = any(s.get("alle_laternen") or handlung(s, "laeuten") and handlung(s, "klatschen")
                      or "menge" in s.get("schlaeft", ()) and gang_richtung(s) for s in szenen)
@@ -3035,7 +3037,7 @@ def main():
         kd, ko = sonne("kante", 5, False)
         if optik["licht"] != "ohne_linking":
             empfaenger = [x["col"] for g in (leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + list(schriften.values()) + [x[0] for x in extra.values()]
-            empfaenger += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe]
+            empfaenger += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + tueren_.sammlungen(tueren)
             if not _kante_binden(ko, empfaenger):
                 warne("Light Linking nicht verfuegbar, Kantenlicht ohne Linking und schwaecher")
                 optik = {**optik, "licht": "ohne_linking"}
@@ -3625,6 +3627,7 @@ def main():
             ziel = [motiv[0], motiv[1], 0.65 + ort_s[2] * gr_]
         if s.get("bewegung") and not spiegeln:
             _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, (tisch_col, tisch), haelt, kam_gier, weg)
+        tueren_.stelle(tueren, s, t, ox, dinge, schriften)
         kam_h += dh * min(1.0, hoehe_bild / 4.5)
         licht = tuple(rahmen_e["ziel"]) if rahmen_e.get("licht") else (ziel[0], ziel[1], ziel[2])
         licht_ziel = Vector((ox + licht[0], licht[1], licht[2]))

@@ -1,0 +1,65 @@
+"""Bewegte Tueren und Riegel, Flur, Schulfront, neue Figur, Requisiten und Gehen ohne Blender."""
+import pytest
+
+from .stadt_attrappe import laufe  # noqa: F401
+from .test_stadt_bewegung import NACHHER, VORHER, WELT, bilder, e, fig, szene  # noqa: F401
+from .test_stadt_block import bau  # noqa: F401
+from .test_stadt_nebel import stadt, stadt_sets  # noqa: F401
+
+from autopilot import stadt_story
+
+
+def tuer(ziel, ab="three", **kw):
+    return e("tuer", None, ab, ziel=ziel, **kw)
+
+
+def riegel(ziel="zu", ab="three", **kw):
+    return e("riegel", None, ab, ziel=ziel, **kw)
+
+
+def pruefe(s):
+    """Fehlertexte beider Pruefungen (Story und Renderer)."""
+    import stadt_bewegung as bew
+    return [x for x in stadt_story._pruefe_szene(1, s, WELT) if "bewegung" in x], bew.fehler(s)
+
+
+def test_winkel_und_riegel(monkeypatch):
+    import stadt_tueren as t
+    knall = [{"ziel": "knall", "t0": 1.0}]
+    assert t.winkel(knall, False, 0.5, 0)[0] == t.OFFEN
+    assert abs(t.winkel(knall, True, 1.15, 0)[0]) < 0.1
+    assert t.winkel([{"ziel": "auf", "t0": 1.0}], True, 0.5, 0)[0] == 0.0
+    assert t.winkel([{"ziel": "ruetteln", "t0": 1.0}], False, 1.05, 0)[2] < 0.1
+    zu = [{"ziel": "zu", "t0": 1.0}]
+    assert t.riegel_lage(zu, 0.9) == (False, 0.0)
+    assert t.riegel_lage(zu, 1.2) == (True, 1.0)
+    assert t.riegel_lage([{"ziel": "auf", "t0": 1.0}], 0.0) == (True, 1.0)
+    assert t.riegel_lage([{"ziel": "zu", "t0": None}], 0.0) == (True, 1.0)
+
+
+@pytest.mark.parametrize("set_", ["kitchen", "house_front"])
+def test_tuer_knallt_und_riegel_faellt(monkeypatch, bau, set_):
+    s = szene([], ["door_open"], [tuer("knall"), riegel()], set_=set_, kamera="wide")
+    assert pruefe(s) == ([], [])
+    b = bilder(monkeypatch, s)
+    assert "tuer_tuer" in b[VORHER]["orte"] and "req_door_open" not in b[VORHER]["orte"]
+    assert "riegel_tuer" not in b[VORHER]["orte"] and "riegel_tuer" in b[NACHHER]["orte"]
+
+
+def test_ohne_feld_kein_riegel_und_tuer_wie_bisher(monkeypatch, bau):
+    b = bilder(monkeypatch, szene([], ["door_closed"], None, set_="kitchen"))
+    assert "req_door_closed" in b[NACHHER]["orte"]
+    assert not any(n.startswith(("tuer_", "riegel_")) for n in b[NACHHER]["orte"])
+
+
+@pytest.mark.parametrize("req,bew_,wort", [
+    ([], [riegel()], "keine Tuer"),
+    ([], [tuer("zu")], "keine Tuer"),
+    (["door_open"], [riegel()], "offener Tuer"),
+    (["door_open"], [riegel(ab="two"), tuer("knall", "four")], "offener Tuer"),
+    (["door_closed"], [riegel(ab="two"), tuer("auf", "four")], "verriegelter"),
+    (["door_closed"], [riegel(nr=2)], "nr muss"),
+])
+def test_fehler_in_beiden_pruefungen(monkeypatch, req, bew_, wort):
+    a, b = pruefe(szene([], req, bew_, set_="kitchen"))
+    assert any(wort in x for x in a) and any(wort in x for x in b), (a, b)
