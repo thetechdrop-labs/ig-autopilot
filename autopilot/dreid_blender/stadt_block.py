@@ -633,15 +633,19 @@ def baue_figur(name, wurzel=None, farbe=None, grau=False, rumpf=False, anders=No
     return _mensch(name, w, grau, rumpf, anders) if name in MENSCHEN else _hund(name, w, farbe)
 
 
-FLECK_ORT = (0.27, VORN - 0.04, KOPF_MITTE_Z - 0.14)   # Wange, Kopfsystem: unter dem Auge, rechts im Bild
-FLECK = ((0.0, 0.0, 0.3, 0.24), (0.17, 0.12, 0.1, 0.1), (-0.17, 0.09, 0.09, 0.09), (0.13, -0.16, 0.11, 0.11), (-0.08, -0.19, 0.07, 0.16),
-         (0.24, -0.03, 0.07, 0.07), (-0.02, 0.18, 0.08, 0.08))   # x, z, Breite, Hoehe
+TOMATE = ("#FF5230", "#FFE27A", "#3F9F3A")   # Fleisch, Kerne, Blatt: hell, damit es nie wie Blut wirkt
+FLECK_ORT = (0.36, VORN - 0.04, 0.27)         # Wange, Kopfsystem: ganz unter dem Auge, rechts im Bild
+FLECK = ((0.0, 0.0, 0.3, 0.24, 0), (0.15, 0.06, 0.12, 0.12, 0), (-0.13, 0.05, 0.1, 0.1, 0), (0.11, -0.15, 0.11, 0.12, 0),
+         (-0.06, -0.16, 0.08, 0.16, 0), (0.18, -0.07, 0.07, 0.07, 0),
+         (-0.08, 0.03, 0.05, 0.075, 1), (0.02, -0.06, 0.05, 0.075, 1), (0.1, 0.0, 0.05, 0.075, 1), (-0.06, -0.15, 0.04, 0.06, 1),
+         (0.07, 0.12, 0.19, 0.06, 2), (0.09, 0.09, 0.06, 0.13, 2))   # x, z, Breite, Hoehe, Farbe
 
 
 def fleck(f):
-    """Roter Fleck mit Spritzern auf der Wange (bewegung wurf): haengt am Kopf, anfangs verborgen."""
+    """Tomate auf der Wange (bewegung wurf), das Auge bleibt frei: haengt am Kopf, anfangs verborgen."""
     x, y, z = FLECK_ORT
-    teile = [quader((x + dx, y, z + dz), (b, 0.05, h), "#D8232A", f["kopf"], 0.03) for dx, dz, b, h in FLECK]
+    teile = [quader((x + dx, y - (0.02 if farbe else 0.0), z + dz), (b, 0.05, h), TOMATE[farbe], f["kopf"], 0.015 if farbe else 0.03)
+             for dx, dz, b, h, farbe in FLECK]
     for o in teile:
         o.hide_render = True
     return teile

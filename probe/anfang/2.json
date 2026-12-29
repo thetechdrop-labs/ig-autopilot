@@ -142,13 +142,6 @@
       "t0": 0.1
      },
      {
-      "art": "arm",
-      "wer": "brother_b",
-      "ziel": "zeigen",
-      "auf": "kid",
-      "t0": 0.1
-     },
-     {
       "art": "wurf",
       "wer": "kid",
       "t0": 0.25
