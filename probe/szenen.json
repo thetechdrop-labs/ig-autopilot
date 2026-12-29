@@ -1,6 +1,6 @@
 [
  {
-  "name": "p1305",
+  "name": "p1321",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
@@ -37,322 +37,213 @@
   }
  },
  {
-  "name": "p1306",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "look_right",
-     "platz": "links"
-    },
-    {
-     "id": "emma",
-     "ausdruck": "neutral",
-     "aktion": "look_left",
-     "platz": "rechts"
-    },
-    {
-     "id": "giant",
-     "ausdruck": "sad",
-     "aktion": "talk",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "low",
-   "sprecher": "giant"
-  }
- },
- {
-  "name": "p1307",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mayor",
-     "ausdruck": "neutral",
-     "aktion": "talk",
-     "platz": "rechts"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": "mayor"
-  }
- },
- {
-  "name": "p1308",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "look_right",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "door_closed"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "bewegung": [
-    {
-     "art": "mimik",
-     "wer": "bruno",
-     "ab": null,
-     "ausdruck": "scared",
-     "mund": "zu"
-    }
-   ],
-   "starr": [
-    "bruno"
-   ],
-   "weit": true
-  }
- },
- {
-  "name": "p1309",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "max",
-     "ausdruck": "scared",
-     "aktion": "talk",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": "max"
-  }
- },
- {
-  "name": "p1310",
+  "name": "p1322",
   "dauer": 3.0,
   "szene": {
    "set": "kitchen",
    "zeit": "tag",
-   "figuren": [],
+   "figuren": [
+    {
+     "id": "mum",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "teacher",
+     "ausdruck": "neutral",
+     "aktion": "turn_away",
+     "platz": "rechts"
+    }
+   ],
    "menge": false,
    "requisiten": [
     "photo"
    ],
-   "kamera": "detail",
+   "kamera": "medium",
    "sprecher": null,
+   "weit": true,
+   "bewegung": [
+    {
+     "art": "groesse",
+     "wer": "teacher",
+     "ab": null,
+     "ziel": 0.6
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1323",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "scared",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "photo"
+   ],
+   "kamera": "high",
+   "sprecher": null,
+   "weit": true
+  }
+ },
+ {
+  "name": "p1324",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "scared",
+     "aktion": "walk",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "tracking",
+   "sprecher": null
+  }
+ },
+ {
+  "name": "p1325",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "rechts"
+    },
+    {
+     "id": "bruno",
+     "ausdruck": "neutral",
+     "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "photo"
+   ],
+   "kamera": "wide",
+   "sprecher": null,
+   "weit": true,
    "bewegung": [
     {
      "art": "text",
      "wer": "photo",
-     "ab": null,
+     "ab": "sieben",
      "text": ""
     }
    ]
   }
  },
  {
-  "name": "p1311",
+  "name": "p1326",
   "dauer": 3.0,
   "szene": {
-   "set": "square",
+   "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "rechts"
+    },
+    {
      "id": "bruno",
      "ausdruck": "neutral",
-     "aktion": "talk",
-     "platz": "links"
-    },
-    {
-     "id": "shopkeeper",
-     "ausdruck": "happy",
-     "aktion": "look_left",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": "bruno"
-  }
- },
- {
-  "name": "p1312",
-  "dauer": 3.0,
-  "szene": {
-   "set": "street",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "mum",
-     "ausdruck": "scared",
-     "aktion": "look_left",
-     "platz": "rechts"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
      "aktion": "look_right",
      "platz": "links"
     }
    ],
    "menge": false,
    "requisiten": [
-    "lantern"
-   ],
-   "kamera": "close",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1313",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "walk",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "box"
+    "photo"
    ],
    "kamera": "wide",
    "sprecher": null,
-   "weit": true
-  }
- },
- {
-  "name": "p1314",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "look_right",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "low",
-   "sprecher": null,
+   "weit": true,
    "bewegung": [
     {
-     "art": "mimik",
-     "wer": "bruno",
-     "ab": null,
-     "ausdruck": "scared",
-     "mund": "zu"
+     "art": "text",
+     "wer": "photo",
+     "ab": "sieben",
+     "text": ""
     }
-   ],
-   "starr": [
-    "bruno"
    ]
   }
  },
  {
-  "name": "p1315",
+  "name": "p1327",
   "dauer": 3.0,
   "szene": {
-   "set": "street",
-   "zeit": "nacht",
+   "set": "kitchen",
+   "zeit": "tag",
    "figuren": [
     {
-     "id": "max",
-     "ausdruck": "happy",
+     "id": "mum",
+     "ausdruck": "neutral",
+     "aktion": "hold",
+     "platz": "rechts"
+    },
+    {
+     "id": "bruno",
+     "ausdruck": "neutral",
      "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "photo"
+   ],
+   "kamera": "wide",
+   "sprecher": null,
+   "weit": true,
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "photo",
+     "ab": "sieben",
+     "text": ""
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1328",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "mum",
+     "ausdruck": "happy",
+     "aktion": "idle",
      "platz": "links"
     },
     {
      "id": "teacher",
      "ausdruck": "neutral",
-     "aktion": "look_left",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1316",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "abend",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "look_right",
-     "platz": "links"
-    },
-    {
-     "id": "mayor",
-     "ausdruck": "scared",
-     "aktion": "look_left",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "lantern"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "weit": true
-  }
- },
- {
-  "name": "p1317",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "sad",
-     "aktion": "talk",
-     "platz": "links"
-    },
-    {
-     "id": "mum",
-     "ausdruck": "neutral",
-     "aktion": "idle",
+     "aktion": "turn_away",
      "platz": "rechts"
     }
    ],
@@ -360,104 +251,16 @@
    "requisiten": [
     "photo"
    ],
-   "kamera": "high",
-   "sprecher": "bruno",
-   "weit": true
-  }
- },
- {
-  "name": "p1318",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
-    },
-    {
-     "id": "mum",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "mitte"
-    },
-    {
-     "id": "mayor",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "lantern"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "schlaeft": [
-    "mayor"
-   ],
-   "im_bett": "mayor"
-  }
- },
- {
-  "name": "p1319",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "emma",
-     "ausdruck": "scared",
-     "aktion": "look_down",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "box"
-   ],
    "kamera": "medium",
    "sprecher": null,
-   "aufschrift": {
-    "box": "ABCD"
-   },
-   "weit": true
-  }
- },
- {
-  "name": "p1320",
-  "dauer": 3.0,
-  "szene": {
-   "set": "bedroom",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "look_right",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "high",
-   "sprecher": null,
+   "weit": true,
    "bewegung": [
     {
-     "art": "mimik",
-     "wer": "bruno",
+     "art": "groesse",
+     "wer": "teacher",
      "ab": null,
-     "ausdruck": "scared",
-     "mund": "zu"
+     "ziel": 0.7
     }
-   ],
-   "starr": [
-    "bruno"
    ]
   }
  }
