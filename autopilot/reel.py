@@ -1690,7 +1690,8 @@ def stadt_regelzeilen(satz):
             zeilen = _zeilen(satz, f, breite)
             if len(zeilen) <= hoechstens and all(f.getlength(z) <= breite for z in zeilen):
                 if beste is None or groesse > beste[1]:
-                    beste = zeilen, groesse
+                    enger = [_zeilen(satz, f, b) for b in range(int(breite * 0.6), int(breite), 10)]   # gleich lange Zeilen, kein einzelnes Wort unten
+                    beste = next((z for z in enger if len(z) == len(zeilen)), zeilen), groesse
                 break
         if beste and beste[1] >= STADT_REGEL_AB:
             break
