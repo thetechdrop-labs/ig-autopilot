@@ -8,6 +8,7 @@ from .stadt_attrappe import Ding, bildort, laufe
 from .test_stadt_block import Figuren, Teil, bau, ecken, haengt_an  # noqa: F401  (bau ist eine Fixture)
 from .test_stadt_nebel import stadt, stadt_sets  # noqa: F401
 
+import stadt_bewegung  # noqa: E402
 import stadt_block  # noqa: E402
 import stadt_schule  # noqa: E402
 import stadt_tueren  # noqa: E402
@@ -207,6 +208,18 @@ def test_klein_blick_nur_ab_dem_ersten_bild(ab, ziel, soll):
     s = {"bewegung": [{"art": "groesse", "wer": "kid", "ziel": ziel, "t0": None if ab is None else 0.7}]}
     assert stadt_schule.klein_blick(s, "kid") == pytest.approx(soll)
     assert stadt_schule.klein_blick(s, "tutor") == 0.0
+
+
+def test_runde_figur_als_kind_die_ganze_szene(monkeypatch, bau):
+    figs = [fig("mum", "links"), fig("teacher", "rechts", "turn_away")]
+    klein = [e("groesse", "teacher", 0.6, ab=None)]
+    s = szene(figs, klein, set_="kitchen", stil=None)
+    assert not stadt_bewegung.fehler(s)
+    assert any("ab null" in x for x in stadt_bewegung.fehler(szene(figs, [e("groesse", "teacher", 0.6)], set_="kitchen", stil=None)))
+    assert any("hold" in x for x in stadt_bewegung.fehler(szene([fig("teacher", aktion="hold")], klein, stil=None)))
+    assert any("nur fuer" in x for x in stadt_bewegung.fehler(szene([fig("giant")], [e("groesse", "giant", 0.6, ab=None)], stil=None)))
+    assert any("nur mit stil block" in x for x in stadt_bewegung.fehler(szene([fig("mum")], [e("haar", "mum", "grau")], stil=None)))
+    assert [stadt_schule.faktor(s, w, t) for w in ("mum", "teacher") for t in (0.0, 2.9)] == [1.0, 1.0, 0.6, 0.6]
 
 
 def test_groesse_nimmt_gehaltenes_mit(monkeypatch, bau):
