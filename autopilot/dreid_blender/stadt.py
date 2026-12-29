@@ -673,7 +673,7 @@ def normalisiere(szene):
         out["wetter"] = wetter
     out.update(neu)
     if s.get("klasse"):
-        out.update(klasse=True, klasse_art=s.get("klasse_art", "ruhig"), **{k: s[k] for k in ("klasse_ab", "klasse_t0") if k in s})
+        out.update(klasse=True, klasse_art=s.get("klasse_art", "ruhig"), **{k: s[k] for k in ("klasse_ab", "klasse_t0", "klasse_grau") if k in s})
     if s.get("turm"):
         out["turm"] = True
     puppen_.uebernehme(s, out)
