@@ -1339,6 +1339,7 @@ AUFSCHRIFT_ORT = {
     "poster": (0, -0.035, 0.72, 0.6, 0.18, "#FFFFFF"),
     "door_open": (0, -0.17, 2.6, 1.3, 0.3, "#FFF6E5"), "door_closed": (0, -0.14, 1.22, 0.95, 0.28, "#FFF6E5"),
     "board": (0, -0.07, 0.0, 1.9, 1.5, "#FFF6E5"),
+    "photo_rueck": (0, -0.058, 0.27, 0.36, 0.2, "#DCCBAA"),   # Rueckseite des Fotos (bewegung text): Schrift ohne Schild
     "robot": (0, -0.414, 0.52, 0.92, 0.64, "#16252F"),   # Bildschirm der Figur robot (stadt_roboter.py): helle Schrift, kein Schild
 }
 
@@ -1380,8 +1381,8 @@ def aufschrift(req, text, font=None, rand=None):
         mitte = min((i for i, c in enumerate(text) if c == " "), key=lambda i: abs(i - len(text) / 2))
         text = text[:mitte] + "\n" + text[mitte + 1:]
         if req != "robot":   # der Bildschirm ist schon hoch genug
-            z, h = z + h * 0.3, h * 1.6
-    if req != "robot":
+            z, h = z + (0 if req == "photo_rueck" else h * 0.3), h * 1.6   # Rueckseite bleibt mittig
+    if req not in ("robot", "photo_rueck"):
         kasten((x, y, z), (b, 0.025, h), "#C99A6B" if ritz else farbe, 0.012)
     if req == "robot":   # je Seite rund 7 Prozent Rand auf dem Bildschirm, mittig nach der Schrift selbst
         rand = 0.83

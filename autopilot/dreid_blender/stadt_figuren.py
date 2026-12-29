@@ -441,7 +441,7 @@ BLICK_HOCH_BLOCK = -0.62   # flaches Wuerfelgesicht: mit dem Winkel der runden F
 BLICK_HOCH, KOPF_MITTE = -0.42, 0.52   # Gegenstueck zu look_down; Hoehe der Kopfmitte ueber dem Halsgelenk
 
 
-def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0, lidschlag=None, schlaf=False):
+def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=True, ruhe=1.0, lidschlag=None, schlaf=False, mund_zu=False):
     """Ein Bild Animation: Blinzeln, Mimik, Mund nach Tonkurve, Kopf, Beine, Arme, Ohren und Schwanz.
     starr: Haltung eingefroren (feste Zeit), nur die Lider duerfen sich mit `blinzelt` noch bewegen.
     lidschlag: Anteil 0-1 eines gewollten Lidschlags dieser Szene; ersetzt den Takt.
@@ -534,6 +534,8 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
         o = offen * 0.7
         if spricht:
             o = min(1.0, max(0.0, pegel * 1.5)) * (0.75 + 0.25 * abs(math.sin(t * 13)))
+        if mund_zu:   # mimik mund "zu"
+            o = 0.0
         auf.scale, f["lachen"].scale, linie = mund_masse(ausdruck, o)
         for wert, teile in lach.items():
             for o_ in teile:

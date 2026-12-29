@@ -11,7 +11,7 @@ HAAR_ZIELE, ALT_ZIELE, GROESSE_BEREICH, MAX_HAAR = ("grau", "eigen"), ("an", "au
 FLUG_S = 0.6   # Sekunden, die ein Lichtpunkt unterwegs ist
 HAENDE = {"links": -1, "rechts": 1}   # Seite im Bild, wie die Plaetze
 ZIELE = ("ohr", "hoch", "vor", "zeigen", "runter")
-TEXT_REQUISITEN = ("phone", "letter", "calendar", "board")
+TEXT_REQUISITEN = ("phone", "letter", "calendar", "board", "photo")   # photo: Rueckseite
 NACH = ("tisch", "boden")
 AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 INNEN = ("school", "bedroom", "kitchen", "cellar", "hallway")
@@ -46,8 +46,9 @@ SITZ_BILD = 6.4                                # sichtbare Hoehe, mit der zwei S
 BUCHSTABEN = 0.055                             # Versalhoehe im Detailbild, Anteil der Bildhoehe
 MAX_SCHIRM = 12   # Aufschrift auf dem Bildschirm der Figur robot
 SCHIRM_TEXT = re.compile(r"(?![~=])[A-Za-zÄÖÜäöüß0-9 .,:;!?+\-*/=%#&'’()]*")
+SCHIRM_ZIELE = ("an", "aus")   # klingel mit ziel: Bildschirm ohne Klingeln
 FLACH = ("list", "letter", "calendar", "photo")   # flache Dinge mit Aufschrift
-EXTRA = {"sitz": ("platz",), "arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",),
+EXTRA = {"sitz": ("platz",), "arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck", "mund"), "klingel": ("ziel",),
          "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss", "davor", "dauer"), "riegel": ("ziel", "nr"),
          "zeiger": ("von", "ziel"), "kippen": ("ziel",), "haar": ("ziel",), "alt": ("ziel",), "groesse": ("ziel",), "licht": ("nach",)}
 
@@ -206,8 +207,15 @@ def fehler(s):
             out.append("weg: nach muss tisch oder boden sein")
         if art == "mimik" and e.get("ausdruck") not in AUSDRUECKE:
             out.append(f"mimik: ausdruck muss {', '.join(AUSDRUECKE)} sein")
+        if art == "mimik" and "mund" in e:
+            if e["mund"] != "zu":
+                out.append(f"mimik: mund muss zu sein, nicht {str(e['mund'])[:40]!r}")
+            if s.get("sprecher") is not None and wer == s["sprecher"]:
+                out.append("mimik: mund zu nicht beim sprecher")
         if art == "klingel" and wer != "phone":
             out.append("klingel: wer muss phone sein")
+        if art == "klingel" and "ziel" in e and e["ziel"] not in SCHIRM_ZIELE:
+            out.append(f"klingel: ziel muss an oder aus sein, nicht {str(e['ziel'])[:40]!r}")
         if art == "sitz":
             sitzen.append(wer)
             if "platz" in e and (e["platz"] not in tuple(HAENDE) or s.get("set") != "hallway" or s.get("stil") != "block"
@@ -227,6 +235,12 @@ def fehler(s):
         if teil in da:
             out.append(f"{art}: zweimal dasselbe Teil zur selben Zeit")
         da.add(teil)
+    klingeln = [e for e in liste if e.get("art") == "klingel"]
+    if any("ziel" in e for e in klingeln):
+        if not all("ziel" in e for e in klingeln):
+            out.append("klingel: mit und ohne ziel nicht in derselben Szene")
+        if any(e.get("art") == "text" and e.get("wer") == "phone" for e in liste):
+            out.append("klingel: ziel nicht zusammen mit text am phone")
     haare = [str(e.get("wer")) for e in liste if e.get("art") == "haar"]
     out += [f"haar: hoechstens {MAX_HAAR} je Figur, nicht {haare.count(w)} fuer {w[:40]!r}" for w in dict.fromkeys(haare) if haare.count(w) > MAX_HAAR]
     if sitzen and any(e.get("art") == "groesse" for e in liste):
@@ -599,19 +613,46 @@ def texte(s, r):
 BLINZ_S = 0.18   # so lange schliessen die Lider beim Mimikwechsel (wie der Takt in stadt_figuren)
 
 
+def _mimik_stand(s, e, t):
+    """(Eintrag gilt, ohne Lidschlag) zur Zeit t."""
+    p = anteil(e, t)
+    sofort = e.get("t0") is not None and e["t0"] < s.get("augen_auf", -1.0)   # Filmanfang: ohne Lidschlag, mit Beginn des Wechsels
+    return p >= 0.5 or sofort and p > 0, sofort
+
+
 def mimik(s, fid, ausdruck, t):
     """(Ausdruck, Lidschlag oder None): der Wechsel liegt hinter einem Lidschlag."""
     lid = None
     for e in eintraege(s, "mimik", fid):
-        p = anteil(e, t)
-        sofort = e.get("t0") is not None and e["t0"] < s.get("augen_auf", -1.0)   # Filmanfang: ohne Lidschlag, mit Beginn des Wechsels
-        if p >= 0.5 or sofort and p > 0:
+        gilt, sofort = _mimik_stand(s, e, t)
+        if gilt:
             ausdruck = e["ausdruck"]
         if e.get("t0") is not None and not sofort:
             x = (t - e["t0"] - DAUER / 2) / BLINZ_S
             if abs(x) < 0.5:
                 lid = max(lid or 0.0, math.cos(x * math.pi))   # zwei Wechsel kurz hintereinander: das Auge bleibt zu
     return ausdruck, lid
+
+
+def mund_zu(s, fid, t):
+    """Der geltende mimik-Eintrag der Figur traegt mund "zu"."""
+    gilt = [e for e in eintraege(s, "mimik", fid) if _mimik_stand(s, e, t)[0]]
+    return bool(gilt) and gilt[-1].get("mund") == "zu"
+
+
+def bildschirm(s, t):
+    """"an" oder "aus" nach den klingel-Eintraegen mit ziel; vor dem ersten das Gegenteil; None = keine."""
+    liste = [e for e in eintraege(s, "klingel") if "ziel" in e]
+    if not liste:
+        return None
+    begonnen = [e["ziel"] for e in liste if e.get("t0") is None or t >= e["t0"]]
+    return begonnen[-1] if begonnen else SCHIRM_ZIELE[liste[0]["ziel"] == "an"]
+
+
+def rueckseite(s, t):
+    """Text auf der Rueckseite des Fotos ("" = leer); None = die Bildseite ist vorn."""
+    begonnen = [e["text"] for e in eintraege(s, "text", "photo") if e.get("t0") is None or t >= e["t0"]]
+    return begonnen[-1] if begonnen else None
 
 
 def sitz_platz(s, fid, t):

@@ -416,6 +416,8 @@ def schild_text(s, r, lt, dauer):
     n = s.get("nummer_dann")
     if n and r == "door_closed" and lt >= n["ab"] * dauer:
         return n["text"]
+    if r == "photo" and bew.rueckseite(s, s.get("t0", 0.0) + lt) is not None:   # umgedreht: Schrift der Rueckseite stellt _bewege_dinge
+        return None
     return bew.text_jetzt(s, r, s.get("t0", 0.0) + lt)
 
 
@@ -2887,9 +2889,9 @@ def _handlung_stellen(h, s, i, t, ox, sockel_col, sockel, sichtbar, unsichtbar=N
 
 
 def _schirme_bauen(sc, szenen, dinge):
-    """Zusatzflaechen am Telefon fuer bewegung: dunkler Bildschirm (text "") und Leuchten (klingel)."""
+    """Zusatzflaechen fuer bewegung: am Telefon dunkler Bildschirm (text "", klingel ziel) und Leuchten (klingel), am Foto die Rueckseite."""
     out = {}
-    if any("" in [e["text"] for e in bew.eintraege(s, "text", "phone")] for s in szenen):
+    if any("" in [e["text"] for e in bew.eintraege(s, "text", "phone")] or bew.bildschirm(s, 0.0) for s in szenen):
         out["aus"], w = _sammlung(sc, "bew_aus")
         w.parent = dinge["phone"]["w"]
         sets.kasten((0, -0.038, 0.22), (0.2, 0.008, 0.37), "#14161F", 0.0)
@@ -2898,7 +2900,21 @@ def _schirme_bauen(sc, szenen, dinge):
         w.parent = dinge["phone"]["w"]
         sets.kasten((0, -0.038, 0.22), (0.21, 0.008, 0.39), "@klingel", 0.0)
         sets.telefonlicht()
+    if any(bew.eintraege(s, "text", "photo") for s in szenen):
+        for n, name in enumerate(n_ for n_ in dinge if n_.split("+")[0] == "photo"):
+            out["rueck", name], w = _sammlung(sc, f"bew_rueck{n}")
+            w.parent = dinge[name]["w"]
+            _rueckseite_bauen()
     return out
+
+
+def _rueckseite_bauen():
+    """Karton vor der Bildseite (die reicht bis y -0.06): heller Rand, vier Klebeecken, keine Figuren."""
+    sets.kasten((0, -0.062, 0.27), (0.44, 0.008, 0.52), "#EBDFC6", 0.0)
+    sets.kasten((0, -0.068, 0.27), (0.4, 0.004, 0.48), "#DCCBAA", 0.0)
+    for x in (-0.165, 0.165):
+        for z in (0.065, 0.475):
+            sets.kasten((x, -0.071, z), (0.05, 0.004, 0.05), "#A8916A", 0.0)
 
 
 def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, tisch_, haelt, kam_gier, weg):
@@ -2966,7 +2982,7 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
             d.location = welt(k, bew.ding_punkt("runter", ohr_seite, bew.arm_punkt("runter", ohr_seite, schulter.get(ohr_seite, 0.37), kopf), kopf, 0))
             d.scale, d.rotation_euler = (fig["gr"],) * 3, (0, 0, lage[k][2])
             in_hand[ohr_seite] = "phone"
-            klingelt = any(e.get("t0") is None or t >= e["t0"] for e in bew.eintraege(s, "klingel"))
+            klingelt = any(e.get("ziel") != "aus" and (e.get("t0") is None or t >= e["t0"]) for e in bew.eintraege(s, "klingel"))
             if not x_ding and not klingelt and not any(bew.anteil(e, t) for e in folge if e["ziel"] == "ohr"):
                 dinge["phone"]["col"].hide_render = True
                 for (name, _), col in schriften.items():
@@ -3046,7 +3062,16 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
                 if name == r:
                     col.hide_render = True
     if "phone" in dinge and not dinge["phone"]["col"].hide_render:
-        klingel = bew.eintraege(s, "klingel")
+        schirm = bew.bildschirm(s, t)
+        if schirm == "an":   # ruhig hell, ohne Wackeln und Vergroessern
+            schirme["klingel"].hide_render = False
+            sets.stelle_klingel(1.0)
+        elif schirm:
+            schirme["aus"].hide_render = False
+            for (name, _), col in schriften.items():
+                if name == "phone":
+                    col.hide_render = True
+        klingel = [] if schirm else bew.eintraege(s, "klingel")
         an = klingel and (klingel[0].get("t0") is None or t >= klingel[0]["t0"])
         if an and am_ohr < 0.99:   # leuchtet, bis das Telefon am Ohr ist: sanft zwischen hell und sehr hell, nie dunkel
             schirme["klingel"].hide_render = False
@@ -3061,6 +3086,12 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
             w.location = (x, y, z + 0.025 * abs(math.sin(t * 17.0)))
         if "aus" in schirme and bew.eintraege(s, "text", "phone") and not bew.text_jetzt(s, "phone", t):
             schirme["aus"].hide_render = False
+    rueck = bew.rueckseite(s, t)
+    if rueck is not None:
+        for name in [n for n in dinge if n.split("+")[0] == "photo" and not dinge[n]["col"].hide_render]:
+            schirme["rueck", name].hide_render = False
+            if rueck and name == "photo":
+                schriften[("photo", ("rueck", rueck))].hide_render = False
 
 
 def bew_greife(fig, seite, punkt, gewicht):
@@ -3206,13 +3237,19 @@ def main():
     schriften = {}
     for s in szenen:
         for r, text in [*s["aufschrift"].items(), *([("door_closed", s["nummer_dann"]["text"])] if "nummer_dann" in s else []),
-                        *[(e["wer"], e["text"]) for e in bew.eintraege(s, "text")]]:
+                        *[(e["wer"], e["text"]) for e in bew.eintraege(s, "text") if e["wer"] != "photo"]]:
             if text and (r, text) not in schriften and (r != "robot" or "robot" in leute):
                 col, w = _sammlung(sc, f"schrift{len(schriften)}")
                 w.parent = (leute["robot"].get("kopf") or leute["robot"]["halter"]) if r == "robot" else dinge[r]["w"]
                 eng = {"rand": 0.72} if r == "phone" and any(q.get("stil") for q in szenen) else {}
                 sets.aufschrift(r, text, job.get("font"), **eng)
                 schriften[(r, text)] = col
+        for text in [e["text"] for e in bew.eintraege(s, "text", "photo")]:   # Rueckseite: eigener Ort, eigener Schluessel
+            if text and ("photo", ("rueck", text)) not in schriften:
+                col, w = _sammlung(sc, f"schrift{len(schriften)}")
+                w.parent = dinge["photo"]["w"]
+                sets.aufschrift("photo_rueck", text, job.get("font"))
+                schriften[("photo", ("rueck", text))] = col
     extra = _handlung_bauen(sc, szenen, leute, mengen, job.get("font"))
     schirme = _schirme_bauen(sc, szenen, dinge)
     tomate = None
@@ -3254,6 +3291,7 @@ def main():
         kd, ko = sonne("kante", 5, False)
         if optik["licht"] != "ohne_linking":
             empfaenger = [x["col"] for g in (leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + list(schriften.values()) + [x[0] for x in extra.values()]
+            empfaenger += [c for k, c in schirme.items() if isinstance(k, tuple)]   # Rueckseite des Fotos
             empfaenger += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte)
             empfaenger += puppen_.sammlungen(puppen) + glas_.sammlungen(glaeser)
             if not _kante_binden(ko, empfaenger):
@@ -3522,7 +3560,7 @@ def main():
                                "walk" if geht or los else "idle" if spiegeln or f.get("schaut") or sitzt_ or stuhl_ or bord_ else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
                                starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
                                lidschlag=1.0 if schlaf else 0.0 if t < s.get("augen_auf", -1.0) else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
-                               **({"schlaf": True} if schlaf else {}))
+                               **({"schlaf": True} if schlaf else {}), **({"mund_zu": True} if bew.mund_zu(s, f["id"], t) else {}))
             if k in tuer_gang and los:   # Schritte nach der Strecke: am Ziel stehen beide Fuesse
                 u, weit, strecke = tuer_gang[k]
                 schwung = math.sin(math.pi * max(2, round(strecke / (0.45 * g))) * weit) if u < 1.0 else 0.0
@@ -3912,6 +3950,9 @@ def main():
                 text = schild_text(s, r, lt, dauer)
                 if text:
                     schriften[(r, text)].hide_render = False
+                if r == "photo" and bew.eintraege(s, "text", r):   # der Ausschnitt springt beim Umdrehen nicht
+                    text = max(bew.texte(s, r), key=len, default=None)
+                if text:
                     schilder.append(schild_ecken(sets.aufschrift_ort(r, text), text, d["w"].location, klein_k, dreh))
                 if r in glut:
                     ld, teil = glut[r]
@@ -3981,10 +4022,11 @@ def main():
         if len(figs) == 1 and not motiv:   # von Anfang an kleine Figur: sonst steht sie samt Zettel im verdeckten unteren Rand
             ziel = [ziel[0], ziel[1], ziel[2] - schule.klein_blick(s, figs[0]["id"]) * GROESSE[figs[0]["id"]]]
         nah_r = s["requisiten"][0] if motiv and s.get("bewegung") else None
-        if nah_r in ("phone", "calendar") and bew.texte(s, nah_r):   # Detail: Buchstaben mindestens BUCHSTABEN der Bildhoehe
-            ort_s = sets.AUFSCHRIFT_ORT[nah_r]
+        hinten = [e_["text"] for e_ in bew.eintraege(s, "text", "photo") if e_["text"]] if nah_r == "photo" else []
+        if nah_r in ("phone", "calendar") and bew.texte(s, nah_r) or hinten:   # Detail: Buchstaben mindestens BUCHSTABEN der Bildhoehe
+            ort_s = sets.AUFSCHRIFT_ORT["photo_rueck" if hinten else nah_r]
             gr_ = dinge[nah_r]["w"].scale[0]
-            cap = min(bew.cap_hoehe(x_, ort_s[3], ort_s[4]) for x_ in bew.texte(s, nah_r)) * gr_
+            cap = min(bew.cap_hoehe(x_, ort_s[3], ort_s[4]) for x_ in hinten or bew.texte(s, nah_r)) * gr_
             hoehe_bild = min(hoehe_bild, max(0.75, cap / bew.BUCHSTABEN))
             ziel = [motiv[0], motiv[1], 0.65 + ort_s[2] * gr_]
         if s.get("bewegung") and not spiegeln:
