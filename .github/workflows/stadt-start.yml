@@ -25,7 +25,7 @@ jobs:
       contents: write   # Entwuerfe sind nur mit Schreibrecht sichtbar
     strategy:
       fail-fast: false
-      max-parallel: 17   # 3 Plaetze bleiben fuer die Post-Laeufe
+      max-parallel: 10   # like the daily run: leaves runners for the posts
       matrix:
         id: ["a20", "a21", "b19", "b20", "e21"]
     steps:
@@ -105,7 +105,7 @@ jobs:
       contents: write   # Entwuerfe sind nur mit Schreibrecht sichtbar
     strategy:
       fail-fast: false
-      max-parallel: 17   # 3 Plaetze bleiben fuer die Post-Laeufe
+      max-parallel: 10   # like the daily run: leaves runners for the posts
       matrix:
         teil: ${{ fromJSON(needs.plan.outputs.teile) }}
     steps:
