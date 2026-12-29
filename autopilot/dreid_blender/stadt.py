@@ -1574,6 +1574,8 @@ def stellung(s, i, lt, innen):
     dg, dh = variante(i, kam)
     kam_gier = 0.0 if spiegeln or eigene_kamera(s) else (KAMERAS[kam][3] + dg) * (0.7 if innen else 1.0)
     kam_gier = nummer_frei(s, kam_gier)
+    if s.get("viele") == "jar":   # fast frontal: die Regalwand bleibt im Bild
+        kam_gier *= 0.3
     if s.get("scheuche") or s.get("bus_stop"):
         return puppen_.stellung(s, kam_gier, fi, GROESSE)
     if puppen_.weit(s):
@@ -1989,7 +1991,7 @@ def tuer_platz(s, i, innen):
 def grundausschnitt(s, st, innen):
     """Bildausschnitt der Szenenkamera: ziel, hoehe, linse, kam_h, ziel_f, blende, dh (Schilder und Detail-Motiv kommen in main dazu)."""
     fest = tueren_.ausschnitt(s, KAMERAS.get(s["kamera"])) or schule.ausschnitt(s, KAMERAS.get(s["kamera"]))
-    fest = fest or glas_.ausschnitt(s, st, GROESSE)
+    fest = fest or glas_.ausschnitt(s, st, GROESSE, HALB)
     if fest:
         return fest
     if st.get("vorn"):
@@ -3341,17 +3343,25 @@ def main():
 
     def dunkel_stellen(zeit, welt_set, innen, p):
         """Nach licht_stellen: Fenster und Raumlicht um den Anteil p zur Nacht; die Figur bleibt erkennbar (nie schwarz)."""
-        von = HIMMEL[zeit]
+        von, nacht = HIMMEL[zeit], HIMMEL["nacht"]
         sets.stelle_dunkel(zeit, p)
-        umgebung.inputs["Color"].default_value = bew.misch(lin("#D8D2E0" if innen and zeit == "tag" else von[3][0]), lin("#5A66A8"), p)
-        staerke = 0.3 if welt_set.startswith("cellar") else von[3][1] * 0.8
-        umgebung.inputs["Strength"].default_value = staerke + (min(staerke, 0.2) - staerke) * p
-        sd.color = bew.misch(lin(von[4][0])[:3], lin("#8FA6E8")[:3], p)
-        sd.energy *= 1.0 - 0.7 * p
-        fd.energy *= 1.0 - 0.6 * p
-        ad.energy *= 1.0 - 0.5 * p
+        keller = welt_set.startswith("cellar")
+
+        def zu(a, b):
+            return a + (b - a) * p
+        # Umgebung, Sonne, Aufheller, Gesichts- und Kantenlicht wie bei zeit nacht (die naechste Szene passt); die Lampen gehen aus
+        umgebung.inputs["Color"].default_value = bew.misch(lin("#D8D2E0" if innen and zeit == "tag" else von[3][0]), lin(nacht[3][0]), p)
+        umgebung.inputs["Strength"].default_value = zu(0.3 if keller else von[3][1] * 0.8, 0.22)
+        sd.color = bew.misch(lin(von[4][0])[:3], lin(nacht[4][0])[:3], p)
+        sd.energy = zu(sd.energy, nacht[4][1] * 0.6 * (0.45 if keller else 1.0))
+        alt, neu = licht_werte(zeit, optik), licht_werte("nacht", optik)
+        fd.energy = zu(fd.energy, neu["aufheller"] * 0.6)
+        ad.energy = zu(ad.energy, neu["gesicht"] * 0.6)   # das Gesicht bleibt erkennbar
+        stand["kante"] = zu(alt["kante"], neu["kante"])
+        if kd:
+            kd.color = bew.misch(lin(alt["kante_farbe"])[:3], lin(neu["kante_farbe"])[:3], p)
         for d, e_, ist_innen in welten[welt_set]["lichter"]:
-            d.energy *= 1.0 - 0.75 * p
+            d.energy *= 1.0 - 0.92 * p
 
     mit_flamme = any("laterne_aus" in s for s in szenen)
     plaetze = {}   # je Szene: stelle_requisiten (haengt nur am Auftrag)
