@@ -17,7 +17,7 @@ from autopilot.konfig import lade_config  # noqa: E402
 PLATZHALTER = "Placeholder."
 SZENE_FELDER = ("set", "zeit", "figuren", "menge", "requisiten", "starr", "blinzelt", "aufschrift", "kamera", "sprecher", "wetter", "handlungen",
                 "reihen", "alle_laternen", "leerer_tisch", "ohne_tuch",
-                "viele", "offen", "weit", "lichter_aus", "nummer_dann", "reihe", "zuletzt", "auf", "im_bett", "umriss", "laterne_aus", "einsam", "hinter_sofa", "naeher", "dahinter", "stil", "bewegung", "vorn", "klasse", "klasse_art", "klasse_t0", "turm",
+                "viele", "offen", "weit", "lichter_aus", "nummer_dann", "reihe", "zuletzt", "auf", "im_bett", "umriss", "laterne_aus", "einsam", "hinter_sofa", "naeher", "dahinter", "stil", "bewegung", "vorn", "klasse", "klasse_art", "klasse_t0", "klasse_grau", "turm", "wanduhr", "blatt", "turm_bild",
                 "puppe", "puppen", "scheuche", "bus_stop", "an_haltestelle")
 
 

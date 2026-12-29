@@ -435,7 +435,7 @@ def test_klasse_grau_in_jeder_haltung(monkeypatch, bau, art, grau):
     b, _ = lauf(monkeypatch, klasse(GRUPPEN["eine"], art, **({"klasse_grau": True} if grau else {})), stand)
     for bild in (VORHER, NACHHER):
         n = sum(b[bild]["mehr"])
-        assert 3 <= n < 8 if grau else n == 0
+        assert n == len(kinder) if grau else n == 0
 
 
 def test_licht_an_alle_auch_an_die_klasse(monkeypatch, bau, kugeln):
