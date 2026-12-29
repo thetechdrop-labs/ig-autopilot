@@ -126,6 +126,11 @@
       "wer": "robot",
       "ziel": "um",
       "t0": 1.2844
+     },
+     {
+      "art": "schritt",
+      "wer": "bruno",
+      "t0": 1.2844
      }
     ],
     "augen_auf": 1.25

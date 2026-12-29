@@ -227,6 +227,19 @@ def test_roboter_kippt_und_text_bleibt_am_schirm(monkeypatch):
     assert bilder[19]["orte"]["fig_bruno"][0][1] > bilder[0]["orte"]["fig_bruno"][0][1] + 1
 
 
+def test_schritt_zur_seite():
+    s = kipp_szene(kipp("um", "five"), {"art": "schritt", "wer": "bruno", "ab": "five"})
+    s.pop("stil")
+    assert bew.fehler(s) == []
+    s = dreid.loese_handlungen(s, WORTE, 0.0, 2.0)
+    t0 = s["bewegung"][1]["t0"]
+    assert bew.schritt_versatz(s, "bruno", t0 - 0.1) == (0.0, 0.0) and bew.schritt_versatz(s, "robot", 2.0) == (0.0, 0.0)
+    assert bew.schritt_versatz(s, "bruno", t0 + bew.SCHRITT_S) == pytest.approx((-bew.SCHRITT_KIPP, 0.0))
+    tuerszene = an_der_tuer({**tuer("knall", 0.3), "davor": "kid"}, {"art": "schritt", "wer": "kid", "ab": "five"})
+    assert not any("schritt" in f for f in bew.fehler(tuerszene))
+    assert any("schritt: nur mit" in f for f in bew.fehler(szene({"art": "schritt", "wer": "kid", "ab": 0.3})))
+
+
 @pytest.mark.parametrize("eintrag,mehr,meldung", [
     ({"art": "kippen", "wer": "bruno", "ziel": "um", "ab": 0.3}, {}, "nur die Figur robot"),
     (kipp("flach", 0.3), {}, "ziel muss schraeg, um"),

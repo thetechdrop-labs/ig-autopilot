@@ -4,7 +4,7 @@ dreid_blender/stadt.py und stadt_story.py gemeinsam. Eintrag {art, wer, ab, ...}
 import math
 import re
 
-ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht", "aufstehen", "zeiger", "kippen", "sprung", "wurf")
+ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht", "aufstehen", "zeiger", "kippen", "sprung", "wurf", "schritt")
 BLOCK_ARTEN = ("haar", "alt", "groesse", "licht")   # nur stil block, Wirkung in stadt_schule
 ALTERBAR = ("kid", "small_kid", "tutor", "neighbour", "shopkeeper", "mother", "woman", "man")   # haar, alt, groesse
 HAAR_ZIELE, ALT_ZIELE, GROESSE_BEREICH, MAX_HAAR = ("grau", "eigen"), ("an", "aus"), (0.55, 0.95), 2
@@ -32,6 +32,7 @@ KIPP_ZIELE, KIPP_KAMERAS = ("schraeg", "um"), ("wide", "medium")
 ZUCK_S, FALL_UM_S, KIPP_S = 0.3, 0.35, 0.55   # kippen: Zucken, Umfallen, ganze Dauer samt Nachfedern
 SCHRAEG = math.radians(15)
 SPRUNG_S, SPRUNG = 0.4, (0.4, 2.2, 0.35)   # sprung: Sekunden; zur Seite, nach hinten, hoch
+SCHRITT_S, SCHRITT_TUER, SCHRITT_KIPP = 0.4, 0.35, 0.95   # schritt: Sekunden; Weite nach links vor der Tuer bzw. neben dem kippenden robot
 WURF_S, RUCK_S = 0.35, 0.3   # wurf: Flug bis zum Treffer; so lange ruckt der Kopf
 WURF_VON = (2.6, -0.6, 0.3)  # Start neben dem Treffer: rechts, vor der Figur, etwas hoeher
 FUSS, KOPF_SEITE, KOPF_UNTEN = 0.36, 0.635, 1.06   # Figur robot: Fusskante, halbe Kopfbreite, Kopfunterkante
@@ -82,7 +83,8 @@ def fehler(s):
     if not isinstance(liste, list) or not all(isinstance(e, dict) for e in liste):
         return ["muss eine Liste von Objekten sein"]
     grenze = MAX_BLOCK if s.get("stil") == "block" or kippt({"bewegung": liste}) else MAX_EINTRAEGE   # kippen samt sprung: sechs Eintraege
-    out = [f"hoechstens {grenze} Eintraege, nicht {len(liste)}"] if len(liste) > grenze else []
+    zahl = sum(not (isinstance(e, dict) and e.get("art") == "schritt") for e in liste)   # der Schritt zur Seite zaehlt nicht mit
+    out = [f"hoechstens {grenze} Eintraege, nicht {zahl}"] if zahl > grenze else []
     req = s.get("requisiten") if isinstance(s.get("requisiten"), list) else []
     figs = [f.get("id") for f in s.get("figuren") or [] if isinstance(f, dict)]
     worte = [wort_kern(w) for w in s["satz"].split()] if isinstance(s.get("satz"), str) else None
@@ -113,6 +115,13 @@ def fehler(s):
                 out.append(f"wurf: Figur {str(wer)[:40]!r} steht nicht in der Szene")
             if s.get("stil") != "block" or sum(x.get("art") == "wurf" for x in liste) > 1:
                 out.append("wurf: nur mit stil block, einmal je Szene")
+        elif art == "schritt":
+            if wer not in figs or wer == "robot":
+                out.append(f"schritt: Figur {str(wer)[:40]!r} steht nicht in der Szene")
+            if not kippt({"bewegung": [x for x in liste if isinstance(x, dict)]}) and not any(isinstance(x, dict) and "davor" in x for x in liste):
+                out.append("schritt: nur mit tuer davor oder neben einem kippenden robot")
+            if sum(isinstance(x, dict) and x.get("art") == "schritt" for x in liste) > 1:
+                out.append("schritt: einmal je Szene")
         elif art in ("kippen", "sprung"):
             out += _kipp_eintrag(s, e, figs, liste, req)
         elif art in ("arm", "mimik", "sitz", "gehen", "aufstehen"):
@@ -416,6 +425,14 @@ def sprung_versatz(s, fid, x, t):
         weg = _weich(p)
         out = (math.copysign(SPRUNG[0], x) * weg, SPRUNG[1] * weg, SPRUNG[2] * math.sin(math.pi * p))
     return out
+
+
+def schritt_versatz(s, fid, t):
+    """(dx, dz): ein Schritt nach links, mit kleinem Heben."""
+    for e in eintraege(s, "schritt", fid):
+        p = 1.0 if e.get("t0") is None else min(1.0, max(0.0, (t - e["t0"]) / SCHRITT_S))
+        return -(SCHRITT_KIPP if kippt(s) else SCHRITT_TUER) * _weich(p), 0.1 * math.sin(math.pi * p)
+    return 0.0, 0.0
 
 
 def wurf(s, t):

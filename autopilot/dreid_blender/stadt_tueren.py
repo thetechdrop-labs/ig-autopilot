@@ -17,7 +17,7 @@ RAHMEN_KLEIN, FLUR_KLEIN = 0.72, 0.64   # so passt die Figur in den Rahmen bzw. 
 FLUR_X, FLUR_Y = 1.3, 0.3
 DAVOR_TUER, DAVOR_FIGUR = (0.72, 0.9), (-0.62, 0.25, 0.9)   # tuer davor: Ort der Tuer (x, y), Figur (x, y, Gieren zur Tuer)
 KIPP_ROBOTER, KIPP_ANDERE = (0.75, 0.0, -0.1), (-0.75, 0.0, 0.3)   # kippen: robot rechts, faellt nach links (x, y, Gieren)
-KIPP_BILD = {"ziel": [-0.45, 0.3, 1.2], "hoehe": 7.7, "ziel_f": 0.62}
+KIPP_BILD = {"ziel": [-0.6, 0.3, 1.2], "hoehe": 7.7, "ziel_f": 0.62}
 DAVOR_BILD = {"ziel": [0.0, 0.9, 1.25], "hoehe": 5.8, "ziel_f": 0.66}
 # Schwelle der eingebauten Tueren und der Haustuer: (x, y, z)
 SCHWELLE = {"house_front": (-0.43, 2.15, 0.24), "hallway": (0.0, 3.9, 0.0), "school_front": (0.0, 2.9, 0.36)}

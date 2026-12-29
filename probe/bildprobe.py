@@ -242,6 +242,18 @@ def anfang(blender, aus, nummer):
     from autopilot import dreid
     job = json.loads((HIER / "anfang" / f"{nummer}.json").read_text(encoding="utf-8"))
     schriften = dreid.ROOT / "assets" / "fonts"
+    if os.environ.get("ANFANG_TEIL"):   # alle Bilder von Szene 1, auf mehrere Rechner verteilt; roh, ohne Tonwerte
+        teil, teile = (int(x) for x in os.environ["ANFANG_TEIL"].split("/"))
+        letztes = int(job["segs"][1]["start"] * job["fps"]) + 1
+        job.update(ausgabe=str(aus / "roh" / "film"), font=str(schriften / "Inter.ttf"), font_mono=str(schriften / "JetBrainsMono.ttf"),
+                   von=teil, schritt=teile, bis=letztes)
+        if not lauf(blender, "film", job, 2400):
+            sys.exit("Lauf film fehlgeschlagen")
+        ziel = aus / "bilder"
+        ziel.mkdir(parents=True, exist_ok=True)
+        for p in sorted((aus / "roh" / "film").glob("f_*.png")):
+            Image.open(p).convert("RGB").save(ziel / f"v{nummer}_{p.stem[2:]}.jpg", quality=97, subsampling=0)
+        return
     schritt = job["fps"] // 2
     job.update(ausgabe=str(aus / "roh" / "film"), font=str(schriften / "Inter.ttf"), font_mono=str(schriften / "JetBrainsMono.ttf"),
                von=0, schritt=schritt, bis=5 * schritt)

@@ -122,6 +122,11 @@
       "wer": "kid",
       "ziel": "runter",
       "t0": 1.3627
+     },
+     {
+      "art": "schritt",
+      "wer": "kid",
+      "t0": 1.3627
      }
     ],
     "augen_auf": 1.25
