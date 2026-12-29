@@ -121,14 +121,10 @@
     ],
     "menge": false,
     "requisiten": [
-     "board",
      "door_closed"
     ],
     "kamera": "medium",
     "sprecher": null,
-    "aufschrift": {
-     "board": "ABC DEFGHI KLMNOPRST UVWYZ ABC DEFGH"
-    },
     "stil": "block",
     "bewegung": [
      {
@@ -146,13 +142,6 @@
       "t0": 0.1
      },
      {
-      "art": "arm",
-      "wer": "brother_b",
-      "ziel": "zeigen",
-      "auf": "kid",
-      "t0": 0.1
-     },
-     {
       "art": "wurf",
       "wer": "kid",
       "t0": 0.25
@@ -161,6 +150,18 @@
       "art": "mimik",
       "wer": "kid",
       "ausdruck": "sad",
+      "t0": 0.6
+     },
+     {
+      "art": "mimik",
+      "wer": "brother_a",
+      "ausdruck": "happy",
+      "t0": 0.6
+     },
+     {
+      "art": "mimik",
+      "wer": "brother_b",
+      "ausdruck": "happy",
       "t0": 0.6
      }
     ],
