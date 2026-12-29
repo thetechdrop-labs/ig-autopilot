@@ -7,6 +7,7 @@ import re
 ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht", "aufstehen", "zeiger", "kippen", "sprung", "wurf", "schritt", "glas", "dunkel")
 BLOCK_ARTEN = ("haar", "alt", "groesse", "licht")   # nur stil block, Wirkung in stadt_schule
 ALTERBAR = ("kid", "small_kid", "tutor", "neighbour", "shopkeeper", "mother", "woman", "man")   # haar, alt, groesse
+KLEINBAR = ("bruno", "mum", "emma", "max", "mayor", "teacher", "shopkeeper", "elder")   # groesse ohne stil: als Kind, die ganze Szene lang
 HAAR_ZIELE, ALT_ZIELE, GROESSE_BEREICH, MAX_HAAR = ("grau", "eigen"), ("an", "aus"), (0.55, 0.95), 2
 FLUG_S = 0.6   # Sekunden, die ein Lichtpunkt unterwegs ist
 HAENDE = {"links": -1, "rechts": 1}   # Seite im Bild, wie die Plaetze
@@ -482,7 +483,8 @@ def flug(ziel, p):
 
 def _block_eintrag(s, e, figs):
     art, wer, out = e["art"], e.get("wer"), []
-    if s.get("stil") != "block":
+    rund = art == "groesse" and not s.get("stil")
+    if s.get("stil") != "block" and not rund:
         out.append(f"{art}: nur mit stil block")
     if wer not in figs:
         return out + [f"{art}: Figur {str(wer)[:40]!r} steht nicht in der Szene"]
@@ -491,8 +493,13 @@ def _block_eintrag(s, e, figs):
         if nach != "alle" and (nach == wer or nach not in figs):
             out.append("licht: nach muss alle oder eine andere Figur der Szene sein")
         return out
-    if wer not in ALTERBAR:
-        out.append(f"{art}: nur fuer {', '.join(ALTERBAR)}")
+    if wer not in (KLEINBAR if rund else ALTERBAR):
+        out.append(f"{art}: nur fuer {', '.join(KLEINBAR if rund else ALTERBAR)}")
+    if rund:
+        if e.get("ab") is not None or e.get("t0") is not None:
+            out.append("groesse: von Anfang an (ab null), am Wort nur mit stil block")
+        if any(f.get("id") == wer and f.get("aktion") == "hold" for f in s.get("figuren") or [] if isinstance(f, dict)):
+            out.append("groesse: ohne stil nicht mit aktion hold")
     ziel = e.get("ziel")
     if art == "groesse":
         unten, oben = GROESSE_BEREICH
