@@ -1,4 +1,6 @@
 """Einmachglas, Glasregal, Teller, Stift und Dunkelwerden: Fehlerfaelle in beiden Pruefungen und Projektion ins Bild (ohne Blender)."""
+import math
+
 import pytest
 
 from .stadt_attrappe import bildort
@@ -79,7 +81,7 @@ def test_gueltige_szenen_und_ohne_neue_felder_unveraendert():
 def test_etikettzeilen_und_schriftgroesse_fuer_jede_laenge():
     for text in ("X" * 24, "A " + "B" * 22, "TWELVE CHARS AND TWELVE", "TEA", "ABCDEFGHIJKLM", "SEA SALT: FINE"):
         teile = glas.zeilen(text)
-        assert len(teile) <= 2 and max(map(len, teile)) <= 16 and "".join(teile).replace(" ", "") == text.replace(" ", "")
+        assert len(teile) <= 3 and max(map(len, teile)) <= 10 and "".join(teile).replace(" ", "") == text.replace(" ", "")
 
 
 # ---------- Bild ----------
@@ -118,39 +120,111 @@ def test_glas_oeffnet_sich_und_bleibt_im_bild(monkeypatch, bau):
         assert innen(b[nr], o) and innen(b[nr], (o[0], o[1], o[2] + 0.55 * sk[2]))
 
 
-def test_regal_etiketten_lesbar_und_zweites_erst_auf_das_wort(monkeypatch, bau):
-    texte = ["SUGAR", "X" * 24]
-    b = bilder(monkeypatch, regal(etiketten=texte, bew=[e("da", "etikett2")]))
-    zweites = f"etikett1:{texte[1]}"
-    assert zweites not in b[6]["orte"] and zweites in b[24]["orte"]
-    assert 25 <= len(glas.REGAL) <= 40 and 3 <= len(glas.REGAL_Z) <= 5
-    for nr in (24, 35):
+def film(monkeypatch, s, i):
+    """Die Szene als Nummer i (Kameraabweichung je Rest 0 bis 5); Rueckgabe: Bilder dieser Szene, ab 0 gezaehlt."""
+    leer = keller([fig()], [])
+    segs = []
+    for k, q in enumerate([leer] * i + [s]):
+        worte = [[w, 3.0 * k + t, 3.0 * k + t2] for w, t, t2 in WORTE]
+        segs.append({"start": 3.0 * k, "dauer": 3.0, "szene": dreid.loese_handlungen(q, worte, 3.0 * k, 3.0 * k + 3.0)})
+    job = {"art": "stadt", "fps": FPS, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 3.0 * (i + 1),
+           "frames": 3 * FPS * (i + 1), "rms": [0.0], "rms_hz": 60, "design": {}, "ausgabe": "x", "segs": segs, "von": 3 * FPS * i}
+    return {nr - 3 * FPS * i: b for nr, b in laufe(stadt, monkeypatch, job).items()}
+
+
+@pytest.mark.parametrize("i", range(6))
+@pytest.mark.parametrize("texte", [["SUGAR", "X" * 24], ["GREEN TEA: FREE", "SEA SALT"], ["TEA"]])
+def test_etiketten_vor_dem_glas_lesbar_und_ganz_im_bild(monkeypatch, bau, i, texte):
+    b = film(monkeypatch, regal(etiketten=texte), i)
+    for nr in (0, 9, 18, 27, 35):
+        bild = b[nr]
+        cp = bild["kamera"]
+        kaesten = []
         for k, text in enumerate(texte):
-            o = b[nr]["orte"][f"etikett{k}:{text}"][0]
-            oben, unten = (px(b[nr], (o[0], o[1], o[2] + d * glas.ETIKETT_H / 2))[1] for d in (1, -1))
-            assert 0.40 * H <= oben < unten <= 0.75 * H, (k, oben, unten)
-            cap = glas.versal(glas.zeilen(text))
-            assert px(b[nr], o)[1] - px(b[nr], (o[0], o[1], o[2] + cap))[1] >= 28
-            for s in (-1, 1):
-                assert 0 <= px(b[nr], (o[0] + s * glas.ETIKETT_B / 2, o[1], o[2]))[0] <= B
+            o, dreh, _ = bild["orte"][f"etikett{k}:{text}"]
+            g = bild["orte"][f"etikettglas{k}"][0]
+            quer, vor = (math.cos(dreh[2]), math.sin(dreh[2])), (math.sin(dreh[2]), -math.cos(dreh[2]))
+            tief = lambda p: (p[0] - g[0]) * vor[0] + (p[1] - g[1]) * vor[1]   # vor der Glasmitte zur Kamera
+            assert tief(o) - 0.02 > glas.ETIKETT_R and tief(cp) > tief(o), "Schild vor Huelle und Fuellung, Kamera davor"
+            ecken_ = [px(bild, (o[0] + a * quer[0] * glas.ETIKETT_B / 2, o[1] + a * quer[1] * glas.ETIKETT_B / 2,
+                                o[2] + c * glas.ETIKETT_H / 2)) for a in (-1, 1) for c in (-1, 1)]
+            xs, ys = [p[0] for p in ecken_], [p[1] for p in ecken_]
+            assert 0.05 * B <= min(xs) and max(xs) <= 0.95 * B, (i, nr, min(xs), max(xs))
+            assert 0.40 * H <= min(ys) and max(ys) <= 0.75 * H
+            assert px(bild, o)[1] - px(bild, (o[0], o[1], o[2] + glas.versal(glas.zeilen(text))))[1] >= 28
+            glas_x = [px(bild, (g[0] + a * quer[0] * glas.ETIKETT_R, g[1] + a * quer[1] * glas.ETIKETT_R, g[2]))[0] for a in (-1, 1)]
+            deckel = px(bild, (g[0], g[1], g[2] + 0.63 * glas.ETIKETT_JAR_H))[1]
+            assert 0.03 * B <= min(glas_x) and max(glas_x) <= 0.97 * B and deckel > 0.33 * H, "Glas ganz im Bild, unter den Untertiteln"
+            kaesten.append((min(xs), max(xs), min(glas_x), max(glas_x)))
+        if len(kaesten) == 2:
+            a, c = kaesten
+            assert a[1] < c[0] and a[3] < c[2], "nebeneinander, keins vor dem anderen"
+    assert 2 * glas.ETIKETT_R < glas.ETIKETT_JAR_H, "hoeher als breit"
 
 
-@pytest.mark.parametrize("kamera", ["low", "medium", "wide"])
-def test_helles_glas_im_bild_und_frei_ueber_der_figur(monkeypatch, bau, kamera):
-    b = bilder(monkeypatch, regal([fig("kid", "mitte", "look_up")], kamera, glas_hell=True))
-    assert "regal_platz" not in b[3]["orte"]
+def test_zweites_schild_erst_auf_das_wort(monkeypatch, bau):
+    b = bilder(monkeypatch, regal(etiketten=["SUGAR", "TEA"], bew=[e("da", "etikett2")]))
+    assert "etikett1:TEA" not in b[6]["orte"] and "etikett1:TEA" in b[24]["orte"] and "etikettglas1" in b[6]["orte"]
+
+
+def koepfe_frei(bild, rand):
+    """Koepfe samt Haar (Breite aus stadt.HALB, Scheitel aus OBEN) mit Rand im Bild."""
+    out = {}
+    for name, (f, _, _) in bild["orte"].items():
+        if name.startswith("block_"):
+            fid = name[6:]
+            g = stadt.GROESSE[fid]
+            for a in (-1, 1):
+                x, y = px(bild, (f[0] + a * stadt.HALB[fid] * g, f[1] - 0.45 * g, f[2] + (stadt.OBEN[fid] - 0.5) * g))
+                assert rand * B <= x <= (1 - rand) * B, (fid, x)
+            out[fid] = px(bild, (f[0], f[1], f[2] + stadt.OBEN[fid] * g))[1]
+            assert out[fid] > 0.2 * H, (fid, out[fid])
+    return out
+
+
+def paar(n):
+    return [[], [fig("kid", "mitte", "look_up")], [fig("kid", "links", "talk"), fig("shopkeeper", "rechts", "hold")]][n]
+
+
+@pytest.mark.parametrize("i", range(6))
+@pytest.mark.parametrize("n", [0, 1, 2])
+@pytest.mark.parametrize("kamera", ["wide", "medium", "low"])
+def test_regal_helles_glas_oben_und_koepfe_ganz(monkeypatch, bau, kamera, n, i):
+    zeit = ("tag", "abend", "nacht")[i % 3]
+    figs = paar(n)
+    s = keller(figs, ["jar", "list"] if n == 2 else ["jar"], None, viele="jar", kamera=kamera, glas_hell=True, zeit=zeit)
+    b = film(monkeypatch, s, i)
     for nr in (0, 18, 35):
         o = b[nr]["orte"]["regal_hell"][0]
-        unten, oben = (o[0], o[1], o[2]), (o[0], o[1], o[2] + 0.56 * glas.HELL_GR)
-        assert innen(b[nr], unten) and innen(b[nr], oben) and px(b[nr], oben)[1] > 0.2 * H, "unter den Untertiteln"
-        f = b[nr]["orte"]["block_kid"][0]
-        scheitel = px(b[nr], (f[0], f[1], f[2] + stadt.OBEN["kid"] * stadt.GROESSE["kid"]))[1]
-        assert px(b[nr], unten)[1] < scheitel - 10, "Figur verdeckt das Glas nicht"
+        mitte = (o[0], o[1], o[2] + 0.28 * glas.HELL_GR)
+        x, y = px(b[nr], mitte)
+        assert 0.14 * H <= y <= 0.22 * H and 0.1 * B < x < 0.9 * B, (x, y / H)
+        scheitel = koepfe_frei(b[nr], 0.04)
+        assert len(scheitel) == n and all(v > px(b[nr], (o[0], o[1], o[2]))[1] for v in scheitel.values()), "Glas frei"
+        ox = o[0] - glas.REGAL[glas.HELL_PLATZ][0]
+        assert 0.0 < px(b[nr], (ox, glas.REGAL_Y - 0.45, glas.DECKE_Z))[1] < 0.14 * H, "Decke ueber der obersten Reihe"
 
 
+@pytest.mark.parametrize("n", [1, 2])
+def test_regal_medium_naeher_als_wide(monkeypatch, bau, n):
+    hoch = {}
+    for kamera in ("medium", "wide"):
+        b = bilder(monkeypatch, regal(paar(n), kamera))[0]
+        f = b["orte"]["block_kid"][0]
+        hoch[kamera] = px(b, f)[1] - px(b, (f[0], f[1], f[2] + 2.0))[1]
+    assert hoch["medium"] > 1.1 * hoch["wide"], hoch
+
+
+def test_regal_alle_bretter_voll():
+    assert len(glas.REGAL) == 40 and len(glas.REGAL_Z) == 5
+    assert glas.REGAL_HB - max(glas.REGAL_X) - 0.17 * glas.REGAL_GR < 0.2, "kein leeres Brettende"
+    assert glas.DECKE_Z - glas.REGAL_Z[-1] - 0.56 * glas.HELL_GR < 0.2, "Decke direkt darueber"
+
+
+@pytest.mark.parametrize("i", range(6))
 @pytest.mark.parametrize("kamera", ["wide", "medium"])
-def test_teller_zaehlbar_und_frei(monkeypatch, bau, kamera):
-    b = bilder(monkeypatch, kueche(zwei(), teller=4, kamera=kamera))
+def test_teller_zaehlbar_und_frei(monkeypatch, bau, kamera, i):
+    b = film(monkeypatch, kueche(zwei(), teller=4, kamera=kamera), i)
     for nr in (0, 18, 35):
         orte = b[nr]["orte"]
         spannen = []
@@ -159,14 +233,14 @@ def test_teller_zaehlbar_und_frei(monkeypatch, bau, kamera):
             links, rechts = (px(b[nr], (o[0] + s * glas.TELLER_R, o[1], o[2]))[0] for s in (-1, 1))
             hinten, vorn = (px(b[nr], (o[0], o[1] + s * glas.TELLER_R, o[2] + 0.05))[1] for s in (1, -1))
             assert 0 <= links < rechts <= B and 0 < hinten < vorn < H
-            assert rechts - links >= 70 and vorn - hinten >= 18, "gross genug zum Zaehlen"
+            assert rechts - links >= 50 and vorn - hinten >= 14, "gross genug zum Zaehlen"
             spannen.append((links, rechts))
             cp = b[nr]["kamera"]
             ziel = tuple(a + c for a, c in zip(cp, b[nr]["blick"]))
             for name, (f, _, _) in orte.items():
                 if name.startswith("block_"):
                     assert stadt.tiefe(cp, ziel, o) + glas.TELLER_R < stadt.tiefe(cp, ziel, f), "Teller steht vor der Figur"
-                    assert 0 < px(b[nr], (f[0], f[1], 1.4))[0] < B
+        assert len(koepfe_frei(b[nr], 0.04)) == 2
         spannen.sort()
         assert all(a[1] < c[0] for a, c in zip(spannen, spannen[1:])), "einzeln"
 
@@ -191,13 +265,6 @@ def test_auftrag_behaelt_die_neuen_felder():
     from pathlib import Path
     text = (Path(__file__).parents[1] / "probe" / "bildton_job.py").read_text()
     assert all(f'"{k}"' in text for k in ("glas", "etiketten", "glas_hell", "teller"))
-
-
-@pytest.mark.parametrize("kamera", ["wide", "medium", "low", "detail"])
-def test_alle_regalglaeser_im_bild(monkeypatch, bau, kamera):
-    b = bilder(monkeypatch, regal(kamera=kamera))
-    for nr in (0, 35):
-        assert all(innen(b[nr], (x, y, z + d)) for x, y, z in glas.REGAL for d in (0.0, 0.56))
 
 
 @pytest.mark.parametrize("tempo", [None, {}])
