@@ -293,6 +293,11 @@ def _handlungsfelder(s, da):
             if e["art"] == "text":
                 neu["text"] = _aufschrift({e["wer"]: e["text"]}, [e["wer"]]).get(e["wer"], "")
             out["bewegung"].append(neu)
+    if "augen_auf" in s:
+        v = s["augen_auf"]
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            raise ValueError("augen_auf muss eine Zahl sein")
+        out["augen_auf"] = float(v)
     if "viele" in s:
         v = s["viele"]
         if v not in tuple(VIELE_SETS):
@@ -3441,7 +3446,7 @@ def main():
                 figuren.bewege(fig, t * NAEHER_GANG if geht else t, ausdruck_,
                                "walk" if geht or los else "idle" if spiegeln or f.get("schaut") or sitzt_ or stuhl_ or bord_ else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
                                starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
-                               lidschlag=1.0 if schlaf else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
+                               lidschlag=1.0 if schlaf else 0.0 if t < s.get("augen_auf", -1.0) else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
                                **({"schlaf": True} if schlaf else {}))
             if k in tuer_gang and los:   # Schritte nach der Strecke: am Ziel stehen beide Fuesse
                 u, weit, strecke = tuer_gang[k]
