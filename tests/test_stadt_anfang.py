@@ -262,7 +262,15 @@ def test_wurf_fliegt_trifft_und_der_fleck_bleibt(monkeypatch, bau):
     s = dreid.loese_handlungen(szene({"art": "wurf", "wer": "kid", "ab": 0.3}), WORTE, 0.0, 2.0)
     job = {"art": "stadt", "fps": 20, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 2.0, "frames": 40,
            "rms": [0.0], "rms_hz": 60, "design": {}, "ausgabe": "x", "segs": [{"start": 0.0, "dauer": 2.0, "szene": s}]}
-    fleck = lambda: [not o.hide_render for o in bau.teile if o.farbe == "#D8232A"]
+    fleck = lambda: [not o.hide_render for o in bau.teile if o.farbe in stadt.block.TOMATE]
     bilder = laufe(stadt, monkeypatch, job, leute=stadt_figuren, nach_bild=fleck)
     assert ["wurf" in bilder[n]["orte"] for n in (0, 8, 12, 15, 39)] == [False, True, True, False, False]
     assert not any(bilder[12]["mehr"]) and bilder[13]["mehr"] and all(bilder[13]["mehr"]) and all(bilder[39]["mehr"])
+
+
+def test_fleck_laesst_auge_und_mund_frei():
+    x, _, z = stadt.block.FLECK_ORT
+    auge_unten, auge_x = 0.6 - stadt.block.AUGE_H / 2, 0.265
+    for dx, dz, b, h, farbe in stadt.block.FLECK:
+        assert z + dz + h / 2 <= auge_unten and x + dx - b / 2 >= 0.17 and x + dx + b / 2 <= 0.6 and 0 <= farbe < len(stadt.block.TOMATE)
+    assert {q[4] for q in stadt.block.FLECK} == {0, 1, 2}
