@@ -208,6 +208,13 @@ def _wort_kern(w):
 BEWEGUNG_S = 0.45   # wie dreid_blender/stadt_bewegung.DAUER
 ZEIGER_S = 1.2      # wie stadt_bewegung.ZEIGER_S
 FLUG_S = 0.6        # wie stadt_bewegung.FLUG_S: so lange fliegt ein Lichtpunkt
+AUGEN_AUF_S = 1.25  # so lange blinzelt am Filmanfang niemand
+
+
+def augen_auf(szene, folge, start):
+    """Feld augen_auf (Sekunde im Film) fuer Szene 1: nur mit regelzeile oder `ab` in Sekunden, sonst leer."""
+    zahl = any(isinstance(b.get("ab"), (int, float)) and not isinstance(b.get("ab"), bool) for b in (szene or {}).get("bewegung") or [])
+    return {"augen_auf": round(start + AUGEN_AUF_S, 4)} if szene and (zahl or (folge or {}).get("regelzeile") is True) else {}
 
 
 def loese_handlungen(szene, woerter, start, ende):
@@ -245,10 +252,20 @@ def loese_handlungen(szene, woerter, start, ende):
         out.append({"art": art, "t0": round(t0, 4), "t1": round(min(t1, ende), 4), **({"wer": wer} if wer else {})})
     neu = {**szene, "handlungen": out} if out else dict(szene)
     if szene.get("bewegung"):
-        worte = [None if b.get("ab") is None else finde(b["ab"], b.get("n", 1))[1] for b in szene["bewegung"]]
+        def wann(b):
+            ab = b.get("ab")
+            if isinstance(ab, (int, float)) and not isinstance(ab, bool):   # Sekunden seit Szenenbeginn
+                if not 0 <= ab <= ende - start:
+                    raise DreidFehler(f"bewegung {b.get('art')}: ab={ab} liegt nicht in der Szene (0 bis {ende - start:.2f} s)")
+                return start + ab
+            return None if ab is None else finde(ab, b.get("n", 1))[1]
+        worte = [wann(b) for b in szene["bewegung"]]
         dauern = [{"licht": FLUG_S, "zeiger": ZEIGER_S}.get(b.get("art"), BEWEGUNG_S) for b in szene["bewegung"]]
         zeit = [None if w is None else round(max(start, min(w, ende - d)), 4) for w, d in zip(worte, dauern)]   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
         belegt, tueren = {}, {}
+        teil_von = lambda b: ({"weg": "da", "aufstehen": "sitz"}.get(b["art"], b["art"]), b.get("wer"), b.get("hand"))
+        gemischt = {t: start for t in map(teil_von, szene["bewegung"])
+                    if len({isinstance(b["ab"], str) for b in szene["bewegung"] if teil_von(b) == t and b.get("ab") is not None}) == 2}
         for k in sorted((k for k, w in enumerate(worte) if w is not None), key=lambda k: worte[k]):   # am Szenenende auf denselben Beginn geklemmt: Reihenfolge der Woerter behalten
             b = szene["bewegung"][k]
             if b["art"] in ("tuer", "riegel") or b["art"] == "gehen" and b.get("ziel") == "herein":
@@ -260,10 +277,15 @@ def loese_handlungen(szene, woerter, start, ende):
                         zeit[k] = round(max(zeit[k], davor if wort == worte[k] else davor + 0.05), 4)
                 tueren.update({n: (zeit[k], worte[k]) for n in nrn})
                 continue
-            teil = ({"weg": "da", "aufstehen": "sitz"}.get(b["art"], b["art"]), b.get("wer"), b.get("hand"))
-            while belegt.get((*teil, zeit[k]), worte[k]) != worte[k]:   # zweimal dasselbe Wort bleibt ein Fehler
+            teil = teil_von(b)
+            art_ab = isinstance(b["ab"], str)
+            if teil in gemischt:   # Wort und Zahl fuer dasselbe Teil: nach der Zeit, der spaetere Uebergang erst nach dem frueheren
+                zeit[k] = round(max(zeit[k], gemischt[teil]), 4)
+                gemischt[teil] = zeit[k] + dauern[k]
+            marke = (worte[k], art_ab)
+            while belegt.get((*teil, zeit[k]), marke) != marke:   # zweimal dasselbe Wort bleibt ein Fehler
                 zeit[k] = round(zeit[k] + 0.05, 4)
-            belegt[(*teil, zeit[k])] = worte[k]
+            belegt[(*teil, zeit[k])] = marke
         neu["bewegung"] = [{**{k: v for k, v in b.items() if k not in ("ab", "n")}, "t0": t0} for b, t0 in zip(szene["bewegung"], zeit)]
     if szene.get("klasse_ab"):
         neu["klasse_t0"] = round(max(start, min(finde(neu.pop("klasse_ab"))[1], ende - BEWEGUNG_S)), 4)
@@ -301,6 +323,8 @@ def job_aus(art, segs, dauer, wav, design, cfg, ordner, engine, folge=None):
     if art == "stadt":   # jedes seg mit Szenen-Dict (Outro: None, letzte Szene halten), Job mit serie/folge/titel
         for j, s in zip(job["segs"], segs):
             j["szene"] = loese_handlungen(s.get("szene"), j["woerter"], j["start"], j["start"] + j["dauer"])
+            if j is job["segs"][0] and j["szene"]:
+                j["szene"] = {**j["szene"], **augen_auf(s.get("szene"), folge, j["start"])}
             if s.get("art") == "outro":   # die Schlusszeile spricht der Erzaehler: niemand im stehenden Bild bewegt den Mund
                 ab = int(j["start"] * RMS_HZ)
                 job["rms"] = job["rms"][:ab] + [0.0] * len(job["rms"][ab:])
