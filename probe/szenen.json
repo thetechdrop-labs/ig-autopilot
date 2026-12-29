@@ -1,239 +1,364 @@
 [
  {
-  "name": "p1287",
+  "name": "p1293",
   "dauer": 3.0,
   "szene": {
-   "set": "square",
+   "set": "kitchen",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "neighbour",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "kid",
+     "id": "mum",
      "ausdruck": "neutral",
      "aktion": "hold",
-     "platz": "mitte"
-    },
-    {
-     "id": "shopkeeper",
-     "ausdruck": "neutral",
-     "aktion": "idle",
      "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "list"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "vorn": "kid",
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "licht",
-     "wer": "neighbour",
-     "nach": "shopkeeper",
-     "ab": "eins"
     },
     {
-     "art": "mimik",
-     "wer": "neighbour",
+     "id": "bruno",
      "ausdruck": "neutral",
-     "ab": "drei"
-    },
-    {
-     "art": "arm",
-     "wer": "kid",
-     "ziel": "vor",
-     "ab": "sechs"
-    },
-    {
-     "art": "da",
-     "wer": "list",
-     "ab": "sieben"
-    }
-   ]
-  }
- },
- {
-  "name": "p1288",
-  "dauer": 3.0,
-  "szene": {
-   "set": "square",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "list"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "aufschrift": {
-    "list": "ABCD: 8 EFGHIK"
-   },
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "arm",
-     "wer": "kid",
-     "ziel": "vor",
-     "ab": null
-    },
-    {
-     "art": "mimik",
-     "wer": "kid",
-     "ausdruck": "scared",
-     "ab": "sechs"
-    }
-   ]
-  }
- },
- {
-  "name": "p1289",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "hold",
+     "aktion": "look_right",
      "platz": "links"
-    },
-    {
-     "id": "shopkeeper",
-     "ausdruck": "neutral",
-     "aktion": "talk",
-     "platz": "rechts"
     }
    ],
    "menge": false,
    "requisiten": [
-    "list",
-    "jar"
+    "photo"
    ],
    "kamera": "wide",
-   "sprecher": "shopkeeper",
-   "aufschrift": {
-    "list": "ABCD: 8 EFGHIK"
-   },
-   "stil": "block",
+   "sprecher": null,
+   "weit": true,
    "bewegung": [
     {
-     "art": "arm",
-     "wer": "kid",
-     "ziel": "vor",
-     "ab": null
+     "art": "text",
+     "wer": "photo",
+     "ab": "acht",
+     "text": ""
     }
-   ],
-   "viele": "jar"
+   ]
   }
  },
  {
-  "name": "p1290",
+  "name": "p1294",
   "dauer": 3.0,
   "szene": {
-   "set": "cellar",
-   "zeit": "tag",
+   "set": "kitchen",
+   "zeit": "abend",
    "figuren": [
     {
-     "id": "kid",
-     "ausdruck": "scared",
+     "id": "bruno",
+     "ausdruck": "sad",
      "aktion": "talk",
      "platz": "links"
     },
     {
-     "id": "shopkeeper",
+     "id": "mum",
+     "ausdruck": "scared",
+     "aktion": "look_left",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "medium",
+   "sprecher": "bruno",
+   "weit": true,
+   "bewegung": [
+    {
+     "art": "klingel",
+     "wer": "phone",
+     "ab": null,
+     "ziel": "aus"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1295",
+  "dauer": 3.0,
+  "szene": {
+   "set": "bedroom",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "scared",
+     "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "door_closed"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "weit": true,
+   "bewegung": [
+    {
+     "art": "mimik",
+     "wer": "bruno",
+     "ab": null,
+     "ausdruck": "scared",
+     "mund": "zu"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1296",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "klingel",
+     "wer": "phone",
+     "ab": null,
+     "ziel": "an"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1297",
+  "dauer": 3.0,
+  "szene": {
+   "set": "cellar",
+   "zeit": "nacht",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "photo"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "photo",
+     "ab": null,
+     "text": "A BCDE FGH IKLMN"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1298",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "mum",
+     "ausdruck": "scared",
+     "aktion": "talk",
+     "platz": "rechts"
+    },
+    {
+     "id": "bruno",
+     "ausdruck": "neutral",
+     "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "photo"
+   ],
+   "kamera": "medium",
+   "sprecher": "mum",
+   "weit": true,
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "photo",
+     "ab": null,
+     "text": ""
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1299",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
      "ausdruck": "neutral",
      "aktion": "talk",
+     "platz": "links"
+    },
+    {
+     "id": "elder",
+     "ausdruck": "neutral",
+     "aktion": "look_left",
      "platz": "rechts"
     }
    ],
    "menge": false,
    "requisiten": [],
-   "kamera": "over_shoulder",
-   "sprecher": "shopkeeper",
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "mimik",
-     "wer": "kid",
-     "ausdruck": "neutral",
-     "ab": "fuenf"
-    }
-   ]
+   "kamera": "medium",
+   "sprecher": "bruno"
   }
  },
  {
-  "name": "p1291",
+  "name": "p1300",
   "dauer": 3.0,
   "szene": {
-   "set": "cellar",
+   "set": "kitchen",
    "zeit": "nacht",
    "figuren": [
     {
-     "id": "shopkeeper",
+     "id": "elder",
+     "ausdruck": "sad",
+     "aktion": "talk",
+     "platz": "rechts"
+    },
+    {
+     "id": "bruno",
      "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "mitte"
+     "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "close",
+   "sprecher": "elder"
+  }
+ },
+ {
+  "name": "p1301",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "happy",
+     "aktion": "look_right",
+     "platz": "links"
+    },
+    {
+     "id": "mum",
+     "ausdruck": "happy",
+     "aktion": "look_left",
+     "platz": "rechts"
     }
    ],
    "menge": false,
    "requisiten": [
-    "pen",
-    "list"
+    "phone"
    ],
-   "kamera": "low",
+   "kamera": "wide",
    "sprecher": null,
-   "stil": "block",
+   "weit": true,
    "bewegung": [
     {
-     "art": "arm",
-     "wer": "shopkeeper",
-     "ziel": "vor",
-     "ab": null
+     "art": "klingel",
+     "wer": "phone",
+     "ab": null,
+     "ziel": "aus"
     }
    ]
   }
  },
  {
-  "name": "p1292",
+  "name": "p1302",
   "dauer": 3.0,
   "szene": {
-   "set": "street",
+   "set": "bedroom",
    "zeit": "nacht",
    "figuren": [
     {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "walk",
+     "id": "bruno",
+     "ausdruck": "scared",
+     "aktion": "look_right",
      "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [],
-   "kamera": "tracking",
+   "kamera": "close",
    "sprecher": null,
-   "stil": "block",
    "bewegung": [
     {
      "art": "mimik",
-     "wer": "kid",
-     "ausdruck": "happy",
-     "ab": "acht"
+     "wer": "bruno",
+     "ab": null,
+     "ausdruck": "scared",
+     "mund": "zu"
+    }
+   ],
+   "starr": [
+    "bruno"
+   ]
+  }
+ },
+ {
+  "name": "p1303",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "bruno",
+     "ausdruck": "scared",
+     "aktion": "look_right",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "weit": true,
+   "bewegung": [
+    {
+     "art": "klingel",
+     "wer": "phone",
+     "ab": null,
+     "ziel": "an"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1304",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "nacht",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "phone"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "klingel",
+     "wer": "phone",
+     "ab": "sieben",
+     "ziel": "aus"
     }
    ]
   }
