@@ -126,6 +126,7 @@ TAFEL_X_KELLER = 1.3   # stil block: rechts neben der Deckenlampe des Kellers (x
 TAFEL_OHNE = ("umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch", "dahinter")
 VORN_KAMERAS = ("medium", "low")   # Feld vorn
 VORN_TIEFE, VORN_TAFEL = 1.0, 1.35   # Abstand der hinteren Reihe in die Tiefe; Faktor auf die Regeltafel
+VORN_ZEIGEN = 0.62   # hintere Reihe zeigt nach vorn: so weit (Figurmasse) reicht der vordere Kopf vor ihr hinauf
 VORN_ENG, VORN_RAND = 0.96, 0.95   # hintere Koepfe dicht an dicht; Bildrand je aeusserem Kopf (mal halbe Kopfbreite)
 BLOCK_GIER = 0.3   # stil block: so weit dreht sich der Rumpf hoechstens von der Kamera weg (Kopf zusaetzlich stadt_block.KOPF_GIER)
 WAND_X = 4.1       # Seitenwaende der Innenraeume bei 4.45
@@ -293,6 +294,11 @@ def _handlungsfelder(s, da):
             if e["art"] == "text":
                 neu["text"] = _aufschrift({e["wer"]: e["text"]}, [e["wer"]]).get(e["wer"], "")
             out["bewegung"].append(neu)
+    if "augen_auf" in s:
+        v = s["augen_auf"]
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            raise ValueError("augen_auf muss eine Zahl sein")
+        out["augen_auf"] = float(v)
     if "viele" in s:
         v = s["viele"]
         if v not in tuple(VIELE_SETS):
@@ -673,9 +679,10 @@ def normalisiere(szene):
         out["wetter"] = wetter
     out.update(neu)
     if s.get("klasse"):
-        out.update(klasse=True, klasse_art=s.get("klasse_art", "ruhig"), **{k: s[k] for k in ("klasse_ab", "klasse_t0") if k in s})
+        out.update(klasse=True, klasse_art=s.get("klasse_art", "ruhig"), **{k: s[k] for k in ("klasse_ab", "klasse_t0", "klasse_grau") if k in s})
     if s.get("turm"):
         out["turm"] = True
+    out.update({k: s[k] for k in ("wanduhr", "blatt", "turm_bild") if k in s})
     puppen_.uebernehme(s, out)
     for e in bew.eintraege(out, "arm"):   # wer das Telefon ans Ohr nimmt, haelt es von Anfang an (haelt sonst niemand etwas)
         if e["ziel"] == "ohr" and not any(f["aktion"] in ("hold", "walk") and (f["aktion"] == "hold" or f["id"] == e["wer"]) for f in figuren):
@@ -1702,6 +1709,11 @@ def nah_ausschnitt(s, st):
     return {"ziel": ziel, "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": KAMERAS[s["kamera"]][5], "dh": 0.0}
 
 
+def zeigt_nach_vorn(s):
+    """Zeigt jemand aus der hinteren Reihe auf die Figur `vorn`?"""
+    return bool(s.get("vorn")) and any(e["ziel"] == "zeigen" and e.get("auf") == s["vorn"] for e in bew.eintraege(s, "arm"))
+
+
 def vorn_stellung(s):
     """Figur `vorn` in der Mitte, die anderen in der Reihenfolge ihrer Plaetze dicht dahinter auf einer Stufe, so hoch, dass
     jedes Gesicht ueber dem vorderen Kopf frei bleibt. Kamera frontal."""
@@ -1717,7 +1729,8 @@ def vorn_stellung(s):
     xs = {k: x * VORN_ENG for k, x in xs.items()}
     xs[v] = 0.0
     y = TAFEL_SETS[s["set"]] - 0.7 - VORN_TIEFE if "board" in s["requisiten"] else -0.3
-    lift = max(0.3, OBEN[s["vorn"]] * GROESSE[s["vorn"]] - 1.3 * min(GROESSE[figs[k]["id"]] for k in hinten))
+    frei = VORN_ZEIGEN if zeigt_nach_vorn(s) else 1.3   # zeigen: auch Schultern und Pfoten ueber dem vorderen Kopf
+    lift = max(0.3, OBEN[s["vorn"]] * GROESSE[s["vorn"]] - frei * min(GROESSE[figs[k]["id"]] for k in hinten))
     orte = [(xs[k], y if k == v else y + VORN_TIEFE, 0.0 if k == v else lift) for k in range(len(figs))]
     return {"figs": figs, "plan": [{"u": x, "d": d, "hoch": h} for x, d, h in orte], "lage": [[x, d, 0.0] for x, d, _ in orte],
             "hoch": [h for *_, h in orte], "fi": v, "hinten": None, "zu": None, "sitz": None, "spiegeln": False, "kam_gier": 0.0,
@@ -2174,7 +2187,7 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     st = stellung(s, i, 0.0, innen)
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
-    if st.get("fest"):   # Totale mit Puppengruppe: die Kamera steht
+    if st.get("fest") or s.get("turm_bild"):   # Totale mit Puppengruppe: die Kamera steht
         return [("basis", 1.0, 0.0, None, basis)] * n
     if st.get("tafel") or st.get("vorn") or st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
         if s.get("naeher"):   # die Kamera steht, sonst wirkt die Silhouette kleiner
@@ -2962,6 +2975,14 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
                 if e["auf"] in ids:
                     j = ids.index(e["auf"])
                     ziel_w = (ox + lage[j][0], lage[j][1], hoch[j] + 1.2 * kader[ids[j]]["gr"])
+                    if e["auf"] == s.get("vorn"):
+                        quer = lage[k][0] - lage[j][0]
+                        if abs(quer) < 0.5:   # genau dahinter: ueber dem Kopf, sonst verdeckt er die Pfoten
+                            ziel_w = (*ziel_w[:2], hoch[j] + OBEN[ids[j]] * kader[ids[j]]["gr"] + 0.3)
+                        else:   # aussen: schraeg hinab, neben dem Haar
+                            ziel_w = (ziel_w[0] + math.copysign(0.3, quer), *ziel_w[1:])
+                elif tueren_.davor(s) and e["auf"].startswith("door_"):
+                    ziel_w = tueren_.klinke(s, t, ox)
                 else:
                     o = dinge[e["auf"]]["w"].location
                     ziel_w = (o[0], o[1], o[2] + 0.3)
@@ -3095,6 +3116,8 @@ def main():
                     kader[f["id"]]["socke"] = block.socke(kader[f["id"]])
                 if any(q.get("sahne") == f["id"] for q in szenen):   # gleich nach der Figur: in ihre Sammlung
                     kader[f["id"]]["sahne"] = figuren.klecks(kader[f["id"]])
+                if any(e["wer"] == f["id"] for q in szenen for e in bew.eintraege(q, "wurf")):
+                    kader[f["id"]]["fleck"] = block.fleck(kader[f["id"]])
                 if any(f["id"] in q.get("schlaeft", ()) for q in szenen):
                     kader[f["id"]]["striche"] = figuren.schlafstriche(kader[f["id"]])
         u = s.get("umriss")
@@ -3179,9 +3202,17 @@ def main():
                 schriften[(r, text)] = col
     extra = _handlung_bauen(sc, szenen, leute, mengen, job.get("font"))
     schirme = _schirme_bauen(sc, szenen, dinge)
+    tomate = None
+    if any(bew.eintraege(s, "wurf") for s in szenen):
+        tomate = _sammlung(sc, "wurf")
+        sets.kasten((0, 0, 0), (0.58, 0.58, 0.5), block.TOMATE[0], 0.23, tomate[1])
+        for mass in ((0.34, 0.12, 0.06), (0.12, 0.34, 0.06), (0.07, 0.07, 0.2)):   # Blattstern und Stiel
+            sets.kasten((0, 0, 0.27), mass, block.TOMATE[2], 0.01, tomate[1])
     tueren = tueren_.baue(sc, szenen, sets, _sammlung)
     lichter = schule.baue(sc, szenen, _sammlung)
     schulorte = schule.baue_orte(sc, szenen, _sammlung)
+    if "blatt" in schulorte:
+        schulorte["blatt"]["w"].parent = dinge["letter"]["w"]
     puppen = puppen_.baue_kulisse(sc, szenen, welten, _sammlung)
     kiste, strahler = {}, None   # nur Filme mit kamera above: Zusatzkulisse, offenes Fenster, Scheinwerfer
     if any(s["kamera"] == "above" for s in szenen):
@@ -3198,7 +3229,7 @@ def main():
         sc.collection.objects.link(strahler)
     alle = [x[0] for x in extra.values()] + list(kiste.values()) + tuerlicht + list(schirme.values())
     alle += [x["col"] for g in (welten, leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
-    alle += [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte) + puppen_.sammlungen(puppen)
+    alle += ([tomate[0]] if tomate else []) + [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte) + puppen_.sammlungen(puppen)
     alle += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + ([licht_col] if lichter_viele else [])
     umgestellt = any(s.get("alle_laternen") or handlung(s, "laeuten") and handlung(s, "klatschen")
                      or "menge" in s.get("schlaeft", ()) and gang_richtung(s) for s in szenen)
@@ -3401,11 +3432,21 @@ def main():
             if bord_:
                 hoch[k], gier = schule.bordsitz(x, hoch[k], gier, g, bord_)
                 lage[k] = (x, y, gier)
+            neigung = bew.kipp_winkel(s, t) if f["id"] == "robot" else 0.0
+            if bew.kippt(s):
+                dx_, dy_, dz_ = bew.sprung_versatz(s, f["id"], x, t)
+                kx_, kz_ = bew.kipp_versatz(neigung, g)
+                x, y, hoch[k] = x + dx_ + kx_ * math.cos(gier), y + dy_ + kx_ * math.sin(gier), hoch[k] + dz_ + kz_
+                lage[k] = (x, y, gier)
+            sx_, sz_ = bew.schritt_versatz(s, f["id"], t)
+            if sx_ or sz_:
+                x, hoch[k] = x + sx_, hoch[k] + sz_
+                lage[k] = (x, y, gier)
             if "socke" in fig:
                 block.ein_schuh(fig, f.get("ein_schuh") is True)
             fig["halter"].location = (ox + x, y, hoch[k])
             im_bett = k == st.get("bett")
-            fig["halter"].rotation_euler = (-BETT_KIPP if im_bett else 0, 0, gier)
+            fig["halter"].rotation_euler = (-BETT_KIPP if im_bett else 0, -neigung if neigung else 0, gier)
             fig["halter"].scale = (g, g, g)
             fig["bett"] = {"nick": BETT_KIPP - BETT_KOPF, "kipp": BETT_KIPP} if im_bett else None
             fig["ohren_hoch"] = s.get("hinter_sofa") == f["id"]
@@ -3438,7 +3479,7 @@ def main():
                 figuren.bewege(fig, t * NAEHER_GANG if geht else t, ausdruck_,
                                "walk" if geht or los else "idle" if spiegeln or f.get("schaut") or sitzt_ or stuhl_ or bord_ else f["aktion"], s["sprecher"] == f["id"], stand["pegel"], k,
                                starr=f["id"] in s["starr"], blinzelt=f["id"] not in s["starr"] or f["id"] == s["blinzelt"], ruhe=ruhe,
-                               lidschlag=1.0 if schlaf else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
+                               lidschlag=1.0 if schlaf else 0.0 if t < s.get("augen_auf", -1.0) else lid_ if lid_ is not None else figuren.lidschlag(lt, dauer) if f["id"] == s["blinzelt"] else None,
                                **({"schlaf": True} if schlaf else {}))
             if k in tuer_gang and los:   # Schritte nach der Strecke: am Ziel stehen beide Fuesse
                 u, weit, strecke = tuer_gang[k]
@@ -3449,6 +3490,13 @@ def main():
                     fig["koerper"].location.z = 0.07 * abs(schwung)
                     fig["koerper"].rotation_euler = (0.0, 0.05 * schwung, 0.0)
             tueren_.rudern(s, fig, f["id"], t)
+            treffer = bew.wurf(s, t)
+            getroffen = treffer is not None and treffer[0] == f["id"]
+            for o in fig.get("fleck", ()):
+                o.hide_render = not (getroffen and treffer[2] is not None)
+            if getroffen and treffer[2] is not None and treffer[2] < bew.RUCK_S:   # Kopf ruckt weg vom Treffer
+                nick, ruck = fig["kopf"].rotation_euler, math.sin(math.pi * treffer[2] / bew.RUCK_S)
+                fig["kopf"].rotation_euler = (nick[0] - 0.16 * ruck, nick[1] - 0.3 * ruck, nick[2])
             if schulter and k == schulter[0]:   # Kopf klar zum Gegenueber
                 nick = fig["kopf"].rotation_euler
                 fig["kopf"].rotation_euler = (nick[0], nick[1], schulter[1] * 0.5 * sitzt_)
@@ -3462,6 +3510,18 @@ def main():
                 col.hide_render = not sichtbar or k in weg
                 w.location, w.rotation_euler = (ox + x, y, 0), (0, 0, kam_gier)
                 w.scale = (1.7 * HALB[f["id"]] * g, 1.0, hoch[k])
+        if tomate:
+            treffer = bew.wurf(s, t)
+            tomate[0].hide_render = not (treffer and treffer[1] is not None and sichtbar and any(f["id"] == treffer[0] for f in figs))
+            if not tomate[0].hide_render:
+                k = [f["id"] for f in figs].index(treffer[0])
+                fig, (x, y, gier) = kader[treffer[0]], lage[k]
+                g, sk = fig["halter"].scale[0], fig["kopf"].scale[0]
+                px, py, pz = (sk * v for v in block.FLECK_ORT)
+                py, pz = py + fig["kopf_y"], pz + fig["kopf_z"]
+                ziel = (ox + x + g * (px * math.cos(gier) - py * math.sin(gier)), y + g * (px * math.sin(gier) + py * math.cos(gier)),
+                        hoch[k] + g * pz)
+                tomate[1].location = bew.flug(ziel, treffer[1])
         if st.get("vorn"):   # eine gemeinsame Stufe unter der hinteren Reihe
             oben = [(x, y, hoch[k], HALB[f["id"]] * kader[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage)) if hoch[k] > 0]
             links, rechts = min(x - h for x, _, _, h in oben), max(x + h for x, _, _, h in oben)
@@ -3877,7 +3937,11 @@ def main():
         if s.get("bewegung") and not spiegeln:
             _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, (tisch_col, tisch), haelt, kam_gier, weg)
         tueren_.stelle(tueren, s, t, ox, dinge, schriften)
-        brust = schule.stelle_orte(schulorte, s, t, ox, figs, lage, kader)
+        stufe = next((e_ for e_ in bew.eintraege(s, "sitz") if "platz" in e_), None)
+        if stufe:
+            stufe = (*welt_xy(bew.HAENDE[stufe["platz"]] * bew.SITZ_U, bew.SOFA_D - 0.1, kam_gier), kam_gier)
+        brust = schule.stelle_orte(schulorte, s, t, ox, figs, lage, kader, stufe=stufe)
+        schule.stelle_blatt(schulorte, s, dinge)
         schule.stelle(lichter, s, t, ox, figs, lage, hoch, kader, dinge, haelt, zweite_halter(s), extra=brust)
         kam_h += dh * min(1.0, hoehe_bild / 4.5)
         licht = tuple(rahmen_e["ziel"]) if rahmen_e.get("licht") else (ziel[0], ziel[1], ziel[2])

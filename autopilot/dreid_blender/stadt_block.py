@@ -7,14 +7,15 @@ import stadt_figuren as figuren
 import stadt_sets
 
 MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman",
-            "small_kid", "tutor")
+            "small_kid", "tutor", "man")
 FIGUREN = (*MENSCHEN, "bruno", "emma", "max")
 # nur Menschen: (Groesse, halbe Kopfbreite mit Haaren, hoechster Punkt) bei Groesse 1, wie GROESSE/HALB/OBEN in stadt.py.
 # "shopkeeper" gibt es auch rund: die Kamera rechnet dort mit den Massen aus stadt.py, die Blockfassung passt hinein.
 MASSE = {"kid": (1.0, 0.9, 2.36), "mother": (1.3, 0.76, 2.4), "neighbour": (1.36, 0.74, 2.15),
          "teen": (1.22, 0.8, 2.45), "brother_a": (1.12, 0.84, 2.42), "brother_b": (1.08, 0.84, 2.34), "granddad": (1.28, 0.76, 2.25),
          "shopkeeper": (1.3, 0.74, 2.45), "town_mayor": (1.35, 0.76, 2.65),
-         "woman": (1.32, 0.76, 2.4), "small_kid": (0.75, 0.9, 2.45), "tutor": (1.3, 0.74, 2.5)}
+         "woman": (1.32, 0.76, 2.4), "small_kid": (0.75, 0.9, 2.45), "tutor": (1.3, 0.74, 2.5),
+         "man": (1.36, 0.76, 2.4)}
 
 KOPF = (1.14, 0.96, 0.98)   # Breite, Tiefe, Hoehe des Kopfwuerfels
 KOPF_MITTE_Z = 0.52        # wie bei den runden Figuren: die Kamera rechnet damit
@@ -53,6 +54,8 @@ MENSCH = {
                       schuh="#C8402F", braue="#6A421E", schulter=0.33),
     "tutor": dict(haut="#E2AE86", haar="#3B2418", iris="#5A3A22", kopf=0.9, kleid="#7B5EA7", saum="#5A4382", hose="#2F3350",
                   schuh="#C96F4A", braue="#2E1C12", schulter=0.35),
+    "man": dict(haut="#D9A07A", haar="#1E1714", iris="#3D2314", kopf=0.9, kleid="#2E6F8E", saum="#1F5270", hose="#5A4E44",
+                schuh="#6E4428", braue="#17110F", schulter=0.38),
 }
 GRAU = {"neighbour": ("#F4F1EC", "#E4E1DC")}   # (Haar, Brauen) bei bewegung haar grau; diese Figur ist schon grau, sie wird weiss
 GRAU_SONST = ("#CBC8C3", "#A5A29E")
@@ -301,6 +304,13 @@ def _haare(name, kopf, f):
         quader((0, 0.46, 0.68), (1.22, 0.19, 0.72), d, kopf, 0.07)
         quader((0, 0.16, 1.27), (0.5, 0.46, 0.38), f, kopf, 0.14)
         quader((0, 0.16, 1.13), (0.36, 0.34, 0.07), "#F2808C", kopf, 0.015)
+    elif name == "man":   # dichtes kurzes Haar mit Seitenscheitel und Koteletten
+        quader((0, 0.03, 1.04), (1.26, 1.04, 0.19), f, kopf, 0.06)
+        quader((0.18, -0.2, 1.15), (0.8, 0.62, 0.15), f, kopf, 0.05, (0, 0.09, 0))
+        quader((-0.42, -0.05, 1.13), (0.28, 0.86, 0.11), d, kopf, 0.03, (0, -0.12, 0))
+        quader((0, 0.46, 0.7), (1.23, 0.19, 0.68), d, kopf, 0.06)
+        for sx in (-1, 1):
+            quader((sx * 0.6, 0.06, 0.82), (0.12, 0.7, 0.4), f, kopf, 0.035)
     elif name == "teen":   # hohe Tolle, kurze Seiten
         quader((0, 0.05, 1.035), (1.22, 0.98, 0.14), d, kopf, 0.04)
         quader((-0.08, -0.22, 1.12), (0.86, 0.58, 0.18), f, kopf, 0.06, (0, -0.14, 0))
@@ -393,6 +403,11 @@ def _kleidung(name, koerper, m):
             quader((sx * 0.1, -0.25, 1.04), (0.17, 0.05, 0.09), "#FFF6E5", koerper, 0.01, (0, sx * 0.5, 0))
         for z in (0.65, 0.74):
             quader((0.0, -0.245, z), (0.06, 0.03, 0.06), "#F2D9A0", koerper, 0.015)
+    elif name == "man":   # Pullover mit hellem Hemdkragen
+        quader((0, 0, 0.73), (0.74, 0.52, 0.68), k, koerper, 0.06, oben=(0.9, 0.86))
+        quader((0, 0, 0.42), (0.77, 0.55, 0.11), s, koerper, 0.02)
+        for sx in (-1, 1):
+            quader((sx * 0.1, -0.25, 1.02), (0.17, 0.05, 0.09), "#FFF6E5", koerper, 0.01, (0, sx * 0.5, 0))
     elif name == "teen":   # offene Jeansjacke ueber weissem Shirt
         quader((0, 0, 0.73), (0.72, 0.5, 0.68), k, koerper, 0.06, oben=(0.9, 0.86))
         quader((0, -0.245, 0.74), (0.28, 0.04, 0.62), "#FFF6E5", koerper, 0.008, oben=(1.25, 1.0))
@@ -616,3 +631,21 @@ def baue_figur(name, wurzel=None, farbe=None, grau=False, rumpf=False, anders=No
         raise ValueError(f"stil block: keine Blockfigur fuer {name!r}")
     w = stadt_sets.leer((0, 0, 0), wurzel)
     return _mensch(name, w, grau, rumpf, anders) if name in MENSCHEN else _hund(name, w, farbe)
+
+
+TOMATE = ("#FF5230", "#FFE27A", "#3F9F3A")   # Fleisch, Kerne, Blatt: hell, damit es nie wie Blut wirkt
+FLECK_ORT = (0.36, VORN - 0.04, 0.27)         # Wange, Kopfsystem: ganz unter dem Auge, rechts im Bild
+FLECK = ((0.0, 0.0, 0.3, 0.24, 0), (0.15, 0.06, 0.12, 0.12, 0), (-0.13, 0.05, 0.1, 0.1, 0), (0.11, -0.15, 0.11, 0.12, 0),
+         (-0.06, -0.16, 0.08, 0.16, 0), (0.18, -0.07, 0.07, 0.07, 0),
+         (-0.08, 0.03, 0.05, 0.075, 1), (0.02, -0.06, 0.05, 0.075, 1), (0.1, 0.0, 0.05, 0.075, 1), (-0.06, -0.15, 0.04, 0.06, 1),
+         (0.07, 0.12, 0.19, 0.06, 2), (0.09, 0.09, 0.06, 0.13, 2))   # x, z, Breite, Hoehe, Farbe
+
+
+def fleck(f):
+    """Tomate auf der Wange (bewegung wurf), das Auge bleibt frei: haengt am Kopf, anfangs verborgen."""
+    x, y, z = FLECK_ORT
+    teile = [quader((x + dx, y - (0.02 if farbe else 0.0), z + dz), (b, 0.05, h), TOMATE[farbe], f["kopf"], 0.015 if farbe else 0.03)
+             for dx, dz, b, h, farbe in FLECK]
+    for o in teile:
+        o.hide_render = True
+    return teile

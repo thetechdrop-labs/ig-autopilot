@@ -33,7 +33,7 @@ MAX_SATZ_SCHNITT = 11
 MAX_WOERTER_TITEL = 5
 MAX_FIGUREN = 4
 STILE = ("block",)   # Szenenfeld stil, wie dreid_blender/stadt.py
-BLOCK_MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman", "small_kid", "tutor")   # nur mit stil block, wie dreid_blender/stadt_block.py
+BLOCK_MENSCHEN = ("kid", "mother", "neighbour", "teen", "brother_a", "brother_b", "granddad", "shopkeeper", "town_mayor", "woman", "small_kid", "tutor", "man")   # nur mit stil block, wie dreid_blender/stadt_block.py
 BLOCK_FIGUREN = (*BLOCK_MENSCHEN, "bruno", "emma", "max")
 BLOCK_OHNE = ("umriss", "leerer_tisch", "traegt", "alle_laternen", "halter")
 BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
@@ -352,6 +352,8 @@ def _pruefe_szene(i, s, welt):
     else:
         f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN and x not in figuren_ids]
     f += [f"szene {i}: bewegung: {g}" for g in stadt_bewegung.fehler(s)]
+    if i > 1 and isinstance(s.get("bewegung"), list) and any(isinstance(e, dict) and stadt_bewegung.sekunden(e.get("ab")) for e in s["bewegung"]):
+        f.append(f"szene {i}: bewegung: ab als Zahl (Sekunden) nur in Szene 1")
     f += [f"szene {i}: {g}" for g in stadt_bewegung.roboter_fehler(s)]
     f += [f"szene {i}: {g}" for g in stadt_bewegung.szenen_fehler(s)]
     f += [f"szene {i}: {g}" for g in stadt_puppen.fehler(s)]
@@ -598,6 +600,8 @@ def _pruefe(d, welt):
     if "bauplan" in d and not _text(d["bauplan"]):   # optional: aeltere Folgen haben das Feld nicht
         f.append("bauplan: Name erwartet")
     f += _pruefe_klaenge(d)
+    if "regelzeile" in d and not isinstance(d["regelzeile"], bool):
+        f.append("regelzeile: muss true oder false sein")
 
     sz = d.get("szenen")
     saetze_alle = []

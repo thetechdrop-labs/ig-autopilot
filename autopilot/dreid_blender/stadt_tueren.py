@@ -7,7 +7,7 @@ import stadt_bewegung as bew
 
 OFFEN = -1.9          # Winkel des offenen Blatts
 KNALL_S, FALL_S = 0.12, 0.18
-RUETTEL_S = 1.2
+RUETTEL_S = bew.RUETTEL_S
 ROT = "#E0262F"
 SEITE_AUF = -2.9 / OFFEN   # Seitentueren im Flur gehen fast bis an die Wand: sonst steht das Blatt vor der eigenen Oeffnung
 HEREIN_S, STOSS_S = 1.6, 1.0
@@ -15,6 +15,10 @@ RAHMEN_S, DREH_S = 1.4, 0.35   # gehen rahmen: Weg zur Tuer hinein, dann Umdrehe
 VOR_STUFE, IM_RAHMEN = (-0.43, 1.2, 0.0), (-0.43, 2.35, 0.24)
 RAHMEN_KLEIN, FLUR_KLEIN = 0.72, 0.64   # so passt die Figur in den Rahmen bzw. neben die mittlere Flurtuer
 FLUR_X, FLUR_Y = 1.3, 0.3
+DAVOR_TUER, DAVOR_FIGUR = (0.72, 0.9), (-0.62, 0.25, 0.9)   # tuer davor: Ort der Tuer (x, y), Figur (x, y, Gieren zur Tuer)
+KIPP_ROBOTER, KIPP_ANDERE = (0.75, 0.0, -0.1), (-0.75, 0.0, 0.3)   # kippen: robot rechts, faellt nach links (x, y, Gieren)
+KIPP_BILD = {"ziel": [-0.6, 0.3, 1.2], "hoehe": 7.7, "ziel_f": 0.62}
+DAVOR_BILD = {"ziel": [0.0, 0.9, 1.25], "hoehe": 5.8, "ziel_f": 0.66}
 # Schwelle der eingebauten Tueren und der Haustuer: (x, y, z)
 SCHWELLE = {"house_front": (-0.43, 2.15, 0.24), "hallway": (0.0, 3.9, 0.0), "school_front": (0.0, 2.9, 0.36)}
 SCHUL_SCHWELLE, SCHUL_GROSS = (1.6, 2.85, 0.0), (1.25, 1.0, 1.36)   # Tuer im Klassenzimmer (stil block)
@@ -84,8 +88,25 @@ def klein(s, fid):
     return FLUR_KLEIN if _beiseite(s) and not s["requisiten"] else 1.0
 
 
+def davor(s):
+    """Die Figur, die an der freien Tuer steht (tuer davor), sonst None."""
+    return next((e["davor"] for e in bew.eintraege(s, "tuer") if "davor" in e), None)
+
+
+def klinke(s, t, ox):
+    """Weltpunkt der Klinke bei davor: sie folgt dem Blatt samt Zittern."""
+    req = next((r for r in s["requisiten"] if r.startswith("door_")), None)
+    w, zittern, _ = winkel(bew.eintraege(s, "tuer"), req == "door_open", t, s["t0"])
+    x = -0.59 + zittern + 1.02 * math.cos(w) + 0.1 * math.sin(w)
+    return (ox + DAVOR_TUER[0] - x, DAVOR_TUER[1] - 0.02 + 1.02 * math.sin(w) - 0.1 * math.cos(w), 1.15)   # Einheit gespiegelt
+
+
 def richten(s, st):
-    """Vor dem Stellen: Figur im Flur zur Seite, Kamera bei festem Ausschnitt frontal."""
+    """Vor dem Stellen: Figur im Flur zur Seite bzw. an die Tuer, Kamera bei festem Ausschnitt frontal."""
+    if davor(s):
+        st["lage"] = [DAVOR_FIGUR]
+    if bew.kippt(s):
+        st["lage"] = [KIPP_ROBOTER if f["id"] == "robot" else KIPP_ANDERE for f in s["figuren"]]
     if _beiseite(s):
         x = FLUR_X if s["figuren"][0].get("platz") == "rechts" else -FLUR_X
         st["lage"] = [(x, FLUR_Y, 0.0)]
@@ -99,6 +120,9 @@ def ausschnitt(s, kamera):
     if not kamera or s["kamera"] not in ("wide", "medium", "low", "high"):
         return None
     _, linse, kam_h = kamera[:3]
+    fest = DAVOR_BILD if davor(s) else KIPP_BILD if bew.kippt(s) else None
+    if fest:   # Tuer und die Figur davor bzw. der liegende robot samt Nachbarfigur, ganz im Bild
+        return {**fest, "ziel": list(fest["ziel"]), "linse": linse, "kam_h": kam_h if fest is DAVOR_BILD else 3.2, "blende": None, "dh": 0.0}
     if _beiseite(s) or s["set"] == "hallway" and not s["figuren"] and not s["requisiten"]:
         ziel, hoehe = [0.0, 2.4, 1.45], 9.0
     elif _rahmen(s) and len(s["figuren"]) == 1:
@@ -128,7 +152,7 @@ def winkel(liste, offen, t, t_szene):
         ziel, t0 = e["ziel"], e.get("t0")
         if ziel == "ruetteln":
             d = t - (t_szene if t0 is None else t0)
-            if 0.0 <= d <= RUETTEL_S:
+            if 0.0 <= d <= e.get("dauer", RUETTEL_S):
                 w, zittern = w - 0.07 * abs(math.sin(d * 30.0)), 0.03 * math.sin(d * 47.0)
         elif t0 is None:
             w = OFFEN if ziel == "auf" else 0.0
@@ -258,6 +282,8 @@ def stelle(tueren, s, t, ox, dinge, schriften):
                     s["set"] == "house_front" and any(e.get("ziel") in ("herein", "rahmen") for e in bew.eintraege(s, "gehen"))):
                 (x, y, z), u["w"].scale = HAUS_TUER
                 u["w"].location = (ox + x, y, z)
+            if davor(s):   # Klinke auf der Seite der Figur
+                u["w"].location, u["w"].rotation_euler, u["w"].scale = (ox + DAVOR_TUER[0], DAVOR_TUER[1], 0.0), (0, 0, 0), (-1, 1, 1)
             for r in s["requisiten"]:
                 if r.startswith("door_"):
                     dinge[r]["col"].hide_render = True

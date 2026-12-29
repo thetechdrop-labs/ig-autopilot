@@ -209,7 +209,7 @@ def test_gueltige_szene_ohne_fehler_und_probeszenen():
     for p in probe:
         assert not stadt.bew.fehler(p["szene"]) and p["szene"]["stil"] == "block" and "satz" not in p["szene"]
         arten |= {x["art"] for x in p["szene"]["bewegung"]}
-    assert arten == set(stadt.bew.ARTEN) - set(stadt.bew.BLOCK_ARTEN) - {"aufstehen", "zeiger"}   # die stehen in test_stadt_schule
+    assert arten == set(stadt.bew.ARTEN) - set(stadt.bew.BLOCK_ARTEN) - {"aufstehen", "zeiger", "kippen", "sprung", "wurf", "schritt"}   # die stehen in test_stadt_schule bzw. test_stadt_anfang
 
 
 def stadt_sets_wurzel():

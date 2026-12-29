@@ -145,3 +145,39 @@ def test_mimikwechsel_blinzelt_kurz():
     zu = [t / 100 for t in range(90, 160) if (stadt.bew.mimik(s, "kid", "neutral", t / 100)[1] or 0) > 0]
     assert 0.14 <= zu[-1] - zu[0] <= 0.19
     assert stadt.bew.mimik(s, "kid", "neutral", 1.23)[1] == pytest.approx(1.0, abs=0.06) and math.isclose(stadt.bew.DAUER, 0.45)
+
+
+def test_zeigen_nach_vorn_pfoten_ueber_dem_kopf_und_gross(monkeypatch, bau):
+    """Die hintere Reihe steht so hoch, dass die zeigenden Pfoten ueber dem Haar der vorderen Figur liegen."""
+    hinten = ("teen", "brother_a", "brother_b")
+    zeigen = [{"art": "arm", "wer": w, "ziel": "zeigen", "auf": "kid", "ab": None} for w in hinten]
+    ohne = bilder(monkeypatch, gruppe(req=("door_closed",)))[3]
+    b = bilder(monkeypatch, gruppe(req=("door_closed",), bewegung=zeigen))[3]
+    haar = kopf_mit_haar(b, "kid")[1]
+    for w in hinten:
+        (x, y, z), _, (g, _, _) = ort(b, "block_" + w)
+        a, oben, c, unten = gesicht(b, w)
+        assert 0 <= a and c <= 1 and 0.2 <= oben and unten < haar, w
+        assert bildort(stadt, b, (x, y - 0.5 * g, z + 0.85 * g))[1] < haar, w   # Unterkante der Pfote
+    breite = lambda bild: gesicht(bild, "kid")[2] - gesicht(bild, "kid")[0]
+    print("Gesicht vorn", round(breite(ohne), 3), round(breite(b), 3))
+    assert breite(b) > 0.8 * breite(ohne)
+
+
+def test_zeigen_nach_vorn_aussen_schraeg_hinab_mit_abstand(monkeypatch, bau):
+    """Links und rechts zeigen die Pfoten schraeg hinab neben das Haar, die Mitte (genau dahinter) darueber."""
+    ziele = []
+    echt = stadt.bew.arm_punkt
+    monkeypatch.setattr(stadt.bew, "arm_punkt", lambda *a: ziele.append((a, echt(*a))) or echt(*a))
+    zeigen = [{"art": "arm", "wer": w, "ziel": "zeigen", "auf": "kid", "ab": None} for w in ("teen", "brother_a", "brother_b")]
+    b = bilder(monkeypatch, gruppe(req=("door_closed",), bewegung=zeigen))[3]
+    kind = kopf_mit_haar(b, "kid")
+    p = [q for a, q in ziele if a[0] == "zeigen"][:3]
+    bild = []
+    for w, q in zip(("teen", "brother_a", "brother_b"), p):
+        (x, y, z), _, (g, _, _) = ort(b, "block_" + w)
+        bild.append(bildort(stadt, b, (x + q[0] * g, y + q[1] * g, z + q[2] * g)))
+    print("Pfoten", bild, "Kopf", kind)
+    links, rechts = sorted(u for u, _ in bild[:2])
+    assert links < kind[0] + 0.005 and rechts > kind[2] - 0.005 and rechts - links > 0.25
+    assert p[0][2] < 0.6 and p[1][2] < 0.6 and p[2][2] > 0.6   # Schulter 0.96
