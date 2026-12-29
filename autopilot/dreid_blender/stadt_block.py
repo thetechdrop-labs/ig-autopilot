@@ -631,3 +631,17 @@ def baue_figur(name, wurzel=None, farbe=None, grau=False, rumpf=False, anders=No
         raise ValueError(f"stil block: keine Blockfigur fuer {name!r}")
     w = stadt_sets.leer((0, 0, 0), wurzel)
     return _mensch(name, w, grau, rumpf, anders) if name in MENSCHEN else _hund(name, w, farbe)
+
+
+FLECK_ORT = (0.27, VORN - 0.04, KOPF_MITTE_Z - 0.14)   # Wange, Kopfsystem: unter dem Auge, rechts im Bild
+FLECK = ((0.0, 0.0, 0.3, 0.24), (0.17, 0.12, 0.1, 0.1), (-0.17, 0.09, 0.09, 0.09), (0.13, -0.16, 0.11, 0.11), (-0.08, -0.19, 0.07, 0.16),
+         (0.24, -0.03, 0.07, 0.07), (-0.02, 0.18, 0.08, 0.08))   # x, z, Breite, Hoehe
+
+
+def fleck(f):
+    """Roter Fleck mit Spritzern auf der Wange (bewegung wurf): haengt am Kopf, anfangs verborgen."""
+    x, y, z = FLECK_ORT
+    teile = [quader((x + dx, y, z + dz), (b, 0.05, h), "#D8232A", f["kopf"], 0.03) for dx, dz, b, h in FLECK]
+    for o in teile:
+        o.hide_render = True
+    return teile

@@ -150,3 +150,106 @@ def test_kein_lidschlag_bis_1_2_s(monkeypatch, bau):
 
 def test_ohne_feld_blinzelt_es_wie_bisher(monkeypatch, bau):
     assert max(v for x in lider(monkeypatch, bau) for v in x) > 0.1
+
+
+def tuer(ziel, ab, **mehr):
+    return {"art": "tuer", "wer": None, "ziel": ziel, "ab": ab, **mehr}
+
+
+def an_der_tuer(*eintraege, **mehr):
+    return {**szene(*eintraege), "set": "kitchen", "requisiten": ["door_open"], "kamera": "medium", **mehr}
+
+
+def test_knall_ruetteln_riegel_in_dieser_folge():
+    s = an_der_tuer(tuer("knall", 0.3, davor="kid"), tuer("ruetteln", 0.5, dauer=0.75), {"art": "riegel", "wer": None, "ziel": "zu", "ab": "five"},
+                    {"art": "arm", "wer": "kid", "ziel": "zeigen", "auf": "door_open", "ab": 0.35},
+                    {"art": "arm", "wer": "kid", "ziel": "runter", "ab": "five"})
+    assert bew.fehler(s) == []
+    out = dreid.loese_handlungen(s, WORTE, 0.0, 2.0)
+    assert bew.fehler(out) == []
+    assert [e["t0"] for e in out["bewegung"] if e["art"] in bew.TUER_ARTEN] == [0.3, 0.5, 1.2]
+    norm = stadt.normalisiere(out)["bewegung"]
+    assert norm[0]["davor"] == "kid" and norm[1]["dauer"] == 0.75
+
+
+def test_ruetteln_mit_dauer_hoert_frueher_auf():
+    import stadt_tueren
+    lang, kurz = ([{"art": "tuer", "ziel": "ruetteln", "t0": 0.5, **m}] for m in ({}, {"dauer": 0.4}))
+    ruhig = lambda liste, t: stadt_tueren.winkel(liste, False, t, 0.0)[:2] == (0.0, 0.0)
+    assert not ruhig(lang, 1.2) and ruhig(kurz, 1.2) and not ruhig(kurz, 0.7)
+
+
+@pytest.mark.parametrize("zusatz,meldung", [
+    ({"davor": "teen"}, "davor braucht die einzige Figur"),
+    ({"davor": "door"}, "davor braucht die einzige Figur"),
+    ({"dauer": 0.5}, "dauer nur bei ziel ruetteln"),
+])
+def test_falsches_davor_oder_dauer_wird_gemeldet(zusatz, meldung):
+    s = an_der_tuer(tuer("knall", 0.3, **zusatz))
+    assert any(meldung in f for f in bew.fehler(s))
+    with pytest.raises(ValueError, match="bewegung"):
+        stadt.normalisiere({**s, "bewegung": [{**s["bewegung"][0], "t0": 0.3}]})
+
+
+@pytest.mark.parametrize("mehr", [{"set": "square"}, {"kamera": "close"}, {"requisiten": []}])
+def test_davor_nur_an_der_freien_tuer_in_der_kueche(mehr):
+    assert any("davor nur im Set" in f for f in bew.fehler(an_der_tuer(tuer("knall", 0.3, davor="kid"), **mehr)))
+
+
+@pytest.mark.parametrize("dauer", [0, 1.3, True, "1"])
+def test_dauer_ausserhalb(dauer):
+    assert any("dauer" in f for f in bew.fehler(an_der_tuer(tuer("ruetteln", 0.3, dauer=dauer))))
+
+
+def kipp(ziel, ab):
+    return {"art": "kippen", "wer": "robot", "ziel": ziel, "ab": ab}
+
+
+def kipp_szene(*eintraege, **mehr):
+    figs = [{"id": i, "ausdruck": "happy", "aktion": "idle", "platz": p} for i, p in (("bruno", "links"), ("robot", "rechts"))]
+    return {**szene(*eintraege), "set": "square", "figuren": figs, "requisiten": [], "kamera": "medium", "stil": None, "bewegung": list(eintraege), **mehr}
+
+
+def test_roboter_kippt_und_text_bleibt_am_schirm(monkeypatch):
+    s = kipp_szene(kipp("schraeg", 0.3), {"art": "text", "wer": "robot", "text": "AB", "ab": 0.3}, {"art": "text", "wer": "robot", "text": "CD", "ab": 1.4},
+                   kipp("um", "five"), {"art": "sprung", "wer": "bruno", "ab": 0.3})
+    s.pop("stil")
+    assert bew.fehler(s) == []
+    s = dreid.loese_handlungen(s, WORTE, 0.0, 2.0)
+    assert bew.kipp_winkel(s, 0.0) == 0 and bew.kipp_winkel(s, 1.0) == pytest.approx(bew.SCHRAEG)
+    assert bew.kipp_winkel(s, 1.9) == pytest.approx(3.14159265 / 2)
+    job = {"art": "stadt", "fps": 10, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 2.0, "frames": 20,
+           "rms": [0.0], "rms_hz": 60, "design": {}, "ausgabe": "x", "segs": [{"start": 0.0, "dauer": 2.0, "szene": s}]}
+    bilder = laufe(stadt, monkeypatch, job)
+    neig = [bilder[n]["orte"]["fig_robot"][1][1] for n in (0, 10, 19)]
+    assert neig == pytest.approx([0.0, -bew.SCHRAEG, -3.14159265 / 2])
+    assert len([n for n in bilder[19]["orte"] if n.startswith("schrift")]) == 1
+    assert bilder[19]["orte"]["fig_bruno"][0][1] > bilder[0]["orte"]["fig_bruno"][0][1] + 1
+
+
+@pytest.mark.parametrize("eintrag,mehr,meldung", [
+    ({"art": "kippen", "wer": "bruno", "ziel": "um", "ab": 0.3}, {}, "nur die Figur robot"),
+    (kipp("flach", 0.3), {}, "ziel muss schraeg, um"),
+    (kipp("um", 0.3), {"kamera": "close"}, "kamera wide, medium"),
+    (kipp("um", 0.3), {"figuren": []}, "steht nicht in der Szene"),
+    ({"art": "sprung", "wer": "bruno", "ab": 0.3}, {}, "sprung: nur fuer die Figur neben"),
+    ({"art": "wurf", "wer": "bruno", "ab": 0.3}, {}, "wurf: nur mit stil block"),
+    ({"art": "wurf", "wer": "teen", "ab": 0.3}, {"stil": "block"}, "steht nicht in der Szene"),
+])
+def test_neue_art_falsch_gibt_klare_meldung(eintrag, mehr, meldung):
+    assert any(meldung in f for f in bew.fehler(kipp_szene(eintrag, **mehr)))
+
+
+def test_wurf_am_szenenende_wird_geklemmt():
+    out = dreid.loese_handlungen(szene({"art": "wurf", "wer": "kid", "ab": 1.9}), WORTE, 0.0, 2.0)
+    assert out["bewegung"][0]["t0"] == pytest.approx(2.0 - bew.WURF_S)
+
+
+def test_wurf_fliegt_trifft_und_der_fleck_bleibt(monkeypatch, bau):
+    s = dreid.loese_handlungen(szene({"art": "wurf", "wer": "kid", "ab": 0.3}), WORTE, 0.0, 2.0)
+    job = {"art": "stadt", "fps": 20, "aufloesung": [720, 1280], "samples": 4, "engine": "BLENDER_EEVEE_NEXT", "dauer": 2.0, "frames": 40,
+           "rms": [0.0], "rms_hz": 60, "design": {}, "ausgabe": "x", "segs": [{"start": 0.0, "dauer": 2.0, "szene": s}]}
+    fleck = lambda: [not o.hide_render for o in bau.teile if o.farbe == "#D8232A"]
+    bilder = laufe(stadt, monkeypatch, job, leute=stadt_figuren, nach_bild=fleck)
+    assert ["wurf" in bilder[n]["orte"] for n in (0, 8, 12, 15, 39)] == [False, True, True, False, False]
+    assert not any(bilder[12]["mehr"]) and bilder[13]["mehr"] and all(bilder[13]["mehr"]) and all(bilder[39]["mehr"])
