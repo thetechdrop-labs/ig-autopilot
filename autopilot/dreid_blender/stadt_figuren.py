@@ -45,9 +45,6 @@ MIMIK = {
 # Oben weicht die Stirn zurueck, unten muessen sie vor dem Lid bleiben (Kopf und Lid nachgerechnet, siehe tests/test_stadt_brauen.py).
 BRAUE_DUENN, BRAUE_DICK = (-0.395, 1.0, 2.1), (-0.47, 1.5, 1.0)
 BRAUE_GIER = 0.35   # aussen nach hinten gedreht wie die Rundung des Kopfes
-if __import__("os").environ.get("BRAUE_ALT") == "1":   # nur Probe
-    BRAUE_DUENN = BRAUE_DICK = (-0.5, 1.3, 0.0)
-    BRAUE_GIER = 0.0
 LIDKIPP = {"sad": 0.42, "scared": 0.16, "suspicious": -0.22}   # positiv: Aussenkante des Lids tiefer
 
 PFOTE = (0.125, 0.125, 0.12)

@@ -45,8 +45,10 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
     sets = N(INNEN=echt.INNEN, GROSS=echt.GROSS, AUFSCHRIFT_ORT=echt.AUFSCHRIFT_ORT, aufschrift_ort=echt.aufschrift_ort, TISCH_Z=echt.TISCH_Z, TAFEL_NAGEL=echt.TAFEL_NAGEL, AKT={}, SET_BAUER=defaultdict(lambda: lambda: None),
              REQ_BAUER=defaultdict(lambda: lambda: None), set_house_front_einsam=lambda: None, kasten=lambda *a, **k: None, tisch=lambda: None, spiegelrahmen=lambda: None,
              aufschrift=lambda *a, **k: None, stelle_zeit=lambda z: None, lichter_dimmen=lambda *a: None,
-             stelle_flamme=lambda z, an: flamme.append(an), stelle_morgen=lambda z, p: morgen.append(p), telefonlicht=lambda: None, stelle_klingel=lambda k: None, leer=lambda ort: _an(Ding(), ort))
-    sammlungen, flamme, morgen = {}, [], []
+             stelle_flamme=lambda z, an: flamme.append(an), stelle_morgen=lambda z, p: morgen.append(p), telefonlicht=lambda: None, stelle_klingel=lambda k: None, leer=lambda ort: _an(Ding(), ort),
+             kegel=lambda *a, **k: None, kugel=lambda *a, **k: None, glasgefaess=lambda *a: None, etikett=lambda *a: None,
+             lichthof=lambda *a: Ding(), stelle_glasflug=lambda rest: None, stelle_dunkel=lambda z, p: dunkel.append(p))
+    sammlungen, flamme, morgen, dunkel = {}, [], [], []
 
     def sammlung(sc, name, ox=0.0):
         sammlungen[name] = (Ding(name), _an(Ding(name), (ox, 0, 0)))
@@ -65,6 +67,7 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
             bewegt.clear()
             flamme.clear()
             morgen.clear()
+            dunkel.clear()
             for h in bpy.app.handlers.frame_change_pre:
                 h(N(frame_current=nr))
             c, k = kam["ort"], kam["linse"]
@@ -78,6 +81,8 @@ def laufe(stadt, monkeypatch, job, leute=None, nach_bild=None):
                 bilder[nr]["flamme"] = list(flamme)
             if morgen:
                 bilder[nr]["morgen"] = list(morgen)
+            if dunkel:
+                bilder[nr]["dunkel"] = list(dunkel)
             if nach_bild:
                 bilder[nr]["mehr"] = nach_bild()
     for name, wert in (("bpy", bpy), ("Vector", V), ("sets", sets), ("figuren", leute or figuren),
