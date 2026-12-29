@@ -108,7 +108,7 @@
      },
      {
       "id": "brother_a",
-      "ausdruck": "neutral",
+      "ausdruck": "happy",
       "aktion": "idle",
       "platz": "rechts"
      },
@@ -142,6 +142,13 @@
       "t0": 0.1
      },
      {
+      "art": "arm",
+      "wer": "brother_b",
+      "ziel": "zeigen",
+      "auf": "kid",
+      "t0": 0.1
+     },
+     {
       "art": "wurf",
       "wer": "kid",
       "t0": 0.25
@@ -150,12 +157,6 @@
       "art": "mimik",
       "wer": "kid",
       "ausdruck": "sad",
-      "t0": 0.6
-     },
-     {
-      "art": "mimik",
-      "wer": "brother_a",
-      "ausdruck": "happy",
       "t0": 0.6
      },
      {

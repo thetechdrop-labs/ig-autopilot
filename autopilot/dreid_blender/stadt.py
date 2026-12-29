@@ -126,6 +126,7 @@ TAFEL_X_KELLER = 1.3   # stil block: rechts neben der Deckenlampe des Kellers (x
 TAFEL_OHNE = ("umriss", "im_bett", "hinter_sofa", "zuletzt", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch", "dahinter")
 VORN_KAMERAS = ("medium", "low")   # Feld vorn
 VORN_TIEFE, VORN_TAFEL = 1.0, 1.35   # Abstand der hinteren Reihe in die Tiefe; Faktor auf die Regeltafel
+VORN_ZEIGEN = 0.62   # hintere Reihe zeigt nach vorn: so weit (Figurmasse) reicht der vordere Kopf vor ihr hinauf
 VORN_ENG, VORN_RAND = 0.96, 0.95   # hintere Koepfe dicht an dicht; Bildrand je aeusserem Kopf (mal halbe Kopfbreite)
 BLOCK_GIER = 0.3   # stil block: so weit dreht sich der Rumpf hoechstens von der Kamera weg (Kopf zusaetzlich stadt_block.KOPF_GIER)
 WAND_X = 4.1       # Seitenwaende der Innenraeume bei 4.45
@@ -1708,6 +1709,11 @@ def nah_ausschnitt(s, st):
     return {"ziel": ziel, "hoehe": hoehe, "linse": linse, "kam_h": kam_h, "ziel_f": ziel_f, "blende": KAMERAS[s["kamera"]][5], "dh": 0.0}
 
 
+def zeigt_nach_vorn(s):
+    """Zeigt jemand aus der hinteren Reihe auf die Figur `vorn`?"""
+    return bool(s.get("vorn")) and any(e["ziel"] == "zeigen" and e.get("auf") == s["vorn"] for e in bew.eintraege(s, "arm"))
+
+
 def vorn_stellung(s):
     """Figur `vorn` in der Mitte, die anderen in der Reihenfolge ihrer Plaetze dicht dahinter auf einer Stufe, so hoch, dass
     jedes Gesicht ueber dem vorderen Kopf frei bleibt. Kamera frontal."""
@@ -1723,7 +1729,8 @@ def vorn_stellung(s):
     xs = {k: x * VORN_ENG for k, x in xs.items()}
     xs[v] = 0.0
     y = TAFEL_SETS[s["set"]] - 0.7 - VORN_TIEFE if "board" in s["requisiten"] else -0.3
-    lift = max(0.3, OBEN[s["vorn"]] * GROESSE[s["vorn"]] - 1.3 * min(GROESSE[figs[k]["id"]] for k in hinten))
+    frei = VORN_ZEIGEN if zeigt_nach_vorn(s) else 1.3   # zeigen: auch Schultern und Pfoten ueber dem vorderen Kopf
+    lift = max(0.3, OBEN[s["vorn"]] * GROESSE[s["vorn"]] - frei * min(GROESSE[figs[k]["id"]] for k in hinten))
     orte = [(xs[k], y if k == v else y + VORN_TIEFE, 0.0 if k == v else lift) for k in range(len(figs))]
     return {"figs": figs, "plan": [{"u": x, "d": d, "hoch": h} for x, d, h in orte], "lage": [[x, d, 0.0] for x, d, _ in orte],
             "hoch": [h for *_, h in orte], "fi": v, "hinten": None, "zu": None, "sitz": None, "spiegeln": False, "kam_gier": 0.0,
@@ -2968,6 +2975,8 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
                 if e["auf"] in ids:
                     j = ids.index(e["auf"])
                     ziel_w = (ox + lage[j][0], lage[j][1], hoch[j] + 1.2 * kader[ids[j]]["gr"])
+                    if e["auf"] == s.get("vorn"):   # knapp ueber den vorderen Kopf, sonst verdeckt er die Pfoten
+                        ziel_w = (*ziel_w[:2], hoch[j] + OBEN[ids[j]] * kader[ids[j]]["gr"] + 0.3)
                 elif tueren_.davor(s) and e["auf"].startswith("door_"):
                     ziel_w = tueren_.klinke(s, t, ox)
                 else:
