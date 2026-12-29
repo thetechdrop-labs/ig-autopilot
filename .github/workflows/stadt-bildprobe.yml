@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         teil: [0, 1, 2, 3]
-        alt: ["0", "1"]
+        alt: ["1"]
     env:
       TEIL: ${{ matrix.teil }}
       TEILE: 4

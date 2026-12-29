@@ -1,53 +1,54 @@
 [
  {
-  "name": "p1232",
+  "name": "p1244",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
+   "set": "square",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "bruno",
-     "ausdruck": "sad",
-     "aktion": "look_right",
+     "id": "small_kid",
+     "ausdruck": "happy",
+     "aktion": "idle",
      "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [],
    "kamera": "close",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1233",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
     {
-     "id": "bruno",
-     "ausdruck": "suspicious",
-     "aktion": "look_left",
-     "platz": "mitte"
+     "art": "haar",
+     "wer": "small_kid",
+     "ab": "zwei",
+     "ziel": "grau"
+    },
+    {
+     "art": "mimik",
+     "wer": "small_kid",
+     "ausdruck": "scared",
+     "ab": "zwei"
+    },
+    {
+     "art": "arm",
+     "wer": "small_kid",
+     "ab": "zwei",
+     "ziel": "hoch"
     }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
+   ]
   }
  },
  {
-  "name": "p1234",
+  "name": "p1245",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
+   "set": "bedroom",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "bruno",
+     "id": "small_kid",
      "ausdruck": "neutral",
      "aktion": "idle",
      "platz": "mitte"
@@ -56,184 +57,204 @@
    "menge": false,
    "requisiten": [],
    "kamera": "close",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1235",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
     {
-     "id": "mum",
+     "art": "haar",
+     "wer": "small_kid",
+     "ab": null,
+     "ziel": "grau"
+    },
+    {
+     "art": "alt",
+     "wer": "small_kid",
+     "ab": null,
+     "ziel": "an"
+    },
+    {
+     "art": "mimik",
+     "wer": "small_kid",
      "ausdruck": "sad",
-     "aktion": "look_left",
-     "platz": "mitte"
+     "ab": "acht"
     }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
+   ]
   }
  },
  {
-  "name": "p1236",
+  "name": "p1246",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
+   "set": "hallway",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "mum",
-     "ausdruck": "suspicious",
+     "id": "kid",
+     "ausdruck": "neutral",
      "aktion": "look_right",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1237",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
+     "platz": "links"
+    },
     {
-     "id": "mayor",
-     "ausdruck": "suspicious",
-     "aktion": "look_left",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1238",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "elder",
+     "id": "small_kid",
      "ausdruck": "sad",
      "aktion": "idle",
-     "platz": "mitte"
+     "platz": "rechts"
     }
    ],
    "menge": false,
    "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1239",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
     {
-     "id": "teacher",
-     "ausdruck": "suspicious",
-     "aktion": "look_right",
-     "platz": "mitte"
+     "art": "haar",
+     "wer": "small_kid",
+     "ab": null,
+     "ziel": "grau"
+    },
+    {
+     "art": "alt",
+     "wer": "small_kid",
+     "ab": null,
+     "ziel": "an"
+    },
+    {
+     "art": "sitz",
+     "wer": "small_kid",
+     "ab": "sechs",
+     "platz": "rechts"
+    },
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "sad",
+     "ab": "sechs"
     }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
+   ]
   }
  },
  {
-  "name": "p1240",
+  "name": "p1247",
   "dauer": 3.0,
   "szene": {
    "set": "square",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "bruno",
-     "ausdruck": "suspicious",
+     "id": "woman",
+     "ausdruck": "sad",
      "aktion": "look_right",
      "platz": "links"
     },
     {
-     "id": "giant",
-     "ausdruck": "suspicious",
+     "id": "man",
+     "ausdruck": "neutral",
      "aktion": "look_left",
      "platz": "rechts"
     }
    ],
    "menge": false,
    "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "haar",
+     "wer": "woman",
+     "ab": null,
+     "ziel": "grau"
+    },
+    {
+     "art": "alt",
+     "wer": "woman",
+     "ab": null,
+     "ziel": "an"
+    },
+    {
+     "art": "licht",
+     "wer": "woman",
+     "ab": "fuenf",
+     "nach": "man"
+    },
+    {
+     "art": "mimik",
+     "wer": "man",
+     "ausdruck": "happy",
+     "ab": "acht"
+    },
+    {
+     "art": "haar",
+     "wer": "man",
+     "ab": "acht",
+     "ziel": "eigen"
+    },
+    {
+     "art": "alt",
+     "wer": "man",
+     "ab": "acht",
+     "ziel": "aus"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1248",
+  "dauer": 3.0,
+  "szene": {
+   "set": "street",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "woman",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "man",
+     "ausdruck": "neutral",
+     "aktion": "talk",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
    "kamera": "medium",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1241",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
+   "sprecher": "man",
+   "stil": "block",
+   "bewegung": [
     {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "look_left",
-     "platz": "mitte"
+     "art": "haar",
+     "wer": "woman",
+     "ab": null,
+     "ziel": "grau"
+    },
+    {
+     "art": "alt",
+     "wer": "woman",
+     "ab": null,
+     "ziel": "an"
+    },
+    {
+     "art": "arm",
+     "wer": "man",
+     "ab": "vier",
+     "ziel": "vor"
     }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
+   ]
   }
  },
  {
-  "name": "p1242",
+  "name": "p1249",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
+   "set": "square",
    "zeit": "tag",
    "figuren": [
     {
-     "id": "emma",
-     "ausdruck": "sad",
-     "aktion": "look_right",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
-  }
- },
- {
-  "name": "p1243",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "max",
+     "id": "tutor",
      "ausdruck": "happy",
      "aktion": "look_left",
      "platz": "mitte"
@@ -241,8 +262,303 @@
    ],
    "menge": false,
    "requisiten": [],
-   "kamera": "close",
-   "sprecher": null
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "turm": true,
+   "turm_bild": true
+  }
+ },
+ {
+  "name": "p1250",
+  "dauer": 3.0,
+  "szene": {
+   "set": "clock_tower",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "look_left",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ab": "drei",
+     "ziel": "hoch",
+     "hand": "links"
+    },
+    {
+     "art": "zeiger",
+     "wer": null,
+     "ab": "sechs",
+     "ziel": "7:50",
+     "von": "8:00"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1251",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "small_kid",
+     "ausdruck": "sad",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "sitz",
+     "wer": "kid",
+     "ab": "fuenf"
+    },
+    {
+     "art": "sitz",
+     "wer": "small_kid",
+     "ab": "fuenf"
+    },
+    {
+     "art": "haar",
+     "wer": "small_kid",
+     "ab": null,
+     "ziel": "grau"
+    },
+    {
+     "art": "alt",
+     "wer": "small_kid",
+     "ab": null,
+     "ziel": "an"
+    }
+   ],
+   "klasse": true,
+   "klasse_art": "ruhig",
+   "klasse_grau": true,
+   "wanduhr": "8:00"
+  }
+ },
+ {
+  "name": "p1252",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "tutor",
+     "ausdruck": "happy",
+     "aktion": "idle",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "tuer",
+     "wer": null,
+     "ab": "drei",
+     "ziel": "auf"
+    },
+    {
+     "art": "gehen",
+     "wer": "tutor",
+     "ab": "vier",
+     "ziel": "herein"
+    },
+    {
+     "art": "mimik",
+     "wer": "tutor",
+     "ausdruck": "scared",
+     "ab": "acht"
+    }
+   ],
+   "klasse": true,
+   "klasse_art": "ruhig",
+   "klasse_grau": true,
+   "wanduhr": "8:10"
+  }
+ },
+ {
+  "name": "p1253",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "stil": "block",
+   "klasse": true,
+   "klasse_art": "schlaff",
+   "wanduhr": "8:00",
+   "klasse_grau": true
+  }
+ },
+ {
+  "name": "p1254",
+  "dauer": 3.0,
+  "szene": {
+   "set": "street",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "woman",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "links"
+    },
+    {
+     "id": "man",
+     "ausdruck": "neutral",
+     "aktion": "talk",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": "man",
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "haar",
+     "wer": "woman",
+     "ab": null,
+     "ziel": "grau"
+    },
+    {
+     "art": "alt",
+     "wer": "woman",
+     "ab": null,
+     "ziel": "an"
+    },
+    {
+     "art": "arm",
+     "wer": "man",
+     "ab": "vier",
+     "ziel": "vor"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1255",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "sad",
+     "aktion": "look_down",
+     "platz": "links"
+    },
+    {
+     "id": "small_kid",
+     "ausdruck": "neutral",
+     "aktion": "look_left",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "medium",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "groesse",
+     "wer": "kid",
+     "ab": null,
+     "ziel": 0.6
+    },
+    {
+     "art": "arm",
+     "wer": "kid",
+     "ab": "drei",
+     "ziel": "vor"
+    }
+   ],
+   "wanduhr": "8:10"
+  }
+ },
+ {
+  "name": "p1256",
+  "dauer": 3.0,
+  "szene": {
+   "set": "school",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "kid",
+     "ausdruck": "sad",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "high",
+   "sprecher": null,
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "groesse",
+     "wer": "kid",
+     "ab": null,
+     "ziel": 0.6
+    },
+    {
+     "art": "text",
+     "wer": "letter",
+     "ab": "sieben",
+     "text": "ABCDE"
+    },
+    {
+     "art": "text",
+     "wer": "letter",
+     "ab": "acht",
+     "text": ""
+    }
+   ],
+   "aufschrift": {
+    "letter": "ABCDE FGHIKLM"
+   },
+   "wanduhr": "8:10",
+   "blatt": true
   }
  }
 ]

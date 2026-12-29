@@ -47,7 +47,10 @@ KINDER = (("kid", _anders("#2A1C18", "#1F1714", "#3D6FB6", "#2A4F86", "#4A4F63",
 # Turmuhr: Mitte und Halbmesser im Set clock_tower; Turm auf dem Platz (Fuss) und Mitte/Halbmesser seiner Uhr
 UHR, UHR_R = (-0.92, 1.15, 2.2), 1.05
 TURM, TURM_Z, TURM_R = (-1.4, 14.2, 0.0), 5.2, 0.85   # hinter den Haeusern der Kulisse
+TURM_FIGUR_X = 1.05  # turm_bild: die Figur steht rechts, das Zifferblatt bleibt links frei
+TURM_BILD = ((0.0, 0.0, 1.6), 8.0, 0.63)   # turm_bild: Zielpunkt, Bildhoehe, Ziel im Bild (Zifferblatt unter den Untertiteln)
 UHR_STANDARD = "8:00"
+WANDUHR, WANDUHR_R = (3.1, 3.19, 3.4), 0.335   # Wanduhr im Klassenzimmer (stadt_sets.set_school); deckt deren feste Zeiger ab
 UHR_FIGUR_X = 0.9   # die Figur steht rechts neben dem Zifferblatt
 TUER_FIGUR_X = -0.7  # Klassenzimmer mit Tuer und hoechstens einer Figur: sie steht links, die Tuer bleibt frei
 HAAR = {"eigen": 0.0, "grau": 1.0}
@@ -303,6 +306,10 @@ def richten(s, st):
         st["lage"] = [(*orte[f["id"]], 0.0) for f in st["figs"]]
         st["kam_gier"] = 0.0
         return
+    if s.get("turm_bild"):
+        st["lage"] = [(TURM_FIGUR_X, 0.0, 0.0) for _ in st["lage"]]
+        st["kam_gier"] = 0.0
+        return
     x = UHR_FIGUR_X if s["set"] == bew.UHR_SET else TUER_FIGUR_X if _tuer_allein(s) else None
     if x is None or s["set"] != bew.UHR_SET and s["kamera"] not in bew.UHR_KAMERAS:
         return
@@ -315,6 +322,9 @@ def ausschnitt(s, kamera):
     if not kamera or s["kamera"] not in bew.UHR_KAMERAS:
         return None
     _, linse, kam_h = kamera[:3]
+    if s.get("turm_bild"):   # immer derselbe Blick, egal welche der vier Kameras
+        ziel, hoehe, ziel_f = TURM_BILD
+        return {"ziel": list(ziel), "hoehe": hoehe, "linse": 38, "kam_h": 0.3, "ziel_f": ziel_f, "blende": None, "dh": 0.0}
     weit = 1.12 if s["kamera"] == "wide" else 1.0
     if s.get("klasse") and s["kamera"] == "wide":
         _, ziel, hoehe = _weit(s)
@@ -365,6 +375,36 @@ def _drehe(zeiger, minute):
     stunde, minuten = zeiger
     stunde.rotation_euler = (0, math.tau * (minute / 720.0), 0)
     minuten.rotation_euler = (0, math.tau * (minute % 60.0) / 60.0, 0)
+
+
+def _wanduhr(w):
+    """Neues Zifferblatt (16-Eck) und zwei Zeiger vor der festen Wanduhr; Rueckgabe wie _uhr."""
+    mitte = stadt_sets.leer(WANDUHR, w)
+    for k in range(8):
+        block.quader((0, 0.0005 * k, 0), (WANDUHR_R * 2 * math.sin(math.pi / 16), 0.008, WANDUHR_R * 2 * math.cos(math.pi / 16)),
+                     "#FFFFFF", mitte, 0.0, (0, k * math.pi / 8, 0))
+    out = []
+    for lang, dick, y in ((0.17, 0.05, -0.012), (0.26, 0.04, -0.02)):
+        dreh = stadt_sets.leer((0, y, 0), mitte)
+        block.quader((0, 0, lang / 2), (dick, 0.008, lang), "#39404F", dreh, 0.004)
+        out.append(dreh)
+    return tuple(out)
+
+
+def _blatt(w):
+    """Glattes Blatt vor dem Umschlag (stadt_sets.req_letter): verdeckt Falz und Siegel, die Aufschrift liegt weiter davor."""
+    block.quader((0, -0.059, 0.18), (0.54, 0.008, 0.36), "#FFFFFF", w, 0.002)
+
+
+def _treppenstufe(w):
+    """Zwei Stufen unter einer Figur, die im Flur neben der Mitte sitzt (bewegung sitz mit platz)."""
+    block.quader((0, 0.1, 0.33), (0.85, 0.5, 0.66), "#8A5A36", w, 0.02)
+    block.quader((0, -0.3, 0.16), (0.85, 0.3, 0.32), "#8A5A36", w, 0.02)
+
+
+def stelle_blatt(orte, s, dinge):
+    if "blatt" in orte:
+        orte["blatt"]["col"].hide_render = not (s.get("blatt") and not dinge["letter"]["col"].hide_render)
 
 
 def _turm(w):
@@ -432,7 +472,7 @@ def baue_orte(sc, szenen, sammlung):
     out = {}
     for s in szenen:
         if s.get("klasse") and ("klasse", plaetze(s)) not in out:
-            grau = any(q.get("klasse_art") == "schlaff" for q in szenen)
+            grau = any(q.get("klasse_art") == "schlaff" or q.get("klasse_grau") for q in szenen)
             out["klasse", plaetze(s)] = _klasse(sc, sammlung, {SITZE: "klasse", SITZE_TUER: "klasse_tuer_seite", SITZE_WEIT: "klasse_weit",
                                                 SITZE_WEIT_TUER: "klasse_weit_tuer"}[plaetze(s)],
                                                 plaetze(s), grau)
@@ -448,6 +488,15 @@ def baue_orte(sc, szenen, sammlung):
         if s.get("turm") and "turm" not in out:
             col, w = sammlung(sc, "turm")
             out["turm"] = {"col": col, "w": w, "zeiger": _turm(w)}
+        if s.get("wanduhr") and "wanduhr" not in out:
+            col, w = sammlung(sc, "wanduhr")
+            out["wanduhr"] = {"col": col, "w": w, "zeiger": _wanduhr(w)}
+        for name, ja, bauer in (("blatt", s.get("blatt"), _blatt),
+                                ("stufe", any("platz" in e for e in bew.eintraege(s, "sitz")), _treppenstufe)):
+            if ja and name not in out:
+                col, w = sammlung(sc, name)
+                bauer(w)
+                out[name] = {"col": col, "w": w}
     return out
 
 
@@ -455,8 +504,8 @@ def sammlungen(orte):
     return [o["col"] for o in orte.values()]
 
 
-def _kind(fig, halter, platz, n, art, p, t, lt):
-    """Ein Klassenkind zur Zeit t; p = Anteil des Uebergangs in die Art. Rueckgabe: Brustpunkt ohne ox."""
+def _kind(fig, halter, platz, n, art, p, t, lt, grau=False):
+    """Ein Klassenkind zur Zeit t; p = Anteil des Uebergangs in die Art, grau = in jeder Haltung graue Haare. Rueckgabe: Brustpunkt ohne ox."""
     x, y, z = platz
     steht = p if art == "froh" else 0.0
     fig["lt"], fig["sitzt"] = lt, steht < 0.5
@@ -486,11 +535,11 @@ def _kind(fig, halter, platz, n, art, p, t, lt):
     if matt:
         r = fig["kopf"].rotation_euler
         fig["kopf"].rotation_euler = (r[0] + 0.4 * matt, r[1], r[2])
-    _haare(fig, matt if n % 3 != 2 else 0.0)
+    _haare(fig, 1.0 if grau else matt if n % 3 != 2 else 0.0)
     return x, y - 0.42 * KLASSE_G, hoch + BRUST * KLASSE_G
 
 
-def stelle_orte(orte, s, t, ox, figs, lage, kader):
+def stelle_orte(orte, s, t, ox, figs, lage, kader, stufe=None):
     """Je Bild: Klasse, Stuehle und Uhren. Rueckgabe: Brustpunkte (Weltmasse) der Klassenkinder fuer licht nach "alle"."""
     brust = []
     for schluessel, o in orte.items():
@@ -498,6 +547,8 @@ def stelle_orte(orte, s, t, ox, figs, lage, kader):
             an = s["set"] == bew.UHR_SET
         elif schluessel == "turm":
             an = bool(s.get("turm"))
+        elif schluessel == "wanduhr":
+            an = bool(s.get("wanduhr"))
         elif schluessel[0] == "klasse":
             an = bool(s.get("klasse")) and schluessel[1] == plaetze(s)
         else:
@@ -507,13 +558,17 @@ def stelle_orte(orte, s, t, ox, figs, lage, kader):
             continue
         o["w"].location = (ox, 0, 0)
         if "zeiger" in o:
-            _drehe(o["zeiger"], uhrzeit(s, t))
+            _drehe(o["zeiger"], bew.minuten(s["wanduhr"]) if schluessel == "wanduhr" else uhrzeit(s, t))
         else:
             t0 = s.get("klasse_t0")
             p = 1.0 if t0 is None else bew.anteil({"t0": t0}, t)
             for n, (fig, halter, platz) in enumerate(o["kinder"]):
-                x, y, z = _kind(fig, halter, platz, n, s["klasse_art"] if p else "ruhig", p or 1.0, t, t - s["t0"])
+                x, y, z = _kind(fig, halter, platz, n, s["klasse_art"] if p else "ruhig", p or 1.0, t, t - s["t0"], bool(s.get("klasse_grau")))
                 brust.append((ox + x, y, z))
+    if "stufe" in orte:
+        orte["stufe"]["col"].hide_render = stufe is None
+        if stufe:
+            orte["stufe"]["w"].location, orte["stufe"]["w"].rotation_euler = (ox + stufe[0], stufe[1], 0.0), (0, 0, stufe[2])
     sitzer = [k for k, f in enumerate(figs) if bew.stuhl(s) and (bew.eintraege(s, "sitz", f["id"]) or bew.eintraege(s, "aufstehen", f["id"]))]
     for n in range(2):
         o = orte.get(("stuhl", n))

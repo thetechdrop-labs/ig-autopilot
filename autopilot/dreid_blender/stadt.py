@@ -673,9 +673,10 @@ def normalisiere(szene):
         out["wetter"] = wetter
     out.update(neu)
     if s.get("klasse"):
-        out.update(klasse=True, klasse_art=s.get("klasse_art", "ruhig"), **{k: s[k] for k in ("klasse_ab", "klasse_t0") if k in s})
+        out.update(klasse=True, klasse_art=s.get("klasse_art", "ruhig"), **{k: s[k] for k in ("klasse_ab", "klasse_t0", "klasse_grau") if k in s})
     if s.get("turm"):
         out["turm"] = True
+    out.update({k: s[k] for k in ("wanduhr", "blatt", "turm_bild") if k in s})
     puppen_.uebernehme(s, out)
     for e in bew.eintraege(out, "arm"):   # wer das Telefon ans Ohr nimmt, haelt es von Anfang an (haelt sonst niemand etwas)
         if e["ziel"] == "ohr" and not any(f["aktion"] in ("hold", "walk") and (f["aktion"] == "hold" or f["id"] == e["wer"]) for f in figuren):
@@ -2174,7 +2175,7 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     st = stellung(s, i, 0.0, innen)
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
-    if st.get("fest"):   # Totale mit Puppengruppe: die Kamera steht
+    if st.get("fest") or s.get("turm_bild"):   # Totale mit Puppengruppe: die Kamera steht
         return [("basis", 1.0, 0.0, None, basis)] * n
     if st.get("tafel") or st.get("vorn") or st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
         if s.get("naeher"):   # die Kamera steht, sonst wirkt die Silhouette kleiner
@@ -3182,6 +3183,8 @@ def main():
     tueren = tueren_.baue(sc, szenen, sets, _sammlung)
     lichter = schule.baue(sc, szenen, _sammlung)
     schulorte = schule.baue_orte(sc, szenen, _sammlung)
+    if "blatt" in schulorte:
+        schulorte["blatt"]["w"].parent = dinge["letter"]["w"]
     puppen = puppen_.baue_kulisse(sc, szenen, welten, _sammlung)
     kiste, strahler = {}, None   # nur Filme mit kamera above: Zusatzkulisse, offenes Fenster, Scheinwerfer
     if any(s["kamera"] == "above" for s in szenen):
@@ -3877,7 +3880,11 @@ def main():
         if s.get("bewegung") and not spiegeln:
             _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, (tisch_col, tisch), haelt, kam_gier, weg)
         tueren_.stelle(tueren, s, t, ox, dinge, schriften)
-        brust = schule.stelle_orte(schulorte, s, t, ox, figs, lage, kader)
+        stufe = next((e_ for e_ in bew.eintraege(s, "sitz") if "platz" in e_), None)
+        if stufe:
+            stufe = (*welt_xy(bew.HAENDE[stufe["platz"]] * bew.SITZ_U, bew.SOFA_D - 0.1, kam_gier), kam_gier)
+        brust = schule.stelle_orte(schulorte, s, t, ox, figs, lage, kader, stufe=stufe)
+        schule.stelle_blatt(schulorte, s, dinge)
         schule.stelle(lichter, s, t, ox, figs, lage, hoch, kader, dinge, haelt, zweite_halter(s), extra=brust)
         kam_h += dh * min(1.0, hoehe_bild / 4.5)
         licht = tuple(rahmen_e["ziel"]) if rahmen_e.get("licht") else (ziel[0], ziel[1], ziel[2])

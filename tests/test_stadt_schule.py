@@ -425,6 +425,19 @@ def test_klasse_schlaff_kopf_unten_und_einige_grau(monkeypatch, bau):
     assert all(n > 0.3 and z < -0.1 for n, z, _ in werte) and 3 <= sum(g for *_, g in werte) < 8
 
 
+@pytest.mark.parametrize("art", ["ruhig", "hand", "froh"])
+@pytest.mark.parametrize("grau", [True, None])
+def test_klasse_grau_in_jeder_haltung(monkeypatch, bau, art, grau):
+    kinder, _ = gemerkt(monkeypatch)
+
+    def stand(_):
+        return [bool(f["teile"].get("grau")) and not f["teile"]["grau"][0][1].hide_render for f, _w in kinder]
+    b, _ = lauf(monkeypatch, klasse(GRUPPEN["eine"], art, **({"klasse_grau": True} if grau else {})), stand)
+    for bild in (VORHER, NACHHER):
+        n = sum(b[bild]["mehr"])
+        assert n == len(kinder) if grau else n == 0
+
+
 def test_licht_an_alle_auch_an_die_klasse(monkeypatch, bau, kugeln):
     b, _ = lauf(monkeypatch, klasse(GRUPPEN["zwei"], bew=[e("licht", "tutor", nach="alle", ab=None)]))
     punkte = [n for n in b[NACHHER]["orte"] if n.startswith("licht")]
@@ -434,7 +447,8 @@ def test_licht_an_alle_auch_an_die_klasse(monkeypatch, bau, kugeln):
 @pytest.mark.parametrize("kw,teil", [({"set": "kitchen"}, "nur im Set school"), ({"stil": None}, "nur mit stil block"),
                                      ({"kamera": "close"}, "nur kamera"), ({"menge": True}, "nicht zusammen mit"),
                                      ({"klasse_art": "wild"}, "klasse_art muss"), ({"klasse_ab": "three"}, "klasse_ab muss"),
-                                     ({"klasse_art": "hand", "klasse_ab": "nine"}, "klasse_ab muss"), ({"klasse": 1}, "muss true")])
+                                     ({"klasse_art": "hand", "klasse_ab": "nine"}, "klasse_ab muss"), ({"klasse": 1}, "muss true"),
+                                     ({"klasse_grau": 1}, "klasse_grau muss"), ({"klasse_grau": True, "klasse": None}, "muss true")])
 def test_klasse_regeln(kw, teil):
     s = {**szene([fig("shopkeeper")], None, klasse=True), **kw}
     if s["stil"] is None:
