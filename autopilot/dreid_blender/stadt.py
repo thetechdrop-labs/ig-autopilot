@@ -3424,6 +3424,10 @@ def main():
                 kx_, kz_ = bew.kipp_versatz(neigung, g)
                 x, y, hoch[k] = x + dx_ + kx_ * math.cos(gier), y + dy_ + kx_ * math.sin(gier), hoch[k] + dz_ + kz_
                 lage[k] = (x, y, gier)
+            sx_, sz_ = bew.schritt_versatz(s, f["id"], t)
+            if sx_ or sz_:
+                x, hoch[k] = x + sx_, hoch[k] + sz_
+                lage[k] = (x, y, gier)
             if "socke" in fig:
                 block.ein_schuh(fig, f.get("ein_schuh") is True)
             fig["halter"].location = (ox + x, y, hoch[k])
