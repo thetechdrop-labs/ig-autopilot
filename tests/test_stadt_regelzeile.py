@@ -22,3 +22,9 @@ def test_langer_satz_bekommt_drei_groessere_zeilen():
 def test_block_liegt_zwischen_serienzeile_und_kopf(satz):
     links, oben, rechts, unten = kasten(satz)
     assert oben >= reel.STADT_KOPF_Y + 28 and unten <= 700 and links >= 0 and rechts <= reel.W
+
+
+def test_kein_einzelnes_kurzes_wort_in_der_letzten_zeile():
+    zeilen, _ = reel.stadt_regelzeilen("Alpha beta gamma, delta omikr eps lamb a kappa.")
+    f = reel.font("Inter", 80, 800)
+    assert min(map(f.getlength, zeilen)) >= 0.55 * max(map(f.getlength, zeilen))
