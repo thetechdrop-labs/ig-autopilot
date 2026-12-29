@@ -1,0 +1,402 @@
+{
+ "art": "stadt",
+ "fps": 30,
+ "aufloesung": [
+  720,
+  1280
+ ],
+ "samples": 12,
+ "dauer": 9.474333998088253,
+ "frames": 284,
+ "design": {
+  "akzent": "#FF8A3D",
+  "ink": "#FFFFFF",
+  "hintergrund": "#08080A"
+ },
+ "segs": [
+  {
+   "art": "intro",
+   "bild": "",
+   "sprech": "",
+   "code": null,
+   "set": null,
+   "figuren": [],
+   "woerter": [
+    [
+     "x",
+     0.08331037897313585,
+     0.23373189656352003
+    ],
+    [
+     "x",
+     0.23373189656352003,
+     0.38415341415390425
+    ],
+    [
+     "x",
+     0.38415341415390425,
+     0.6248278422985188
+    ],
+    [
+     "x",
+     0.8914210550125538,
+     0.9962532818870831
+    ],
+    [
+     "x",
+     0.9962532818870831,
+     1.2059177356361415
+    ],
+    [
+     "x",
+     1.2059177356361415,
+     1.4155821893852
+    ],
+    [
+     "x",
+     1.4155821893852,
+     1.730078870008788
+    ],
+    [
+     "x",
+     1.730078870008788,
+     2.149407777506905
+    ],
+    [
+     "x",
+     2.4076699523236265,
+     2.5361067865738773
+    ],
+    [
+     "x",
+     2.5361067865738773,
+     2.664543620824129
+    ],
+    [
+     "x",
+     2.664543620824129,
+     2.79298045507438
+    ],
+    [
+     "x",
+     2.79298045507438,
+     2.9214172893246313
+    ],
+    [
+     "x",
+     2.9214172893246313,
+     3.306727792075385
+    ]
+   ],
+   "start": 0.0,
+   "dauer": 3.473348550021656,
+   "szene": {
+    "set": "house_front",
+    "zeit": "tag",
+    "figuren": [
+     {
+      "id": "kid",
+      "ausdruck": "neutral",
+      "aktion": "idle",
+      "platz": "links"
+     },
+     {
+      "id": "teen",
+      "ausdruck": "happy",
+      "aktion": "idle",
+      "platz": "mitte"
+     },
+     {
+      "id": "brother_a",
+      "ausdruck": "neutral",
+      "aktion": "idle",
+      "platz": "rechts"
+     },
+     {
+      "id": "brother_b",
+      "ausdruck": "neutral",
+      "aktion": "idle",
+      "platz": "hinten"
+     }
+    ],
+    "menge": false,
+    "requisiten": [
+     "board",
+     "door_closed"
+    ],
+    "kamera": "medium",
+    "sprecher": null,
+    "aufschrift": {
+     "board": "ABC DEFGHI KLMNOPRST UVWYZ ABC DEFGH"
+    },
+    "stil": "block",
+    "bewegung": [
+     {
+      "art": "arm",
+      "wer": "teen",
+      "ziel": "zeigen",
+      "auf": "kid",
+      "t0": 0.1
+     },
+     {
+      "art": "arm",
+      "wer": "brother_a",
+      "ziel": "zeigen",
+      "auf": "kid",
+      "t0": 0.1
+     },
+     {
+      "art": "arm",
+      "wer": "brother_b",
+      "ziel": "zeigen",
+      "auf": "kid",
+      "t0": 0.1
+     },
+     {
+      "art": "wurf",
+      "wer": "kid",
+      "t0": 0.25
+     },
+     {
+      "art": "mimik",
+      "wer": "kid",
+      "ausdruck": "sad",
+      "t0": 0.6
+     }
+    ],
+    "vorn": "kid",
+    "augen_auf": 1.25
+   }
+  },
+  {
+   "art": "inhalt",
+   "bild": "",
+   "sprech": "",
+   "code": null,
+   "set": null,
+   "figuren": [],
+   "woerter": [
+    [
+     "x",
+     3.473348550021656,
+     3.617539590552083
+    ],
+    [
+     "x",
+     3.617539590552083,
+     3.8482452554007667
+    ],
+    [
+     "x",
+     4.0815143165255465,
+     4.216662264637524
+    ],
+    [
+     "x",
+     4.216662264637524,
+     4.351810212749499
+    ],
+    [
+     "x",
+     4.351810212749499,
+     4.757254057085427
+    ],
+    [
+     "x",
+     4.757254057085427,
+     4.892402005197403
+    ],
+    [
+     "x",
+     4.892402005197403,
+     5.297845849533331
+    ],
+    [
+     "x",
+     5.564439062247366,
+     5.6552994443149425
+    ],
+    [
+     "x",
+     5.6552994443149425,
+     5.746159826382517
+    ],
+    [
+     "x",
+     5.746159826382517,
+     5.837020208450095
+    ],
+    [
+     "x",
+     5.837020208450095,
+     5.92788059051767
+    ],
+    [
+     "x",
+     5.92788059051767,
+     6.109601354652824
+    ]
+   ],
+   "start": 3.473348550021656,
+   "dauer": 2.8445287520640075,
+   "szene": {
+    "set": "square",
+    "zeit": "tag",
+    "figuren": [
+     {
+      "id": "kid",
+      "ausdruck": "neutral",
+      "aktion": "hold",
+      "platz": "mitte"
+     }
+    ],
+    "menge": false,
+    "requisiten": [
+     "list"
+    ],
+    "kamera": "medium",
+    "sprecher": null,
+    "aufschrift": {
+     "list": "A B C D E"
+    },
+    "stil": "block",
+    "bewegung": [
+     {
+      "art": "arm",
+      "wer": "kid",
+      "ziel": "vor",
+      "t0": null
+     },
+     {
+      "art": "mimik",
+      "wer": "kid",
+      "ausdruck": "sad",
+      "t0": 4.3518
+     }
+    ]
+   }
+  },
+  {
+   "art": "inhalt",
+   "bild": "",
+   "sprech": "",
+   "code": null,
+   "set": null,
+   "figuren": [],
+   "woerter": [
+    [
+     "x",
+     6.317877302085663,
+     6.434511832648054
+    ],
+    [
+     "x",
+     6.434511832648054,
+     6.667780893772833
+    ],
+    [
+     "x",
+     6.667780893772833,
+     6.784415424335226
+    ],
+    [
+     "x",
+     6.784415424335226,
+     6.901049954897614
+    ],
+    [
+     "x",
+     6.901049954897614,
+     7.250953546584785
+    ],
+    [
+     "x",
+     7.250953546584785,
+     7.484222607709565
+    ],
+    [
+     "x",
+     7.692498555142405,
+     7.988250400497038
+    ],
+    [
+     "x",
+     7.988250400497038,
+     8.086834348948582
+    ],
+    [
+     "x",
+     8.086834348948582,
+     8.28400224585167
+    ],
+    [
+     "x",
+     8.525602344873764,
+     8.644103995671978
+    ],
+    [
+     "x",
+     8.644103995671978,
+     8.952208287747336
+    ],
+    [
+     "x",
+     8.952208287747336,
+     9.070709938545553
+    ],
+    [
+     "x",
+     9.070709938545553,
+     9.307713240141982
+    ]
+   ],
+   "start": 6.317877302085663,
+   "dauer": 3.15645669600259,
+   "szene": {
+    "set": "house_front",
+    "zeit": "tag",
+    "figuren": [
+     {
+      "id": "brother_a",
+      "ausdruck": "neutral",
+      "aktion": "look_left",
+      "platz": "links"
+     },
+     {
+      "id": "brother_b",
+      "ausdruck": "neutral",
+      "aktion": "look_right",
+      "platz": "rechts"
+     }
+    ],
+    "menge": false,
+    "requisiten": [
+     "board",
+     "door_closed"
+    ],
+    "kamera": "medium",
+    "sprecher": null,
+    "aufschrift": {
+     "board": "ABC DEFGHI KLMNOPRST UVWYZ ABC DEFGH"
+    },
+    "stil": "block"
+   }
+  }
+ ],
+ "rms": [
+  0.0
+ ],
+ "rms_hz": 60,
+ "engine": "BLENDER_EEVEE_NEXT",
+ "tempo": {
+  "max_s": 1.7,
+  "erster_s": 1.4,
+  "fahrt": 1.0,
+  "ruhe": 1.8
+ },
+ "optik": {
+  "tonwert": true,
+  "licht": true,
+  "nah": true
+ }
+}

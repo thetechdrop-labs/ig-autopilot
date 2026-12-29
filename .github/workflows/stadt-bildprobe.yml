@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [0]
+        teil: [0, 1, 2]
         alt: ["1"]
     env:
       TEIL: ${{ matrix.teil }}

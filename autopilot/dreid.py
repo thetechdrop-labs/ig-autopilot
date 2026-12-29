@@ -207,6 +207,8 @@ def _wort_kern(w):
 
 BEWEGUNG_S = 0.45   # wie dreid_blender/stadt_bewegung.DAUER
 ZEIGER_S = 1.2      # wie stadt_bewegung.ZEIGER_S
+WURF_S = 0.35       # wie stadt_bewegung.WURF_S: Flug bis zum Treffer
+KIPP_S = 0.55       # wie stadt_bewegung.KIPP_S: Umfallen samt Nachfedern
 FLUG_S = 0.6        # wie stadt_bewegung.FLUG_S: so lange fliegt ein Lichtpunkt
 AUGEN_AUF_S = 1.25  # so lange blinzelt am Filmanfang niemand
 
@@ -260,7 +262,7 @@ def loese_handlungen(szene, woerter, start, ende):
                 return start + ab
             return None if ab is None else finde(ab, b.get("n", 1))[1]
         worte = [wann(b) for b in szene["bewegung"]]
-        dauern = [{"licht": FLUG_S, "zeiger": ZEIGER_S}.get(b.get("art"), BEWEGUNG_S) for b in szene["bewegung"]]
+        dauern = [{"licht": FLUG_S, "zeiger": ZEIGER_S, "kippen": KIPP_S, "wurf": WURF_S}.get(b.get("art"), BEWEGUNG_S) for b in szene["bewegung"]]
         zeit = [None if w is None else round(max(start, min(w, ende - d)), 4) for w, d in zip(worte, dauern)]   # ganz innerhalb der Szene, sonst sieht man den Uebergang nicht
         belegt, tueren = {}, {}
         teil_von = lambda b: ({"weg": "da", "aufstehen": "sitz"}.get(b["art"], b["art"]), b.get("wer"), b.get("hand"))
