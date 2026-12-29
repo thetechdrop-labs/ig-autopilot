@@ -6,7 +6,7 @@ import re
 
 ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht", "aufstehen", "zeiger")
 BLOCK_ARTEN = ("haar", "alt", "groesse", "licht")   # nur stil block, Wirkung in stadt_schule
-ALTERBAR = ("kid", "small_kid", "tutor", "neighbour", "shopkeeper", "mother", "woman")   # haar, alt, groesse
+ALTERBAR = ("kid", "small_kid", "tutor", "neighbour", "shopkeeper", "mother", "woman", "man")   # haar, alt, groesse
 HAAR_ZIELE, ALT_ZIELE, GROESSE_BEREICH, MAX_HAAR = ("grau", "eigen"), ("an", "aus"), (0.55, 0.95), 2
 FLUG_S = 0.6   # Sekunden, die ein Lichtpunkt unterwegs ist
 HAENDE = {"links": -1, "rechts": 1}   # Seite im Bild, wie die Plaetze
@@ -36,7 +36,7 @@ BUCHSTABEN = 0.055                             # Versalhoehe im Detailbild, Ante
 MAX_SCHIRM = 12   # Aufschrift auf dem Bildschirm der Figur robot
 SCHIRM_TEXT = re.compile(r"(?![~=])[A-Za-zÄÖÜäöüß0-9 .,:;!?+\-*/=%#&'’()]*")
 FLACH = ("list", "letter", "calendar", "photo")   # flache Dinge mit Aufschrift
-EXTRA = {"arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",),
+EXTRA = {"sitz": ("platz",), "arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",),
          "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss"), "riegel": ("ziel", "nr"),
          "zeiger": ("von", "ziel"), "haar": ("ziel",), "alt": ("ziel",), "groesse": ("ziel",), "licht": ("nach",)}
 
@@ -150,6 +150,9 @@ def fehler(s):
             out.append("klingel: wer muss phone sein")
         if art == "sitz":
             sitzen.append(wer)
+            if "platz" in e and (e["platz"] not in tuple(HAENDE) or s.get("set") != "hallway" or s.get("stil") != "block"
+                                 or sum(x.get("art") == "sitz" for x in liste) > 1):
+                out.append("sitz: platz links oder rechts, nur mit stil block im Set hallway bei einer sitzenden Figur")
             if "sofa" not in req and s.get("set") != "hallway" and not _schulstuhl(s, wer) and not bordstein(s):   # im Flur sitzt man auf der Treppe
                 out.append("sitz: nur mit sofa in requisiten")
         if art == "aufstehen":
@@ -294,8 +297,15 @@ def szenen_fehler(s):
         nicht = [k for k in KLASSE_OHNE if (s.get(k) is True if k == "menge" else k in s)] + [r for r in ("mirror", "sofa") if r in req]
         if nicht:
             out.append(f"klasse: nicht zusammen mit {', '.join(nicht)}")
+    if "wanduhr" in s and not (isinstance(s["wanduhr"], str) and UHRZEIT.fullmatch(s["wanduhr"]) and block and s.get("set") == "school"):
+        out.append("wanduhr: Uhrzeit wie 8:00 (1:00 bis 12:59), nur mit stil block im Set school")
+    if "blatt" in s and not (s["blatt"] is True and block and "letter" in req):
+        out.append("blatt: nur true, nur mit stil block und letter in requisiten")
     if "turm" in s and (s["turm"] is not True or not block or s.get("set") != "square" or kam == "above"):
         out.append("turm: nur true, nur mit stil block im Set square, nicht bei kamera above")
+    if "turm_bild" in s and not (s["turm_bild"] is True and s.get("turm") is True and kam in UHR_KAMERAS and s.get("menge") is not True
+                                 and len(s.get("figuren") or []) <= 1):
+        out.append(f"turm_bild: nur true, nur mit turm, hoechstens einer Figur und kamera {', '.join(UHR_KAMERAS)}")
     if s.get("set") == UHR_SET:
         figs = s.get("figuren") if isinstance(s.get("figuren"), list) else []
         if not block:
@@ -459,6 +469,8 @@ def sitz_platz(s, fid, t):
     if fid not in ids:
         return 0.0, 0.0
     k = ids.index(fid)
+    if "platz" in liste[k]:   # im Flur neben der Mitte, damit die stehende Figur nicht davor steht
+        return anteil(liste[k], t), HAENDE[liste[k]["platz"]] * SITZ_U
     u = 0.0 if len(liste) < 2 else SITZ_U if k else -SITZ_U * anteil(liste[1], t)
     return anteil(liste[k], t), u
 
