@@ -41,6 +41,13 @@ MIMIK = {
     "scared": (-78, -0.35, 0.09, -0.6, 0.45, 1.13, 0.35),
     "suspicious": (8, 0.3, -0.05, 0.0, 0.0, 0.96, 0.1),
 }
+# Tiefe der Brauen (Ruhe, je Hoehe nach oben, je Hoehe nach unten): dicht an der Stirn, sonst schweben sie bei gedrehtem Kopf vor dem Fell.
+# Oben weicht die Stirn zurueck, unten muessen sie vor dem Lid bleiben (Kopf und Lid nachgerechnet, siehe tests/test_stadt_brauen.py).
+BRAUE_DUENN, BRAUE_DICK = (-0.395, 1.0, 2.1), (-0.47, 1.5, 1.0)
+BRAUE_GIER = 0.35   # aussen nach hinten gedreht wie die Rundung des Kopfes
+if __import__("os").environ.get("BRAUE_ALT") == "1":   # nur Probe
+    BRAUE_DUENN = BRAUE_DICK = (-0.5, 1.3, 0.0)
+    BRAUE_GIER = 0.0
 LIDKIPP = {"sad": 0.42, "scared": 0.16, "suspicious": -0.22}   # positiv: Aussenkante des Lids tiefer
 
 PFOTE = (0.125, 0.125, 0.12)
@@ -282,15 +289,15 @@ def baue_figur(name, wurzel=None, farbe=None):
     lidlinie = [schlauch(lidstrich(lidmass(p)), 0.013, "#2A1F1B", g, seg=8) for g, *_ in augen] if name in LIDLINIE else []
     for o in lidlinie:
         o.hide_render = True
-    brauen = []
+    brauen, tiefe = [], BRAUE_DICK if "buschbrauen" in ex else BRAUE_DUENN
     for sx in (-1, 1):
-        br = leer((sx * 0.26, -0.5, 0.87), kopf)
+        br = leer((sx * 0.26, tiefe[0], 0.87), kopf)
         if "buschbrauen" in ex:   # weiss und dick
             for dx, dz, r in ((-0.09, -0.01, 0.055), (0.0, 0.012, 0.075), (0.09, -0.01, 0.055)):
                 kugel((dx, 0, dz), (r * 1.3, r * 0.9, r), "#FFFFFF", br, seg=14)
         else:
             farbe_br = p.get("braue") or (p["ohr"] if p["ohr"] != f else "#4A3A4E" if name != "teacher" else "#9A8478")
-            kugel((0, 0, 0), (0.13, 0.045, 0.036), farbe_br, br)
+            kugel((0, 0, 0), (0.13 / math.cos(BRAUE_GIER), 0.045, 0.036), farbe_br, br)
         brauen.append((br, sx))
     lach = {}
     for wert in MUNDWERTE:
@@ -318,8 +325,8 @@ def baue_figur(name, wurzel=None, farbe=None):
                     kugel((0.19, -0.33, 1.06), (0.085, 0.075, 0.075), "#C2222E", koerper, seg=12)]
     if "schleife" in ex:
         for sx in (-1, 1):
-            kegel((0.33 + sx * 0.09, -0.3, 1.02), 0.09, 0.17, "#D9506A", 0.02, kopf, (0, -sx * math.pi / 2, 0), 12)
-        kugel((0.33, -0.33, 1.02), (0.05, 0.05, 0.05), "#B5304A", kopf, seg=10)
+            kegel((0.33 + sx * 0.09, -0.14, 1.07), 0.09, 0.17, "#D9506A", 0.02, kopf, (0, -sx * math.pi / 2, 0), 12)
+        kugel((0.33, -0.17, 1.07), (0.05, 0.05, 0.05), "#B5304A", kopf, seg=10)
     if "schnurr" in ex:
         for sx in (-1, 1):
             for dz in (-0.04, 0.03):
@@ -331,8 +338,8 @@ def baue_figur(name, wurzel=None, farbe=None):
         kugel((0, 0, 0.27), (0.055, 0.055, 0.045), "#F2C14E", c, seg=10)
     if "blume" in ex:
         for a in range(5):
-            kugel((0.38 + 0.085 * math.cos(a * 1.257), -0.3, 0.98 + 0.085 * math.sin(a * 1.257)), (0.065, 0.04, 0.065), "#F59AC0", kopf, seg=10)
-        kugel((0.38, -0.34, 0.98), (0.045, 0.035, 0.045), "#F2D244", kopf, seg=10)
+            kugel((0.38 + 0.085 * math.cos(a * 1.257), -0.13, 1.05 + 0.085 * math.sin(a * 1.257)), (0.065, 0.04, 0.065), "#F59AC0", kopf, seg=10)
+        kugel((0.38, -0.17, 1.05), (0.045, 0.035, 0.045), "#F2D244", kopf, seg=10)
     if "zylinder" in ex:
         kegel((0, 0.03, 1.05), 0.42, 0.05, "#22202E", eltern=kopf, seg=32)
         kegel((0, 0.03, 1.3), 0.27, 0.48, "#22202E", 0.29, kopf, seg=32)
@@ -387,7 +394,7 @@ def baue_figur(name, wurzel=None, farbe=None):
                 kugel((x0, 0, z0), (r0 * 0.97,) * 3, farbe_m, m, seg=16)
         kugel((BOMMEL[0], 0, BOMMEL[1]), (BOMMEL[2],) * 3, "#FFFFFF", m, seg=14)
     return dict(wurzel=w, gr=p["gr"], name=name, p=p, koerper=koerper, kopf=kopf, kopf_z=kopf_z, kopf_y=kopf_y, beine=beine, arme=arme, ohren=ohren,
-                schwanz=schwanz, augen=augen, lidlinie=lidlinie, brauen=brauen, mund=(lach, offen), lachen=lachen, zunge=zunge, halstuch=halstuch, linie=linie,
+                schwanz=schwanz, augen=augen, lidlinie=lidlinie, brauen=brauen, braue_tiefe=tiefe, mund=(lach, offen), lachen=lachen, zunge=zunge, halstuch=halstuch, linie=linie,
                 pfoten=pfoten)
 
 
@@ -522,8 +529,9 @@ def bewege(f, t, ausdruck, aktion, spricht, pegel, nr=0, starr=False, blinzelt=T
     for br, sx in f["brauen"]:
         extra = 0.07 if ausdruck == "suspicious" and sx > 0 else 0.0
         br.location.z = 0.87 + hoch + extra + (0.015 * pegel if spricht else 0.0)
-        br.location.y = -0.5 + 1.3 * max(0.0, hoch + extra)   # oben weicht die Stirn zurueck, sonst schwebt die Braue
-        br.rotation_euler = (0, -sx * neigung, 0)   # negativ = Brauen innen hoch
+        y, steigt, faellt = f.get("braue_tiefe", BRAUE_DUENN)
+        br.location.y = y + (steigt if hoch + extra > 0 else faellt) * (hoch + extra)
+        br.rotation_euler = (0, -sx * neigung, sx * BRAUE_GIER)   # negativ = Brauen innen hoch
     if f["mund"]:
         lach, auf = f["mund"]
         o = offen * 0.7

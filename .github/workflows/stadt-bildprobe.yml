@@ -23,13 +23,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [0, 1, 2, 3, 4, 5, 6, 7]
-        alt: ["2"]   # film
+        teil: [0, 1, 2, 3]
+        alt: ["0"]
     env:
       TEIL: ${{ matrix.teil }}
-      TEILE: 1
-      ANFANG: ${{ matrix.alt }}
-      ANFANG_TEIL: ${{ matrix.teil }}/8
+      TEILE: 4
+      BRAUE_ALT: ${{ matrix.alt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
