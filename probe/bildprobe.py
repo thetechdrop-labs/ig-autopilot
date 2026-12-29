@@ -236,6 +236,26 @@ def bericht(szenen, aus):
             f.write(text)
 
 
+def anfang(blender, aus, nummer):
+    """Filmanfang: probe/anfang/<nummer>.json (fertiger Auftrag), je halbe Sekunde ein Bild bis 2,5 s."""
+    from PIL import Image
+    from autopilot import dreid
+    job = json.loads((HIER / "anfang" / f"{nummer}.json").read_text(encoding="utf-8"))
+    schriften = dreid.ROOT / "assets" / "fonts"
+    schritt = job["fps"] // 2
+    job.update(ausgabe=str(aus / "roh" / "film"), font=str(schriften / "Inter.ttf"), font_mono=str(schriften / "JetBrainsMono.ttf"),
+               von=0, schritt=schritt, bis=5 * schritt)
+    if not lauf(blender, "film", job, 2400):
+        sys.exit("Lauf film fehlgeschlagen")
+    ziel = aus / "bilder"
+    ziel.mkdir(parents=True, exist_ok=True)
+    nach_zeit = bool((job.get("optik") or {}).get("tonwert"))
+    for n in range(6):
+        t = n * schritt / job["fps"]
+        szene = [s["szene"] for s in job["segs"] if s["start"] <= t + 1e-6][-1]
+        fertig(Image.open(aus / "roh" / "film" / f"f_{n * schritt:04d}.png"), szene["zeit"], nach_zeit).save(ziel / f"a{nummer}_{n}.jpg", quality=92)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--blender", required=True)
@@ -252,6 +272,9 @@ def main():
         if not lauf(a.blender, "profil", job, 1500):   # 64 Samples auf der CPU
             sys.exit("Lauf profil fehlgeschlagen")
         profil.bericht(job, aus, fertig)
+        return
+    if os.environ.get("ANFANG"):
+        anfang(a.blender, Path(a.aus).resolve(), os.environ["ANFANG"])
         return
     from autopilot.konfig import lade_config
     szenen = json.loads((HIER / "szenen.json").read_text(encoding="utf-8"))

@@ -26,6 +26,7 @@ EINSCHUH = ("kid", "small_kid", "teen")
 UHR_SET, UHR_KAMERAS = "clock_tower", ("wide", "medium", "low", "high")
 UHRZEIT = re.compile(r"(1[0-2]|[1-9]):[0-5]\d")
 ZEIGER_S = 1.2   # so lange drehen die Zeiger
+WORT_S = 0.3     # nur zum Ordnen beim Pruefen: eine Zahl in `ab` wird so zur Wortstelle
 MAX_EINTRAEGE, MAX_TEXT, MAX_TAFEL = 4, 24, 40
 MAX_BLOCK = 6   # Eintraege je Szene mit stil block
 DAUER = 0.45   # Sekunden je Uebergang
@@ -39,6 +40,11 @@ FLACH = ("list", "letter", "calendar", "photo")   # flache Dinge mit Aufschrift
 EXTRA = {"sitz": ("platz",), "arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",),
          "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss"), "riegel": ("ziel", "nr"),
          "zeiger": ("von", "ziel"), "haar": ("ziel",), "alt": ("ziel",), "groesse": ("ziel",), "licht": ("nach",)}
+
+
+def sekunden(ab):
+    """`ab` als Zahl: Sekunden seit Szenenbeginn (nur Szene 1)."""
+    return isinstance(ab, (int, float)) and not isinstance(ab, bool)
 
 
 def wort_kern(w):
@@ -84,7 +90,10 @@ def fehler(s):
         if set(e) - {"art", "wer", "ab", "n", "t0", *EXTRA.get(art, ())}:
             out.append(f"{art}: unbekanntes Feld")
         if "t0" not in e:
-            if "ab" not in e or ab is not None and not (isinstance(ab, str) and wort_kern(ab)):
+            if sekunden(ab):
+                if not 0 <= ab < math.inf:
+                    out.append(f"{art}: ab als Zahl muss 0 oder groesser sein, nicht {ab}")
+            elif "ab" not in e or ab is not None and not (isinstance(ab, str) and wort_kern(ab)):
                 out.append(f"{art}: ab muss ein Wort oder null sein")
             elif ab is not None and worte is not None and not (isinstance(n, int) and 1 <= n <= worte.count(wort_kern(ab))):
                 out.append(f"{art}: Wort {ab!r} (n={n}) steht nicht im satz")
@@ -363,6 +372,8 @@ def _zeit(e, worte):
         return -1 if e["t0"] is None else e["t0"]
     if e.get("ab") is None:
         return -1
+    if sekunden(e["ab"]):
+        return e["ab"] / WORT_S
     stellen = [i for i, w in enumerate(worte or ()) if w == wort_kern(e["ab"])]
     n = e.get("n", 1)
     return stellen[n - 1] if len(stellen) >= n else None
@@ -453,9 +464,10 @@ def mimik(s, fid, ausdruck, t):
     lid = None
     for e in eintraege(s, "mimik", fid):
         p = anteil(e, t)
-        if p >= 0.5:
+        sofort = e.get("t0") is not None and e["t0"] < s.get("augen_auf", -1.0)   # Filmanfang: ohne Lidschlag, mit Beginn des Wechsels
+        if p >= 0.5 or sofort and p > 0:
             ausdruck = e["ausdruck"]
-        if e.get("t0") is not None:
+        if e.get("t0") is not None and not sofort:
             x = (t - e["t0"] - DAUER / 2) / BLINZ_S
             if abs(x) < 0.5:
                 lid = max(lid or 0.0, math.cos(x * math.pi))   # zwei Wechsel kurz hintereinander: das Auge bleibt zu

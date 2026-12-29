@@ -1436,6 +1436,7 @@ def story_an_segmente(dreh, segs):
 # ---------- Serie Barkington (Art stadt) ----------
 STADT_GELB = (255, 218, 10, 255)
 STADT_WORT_Y = 560      # ein Wort, fett, gelb, im oberen Drittel
+STADT_REGEL_S = 2.5     # so lange steht die Regelzeile hoechstens (Feld regelzeile)
 STADT_KOPF_Y = 270      # Serienzeile, knapp unter dem oberen Sicherheitsrand (220)
 STADT_KARTE_S = 1.5     # Schlusskarte "Follow for Part N" in den letzten Sekunden
 STADT_KARTE_GESPROCHEN_S = 1.7   # mit gesprochenem Schlusssatz: ab seinem Einsatz, mindestens so lang
@@ -1570,6 +1571,11 @@ class StadtRenderer(DreidRenderer):
             self.karte_ab = outro   # Karte und Stimme gleichzeitig
         if self.karte:   # der gesprochene Schlusssatz steht schon auf der Karte
             self.story_woerter = story_woerter([s for s in segmente if s["art"] != "outro"])
+        self.regel = stadt_regel(segmente[0]) if folge.get("regelzeile") is True else None   # (Bild, bis Sekunde)
+        if self.regel:
+            _, bis, satz_ende = self.regel
+            if satz_ende <= bis:   # der Satz stand ganz da: keines seiner Woerter ein zweites Mal
+                self.story_woerter = [w for w in self.story_woerter if w[1] >= satz_ende - 1e-3]
 
     def _setze(self, img, text, y, groesse, farbe=(255, 255, 255, 255)):
         key = ("stadt", text, groesse, farbe)
@@ -1643,8 +1649,11 @@ class StadtRenderer(DreidRenderer):
         img = self._grundbild(t)
         self._kopfzeile(img, STADT_KOPF_Y, 48)
         karte = self.karte and t >= self.karte_ab
-        wort = None if karte else self._story_wort(t)
-        if wort:
+        regel = self.regel if self.regel and not karte and t < self.regel[1] else None
+        wort = None if karte or regel else self._story_wort(t)
+        if regel:
+            img.alpha_composite(regel[0], (0, 0))
+        elif wort:
             self._setze(img, wort, STADT_WORT_Y, 132, STADT_GELB)
         if karte:
             ImageDraw.Draw(img, "RGBA").rounded_rectangle((90, STADT_KARTE_Y - STADT_KARTE_H, W - 90, STADT_KARTE_Y + STADT_KARTE_H), radius=48,
@@ -1666,6 +1675,36 @@ class StadtRenderer(DreidRenderer):
             self._setze(img, zeile, 600 + i * round(170 * groesse / 140), groesse, STADT_GELB)
         img.convert("RGB").save(ziel, "JPEG", quality=92)
         return Path(ziel)
+
+
+def stadt_regelzeilen(satz):
+    """(Zeilen, Schriftgroesse) der Regelzeile: hoechstens zwei Zeilen in STORY_BREITE, sonst kleiner; None, wenn er nie lesbar passt."""
+    for groesse in range(104, 23, -4):
+        f, breite = font("Inter", groesse, 800), STORY_BREITE - 2 * max(8, groesse // 14)
+        zeilen = _zeilen(satz, f, breite)
+        if len(zeilen) <= 2 and all(f.getlength(z) <= breite for z in zeilen):
+            return zeilen, groesse
+    return None
+
+
+def stadt_regel(seg):
+    """Erster Satz von Szene 1 als stehende Zeile: (Ebene W x H, sichtbar bis Sekunde, Ende des Satzes); None ohne (passenden) Satz.
+    Er steht hoechstens STADT_REGEL_S und nie in den naechsten Satz hinein; ein einzelner kurzer Satz bis Szenenende."""
+    saetze = re.split(r"(?<=[.!?])\s+", " ".join(str((seg.get("szene") or {}).get("satz") or "").split()), maxsplit=1)
+    passt = saetze[0] and stadt_regelzeilen(saetze[0])
+    if not passt:
+        return None
+    start, ende = float(seg.get("start", 0.0)), float(seg.get("start", 0.0)) + float(seg.get("dauer", 0.0))
+    woerter, n = seg.get("woerter") or [], len(saetze[0].split())
+    satz_ende = float(woerter[n - 1][2]) if len(saetze) > 1 and len(woerter) > n else ende
+    if len(saetze) > 1 and len(woerter) > n:
+        ende = float(woerter[n][1])
+    zeilen, groesse = passt
+    ebene, hoch = Image.new("RGBA", (W, H), (0, 0, 0, 0)), round(groesse * 1.2)
+    for i, zeile in enumerate(zeilen):
+        e = story_wort_bild(zeile, groesse, STADT_GELB)
+        ebene.alpha_composite(e, ((W - e.width) // 2, int(STADT_WORT_Y + (i - (len(zeilen) - 1) / 2) * hoch - e.height / 2)))
+    return ebene, min(start + STADT_REGEL_S, ende), satz_ende
 
 
 def erzeuge_reel(dreh, outdir, config, env, name="reel", root=ROOT, datum_index=0, design=None, laenge=None, tempo=None, untertitel=None, hooktext=None, kuerzen=None, dreid=None, hg3d_motiv=None, stimmen=None):

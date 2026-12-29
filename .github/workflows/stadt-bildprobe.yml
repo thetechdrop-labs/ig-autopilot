@@ -23,11 +23,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [0, 1, 2, 3]
+        teil: [0]
         alt: ["1"]
     env:
       TEIL: ${{ matrix.teil }}
-      TEILE: 4
+      TEILE: 1
+      ANFANG: ${{ matrix.teil }}
       BRAUE_ALT: ${{ matrix.alt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
