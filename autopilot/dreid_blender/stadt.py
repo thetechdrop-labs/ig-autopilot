@@ -2975,8 +2975,12 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
                 if e["auf"] in ids:
                     j = ids.index(e["auf"])
                     ziel_w = (ox + lage[j][0], lage[j][1], hoch[j] + 1.2 * kader[ids[j]]["gr"])
-                    if e["auf"] == s.get("vorn"):   # knapp ueber den vorderen Kopf, sonst verdeckt er die Pfoten
-                        ziel_w = (*ziel_w[:2], hoch[j] + OBEN[ids[j]] * kader[ids[j]]["gr"] + 0.3)
+                    if e["auf"] == s.get("vorn"):
+                        quer = lage[k][0] - lage[j][0]
+                        if abs(quer) < 0.5:   # genau dahinter: ueber dem Kopf, sonst verdeckt er die Pfoten
+                            ziel_w = (*ziel_w[:2], hoch[j] + OBEN[ids[j]] * kader[ids[j]]["gr"] + 0.3)
+                        else:   # aussen: schraeg hinab, neben dem Haar
+                            ziel_w = (ziel_w[0] + math.copysign(0.3, quer), *ziel_w[1:])
                 elif tueren_.davor(s) and e["auf"].startswith("door_"):
                     ziel_w = tueren_.klinke(s, t, ox)
                 else:
@@ -3201,8 +3205,9 @@ def main():
     tomate = None
     if any(bew.eintraege(s, "wurf") for s in szenen):
         tomate = _sammlung(sc, "wurf")
-        sets.kasten((0, 0, 0), (0.44, 0.44, 0.38), "#D8232A", 0.18, tomate[1])
-        sets.kasten((0, 0, 0.21), (0.16, 0.16, 0.06), "#3F8F3A", 0.01, tomate[1])
+        sets.kasten((0, 0, 0), (0.58, 0.58, 0.5), block.TOMATE[0], 0.23, tomate[1])
+        for mass in ((0.34, 0.12, 0.06), (0.12, 0.34, 0.06), (0.07, 0.07, 0.2)):   # Blattstern und Stiel
+            sets.kasten((0, 0, 0.27), mass, block.TOMATE[2], 0.01, tomate[1])
     tueren = tueren_.baue(sc, szenen, sets, _sammlung)
     lichter = schule.baue(sc, szenen, _sammlung)
     schulorte = schule.baue_orte(sc, szenen, _sammlung)
