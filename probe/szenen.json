@@ -1,239 +1,71 @@
 [
  {
-  "name": "p1272",
+  "name": "p1287",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
-   "zeit": "nacht",
+   "set": "square",
+   "zeit": "tag",
    "figuren": [
     {
-     "id": "mother",
-     "ausdruck": "sad",
-     "aktion": "look_down",
-     "platz": "rechts"
-    },
-    {
-     "id": "kid",
+     "id": "neighbour",
      "ausdruck": "happy",
      "aktion": "idle",
      "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
+    },
     {
-     "art": "mimik",
-     "wer": "kid",
+     "id": "kid",
      "ausdruck": "neutral",
-     "ab": "acht"
-    }
-   ],
-   "teller": 3
-  }
- },
- {
-  "name": "p1273",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "happy",
      "aktion": "hold",
      "platz": "mitte"
+    },
+    {
+     "id": "shopkeeper",
+     "ausdruck": "neutral",
+     "aktion": "idle",
+     "platz": "rechts"
     }
    ],
    "menge": false,
    "requisiten": [
-    "jar"
-   ],
-   "kamera": "close",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "mimik",
-     "wer": "kid",
-     "ausdruck": "sad",
-     "ab": "sieben"
-    }
-   ],
-   "glas": "leer"
-  }
- },
- {
-  "name": "p1274",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "sad",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "jar"
+    "list"
    ],
    "kamera": "medium",
    "sprecher": null,
+   "vorn": "kid",
    "stil": "block",
    "bewegung": [
+    {
+     "art": "licht",
+     "wer": "neighbour",
+     "nach": "shopkeeper",
+     "ab": "eins"
+    },
+    {
+     "art": "mimik",
+     "wer": "neighbour",
+     "ausdruck": "neutral",
+     "ab": "drei"
+    },
     {
      "art": "arm",
      "wer": "kid",
      "ziel": "vor",
-     "ab": null
+     "ab": "sechs"
     },
-    {
-     "art": "dunkel",
-     "wer": null,
-     "ab": null
-    }
-   ],
-   "glas": "leer"
-  }
- },
- {
-  "name": "p1275",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mother",
-     "ausdruck": "happy",
-     "aktion": "look_down",
-     "platz": "rechts"
-    },
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "wide",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "mimik",
-     "wer": "mother",
-     "ausdruck": "sad",
-     "ab": "sieben"
-    }
-   ],
-   "teller": 3
-  }
- },
- {
-  "name": "p1276",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "tag",
-   "figuren": [],
-   "menge": false,
-   "requisiten": [
-    "jar"
-   ],
-   "kamera": "detail",
-   "sprecher": null,
-   "viele": "jar",
-   "stil": "block",
-   "bewegung": [
     {
      "art": "da",
-     "wer": "etikett2",
+     "wer": "list",
      "ab": "sieben"
     }
-   ],
-   "etiketten": [
-    "ABCDE FGHIKL",
-    "ABCDEFGH: IKLM"
    ]
   }
  },
  {
-  "name": "p1277",
+  "name": "p1288",
   "dauer": 3.0,
   "szene": {
-   "set": "cellar",
+   "set": "square",
    "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "neutral",
-     "aktion": "look_up",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "jar"
-   ],
-   "kamera": "low",
-   "sprecher": null,
-   "stil": "block",
-   "viele": "jar",
-   "glas_hell": true
-  }
- },
- {
-  "name": "p1278",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "happy",
-     "aktion": "look_right",
-     "platz": "links"
-    },
-    {
-     "id": "small_kid",
-     "ausdruck": "happy",
-     "aktion": "talk",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": null,
-   "stil": "block",
-   "bewegung": [
-    {
-     "art": "arm",
-     "wer": "small_kid",
-     "ziel": "hoch",
-     "ab": "fuenf"
-    }
-   ]
-  }
- },
- {
-  "name": "p1279",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "nacht",
    "figuren": [
     {
      "id": "kid",
@@ -248,27 +80,28 @@
    ],
    "kamera": "medium",
    "sprecher": null,
+   "aufschrift": {
+    "list": "ABCD: 8 EFGHIK"
+   },
    "stil": "block",
    "bewegung": [
     {
      "art": "arm",
      "wer": "kid",
      "ziel": "vor",
-     "ab": "drei"
+     "ab": null
     },
     {
-     "art": "da",
-     "wer": "list",
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "scared",
      "ab": "sechs"
     }
-   ],
-   "aufschrift": {
-    "list": "ABCD: 8 EFGHIK"
-   }
+   ]
   }
  },
  {
-  "name": "p1280",
+  "name": "p1289",
   "dauer": 3.0,
   "szene": {
    "set": "cellar",
@@ -289,8 +122,8 @@
    ],
    "menge": false,
    "requisiten": [
-    "jar",
-    "list"
+    "list",
+    "jar"
    ],
    "kamera": "wide",
    "sprecher": "shopkeeper",
@@ -310,37 +143,7 @@
   }
  },
  {
-  "name": "p1281",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "nacht",
-   "figuren": [
-    {
-     "id": "kid",
-     "ausdruck": "sad",
-     "aktion": "talk",
-     "platz": "links"
-    },
-    {
-     "id": "shopkeeper",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "jar"
-   ],
-   "kamera": "medium",
-   "sprecher": "kid",
-   "stil": "block",
-   "viele": "jar"
-  }
- },
- {
-  "name": "p1282",
+  "name": "p1290",
   "dauer": 3.0,
   "szene": {
    "set": "cellar",
@@ -348,7 +151,7 @@
    "figuren": [
     {
      "id": "kid",
-     "ausdruck": "sad",
+     "ausdruck": "scared",
      "aktion": "talk",
      "platz": "links"
     },
@@ -360,10 +163,8 @@
     }
    ],
    "menge": false,
-   "requisiten": [
-    "jar"
-   ],
-   "kamera": "medium",
+   "requisiten": [],
+   "kamera": "over_shoulder",
    "sprecher": "shopkeeper",
    "stil": "block",
    "bewegung": [
@@ -373,19 +174,18 @@
      "ausdruck": "neutral",
      "ab": "fuenf"
     }
-   ],
-   "viele": "jar"
+   ]
   }
  },
  {
-  "name": "p1283",
+  "name": "p1291",
   "dauer": 3.0,
   "szene": {
    "set": "cellar",
-   "zeit": "tag",
+   "zeit": "nacht",
    "figuren": [
     {
-     "id": "kid",
+     "id": "shopkeeper",
      "ausdruck": "neutral",
      "aktion": "hold",
      "platz": "mitte"
@@ -393,88 +193,49 @@
    ],
    "menge": false,
    "requisiten": [
-    "jar"
+    "pen",
+    "list"
    ],
-   "kamera": "medium",
+   "kamera": "low",
    "sprecher": null,
    "stil": "block",
    "bewegung": [
     {
      "art": "arm",
-     "wer": "kid",
+     "wer": "shopkeeper",
      "ziel": "vor",
      "ab": null
-    },
-    {
-     "art": "glas",
-     "wer": "jar",
-     "ab": "vier"
     }
    ]
   }
  },
  {
-  "name": "p1284",
+  "name": "p1292",
   "dauer": 3.0,
   "szene": {
-   "set": "cellar",
-   "zeit": "tag",
+   "set": "street",
+   "zeit": "nacht",
    "figuren": [
     {
      "id": "kid",
      "ausdruck": "neutral",
-     "aktion": "talk",
-     "platz": "links"
-    },
-    {
-     "id": "shopkeeper",
-     "ausdruck": "neutral",
-     "aktion": "idle",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [],
-   "kamera": "medium",
-   "sprecher": "kid",
-   "stil": "block"
-  }
- },
- {
-  "name": "p1285",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "shopkeeper",
-     "ausdruck": "neutral",
-     "aktion": "talk",
+     "aktion": "walk",
      "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [],
-   "kamera": "close",
-   "sprecher": "shopkeeper",
-   "stil": "block"
-  }
- },
- {
-  "name": "p1286",
-  "dauer": 3.0,
-  "szene": {
-   "set": "cellar",
-   "zeit": "tag",
-   "figuren": [],
-   "menge": false,
-   "requisiten": [
-    "jar"
-   ],
-   "kamera": "detail",
+   "kamera": "tracking",
    "sprecher": null,
-   "stil": "block"
+   "stil": "block",
+   "bewegung": [
+    {
+     "art": "mimik",
+     "wer": "kid",
+     "ausdruck": "happy",
+     "ab": "acht"
+    }
+   ]
   }
  }
 ]
