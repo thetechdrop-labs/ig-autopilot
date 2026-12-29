@@ -145,3 +145,20 @@ def test_mimikwechsel_blinzelt_kurz():
     zu = [t / 100 for t in range(90, 160) if (stadt.bew.mimik(s, "kid", "neutral", t / 100)[1] or 0) > 0]
     assert 0.14 <= zu[-1] - zu[0] <= 0.19
     assert stadt.bew.mimik(s, "kid", "neutral", 1.23)[1] == pytest.approx(1.0, abs=0.06) and math.isclose(stadt.bew.DAUER, 0.45)
+
+
+def test_zeigen_nach_vorn_pfoten_ueber_dem_kopf_und_gross(monkeypatch, bau):
+    """Die hintere Reihe steht so hoch, dass die zeigenden Pfoten ueber dem Haar der vorderen Figur liegen."""
+    hinten = ("teen", "brother_a", "brother_b")
+    zeigen = [{"art": "arm", "wer": w, "ziel": "zeigen", "auf": "kid", "ab": None} for w in hinten]
+    ohne = bilder(monkeypatch, gruppe(req=("door_closed",)))[3]
+    b = bilder(monkeypatch, gruppe(req=("door_closed",), bewegung=zeigen))[3]
+    haar = kopf_mit_haar(b, "kid")[1]
+    for w in hinten:
+        (x, y, z), _, (g, _, _) = ort(b, "block_" + w)
+        a, oben, c, unten = gesicht(b, w)
+        assert 0 <= a and c <= 1 and 0.2 <= oben and unten < haar, w
+        assert bildort(stadt, b, (x, y - 0.5 * g, z + 0.85 * g))[1] < haar, w   # Unterkante der Pfote
+    breite = lambda bild: gesicht(bild, "kid")[2] - gesicht(bild, "kid")[0]
+    print("Gesicht vorn", round(breite(ohne), 3), round(breite(b), 3))
+    assert breite(b) > 0.8 * breite(ohne)
