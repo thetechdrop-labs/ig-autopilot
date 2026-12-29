@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        id: ["a20:16", "a23:14", "a24:3", "a24:16", "a24:19", "a25:4", "a25:8", "b19:17", "b20:18", "b21:4", "b22:5", "b22:9", "b24:15", "b25:8", "e20:5", "e21:4", "e21:8", "e22:3", "e23:7", "d02:14"]
+        id: ["c04"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -38,4 +38,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          python stimmprobe/satz_neu.py ${{ matrix.id }} 24
+          python -m autopilot.stadt_stimme "${{ matrix.id }}"
