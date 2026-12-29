@@ -3441,7 +3441,7 @@ def main():
                 block.ein_schuh(fig, f.get("ein_schuh") is True)
             fig["halter"].location = (ox + x, y, hoch[k])
             im_bett = k == st.get("bett")
-            fig["halter"].rotation_euler = (-BETT_KIPP if im_bett else 0, -neigung, gier)
+            fig["halter"].rotation_euler = (-BETT_KIPP if im_bett else 0, -neigung if neigung else 0, gier)
             fig["halter"].scale = (g, g, g)
             fig["bett"] = {"nick": BETT_KIPP - BETT_KOPF, "kipp": BETT_KIPP} if im_bett else None
             fig["ohren_hoch"] = s.get("hinter_sofa") == f["id"]
