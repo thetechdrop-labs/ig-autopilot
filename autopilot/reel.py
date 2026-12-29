@@ -1437,6 +1437,9 @@ def story_an_segmente(dreh, segs):
 STADT_GELB = (255, 218, 10, 255)
 STADT_WORT_Y = 560      # ein Wort, fett, gelb, im oberen Drittel
 STADT_REGEL_S = 2.5     # so lange steht die Regelzeile hoechstens (Feld regelzeile)
+STADT_REGEL_AB = 80     # in zwei Zeilen kleiner: dann drei Zeilen
+STADT_REGEL_DREI = 88   # drei Zeilen hoechstens so gross, sonst stoesst der Block an Serienzeile oder Haar
+STADT_REGEL_DREI_Y = 490   # Mitte des Blocks aus drei Zeilen: etwas hoeher, Haar und Gesicht bleiben frei
 STADT_KOPF_Y = 270      # Serienzeile, knapp unter dem oberen Sicherheitsrand (220)
 STADT_KARTE_S = 1.5     # Schlusskarte "Follow for Part N" in den letzten Sekunden
 STADT_KARTE_GESPROCHEN_S = 1.7   # mit gesprochenem Schlusssatz: ab seinem Einsatz, mindestens so lang
@@ -1678,13 +1681,20 @@ class StadtRenderer(DreidRenderer):
 
 
 def stadt_regelzeilen(satz):
-    """(Zeilen, Schriftgroesse) der Regelzeile: hoechstens zwei Zeilen in STORY_BREITE, sonst kleiner; None, wenn er nie lesbar passt."""
-    for groesse in range(104, 23, -4):
-        f, breite = font("Inter", groesse, 800), STORY_BREITE - 2 * max(8, groesse // 14)
-        zeilen = _zeilen(satz, f, breite)
-        if len(zeilen) <= 2 and all(f.getlength(z) <= breite for z in zeilen):
-            return zeilen, groesse
-    return None
+    """(Zeilen, Schriftgroesse) der Regelzeile: zwei Zeilen in STORY_BREITE; faellt sie dabei unter STADT_REGEL_AB, drei Zeilen,
+    wenn sie damit groesser wird. None, wenn der Satz nie lesbar passt."""
+    beste = None
+    for hoechstens, ab in ((2, 104), (3, STADT_REGEL_DREI)):
+        for groesse in range(ab, 23, -4):
+            f, breite = font("Inter", groesse, 800), STORY_BREITE - 2 * max(8, groesse // 14)
+            zeilen = _zeilen(satz, f, breite)
+            if len(zeilen) <= hoechstens and all(f.getlength(z) <= breite for z in zeilen):
+                if beste is None or groesse > beste[1]:
+                    beste = zeilen, groesse
+                break
+        if beste and beste[1] >= STADT_REGEL_AB:
+            break
+    return beste
 
 
 def stadt_regel(seg):
@@ -1701,9 +1711,10 @@ def stadt_regel(seg):
         ende = float(woerter[n][1])
     zeilen, groesse = passt
     ebene, hoch = Image.new("RGBA", (W, H), (0, 0, 0, 0)), round(groesse * 1.2)
+    mitte = STADT_REGEL_DREI_Y if len(zeilen) > 2 else STADT_WORT_Y
     for i, zeile in enumerate(zeilen):
         e = story_wort_bild(zeile, groesse, STADT_GELB)
-        ebene.alpha_composite(e, ((W - e.width) // 2, int(STADT_WORT_Y + (i - (len(zeilen) - 1) / 2) * hoch - e.height / 2)))
+        ebene.alpha_composite(e, ((W - e.width) // 2, int(mitte + (i - (len(zeilen) - 1) / 2) * hoch - e.height / 2)))
     return ebene, min(start + STADT_REGEL_S, ende), satz_ende
 
 

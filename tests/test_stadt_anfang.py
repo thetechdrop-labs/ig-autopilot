@@ -105,16 +105,16 @@ def test_nur_der_erste_satz_und_nie_in_den_zweiten(tmp_path):
 
 
 @pytest.mark.parametrize("woerter", [3, 12, 14])
-def test_hoechstens_zwei_zeilen_im_bild(woerter):
+def test_hoechstens_drei_zeilen_im_bild(woerter):
     satz = " ".join(["wordword"] * woerter)
     zeilen, groesse = reel.stadt_regelzeilen(satz)
-    assert 1 <= len(zeilen) <= 2 and " ".join(zeilen) == satz and groesse <= 104
+    assert 1 <= len(zeilen) <= 3 and " ".join(zeilen) == satz and groesse <= 104
     ebene = reel.stadt_regel({"start": 0.0, "dauer": 3.0, "woerter": [], "szene": {"satz": satz}})[0]
     links, oben, rechts, unten = ebene.getchannel("A").point(lambda a: 255 if a > 200 else 0).getbbox()
-    assert links >= 40 and rechts <= reel.W - 40 and reel.STADT_KOPF_Y + 60 < oben and unten < 700
+    assert links >= 40 and rechts <= reel.W - 40 and reel.STADT_KOPF_Y + 30 < oben and unten < 700
 
 
-def test_satz_der_nie_in_zwei_zeilen_passt(tmp_path):
+def test_satz_der_nie_lesbar_passt(tmp_path):
     satz = " ".join(["wordword"] * 80)
     assert reel.stadt_regelzeilen(satz) is None
     assert renderer(tmp_path, satz=satz, regelzeile=True).regel is None
