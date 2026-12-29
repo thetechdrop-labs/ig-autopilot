@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mg  # noqa: E402
 import stadt_bewegung as bew  # noqa: E402
+import stadt_glas as glas_  # noqa: E402
 import stadt_figuren as figuren  # noqa: E402
 import stadt_puppen as puppen_  # noqa: E402
 from stadt_figuren import _greife as stadt_figuren_greife  # noqa: E402
@@ -27,7 +28,7 @@ AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 LICHTER_AUS_S = 0.25   # so lange dauert das Ausgehen (Szenenfeld lichter_aus), es endet am genannten Anteil
 AKTIONEN = ("idle", "walk", "talk", "look_left", "look_right", "look_down", "turn_away", "hold", "look_up")
 PLAETZE = {"links": (-0.82, 0.1), "mitte": (0.0, -0.1), "rechts": (0.82, 0.1), "hinten": (0.2, 1.7)}
-REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "list", "coat", "shoe", "poster")
+REQUISITEN = ("collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo", "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "list", "coat", "shoe", "poster", "jar", "pen")
 HANDLUNGEN = ("laeuten", "husten", "sinken", "kratzen", "schreiben", "anlegen", "klatschen", "tragen")
 # Kamera: (sichtbare Hoehe am Motiv, Linse, Kamerahoehe ueber Ziel, Gieren, Ziel im Bild von oben, Blende fuer Unschaerfe)
 KAMERAS = {
@@ -86,9 +87,9 @@ RIESE_NEBEN = tuple(n for n, g in GROESSE.items() if g < 1.1)
 RIESE_D, RIESE_U = 1.4, 1.3   # so weit hinten steht er; so weit neben seiner Mitte die kleinen
 # Feld auf "box": diese Dinge stehen auf dem Karton. Deckeloberkante, nutzbare halbe Breite, Luecke (je Kartonmass),
 # Unterkante ueber dem Ursprung je Ding, Mindestgroesse des Kartons, Anteil der Bildhoehe fuer Karton samt Dingen
-AUF_DINGE = ("lantern", "photo", "letter")
+AUF_DINGE = ("lantern", "photo", "letter", "jar")
 BOX_OBEN, AUF_HALB, AUF_LUECKE = 0.46, 0.28, 0.02
-AUF_UNTEN = {"lantern": 0.0, "photo": 0.01, "letter": 0.01}
+AUF_UNTEN = {"lantern": 0.0, "jar": 0.0, "photo": 0.01, "letter": 0.01}
 AUF_GROSS, AUF_ANTEIL = 1.35, 0.45
 # Feld umriss: Silhouette in der offenen, warm leuchtenden Haustuer; Tuer (x, y), so gross gezogen, dass die Figur hineinpasst
 UMRISS_TUER, UMRISS_TIEFE = (-0.43, 2.0), 0.6
@@ -150,7 +151,7 @@ HINDERNISSE = {
 # mit alle_laternen: im Bogen neben und hinter der Gruppe, sonst verdecken die Figuren vorn die Stadt
 LATERNEN_ORTE = ((-2.35, -0.35), (2.35, -0.25), (-2.75, 1.0), (2.8, 1.1), (-1.8, 1.7), (1.9, 1.8), (-1.0, 3.4), (1.0, 3.5), (-2.6, 2.9))
 # viele: erlaubte Sets und Stueckzahl (soweit der Platz reicht); Laternen in Reihen (Tiefe, Stueck, Groesse), hinten auch auf Kisten
-VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": sets.INNEN}
+VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": sets.INNEN, "jar": ("cellar",)}
 VIELE_ZAHL = {"lantern": 14, "letter": 16}
 VIELE_REIHEN, KISTE_H = ((-1.0, 4, 0.65), (0.5, 5, 0.85), (2.0, 5, 0.9)), (0.35, 0.6)
 VIELE_W = {"tag": 45.0, "abend": 55.0, "nacht": 60.0}   # Watt je Zusatzlicht ueber den vielen Laternen
@@ -285,6 +286,10 @@ def _handlungsfelder(s, da):
     grund = bew.fehler(s)
     if grund:
         raise ValueError(f"bewegung: {grund[0]}")
+    grund = glas_.fehler(s)
+    if grund:
+        raise ValueError(grund[0])
+    out.update(glas_.felder(s))
     if s.get("bewegung"):
         out["bewegung"] = []
         for e in s["bewegung"]:
@@ -302,7 +307,7 @@ def _handlungsfelder(s, da):
     if "viele" in s:
         v = s["viele"]
         if v not in tuple(VIELE_SETS):
-            raise ValueError(f"viele muss lantern oder letter sein, nicht {v!r}")
+            raise ValueError(f"viele muss lantern, letter oder jar sein, nicht {v!r}")
         if v not in req:
             raise ValueError(f"viele {v}: das Requisit muss in requisiten stehen")
         if s.get("set") not in VIELE_SETS[v]:
@@ -428,6 +433,8 @@ def innen_set(name):
 
 def welt_name(s):
     """Welche Kulisse die Szene zeigt: das Set, mit Feld einsam die Waldfassung der Haustuer."""
+    if s.get("viele") == "jar":
+        return "cellar_regal"   # Regalwand statt Treppe und Deckenlampe
     if s.get("stil") and s["set"] == "kitchen":
         return "kitchen_warm"   # eigene Kulisse fuer Blockszenen
     if s.get("stil") and s["set"] == "bedroom" and not s.get("im_bett") and any(r.startswith("door_") for r in s["requisiten"]):
@@ -1185,7 +1192,7 @@ def rahmen(kamera, figuren, lage, gier, kam_h):
 
 # ---------- Kleine Requisiten: ganz im Bild und auf ihrer Unterlage ----------
 # (halbe Breite, halbe Tiefe, Hoehe ueber dem Ursprung); UNTEN = tiefster Punkt ueber dem Ursprung (sonst 0)
-MASSE = {"list": (0.26, 0.04, 0.69), "collar": (0.25, 0.08, 0.47), "key": (0.3, 0.05, 0.28), "letter": (0.26, 0.04, 0.35), "lantern": (0.19, 0.19, 0.65),
+MASSE = {"list": (0.26, 0.04, 0.69), "collar": (0.25, 0.08, 0.47), "key": (0.3, 0.05, 0.28), "letter": (0.26, 0.04, 0.35), "lantern": (0.19, 0.19, 0.65), "jar": (0.19, 0.19, 0.6), "pen": (0.14, 0.07, 0.68),
          "mirror": (0.3, 0.1, 0.85), "photo": (0.22, 0.05, 0.53), "box": (0.3, 0.29, 0.49), "bell": (0.2, 0.2, 0.62),
          "cake": (0.38, 0.38, 0.63), "phone": (0.12, 0.05, 0.44), "gift": (0.24, 0.24, 0.55), "cup": (0.16, 0.11, 0.23),
          "calendar": (0.31, 0.05, 0.66), "coat": (0.34, 0.24, 1.03), "shoe": (0.2, 0.16, 0.2), "poster": (0.33, 0.04, 0.9)}
@@ -1383,7 +1390,7 @@ def basis_bei(s, i, e, lt, innen):
 
 def viele_bild(s):
     """Detail ohne Figuren auf das vielfache Requisit: die Gruppe ist das Motiv."""
-    return bool(s.get("viele")) and s["kamera"] == "detail" and not s["figuren"] and s["requisiten"][0] == s["viele"]
+    return s.get("viele") not in (None, "jar") and s["kamera"] == "detail" and not s["figuren"] and s["requisiten"][0] == s["viele"]
 
 
 def viele_orte(s, i, innen, einst=None, weiten=None, fest=(), schilder=()):
@@ -1982,6 +1989,7 @@ def tuer_platz(s, i, innen):
 def grundausschnitt(s, st, innen):
     """Bildausschnitt der Szenenkamera: ziel, hoehe, linse, kam_h, ziel_f, blende, dh (Schilder und Detail-Motiv kommen in main dazu)."""
     fest = tueren_.ausschnitt(s, KAMERAS.get(s["kamera"])) or schule.ausschnitt(s, KAMERAS.get(s["kamera"]))
+    fest = fest or glas_.ausschnitt(s, st, GROESSE)
     if fest:
         return fest
     if st.get("vorn"):
@@ -2187,7 +2195,7 @@ def _auswahl(s, i, zeiten, innen, vorher, film_anfang):
     st = stellung(s, i, 0.0, innen)
     n, seite = len(zeiten) - 1, 1 if i % 2 else -1
     basis = grundausschnitt(s, st, innen)["hoehe"]
-    if st.get("fest") or s.get("turm_bild"):   # Totale mit Puppengruppe: die Kamera steht
+    if st.get("fest") or s.get("turm_bild") or glas_.fest(s):   # Totale mit Puppengruppe: die Kamera steht
         return [("basis", 1.0, 0.0, None, basis)] * n
     if st.get("tafel") or st.get("vorn") or st.get("umriss") is not None or st.get("versteck") is not None:   # nie ein Schnitt auf ein Gesicht
         if s.get("naeher"):   # die Kamera steht, sonst wirkt die Silhouette kleiner
@@ -2511,7 +2519,7 @@ LICHT_VORN = {"tag": 0.0, "abend": 14.0, "nacht": 30.0}
 LICHT_VORN_WEICH = {"tag": 0.0, "abend": 10.0, "nacht": 24.0}
 LATERNE_W = {"tag": 5.0, "abend": 14.0, "nacht": 28.0}
 LATERNE_NAH = 55.0   # Watt je m2 Abstand zur naechsten Figur: mehr ueberstrahlt sie
-LICHTQUELLEN = {"lantern": ("laterne", 0.27, 1.0), "cake": ("kerzen", 0.72, 0.5)}   # Requisite: Name, Hoehe, Anteil an LATERNE_W
+LICHTQUELLEN = {"lantern": ("laterne", 0.27, 1.0), "jar": ("glaslicht", 0.25, 0.7), "cake": ("kerzen", 0.72, 0.5)}   # Requisite: Name, Hoehe, Anteil an LATERNE_W
 
 
 # Nebel (wetter "nebel"), Stellwerte je (innen, zeit): Farbe, Beginn (m hinter dem fernsten Vordergrund-Objekt),
@@ -2566,7 +2574,7 @@ def zweite_halter(szene):
 
 def licht_sitz(requisit):
     """Sitz des Lichts im System der Requisite."""
-    return 0.0, -0.1 if requisit == "lantern" else 0.0, LICHTQUELLEN[requisit][1]
+    return 0.0, -0.1 if requisit in ("lantern", "jar") else 0.0, LICHTQUELLEN[requisit][1]
 
 
 def licht_ort(requisit, ort, dreh, skala):
@@ -3012,6 +3020,8 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
             bew_greife(fig, seite, punkt, gewicht)
     for e in [*bew.eintraege(s, "da"), *bew.eintraege(s, "weg")]:
         r, p = e["wer"], bew.anteil(e, t)
+        if r == "etikett2":   # Schild am Regalglas: stadt_glas
+            continue
         d = dinge[r]
         nach = e.get("nach")
         if e["art"] == "weg" and nach:
@@ -3104,6 +3114,7 @@ def main():
             col, w = _sammlung(sc, "set_" + wn, len(welten) * 200.0)
             sets.AKT["warm"], sets.AKT["ohne_bett"] = wn.endswith("_warm"), wn.endswith("_ohnebett")
             sets.AKT["tafel_links"] = wn == "school_tuer"
+            sets.AKT["regal"] = glas_.REGAL if wn.endswith("_regal") else None
             (sets.set_house_front_einsam if wn.endswith("_einsam") else getattr(sets, "BLOCK_BAUER", {}).get(n) or sets.SET_BAUER[n])()   # einsam ist kein eigenes Set
             welten[wn] = {"col": col, "ox": w.location.x, "lichter": sets.AKT["lichter"]}
         kader, bau, vor = (bloecke, block.baue_figur, "block_") if s.get("stil") else (leute, figuren.baue_figur, "fig_")
@@ -3143,7 +3154,7 @@ def main():
             schlaeft = any(q["set"] == n and "menge" in q.get("schlaeft", ()) for q in szenen)
             gruppen[n] = _menge(sc, n, schlaeft, s.get("stil"))
     streu_cols, streu, lichter_viele, kisten, glut_offen = {}, {}, [], [], None
-    for art in dict.fromkeys(s["viele"] for s in szenen if s.get("viele")):
+    for art in dict.fromkeys(s["viele"] for s in szenen if s.get("viele") not in (None, "jar")):
         streu_cols[art] = []
         for n in range(VIELE_ZAHL[art]):
             col, w = _sammlung(sc, f"viele_{art}{n}")
@@ -3214,6 +3225,7 @@ def main():
     if "blatt" in schulorte:
         schulorte["blatt"]["w"].parent = dinge["letter"]["w"]
     puppen = puppen_.baue_kulisse(sc, szenen, welten, _sammlung)
+    glaeser = glas_.baue(sc, szenen, sets, _sammlung, dinge)
     kiste, strahler = {}, None   # nur Filme mit kamera above: Zusatzkulisse, offenes Fenster, Scheinwerfer
     if any(s["kamera"] == "above" for s in szenen):
         kiste["stadt"], w = _sammlung(sc, "aufsicht", welten["square"]["ox"])
@@ -3229,7 +3241,7 @@ def main():
         sc.collection.objects.link(strahler)
     alle = [x[0] for x in extra.values()] + list(kiste.values()) + tuerlicht + list(schirme.values())
     alle += [x["col"] for g in (welten, leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
-    alle += ([tomate[0]] if tomate else []) + [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte) + puppen_.sammlungen(puppen)
+    alle += ([tomate[0]] if tomate else []) + [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte) + puppen_.sammlungen(puppen) + glas_.sammlungen(glaeser)
     alle += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + ([licht_col] if lichter_viele else [])
     umgestellt = any(s.get("alle_laternen") or handlung(s, "laeuten") and handlung(s, "klatschen")
                      or "menge" in s.get("schlaeft", ()) and gang_richtung(s) for s in szenen)
@@ -3241,7 +3253,7 @@ def main():
         if optik["licht"] != "ohne_linking":
             empfaenger = [x["col"] for g in (leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + list(schriften.values()) + [x[0] for x in extra.values()]
             empfaenger += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte)
-            empfaenger += puppen_.sammlungen(puppen)
+            empfaenger += puppen_.sammlungen(puppen) + glas_.sammlungen(glaeser)
             if not _kante_binden(ko, empfaenger):
                 warne("Light Linking nicht verfuegbar, Kantenlicht ohne Linking und schwaecher")
                 optik = {**optik, "licht": "ohne_linking"}
@@ -3288,7 +3300,7 @@ def main():
             farbe, raum, lampen = BLOCK_KUECHE_ABEND
             umgebung.inputs["Color"].default_value = lin(farbe)
             umgebung.inputs["Strength"].default_value = amb[1] * 0.8 * raum   # 0.8 = Innenraum wie oben
-        if welt_set == "cellar":
+        if welt_set.startswith("cellar"):
             sd.energy *= 0.45
             umgebung.inputs["Strength"].default_value = 0.3
         for d, e, ist_innen in welten[welt_set]["lichter"]:
@@ -3327,6 +3339,20 @@ def main():
         for d, e_, ist_innen in welten[welt_set]["lichter"]:
             d.energy = e_ * (nachts[zeit] + (nachts["tag"] - nachts[zeit]) * p if ist_innen else 0.0)
 
+    def dunkel_stellen(zeit, welt_set, innen, p):
+        """Nach licht_stellen: Fenster und Raumlicht um den Anteil p zur Nacht; die Figur bleibt erkennbar (nie schwarz)."""
+        von = HIMMEL[zeit]
+        sets.stelle_dunkel(zeit, p)
+        umgebung.inputs["Color"].default_value = bew.misch(lin("#D8D2E0" if innen and zeit == "tag" else von[3][0]), lin("#5A66A8"), p)
+        staerke = 0.3 if welt_set.startswith("cellar") else von[3][1] * 0.8
+        umgebung.inputs["Strength"].default_value = staerke + (min(staerke, 0.2) - staerke) * p
+        sd.color = bew.misch(lin(von[4][0])[:3], lin("#8FA6E8")[:3], p)
+        sd.energy *= 1.0 - 0.7 * p
+        fd.energy *= 1.0 - 0.6 * p
+        ad.energy *= 1.0 - 0.5 * p
+        for d, e_, ist_innen in welten[welt_set]["lichter"]:
+            d.energy *= 1.0 - 0.75 * p
+
     mit_flamme = any("laterne_aus" in s for s in szenen)
     plaetze = {}   # je Szene: stelle_requisiten (haengt nur am Auftrag)
 
@@ -3344,6 +3370,12 @@ def main():
         for e_ in bew.eintraege(s, "morgen"):
             morgen_stellen(s["zeit"], welt_name(s), bew.anteil(e_, t))
             stand["zeit"] = None   # das naechste Bild stellt das Licht neu
+        p_dunkel = glas_.dunkel(s, t)
+        if p_dunkel is not None:
+            stand["zeit"] = None   # ungedimmt neu stellen, dann dimmen
+            licht_stellen(s["zeit"], welt_name(s), innen_set(s["set"]), s.get("wetter") == "fenster", s["kamera"] == "above", lichter_an(s, lt, dauer))
+            dunkel_stellen(s["zeit"], welt_name(s), innen_set(s["set"]), p_dunkel)
+            stand["zeit"] = None
         flamme = flamme_an(s, lt, dauer)
         if mit_flamme:   # jedes Bild: licht_stellen setzt das Glas nur bei Wechsel zurueck
             sets.stelle_flamme(s["zeit"], flamme)
@@ -3693,6 +3725,17 @@ def main():
                     ort = (ort[0], ort[1], bew.halte_z(halter_["kopf"].scale[0] if halter_.get("kopf") else 1.0, hoch_) * g + hoch[haelt])
                 if haelt in weg:   # ohne ihre Figur schwebt die Requisite nicht im Bild
                     d["col"].hide_render = True
+            elif r == "list" and n == 1 and haelt is not None and s["requisiten"][0] == "pen":   # Zettel in der anderen Hand
+                x, y, gier = lage[haelt]
+                g = kader[figs[haelt]["id"]]["gr"]
+                lx, ly = -0.47 * g, -0.62 * g
+                kopf_ = kader[figs[haelt]["id"]].get("kopf")
+                hoch_ = min(MASSE[r][2] / g, 0.82)
+                ort = (x + lx * math.cos(gier) - ly * math.sin(gier), y + lx * math.sin(gier) + ly * math.cos(gier),
+                       bew.halte_z(kopf_.scale[0] if kopf_ else 1.0, hoch_) * g + hoch[haelt])
+                d["w"].rotation_euler, d["w"].scale = (0, 0, gier), (hoch_ * g / MASSE[r][2],) * 3
+                if haelt in weg:
+                    d["col"].hide_render = True
             elif r in am_bett:   # nie im Bett
                 ort = (*am_bett[r], 0.0 if gross else -UNTEN.get(r, 0.0))
                 if text and not gross:
@@ -3876,7 +3919,7 @@ def main():
                                               (x - ox, y, z + 0.62))
         for col in tuerlicht:   # nie ohne ihre Tuer (Spiegelbild)
             col.hide_render = not tuer_leuchtet(s) or dinge["door_open"]["col"].hide_render
-        if s.get("viele") and not spiegeln:
+        if s.get("viele") not in (None, "jar") and not spiegeln:
             if i not in streu:
                 streu[i] = viele_orte(s, i, innen, einst, weiten, fest, fest_schilder)
             stellen, art = streu[i], s["viele"]
@@ -3937,6 +3980,9 @@ def main():
         if s.get("bewegung") and not spiegeln:
             _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, (tisch_col, tisch), haelt, kam_gier, weg)
         tueren_.stelle(tueren, s, t, ox, dinge, schriften)
+        if glaeser:
+            koepfe_ = [(x, y, hoch[k] + OBEN[f["id"]] * kader[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage))]
+            glas_.stelle(glaeser, sets, s, t, ox, dinge, figs, koepfe_, kam_gier, glut)
         stufe = next((e_ for e_ in bew.eintraege(s, "sitz") if "platz" in e_), None)
         if stufe:
             stufe = (*welt_xy(bew.HAENDE[stufe["platz"]] * bew.SITZ_U, bew.SOFA_D - 0.1, kam_gier), kam_gier)

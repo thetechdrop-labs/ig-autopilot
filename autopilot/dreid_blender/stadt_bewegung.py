@@ -4,7 +4,7 @@ dreid_blender/stadt.py und stadt_story.py gemeinsam. Eintrag {art, wer, ab, ...}
 import math
 import re
 
-ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht", "aufstehen", "zeiger", "kippen", "sprung", "wurf", "schritt")
+ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht", "aufstehen", "zeiger", "kippen", "sprung", "wurf", "schritt", "glas", "dunkel")
 BLOCK_ARTEN = ("haar", "alt", "groesse", "licht")   # nur stil block, Wirkung in stadt_schule
 ALTERBAR = ("kid", "small_kid", "tutor", "neighbour", "shopkeeper", "mother", "woman", "man")   # haar, alt, groesse
 HAAR_ZIELE, ALT_ZIELE, GROESSE_BEREICH, MAX_HAAR = ("grau", "eigen"), ("an", "aus"), (0.55, 0.95), 2
@@ -134,6 +134,21 @@ def fehler(s):
                 out.append("morgen: nur in Innenraeumen")
         elif art == "zeiger":
             out += _zeiger_eintrag(s, e)
+        elif art == "glas":
+            if wer != "jar" or "jar" not in req:
+                out.append("glas: wer muss jar sein und jar in requisiten stehen")
+            if s.get("glas") == "leer":
+                out.append("glas: nicht bei glas leer")
+        elif art == "dunkel":
+            if wer is not None:
+                out.append("dunkel: wer muss null sein")
+            if s.get("set") not in INNEN:
+                out.append("dunkel: nur in Innenraeumen")
+            if sum(x.get("art") in ("dunkel", "morgen") for x in liste) > 1:
+                out.append("dunkel: einmal je Szene, nicht zusammen mit morgen")
+        elif art == "da" and wer == "etikett2":
+            if not isinstance(s.get("etiketten"), list) or len(s["etiketten"]) != 2:
+                out.append("da: etikett2 nur mit zwei etiketten")
         elif art == "text" and wer == "robot":
             if wer not in figs:
                 out.append("text: Figur robot steht nicht in der Szene")

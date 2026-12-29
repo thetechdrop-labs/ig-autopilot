@@ -35,6 +35,13 @@ ZEITFARBEN = {
     "@himmel": (("#A9DBF7", 0.7), ("#F6A678", 0.8), ("#27346E", 0.7)),
     "@klingel": (("#E4F4FF", 5.0), ("#E4F4FF", 5.0), ("#E4F4FF", 5.0)),   # klingelndes Telefon: hellste Stelle im Bild
     "@roboter": (("#7FF2DC", 1.6), ("#7FF2DC", 1.6), ("#7FF2DC", 1.6)),   # Leuchtgesicht und Antenne der Figur robot
+    "@glas0": (("#FFB38A", 0.9), ("#FFB38A", 1.2), ("#FFB38A", 1.4)),   # Regalglaeser: leuchten als Material, keine Lampen
+    "@glas1": (("#9FE3C2", 0.9), ("#9FE3C2", 1.2), ("#9FE3C2", 1.4)),
+    "@glas2": (("#A8CBFF", 0.9), ("#A8CBFF", 1.2), ("#A8CBFF", 1.4)),
+    "@glas3": (("#D9B8F5", 0.9), ("#D9B8F5", 1.2), ("#D9B8F5", 1.4)),
+    "@glas4": (("#FFE08A", 0.9), ("#FFE08A", 1.2), ("#FFE08A", 1.4)),
+    "@glashell": (("#FFF3C4", 6.0), ("#FFF3C4", 7.0), ("#FFF3C4", 8.0)),
+    "@glasflug": (("#FFD77A", 3.5), ("#FFD77A", 4.0), ("#FFD77A", 4.5)),   # aus dem Glas steigender Inhalt
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
@@ -110,6 +117,28 @@ def lichter_dimmen(zeit, an, milch=False):
     for name in AUSSCHALTBAR:
         if name in _ZMAT:
             _stelle_mat(name, ZEIT_NR[zeit], milch, an)
+
+
+def stelle_glasflug(rest):
+    """Glut des aufsteigenden Glasinhalts auf den Anteil rest (verblasst)."""
+    if "@glasflug" in _ZMAT:
+        _ZMAT["@glasflug"].node_tree.nodes.get("Principled BSDF").inputs["Emission Strength"].default_value = 4.0 * rest
+
+
+def stelle_dunkel(zeit, p):
+    """Nach stelle_zeit: Himmel und Scheiben um den Anteil p zur Nacht, die Lampen (@laterne) fast aus."""
+    nr = ZEIT_NR[zeit]
+    for name in ("@himmel", "@fenster", "@laterne"):
+        if name in _ZMAT:
+            hexf, glut = ZEITFARBEN[name][nr]
+            ziel, zg = (DUNKEL, 0.3) if name == "@laterne" else (ZEITFARBEN["@himmel"][2][0], 0.5)
+            farbe = tuple(a + (b - a) * p for a, b in zip(lin(hexf), lin(ziel)))
+            m = _ZMAT[name]
+            n = m.node_tree.nodes.get("Principled BSDF")
+            n.inputs["Base Color"].default_value = farbe
+            n.inputs["Emission Color"].default_value = farbe
+            n.inputs["Emission Strength"].default_value = glut + (zg - glut) * p
+            m.diffuse_color = farbe
 
 
 # ---------- Grundformen (Mesh-Cache) ----------
@@ -795,7 +824,26 @@ def trage():
     kugel((0.42, 0.0, 0.09), (0.36, 0.33, 0.1), "#F4EFE6")
 
 
+def _set_regal(plaetze):
+    """Keller mit Regalwand bis zur Decke; plaetze aus stadt_glas.REGAL, der helle Platz bleibt frei (stadt_glas stellt ihn)."""
+    _raum("#4F4A5E", "#6E655F", "#47435A")
+    for z in sorted({p[2] for p in plaetze}) + [4.75, 5.65]:
+        kasten((0, plaetze[0][1], z - 0.05), (8.6, 0.5, 0.09), "#7A5638", 0.02)
+    for x in (-4.2, -2.1, 2.1, 4.2):
+        kasten((x, plaetze[0][1] + 0.05, 3.1), (0.12, 0.45, 6.2), "#5E4230", 0.02)
+    hell = len(plaetze) - 3   # wie stadt_glas.HELL_PLATZ
+    for k, (x, y, z) in enumerate(plaetze):
+        if k != hell:
+            farbe = "@glas%d" % ((k * 3 + k // 7) % 5)
+            kegel((x, y, z + 0.21), 0.17, 0.42, farbe)
+            kegel((x, y, z + 0.45), 0.13, 0.06, farbe)
+            kegel((x, y, z + 0.52), 0.15, 0.08, "#C9CDD3")
+    punktlicht((0.0, -0.4, 3.6), 90, innen=True, radius=0.9)
+
+
 def set_cellar():
+    if AKT.get("regal"):
+        return _set_regal(AKT["regal"])
     _raum("#7F7B8C", "#6E655F", "#716D7F")
     r = random.Random(31)
     for j in range(11):
@@ -962,6 +1010,64 @@ def req_lantern():
         kasten((x, 0, 0.27), (0.025, 0.025, 0.42), "#39404F", 0.0)
     kegel((0, 0, 0.51), 0.19, 0.1, "#39404F", 0.05)
     bogen((0, 0, 0.56), 0.09, 0.015, 0, 180, "#39404F")
+
+
+def glasgefaess(r, h, farbe):
+    """Einmachglas um den Ursprung (Mitte): durchsichtige Huelle, darin leuchtender Inhalt, Metalldeckel."""
+    _huelle(kegel((0, 0, 0), r, h, "#E7F4FA", seg=32))
+    kegel((0, 0, -h * 0.18), r * 0.86, h * 0.56, farbe, seg=32)
+    kegel((0, 0, h * 0.56), r * 0.78, h * 0.13, "#C9CDD3", seg=32)
+
+
+def _huelle(o):
+    """Glasmaterial: durchsichtig mit Glanz, wirft keinen Schatten."""
+    if "glas" not in _ZMAT_UMRISS:
+        m = bpy.data.materials.new("glas")
+        m.use_nodes = True
+        m.surface_render_method, m.use_backface_culling = "BLENDED", True
+        p = m.node_tree.nodes.get("Principled BSDF")
+        for name, wert in (("Base Color", lin("#E7F4FA")), ("Alpha", 0.28), ("Roughness", 0.08)):
+            p.inputs[name].default_value = wert
+        m.diffuse_color = (*lin("#E7F4FA")[:3], 0.28)
+        _ZMAT_UMRISS["glas"] = m
+    o.data.materials.clear()
+    o.data.materials.append(_ZMAT_UMRISS["glas"])
+    o.visible_shadow = False
+    return o
+
+
+def req_jar():
+    """Einmachglas, so gross wie die Laterne; Deckel und leuchtender Inhalt stellt stadt_glas."""
+    _huelle(kegel((0, 0, 0.21), 0.19, 0.42, "#E7F4FA", seg=24))
+    _huelle(kegel((0, 0, 0.45), 0.15, 0.08, "#E7F4FA", seg=24))
+    kegel((0, 0, 0.012), 0.19, 0.024, "#BFD9E6", seg=24)
+    bogen((0, 0, 0.475), 0.15, 0.012, 0, 360, "#BFD9E6")
+    for x in (-0.13, -0.09):   # Glanzstreifen
+        kasten((x, -0.155, 0.27), (0.018, 0.01, 0.24 if x < -0.1 else 0.1), "#FFFFFF", 0.004)
+
+
+def req_pen():
+    """Uebergrosser Stift, leicht schraeg, Spitze unten."""
+    w = leer((0, 0, 0.34), rot=(0, 0.32, 0))
+    kegel((0, 0, 0.03), 0.065, 0.44, "#2F4FA8", eltern=w)
+    kegel((0, 0, 0.27), 0.07, 0.05, "#F2C14E", eltern=w)
+    kegel((0, 0, 0.33), 0.05, 0.08, "#E5483B", eltern=w)
+    kegel((0, 0, -0.22), 0.01, 0.1, "#F2D7A8", 0.065, eltern=w)
+    kegel((0, 0, -0.29), 0.004, 0.045, "#26222A", 0.014, eltern=w)
+    kasten((0, -0.066, 0.17), (0.028, 0.02, 0.2), "#F2C14E", 0.006, w)
+
+
+def etikett(teile, b, h):
+    """Papieretikett (Mitte im Ursprung, Blick nach -y) mit fertig umbrochenen Zeilen."""
+    kasten((0, 0, 0), (b, 0.02, h), "#FFF6E5", 0.012)
+    c = _textkurve("\n".join(teile), "#24140E")
+    o = _obj(c, (0, -0.016, 0), rot=(math.pi / 2, 0, 0), name="text")
+    bpy.context.view_layer.update()
+    xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]
+    f = min(b * 0.9 / max(max(xs) - min(xs), 1e-3), h * 0.82 / max(max(ys) - min(ys), 1e-3))
+    o.scale = (f, f, f)
+    for dx in (-0.012, 0.012):
+        _obj(c, (dx * f, -0.016, 0), (math.pi / 2, 0, 0), (f, f, f), name="text")
 
 
 def req_mirror():
@@ -1220,6 +1326,7 @@ AUFSCHRIFT_ORT = {
     "mirror": (0, -0.12, 0.1, 0.44, 0.13, "#FFF6E5"), "key": (0.05, -0.06, 0.0, 0.36, 0.11, "#FFF6E5"),
     "lantern": (0, -0.2, 0.05, 0.34, 0.11, "#FFF6E5"), "sofa": (0, -0.49, 0.32, 0.9, 0.25, "#FFF6E5"),
     "cup": (0, -0.125, 0.11, 0.19, 0.11, "#FFF6E5"),
+    "jar": (0, -0.2, 0.2, 0.36, 0.17, "#FFF6E5"), "pen": (0, -0.09, 0.3, 0.3, 0.12, "#FFF6E5"),
     "calendar": (0, -0.04, 0.23, 0.54, 0.38, "#FFF6E5"),
     "list": (0, -0.025, 0.575, 0.46, 0.11, "#FFF6E5"),   # deckt genau die Kopfzeile, flach auf dem Blatt
    
@@ -1340,7 +1447,7 @@ def req_poster():
 
 
 REQ_BAUER = {n: globals()["req_" + n] for n in ("list", "collar", "door_open", "door_closed", "key", "letter", "lantern", "mirror", "photo",
-                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "coat", "shoe", "poster")}
+                                                "box", "bell", "cake", "phone", "sofa", "gift", "cup", "board", "calendar", "coat", "shoe", "poster", "jar", "pen")}
 GROSS = ("door_open", "door_closed", "sofa", "board")   # stehen am Platz, werden nie in der Pfote gehalten
 
 
