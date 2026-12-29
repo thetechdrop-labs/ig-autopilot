@@ -10,21 +10,29 @@ TELLER_OHNE = ("cake", "cup", "letter")
 FLUG_S = 0.8        # so lange steigt der Inhalt aus dem Glas
 DECKEL_S = 0.45     # so lange fliegt der Deckel
 
-# Regal: 5 Reihen zu 7 Glaesern vor der Rueckwand des Kellers (Ursprung = Unterkante des Glases)
+# Regal: 5 Reihen zu 8 Glaesern vor der Rueckwand des Kellers (Ursprung = Unterkante des Glases), darueber die Deckenbalken
 REGAL_Y = 3.15
-REGAL_Z = (0.45, 1.3, 2.15, 3.0, 3.85)
-REGAL_X = tuple(-1.62 + 0.54 * i for i in range(7))
+REGAL_Z = (0.45, 1.46, 2.47, 3.48, 4.49)
+REGAL_X = tuple(-2.38 + 0.68 * i for i in range(8))
 REGAL = tuple((x, REGAL_Y, z) for z in REGAL_Z for x in REGAL_X)
-HELL_PLATZ = 7 * (len(REGAL_Z) - 1) + 4   # oberste Reihe, etwas rechts der Mitte
-HELL_GR = 1.25
+REGAL_GR, HELL_GR = 1.35, 1.6
+REGAL_HB, DECKE_Z = 2.7, 5.5   # halbe Brettbreite; Unterkante der Decke
+HELL_PLATZ = 8 * (len(REGAL_Z) - 1) + 4   # oberste Reihe, etwas rechts der Mitte
 FARBEN = 5
+HELL_BILD = 0.18   # Bildhoehe (von oben) der Mitte des hellen Glases, ueber den Untertiteln
+REGAL_HOEHE = {"wide": 6.6, "medium": 4.8, "low": 5.4, "detail": 5.2}   # nur mit Figuren; ohne: immer 5.2
 
-# Glaeser mit Etikett vorn, uebereinander: Glasmitte (u quer, d Tiefe, z), Schild b x h
-ETIKETT_ORTE = ((-0.1, -1.5, 2.54), (0.1, -1.5, 1.76))
-ETIKETT_B, ETIKETT_H, ETIKETT_VORN = 1.7, 0.4, -0.34   # Schild liegt so weit vor der Glasmitte
+# Einmachglaeser mit Etikett vorn, nebeneinander: Glasmitte (|u| quer bei zweien, d Tiefe, z), Glas R x H, Schild b x h
+ETIKETT_U, ETIKETT_D, ETIKETT_Z = 0.475, -1.5, 2.13
+ETIKETT_R, ETIKETT_JAR_H = 0.44, 1.1
+ETIKETT_B, ETIKETT_H = 0.84, 0.5
+ETIKETT_VORN = -(ETIKETT_R + 0.04)   # Schild liegt vor Huelle und Fuellung
+ETIKETT_QUER = 0.925                 # naeher an der Kamera: quer so viel enger, damit es mittig auf dem Glas sitzt
+ZEILE, MAX_ZEILEN = 10, 3
 
 # Teller auf dem Kuechentisch vor den Figuren
-TISCH_D, TISCH_Z, TELLER_R, TELLER_ABSTAND = -1.0, 0.62, 0.19, 0.46
+TISCH_D, TISCH_Z, TELLER_R, TELLER_ABSTAND = -1.0, 0.62, 0.22, 0.5
+RAND = 0.07    # Koepfe: so viel Rand (Anteil der Bildbreite) je Seite
 
 
 def ist_block(s):
@@ -84,18 +92,42 @@ def fest(s):
     return s.get("viele") == "jar" or "teller" in s or any(e["art"] == "glas" for e in s.get("bewegung") or [])
 
 
-def ausschnitt(s, st, groesse):
-    """Fester Ausschnitt (wie stadt.grundausschnitt) oder None. groesse: {Figur: Groesse}."""
+def _bedarf(st, groesse, halb, hoehe):
+    """Bildhoehe (mindestens hoehe), mit der alle Koepfe samt Haar seitlich mit Rand im Bild sind, auch bei gedrehter Kamera."""
+    g_, out = st["kam_gier"], hoehe
+    for f, (x, y, _) in zip(st["figs"], st["lage"]):
+        g = groesse[f["id"]]
+        quer = abs(x * math.cos(g_) + y * math.sin(g_)) + halb[f["id"]] * g
+        nah = x * math.sin(g_) - y * math.cos(g_) + 0.5 * g   # Gesicht so weit vor der Zielebene
+        for _ in range(4):
+            abstand = out * 55 / 36.0
+            out = max(out, quer / ((1.0 - 2 * RAND) * 0.5625 / 2) * abstand / (abstand - nah))
+    return out
+
+
+def ausschnitt(s, st, groesse, halb):
+    """Fester Ausschnitt (wie stadt.grundausschnitt) oder None. groesse, halb: {Figur: Groesse bzw. halbe Kopfbreite}."""
     if not fest(s):
         return None
     basis = {"linse": 55, "blende": None, "dh": 0.0}
+    figs, lage = st["figs"], st["lage"]
     if s.get("viele") == "jar":
-        return {**basis, "ziel": [0.0, 0.0, 2.2], "hoehe": 5.2, "kam_h": 0.2, "ziel_f": 0.55}
+        hoehe, z = 5.2, 2.2
+        if figs:
+            kam = s["kamera"]
+            eng = _bedarf(st, groesse, halb, REGAL_HOEHE["medium"])
+            hoehe = max(REGAL_HOEHE[kam], eng * 1.15 if kam == "wide" else eng)
+            # das helle Glas bleibt auf HELL_BILD, gleich wie nah die Kamera ist
+            z = REGAL_Z[-1] + 0.28 * HELL_GR - (0.55 - HELL_BILD) * (hoehe + REGAL_Y * 36 / 55)
+        return {**basis, "ziel": [0.0, 0.0, z], "hoehe": hoehe, "kam_h": 0.2, "ziel_f": 0.55}
     if "teller" in s:
         if s["kamera"] not in ("wide", "medium"):
             return None
-        return {**basis, "ziel": [0.0, 0.0, 1.15], "hoehe": 5.6 if s["kamera"] == "wide" else 5.0, "kam_h": 1.6, "ziel_f": 0.58}
-    figs, lage = st["figs"], st["lage"]
+        hoehe = _bedarf(st, groesse, halb, 5.0)
+        if s["kamera"] == "wide":
+            hoehe = max(5.6, hoehe * 1.12)
+        kam_h = 0.32 * hoehe * 55 / 36 - 0.5   # rund 18 Grad von oben: die Teller sind als Scheiben zu sehen
+        return {**basis, "ziel": [0.0, 0.0, 1.15], "hoehe": hoehe, "kam_h": kam_h, "ziel_f": 0.62}
     if not figs:
         return None
     g = max(groesse[f["id"]] for f in figs)
@@ -106,18 +138,24 @@ def ausschnitt(s, st, groesse):
 
 
 def zeilen(text):
-    """Etikett: bis 13 Zeichen eine Zeile, sonst zwei mit hoechstens 16 Zeichen (notfalls mitten im Wort)."""
-    text = text.strip()
-    if len(text) <= 13:
-        return [text]
-    luecken = [i for i, c in enumerate(text) if c == " "]
-    if luecken:
-        m = min(luecken, key=lambda i: abs(i - len(text) / 2))
-        teile = [text[:m].strip(), text[m + 1:].strip()]
-        if max(map(len, teile)) <= 16:
-            return teile
-    m = (len(text) + 1) // 2
-    return [text[:m].strip(), text[m:].strip()]
+    """Etikett: hoechstens MAX_ZEILEN Zeilen zu ZEILE Zeichen, an Luecken umbrochen, notfalls mitten im Wort."""
+    text = " ".join(text.split())
+    out = []
+    for wort in text.split():
+        if out and len(out[-1]) + 1 + len(wort) <= ZEILE:
+            out[-1] += " " + wort
+        else:
+            out += [wort[i:i + ZEILE] for i in range(0, len(wort), ZEILE)]
+    if len(out) > MAX_ZEILEN:
+        n = -(-len(text) // MAX_ZEILEN)
+        out = [text[i:i + n].strip() for i in range(0, len(text), n)]
+    return out
+
+
+def etikett_ort(k, n):
+    """(Glasmitte, Schildmitte) je (u quer, d Tiefe, z) von Glas k bei n Etiketten."""
+    u = 0.0 if n == 1 else (-ETIKETT_U, ETIKETT_U)[k]
+    return (u, ETIKETT_D, ETIKETT_Z), (u * ETIKETT_QUER, ETIKETT_D + ETIKETT_VORN, ETIKETT_Z)
 
 
 def versal(teile, breit=ETIKETT_B, hoch=ETIKETT_H):
@@ -171,14 +209,17 @@ def baue(sc, szenen, sets, sammlung, dinge):
         sets.kegel((0, 0, 0), 0.165, 0.09, "#C9CDD3")
         sets.kegel((0, 0, 0.055), 0.13, 0.025, "#9AA3AB")
         neu("glas_inhalt", dinge["jar"]["w"])
-        sets.kugel((0, 0, 0.22), (0.13, 0.13, 0.16), "@leuchten")
+        sets.kugel((0, 0, 0.22), (0.045, 0.045, 0.06), "@glaskern")   # kleiner Kern, darum der weiche Lichthof
+        sets.lichthof(0.3, d["glas_inhalt"]["w"]).location = (0, 0, 0.22)
         if any(e["art"] == "glas" for s in szenen for e in s.get("bewegung") or []):
             neu("glas_flug")
-            sets.kugel((0, 0, 0), (0.15, 0.15, 0.18), "@glasflug")
-            for x, z, r in ((-0.12, -0.24, 0.06), (0.1, -0.38, 0.045), (-0.03, -0.5, 0.03)):   # Funkenschweif
+            sets.kugel((0, 0, 0), (0.09, 0.09, 0.11), "@glasflug")
+            sets.lichthof(0.42, d["glas_flug"]["w"])
+            for x, z, r in ((-0.17, -0.27, 0.075), (0.16, -0.42, 0.06), (-0.07, -0.6, 0.05), (0.09, -0.76, 0.038)):   # Funkenschweif
                 sets.kugel((x, 0, z), (r, r, r), "@glasflug")
+                sets.lichthof(r * 2.4, d["glas_flug"]["w"]).location = (x, 0, z)
     if any(s.get("viele") == "jar" for s in szenen):
-        for name, farbe, gr in (("regal_platz", "@glas3", 1.0), ("regal_hell", "@glashell", HELL_GR)):
+        for name, farbe, gr in (("regal_platz", "@glas3", REGAL_GR), ("regal_hell", "@glashell", HELL_GR)):
             neu(name)
             _glas(sets, farbe)
             d[name]["w"].scale = (gr, gr, gr)
@@ -187,8 +228,8 @@ def baue(sc, szenen, sets, sammlung, dinge):
         for k, text in enumerate(s.get("etiketten") or []):
             if f"etikettglas{k}" not in d:
                 neu(f"etikettglas{k}")
-                sets.glasgefaess(0.82, 0.62, "@glas%d" % (k * 2))
-                sets.kasten((0, 0, -0.41), (2.0, 0.6, 0.07), "#7A5638", 0.02)
+                sets.glasgefaess(ETIKETT_R, ETIKETT_JAR_H, "@glas%d" % (k * 2))
+                sets.kasten((0, 0, -ETIKETT_JAR_H / 2 - 0.04), (2 * ETIKETT_R + 0.08, 0.6, 0.08), "#7A5638", 0.02)
             if f"etikett{k}:{text}" not in d:
                 neu(f"etikett{k}:{text}")
                 sets.etikett(zeilen(text), ETIKETT_B, ETIKETT_H)
@@ -229,6 +270,10 @@ def stelle(d, sets, s, t, ox, dinge, figs, koepfe, gier, glut):
 
     jar = dinge.get("jar")
     if "jar" in s["requisiten"] and jar and not jar["col"].hide_render:
+        halter = next((k for k, f in enumerate(figs) if f["aktion"] == "hold"), None)
+        if halter is not None and s["requisiten"][0] == "jar":   # vor die Hand, nicht durch sie hindurch
+            x, y, z = jar["w"].location
+            jar["w"].location = (x + 0.25 * math.sin(gier), y - 0.25 * math.cos(gier), z)
         deckel, auf = zustand(s, t)
         if deckel < 1.0:
             d["glas_deckel"]["col"].hide_render = False
@@ -239,11 +284,10 @@ def stelle(d, sets, s, t, ox, dinge, figs, koepfe, gier, glut):
         elif auf < 1.0:
             wx, wy, wz = jar["w"].location
             gr = jar["w"].scale[0]
-            halter = next((k for k, f in enumerate(figs) if f["aktion"] == "hold"), None)
             zx, zy, zz = (wx - ox, wy, wz + 1.2) if halter is None else koepfe[halter]
             p = auf * auf * (3 - 2 * auf)
             von = (wx, wy, wz + 0.3 * gr)
-            nach = (ox + zx, zy - 0.3, zz + 0.45)
+            nach = (ox + zx, zy - 0.85, zz + 0.6)   # vor dem Kopf, nicht darin: der Schweif bleibt sichtbar
             ort = (von[0] + (nach[0] - von[0]) * p, von[1] + (nach[1] - von[1]) * p, von[2] + (nach[2] - von[2]) * min(1.0, p * 1.15))
             rest = min(1.0, (1.0 - auf) / 0.4)   # verblasst im letzten Teil
             zeige("glas_flug", ort, gier, gr * (0.55 + 0.45 * rest))
@@ -253,15 +297,16 @@ def stelle(d, sets, s, t, ox, dinge, figs, koepfe, gier, glut):
     if s.get("viele") == "jar":
         x, y, z = REGAL[HELL_PLATZ]
         zeige("regal_hell" if s.get("glas_hell") else "regal_platz", (ox + x, y, z))
-        for k, text in enumerate(s.get("etiketten") or []):
-            u, v, z = ETIKETT_ORTE[k]
+        texte = s.get("etiketten") or []
+        for k, text in enumerate(texte):
+            (u, v, z), (su, sv, sz) = etikett_ort(k, len(texte))
             x, y = _quer(u, v, gier)
             zeige(f"etikettglas{k}", (ox + x, y, z), gier, 1.0)
             erst = [e for e in s.get("bewegung") or [] if e["art"] == "da" and e["wer"] == f"etikett{k + 1}"]
             p = 1.0 if not erst or erst[0].get("t0") is None else min(1.0, max(0.0, (t - erst[0]["t0"]) / 0.3))
             if p > 0.0:
-                x, y = _quer(u, v + ETIKETT_VORN, gier)
-                zeige(f"etikett{k}:{text}", (ox + x, y, z - 0.03), gier, p)
+                x, y = _quer(su, sv, gier)
+                zeige(f"etikett{k}:{text}", (ox + x, y, sz), gier, p)
     if "teller" in s:
         x, y = _quer(0.0, TISCH_D, gier)
         zeige("teller_tisch", (ox + x, y, 0.0), gier)

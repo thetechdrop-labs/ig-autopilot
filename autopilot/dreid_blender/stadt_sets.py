@@ -41,7 +41,8 @@ ZEITFARBEN = {
     "@glas3": (("#D9B8F5", 0.9), ("#D9B8F5", 1.2), ("#D9B8F5", 1.4)),
     "@glas4": (("#FFE08A", 0.9), ("#FFE08A", 1.2), ("#FFE08A", 1.4)),
     "@glashell": (("#FFF3C4", 6.0), ("#FFF3C4", 7.0), ("#FFF3C4", 8.0)),
-    "@glasflug": (("#FFD77A", 3.5), ("#FFD77A", 4.0), ("#FFD77A", 4.5)),   # aus dem Glas steigender Inhalt
+    "@glasflug": (("#FFB52E", 1.4), ("#FFB52E", 1.4), ("#FFB52E", 1.4)),   # aus dem Glas steigender Inhalt, warmes Gold
+    "@glaskern": (("#FFB52E", 1.2), ("#FFB52E", 1.2), ("#FFB52E", 1.2)),   # Kern im Einmachglas
     "@wolke": (("#FFFFFF", 0.45), ("#FFC9AE", 0.4), ("#313D6B", 0.35)),
 }
 ZEIT_NR = {"tag": 0, "abend": 1, "nacht": 2}
@@ -122,7 +123,7 @@ def lichter_dimmen(zeit, an, milch=False):
 def stelle_glasflug(rest):
     """Glut des aufsteigenden Glasinhalts auf den Anteil rest (verblasst)."""
     if "@glasflug" in _ZMAT:
-        _ZMAT["@glasflug"].node_tree.nodes.get("Principled BSDF").inputs["Emission Strength"].default_value = 4.0 * rest
+        _ZMAT["@glasflug"].node_tree.nodes.get("Principled BSDF").inputs["Emission Strength"].default_value = 1.4 * rest
 
 
 def stelle_dunkel(zeit, p):
@@ -131,7 +132,7 @@ def stelle_dunkel(zeit, p):
     for name in ("@himmel", "@fenster", "@laterne"):
         if name in _ZMAT:
             hexf, glut = ZEITFARBEN[name][nr]
-            ziel, zg = (DUNKEL, 0.3) if name == "@laterne" else (ZEITFARBEN["@himmel"][2][0], 0.5)
+            ziel, zg = ("#2E3148", 0.0) if name == "@laterne" else (ZEITFARBEN["@himmel"][2][0], 0.5)
             farbe = tuple(a + (b - a) * p for a, b in zip(lin(hexf), lin(ziel)))
             m = _ZMAT[name]
             n = m.node_tree.nodes.get("Principled BSDF")
@@ -827,17 +828,20 @@ def trage():
 def _set_regal(plaetze):
     """Keller mit Regalwand bis zur Decke; plaetze aus stadt_glas.REGAL, der helle Platz bleibt frei (stadt_glas stellt ihn)."""
     _raum("#4F4A5E", "#6E655F", "#47435A")
-    for z in sorted({p[2] for p in plaetze}) + [4.75, 5.65]:
-        kasten((0, plaetze[0][1], z - 0.05), (8.6, 0.5, 0.09), "#7A5638", 0.02)
-    for x in (-4.2, -2.1, 2.1, 4.2):
-        kasten((x, plaetze[0][1] + 0.05, 3.1), (0.12, 0.45, 6.2), "#5E4230", 0.02)
-    hell = len(plaetze) - 3   # wie stadt_glas.HELL_PLATZ
-    for k, (x, y, z) in enumerate(plaetze):
-        if k != hell:
-            farbe = "@glas%d" % ((k * 3 + k // 7) % 5)
-            kegel((x, y, z + 0.21), 0.17, 0.42, farbe)
-            kegel((x, y, z + 0.45), 0.13, 0.06, farbe)
-            kegel((x, y, z + 0.52), 0.15, 0.08, "#C9CDD3")
+    y0 = plaetze[0][1]
+    for z in sorted({p[2] for p in plaetze}):   # jedes Brett ist voll
+        kasten((0, y0, z - 0.05), (5.4, 0.55, 0.09), "#7A5638", 0.02)
+    for x in (-2.76, 2.76):
+        kasten((x, y0 + 0.05, 2.75), (0.12, 0.5, 5.5), "#5E4230", 0.02)
+    kasten((0, y0, 7.5), (10.0, 0.9, 4.0), "#5A4234", 0.03)   # Decke direkt ueber der obersten Reihe
+    kasten((0, y0 - 0.5, 5.62), (10.0, 0.16, 0.24), "#7A5638", 0.03)
+    hell = len(plaetze) - 4   # wie stadt_glas.HELL_PLATZ
+    for k, (x, _, z) in enumerate(plaetze):
+        if k != hell:   # Masse mal stadt_glas.REGAL_GR
+            farbe = "@glas%d" % ((k * 3 + k // 8) % 5)
+            kegel((x, y0, z + 0.28), 0.23, 0.56, farbe)
+            kegel((x, y0, z + 0.6), 0.175, 0.08, farbe)
+            kegel((x, y0, z + 0.7), 0.2, 0.11, "#C9CDD3")
     punktlicht((0.0, -0.4, 3.6), 90, innen=True, radius=0.9)
 
 
@@ -1013,10 +1017,14 @@ def req_lantern():
 
 
 def glasgefaess(r, h, farbe):
-    """Einmachglas um den Ursprung (Mitte): durchsichtige Huelle, darin leuchtender Inhalt, Metalldeckel."""
-    _huelle(kegel((0, 0, 0), r, h, "#E7F4FA", seg=32))
-    kegel((0, 0, -h * 0.18), r * 0.86, h * 0.56, farbe, seg=32)
-    kegel((0, 0, h * 0.56), r * 0.78, h * 0.13, "#C9CDD3", seg=32)
+    """Einmachglas um den Ursprung (Mitte), hoeher als breit: durchsichtiger Koerper mit Schulter und Hals, darin der leuchtende
+    Inhalt, Metalldeckel mit Rand."""
+    _huelle(kegel((0, 0, -h * 0.06), r, h * 0.88, "#E7F4FA", seg=32))
+    _huelle(kegel((0, 0, h * 0.42), r, h * 0.08, "#E7F4FA", r * 0.74, seg=32))
+    _huelle(kegel((0, 0, h * 0.5), r * 0.74, h * 0.09, "#E7F4FA", seg=32))
+    kegel((0, 0, -h * 0.2), r * 0.86, h * 0.54, farbe, seg=32)
+    kegel((0, 0, h * 0.57), r * 0.82, h * 0.09, "#C9CDD3", seg=32)
+    kegel((0, 0, h * 0.525), r * 0.86, h * 0.02, "#9AA3AB", seg=32)
 
 
 def _huelle(o):
@@ -1026,9 +1034,9 @@ def _huelle(o):
         m.use_nodes = True
         m.surface_render_method, m.use_backface_culling = "BLENDED", True
         p = m.node_tree.nodes.get("Principled BSDF")
-        for name, wert in (("Base Color", lin("#E7F4FA")), ("Alpha", 0.28), ("Roughness", 0.08)):
+        for name, wert in (("Base Color", lin("#E7F4FA")), ("Alpha", 0.4), ("Roughness", 0.08)):
             p.inputs[name].default_value = wert
-        m.diffuse_color = (*lin("#E7F4FA")[:3], 0.28)
+        m.diffuse_color = (*lin("#E7F4FA")[:3], 0.4)
         _ZMAT_UMRISS["glas"] = m
     o.data.materials.clear()
     o.data.materials.append(_ZMAT_UMRISS["glas"])
@@ -1041,9 +1049,7 @@ def req_jar():
     _huelle(kegel((0, 0, 0.21), 0.19, 0.42, "#E7F4FA", seg=24))
     _huelle(kegel((0, 0, 0.45), 0.15, 0.08, "#E7F4FA", seg=24))
     kegel((0, 0, 0.012), 0.19, 0.024, "#BFD9E6", seg=24)
-    bogen((0, 0, 0.475), 0.15, 0.012, 0, 360, "#BFD9E6")
-    for x in (-0.13, -0.09):   # Glanzstreifen
-        kasten((x, -0.155, 0.27), (0.018, 0.01, 0.24 if x < -0.1 else 0.1), "#FFFFFF", 0.004)
+    kegel((0, 0, 0.42), 0.195, 0.018, "#BFD9E6", seg=24)   # flacher Rand an der Schulter, kein Buegel
 
 
 def req_pen():
