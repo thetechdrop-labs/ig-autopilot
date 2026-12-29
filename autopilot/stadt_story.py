@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import pruefen, texte
 from .dreid import DreidFehler
-from .dreid_blender import stadt_bewegung, stadt_puppen
+from .dreid_blender import stadt_bewegung, stadt_glas, stadt_puppen
 from .dreid_story import woerter
 from .stadt_ids import BUCHSTABEN, ID, TEST_LINIE, grenze, ist_test_eintrag, linie_von
 from .konfig import lade_config
@@ -40,7 +40,7 @@ BLOCK_OHNE_HANDLUNG = ("anlegen", "tragen")
 # nur fuer Folgen von Hand, wie dreid_blender/stadt.py: nicht in content/barkington.json, damit Schema und Prompt des Autors gleich bleiben
 ZUSATZ_FIGUREN = ("elder", "giant", "robot", "doll")
 RIESE_NEBEN = ("bruno", "emma", "pup_a", "pup_b", "stranger", "elder")
-AUF_DINGE = ("lantern", "photo", "letter")
+AUF_DINGE = ("lantern", "photo", "letter", "jar")
 AEHNLICH_AB = 0.6   # Anteil gemeinsamer Kernwoerter zweier erster Saetze (Schnitt / Vereinigung)
 VERSUCHE = 3
 MAX_TOKENS = 8000
@@ -55,7 +55,7 @@ FIGURENFELDER = ("schlaeft", "blinzelt", "starr", "sahne")   # wie dreid_blender
 WETTER = ("klar", "nebel", "fenster")   # wie dreid_blender/stadt.py
 BLOCK_SETS = ("hallway", "school_front", "clock_tower")   # nur mit stil block und ohne door_-Requisiten, wie dreid_blender/stadt.py
 INNEN = ("school", "bedroom", "kitchen", "cellar")   # wie dreid_blender/stadt_sets.py
-VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN}   # wie dreid_blender/stadt.py
+VIELE_SETS = {"lantern": ("cellar", "kitchen"), "letter": INNEN, "jar": ("cellar",)}   # wie dreid_blender/stadt.py
 DAHINTER_KAMERAS = ("wide", "medium", "low", "high", "tracking")   # Feld dahinter, wie dreid_blender/stadt.py
 DAHINTER_OHNE = ("reihe", "zuletzt", "im_bett", "umriss", "hinter_sofa", "auf", "viele", "handlungen", "halsbaender", "reihen", "leerer_tisch",
                  "alle_laternen", "menge")
@@ -153,6 +153,8 @@ def _aufschriften(szene):
     dann = [n["text"]] if isinstance(n, dict) and isinstance(n.get("text"), str) else []
     b = szene.get("bewegung") if isinstance(szene, dict) else None
     dann += [e["text"] for e in b if isinstance(e, dict) and isinstance(e.get("text"), str) and e["text"]] if isinstance(b, list) else []
+    et = szene.get("etiketten") if isinstance(szene, dict) else None
+    dann += [t for t in et if isinstance(t, str)] if isinstance(et, list) else []
     return ([v.removeprefix("=") for v in a.values() if isinstance(v, str)] if isinstance(a, dict) else []) + dann
 
 
@@ -352,6 +354,7 @@ def _pruefe_szene(i, s, welt):
     else:
         f += [f"szene {i}: {x}: nur mit stil block" for x in ids_roh if x in BLOCK_MENSCHEN and x not in figuren_ids]
     f += [f"szene {i}: bewegung: {g}" for g in stadt_bewegung.fehler(s)]
+    f += [f"szene {i}: {g}" for g in stadt_glas.fehler(s)]
     if i > 1 and isinstance(s.get("bewegung"), list) and any(isinstance(e, dict) and stadt_bewegung.sekunden(e.get("ab")) for e in s["bewegung"]):
         f.append(f"szene {i}: bewegung: ab als Zahl (Sekunden) nur in Szene 1")
     f += [f"szene {i}: {g}" for g in stadt_bewegung.roboter_fehler(s)]
@@ -377,7 +380,7 @@ def _pruefe_szene(i, s, welt):
             f.append(f"szene {i}: requisiten muss eine Liste sein")
         else:
             for r in s["requisiten"]:
-                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar", "list", "coat", "shoe", "poster"])
+                erlaubt("requisiten", r, [*werte["requisiten"], "board", "calendar", "list", "coat", "shoe", "poster", "jar", "pen"])
     if "wetter" in s:
         erlaubt("wetter", s["wetter"], WETTER)
         if s["wetter"] == "fenster" and s.get("set") != "house_front":
@@ -409,7 +412,7 @@ def _pruefe_szene(i, s, welt):
     if "viele" in s:   # wie dreid_blender/stadt.py
         v, req = s["viele"], s.get("requisiten")
         if v not in tuple(VIELE_SETS) or not isinstance(req, list) or v not in req or s.get("set") not in VIELE_SETS[v]:
-            f.append(f"szene {i}: viele muss lantern (nur cellar, kitchen) oder letter (nur Innenraeume) sein, "
+            f.append(f"szene {i}: viele muss lantern (nur cellar, kitchen), letter (nur Innenraeume) oder jar (nur cellar) sein, "
                      "und das Requisit muss in requisiten stehen")
     if "offen" in s and not (s["offen"] == "gift" and isinstance(s.get("requisiten"), list) and "gift" in s["requisiten"]):
         f.append(f"szene {i}: offen muss gift sein, nur mit requisit gift")
