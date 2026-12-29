@@ -2968,6 +2968,8 @@ def _bewege_dinge(s, t, ox, figs, lage, hoch, kader, dinge, schriften, schirme, 
                 if e["auf"] in ids:
                     j = ids.index(e["auf"])
                     ziel_w = (ox + lage[j][0], lage[j][1], hoch[j] + 1.2 * kader[ids[j]]["gr"])
+                elif tueren_.davor(s) and e["auf"].startswith("door_"):
+                    ziel_w = tueren_.klinke(s, t, ox)
                 else:
                     o = dinge[e["auf"]]["w"].location
                     ziel_w = (o[0], o[1], o[2] + 0.3)
@@ -3101,6 +3103,8 @@ def main():
                     kader[f["id"]]["socke"] = block.socke(kader[f["id"]])
                 if any(q.get("sahne") == f["id"] for q in szenen):   # gleich nach der Figur: in ihre Sammlung
                     kader[f["id"]]["sahne"] = figuren.klecks(kader[f["id"]])
+                if any(e["wer"] == f["id"] for q in szenen for e in bew.eintraege(q, "wurf")):
+                    kader[f["id"]]["fleck"] = block.fleck(kader[f["id"]])
                 if any(f["id"] in q.get("schlaeft", ()) for q in szenen):
                     kader[f["id"]]["striche"] = figuren.schlafstriche(kader[f["id"]])
         u = s.get("umriss")
@@ -3185,6 +3189,11 @@ def main():
                 schriften[(r, text)] = col
     extra = _handlung_bauen(sc, szenen, leute, mengen, job.get("font"))
     schirme = _schirme_bauen(sc, szenen, dinge)
+    tomate = None
+    if any(bew.eintraege(s, "wurf") for s in szenen):
+        tomate = _sammlung(sc, "wurf")
+        sets.kasten((0, 0, 0), (0.44, 0.44, 0.38), "#D8232A", 0.18, tomate[1])
+        sets.kasten((0, 0, 0.21), (0.16, 0.16, 0.06), "#3F8F3A", 0.01, tomate[1])
     tueren = tueren_.baue(sc, szenen, sets, _sammlung)
     lichter = schule.baue(sc, szenen, _sammlung)
     schulorte = schule.baue_orte(sc, szenen, _sammlung)
@@ -3206,7 +3215,7 @@ def main():
         sc.collection.objects.link(strahler)
     alle = [x[0] for x in extra.values()] + list(kiste.values()) + tuerlicht + list(schirme.values())
     alle += [x["col"] for g in (welten, leute, bloecke, dinge, mengen, blockmengen) for x in g.values()] + [sockel_col, tisch_col, spiegel_col]
-    alle += [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte) + puppen_.sammlungen(puppen)
+    alle += ([tomate[0]] if tomate else []) + [c for c, _ in podeste] + list(schriften.values()) + tueren_.sammlungen(tueren) + schule.sammlungen(schulorte) + puppen_.sammlungen(puppen)
     alle += [c for gruppe in (*streu_cols.values(), kisten) for c, _ in gruppe] + ([licht_col] if lichter_viele else [])
     umgestellt = any(s.get("alle_laternen") or handlung(s, "laeuten") and handlung(s, "klatschen")
                      or "menge" in s.get("schlaeft", ()) and gang_richtung(s) for s in szenen)
@@ -3409,11 +3418,17 @@ def main():
             if bord_:
                 hoch[k], gier = schule.bordsitz(x, hoch[k], gier, g, bord_)
                 lage[k] = (x, y, gier)
+            neigung = bew.kipp_winkel(s, t) if f["id"] == "robot" else 0.0
+            if bew.kippt(s):
+                dx_, dy_, dz_ = bew.sprung_versatz(s, f["id"], x, t)
+                kx_, kz_ = bew.kipp_versatz(neigung, g)
+                x, y, hoch[k] = x + dx_ + kx_ * math.cos(gier), y + dy_ + kx_ * math.sin(gier), hoch[k] + dz_ + kz_
+                lage[k] = (x, y, gier)
             if "socke" in fig:
                 block.ein_schuh(fig, f.get("ein_schuh") is True)
             fig["halter"].location = (ox + x, y, hoch[k])
             im_bett = k == st.get("bett")
-            fig["halter"].rotation_euler = (-BETT_KIPP if im_bett else 0, 0, gier)
+            fig["halter"].rotation_euler = (-BETT_KIPP if im_bett else 0, -neigung, gier)
             fig["halter"].scale = (g, g, g)
             fig["bett"] = {"nick": BETT_KIPP - BETT_KOPF, "kipp": BETT_KIPP} if im_bett else None
             fig["ohren_hoch"] = s.get("hinter_sofa") == f["id"]
@@ -3457,6 +3472,13 @@ def main():
                     fig["koerper"].location.z = 0.07 * abs(schwung)
                     fig["koerper"].rotation_euler = (0.0, 0.05 * schwung, 0.0)
             tueren_.rudern(s, fig, f["id"], t)
+            treffer = bew.wurf(s, t)
+            getroffen = treffer is not None and treffer[0] == f["id"]
+            for o in fig.get("fleck", ()):
+                o.hide_render = not (getroffen and treffer[2] is not None)
+            if getroffen and treffer[2] is not None and treffer[2] < bew.RUCK_S:   # Kopf ruckt weg vom Treffer
+                nick, ruck = fig["kopf"].rotation_euler, math.sin(math.pi * treffer[2] / bew.RUCK_S)
+                fig["kopf"].rotation_euler = (nick[0] - 0.16 * ruck, nick[1] - 0.3 * ruck, nick[2])
             if schulter and k == schulter[0]:   # Kopf klar zum Gegenueber
                 nick = fig["kopf"].rotation_euler
                 fig["kopf"].rotation_euler = (nick[0], nick[1], schulter[1] * 0.5 * sitzt_)
@@ -3470,6 +3492,18 @@ def main():
                 col.hide_render = not sichtbar or k in weg
                 w.location, w.rotation_euler = (ox + x, y, 0), (0, 0, kam_gier)
                 w.scale = (1.7 * HALB[f["id"]] * g, 1.0, hoch[k])
+        if tomate:
+            treffer = bew.wurf(s, t)
+            tomate[0].hide_render = not (treffer and treffer[1] is not None and sichtbar and any(f["id"] == treffer[0] for f in figs))
+            if not tomate[0].hide_render:
+                k = [f["id"] for f in figs].index(treffer[0])
+                fig, (x, y, gier) = kader[treffer[0]], lage[k]
+                g, sk = fig["halter"].scale[0], fig["kopf"].scale[0]
+                px, py, pz = (sk * v for v in block.FLECK_ORT)
+                py, pz = py + fig["kopf_y"], pz + fig["kopf_z"]
+                ziel = (ox + x + g * (px * math.cos(gier) - py * math.sin(gier)), y + g * (px * math.sin(gier) + py * math.cos(gier)),
+                        hoch[k] + g * pz)
+                tomate[1].location = bew.flug(ziel, treffer[1])
         if st.get("vorn"):   # eine gemeinsame Stufe unter der hinteren Reihe
             oben = [(x, y, hoch[k], HALB[f["id"]] * kader[f["id"]]["gr"]) for k, (f, (x, y, _)) in enumerate(zip(figs, lage)) if hoch[k] > 0]
             links, rechts = min(x - h for x, _, _, h in oben), max(x + h for x, _, _, h in oben)

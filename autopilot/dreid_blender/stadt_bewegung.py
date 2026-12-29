@@ -4,7 +4,7 @@ dreid_blender/stadt.py und stadt_story.py gemeinsam. Eintrag {art, wer, ab, ...}
 import math
 import re
 
-ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht", "aufstehen", "zeiger")
+ARTEN = ("arm", "text", "da", "weg", "mimik", "klingel", "sitz", "morgen", "gehen", "haar", "alt", "groesse", "licht", "aufstehen", "zeiger", "kippen", "sprung", "wurf")
 BLOCK_ARTEN = ("haar", "alt", "groesse", "licht")   # nur stil block, Wirkung in stadt_schule
 ALTERBAR = ("kid", "small_kid", "tutor", "neighbour", "shopkeeper", "mother", "woman", "man")   # haar, alt, groesse
 HAAR_ZIELE, ALT_ZIELE, GROESSE_BEREICH, MAX_HAAR = ("grau", "eigen"), ("an", "aus"), (0.55, 0.95), 2
@@ -17,6 +17,8 @@ AUSDRUECKE = ("neutral", "happy", "sad", "scared", "suspicious")
 INNEN = ("school", "bedroom", "kitchen", "cellar", "hallway")
 TUER_ARTEN = ("tuer", "riegel")   # an der Tuer statt an Figur oder Requisit
 TUER_ZIELE = {"tuer": ("auf", "zu", "knall", "ruetteln"), "riegel": ("zu", "auf")}
+RUETTEL_S = 1.2   # so lange ruettelt eine Tuer; `dauer` kuerzt das
+DAVOR_SETS, DAVOR_KAMERAS = ("kitchen",), ("wide", "medium")   # tuer davor: die Figur steht an der freien Tuer
 TUER_SETS = ("hallway", "school_front")   # Sets mit fest eingebauten Tueren
 SITZER = ("kid", "small_kid", "tutor")   # sitz und aufstehen auf einem Stuhl im Set school (ohne sofa)
 KLASSE_ARTEN, KLASSE_KAMERAS = ("ruhig", "schlaff", "hand", "froh"), ("wide", "medium", "high")
@@ -26,6 +28,13 @@ EINSCHUH = ("kid", "small_kid", "teen")
 UHR_SET, UHR_KAMERAS = "clock_tower", ("wide", "medium", "low", "high")
 UHRZEIT = re.compile(r"(1[0-2]|[1-9]):[0-5]\d")
 ZEIGER_S = 1.2   # so lange drehen die Zeiger
+KIPP_ZIELE, KIPP_KAMERAS = ("schraeg", "um"), ("wide", "medium")
+ZUCK_S, FALL_UM_S, KIPP_S = 0.3, 0.35, 0.55   # kippen: Zucken, Umfallen, ganze Dauer samt Nachfedern
+SCHRAEG = math.radians(15)
+SPRUNG_S, SPRUNG = 0.4, (0.4, 2.2, 0.35)   # sprung: Sekunden; zur Seite, nach hinten, hoch
+WURF_S, RUCK_S = 0.35, 0.3   # wurf: Flug bis zum Treffer; so lange ruckt der Kopf
+WURF_VON = (2.6, -0.6, 0.3)  # Start neben dem Treffer: rechts, vor der Figur, etwas hoeher
+FUSS, KOPF_SEITE, KOPF_UNTEN = 0.36, 0.635, 1.06   # Figur robot: Fusskante, halbe Kopfbreite, Kopfunterkante
 WORT_S = 0.3     # nur zum Ordnen beim Pruefen: eine Zahl in `ab` wird so zur Wortstelle
 MAX_EINTRAEGE, MAX_TEXT, MAX_TAFEL = 4, 24, 40
 MAX_BLOCK = 6   # Eintraege je Szene mit stil block
@@ -38,8 +47,8 @@ MAX_SCHIRM = 12   # Aufschrift auf dem Bildschirm der Figur robot
 SCHIRM_TEXT = re.compile(r"(?![~=])[A-Za-zÄÖÜäöüß0-9 .,:;!?+\-*/=%#&'’()]*")
 FLACH = ("list", "letter", "calendar", "photo")   # flache Dinge mit Aufschrift
 EXTRA = {"sitz": ("platz",), "arm": ("ziel", "auf", "hand"), "text": ("text",), "weg": ("nach",), "mimik": ("ausdruck",),
-         "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss"), "riegel": ("ziel", "nr"),
-         "zeiger": ("von", "ziel"), "haar": ("ziel",), "alt": ("ziel",), "groesse": ("ziel",), "licht": ("nach",)}
+         "gehen": ("ziel",), "tuer": ("ziel", "nr", "stoss", "davor", "dauer"), "riegel": ("ziel", "nr"),
+         "zeiger": ("von", "ziel"), "kippen": ("ziel",), "haar": ("ziel",), "alt": ("ziel",), "groesse": ("ziel",), "licht": ("nach",)}
 
 
 def sekunden(ab):
@@ -72,7 +81,7 @@ def fehler(s):
     liste = s["bewegung"]
     if not isinstance(liste, list) or not all(isinstance(e, dict) for e in liste):
         return ["muss eine Liste von Objekten sein"]
-    grenze = MAX_BLOCK if s.get("stil") == "block" else MAX_EINTRAEGE
+    grenze = MAX_BLOCK if s.get("stil") == "block" or kippt({"bewegung": liste}) else MAX_EINTRAEGE   # kippen samt sprung: sechs Eintraege
     out = [f"hoechstens {grenze} Eintraege, nicht {len(liste)}"] if len(liste) > grenze else []
     req = s.get("requisiten") if isinstance(s.get("requisiten"), list) else []
     figs = [f.get("id") for f in s.get("figuren") or [] if isinstance(f, dict)]
@@ -99,7 +108,14 @@ def fehler(s):
                 out.append(f"{art}: Wort {ab!r} (n={n}) steht nicht im satz")
         elif e["t0"] is not None and not isinstance(e["t0"], (int, float)):
             out.append(f"{art}: t0 muss eine Zahl oder null sein")
-        if art in ("arm", "mimik", "sitz", "gehen", "aufstehen"):
+        if art == "wurf":
+            if wer not in figs:
+                out.append(f"wurf: Figur {str(wer)[:40]!r} steht nicht in der Szene")
+            if s.get("stil") != "block" or sum(x.get("art") == "wurf" for x in liste) > 1:
+                out.append("wurf: nur mit stil block, einmal je Szene")
+        elif art in ("kippen", "sprung"):
+            out += _kipp_eintrag(s, e, figs, liste, req)
+        elif art in ("arm", "mimik", "sitz", "gehen", "aufstehen"):
             if wer not in figs:
                 out.append(f"{art}: Figur {str(wer)[:40]!r} steht nicht in der Szene")
         elif art == "morgen":
@@ -132,6 +148,17 @@ def fehler(s):
                 out.append("tuer: stoss nur bei ziel knall im Set house_front")
             if stoss not in figs or any(x.get("art") in ("gehen", "sitz") and x.get("wer") == stoss for x in liste):
                 out.append("tuer: stoss braucht eine Figur der Szene, die weder geht noch sitzt")
+        if art == "tuer" and "dauer" in e:
+            dauer = e["dauer"]
+            if e.get("ziel") != "ruetteln" or not isinstance(dauer, (int, float)) or isinstance(dauer, bool) or not 0.1 <= dauer <= RUETTEL_S:
+                out.append(f"tuer: dauer nur bei ziel ruetteln, eine Zahl von 0.1 bis {RUETTEL_S}")
+        if art == "tuer" and "davor" in e:
+            if [e["davor"]] != figs:
+                out.append("tuer: davor braucht die einzige Figur der Szene")
+            if s.get("set") not in DAVOR_SETS or s.get("kamera", "medium") not in DAVOR_KAMERAS or not any(str(r).startswith("door_") for r in req):
+                out.append(f"tuer: davor nur im Set {', '.join(DAVOR_SETS)} mit door_open oder door_closed, kamera {', '.join(DAVOR_KAMERAS)}")
+            if any(x.get("art") in ("gehen", "sitz", "aufstehen") or "stoss" in x for x in liste) or "vorn" in s:
+                out.append("tuer: davor nicht zusammen mit gehen, sitz, aufstehen, stoss oder vorn")
         if art == "arm":
             ziel, auf = e.get("ziel"), e.get("auf")
             if ziel not in ZIELE:
@@ -324,6 +351,87 @@ def szenen_fehler(s):
         if kam not in UHR_KAMERAS:
             out.append(f"{UHR_SET}: nur kamera {', '.join(UHR_KAMERAS)}")
     return out
+
+
+def _kipp_eintrag(s, e, figs, liste, req):
+    art, wer, out = e["art"], e.get("wer"), []
+    if wer not in figs:
+        out.append(f"{art}: Figur {str(wer)[:40]!r} steht nicht in der Szene")
+    if art == "kippen":
+        if wer != "robot":
+            out.append("kippen: nur die Figur robot")
+        if e.get("ziel") not in KIPP_ZIELE:
+            out.append(f"kippen: ziel muss {', '.join(KIPP_ZIELE)} sein, nicht {str(e.get('ziel'))[:40]!r}")
+    else:
+        if wer == "robot" or not any(x.get("art") == "kippen" for x in liste):
+            out.append("sprung: nur fuer die Figur neben einem kippenden robot (kippen in der Szene)")
+    if (s.get("stil") or len(figs) > 2 or req or s.get("menge") is True or s.get("kamera", "medium") not in KIPP_KAMERAS
+            or "vorn" in s or any(x.get("art") in ("gehen", "sitz", "aufstehen") for x in liste)):
+        out.append(f"{art}: nur ohne stil, requisiten, menge, vorn, gehen und sitz, hoechstens zwei Figuren, kamera {', '.join(KIPP_KAMERAS)}")
+    return out
+
+
+def _weich(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def kippt(s):
+    return any(e.get("art") == "kippen" for e in s.get("bewegung") or [])
+
+
+def kipp_winkel(s, t):
+    """Neigung der Figur robot zur Zeit t (0 = steht, pi/2 = liegt)."""
+    w = 0.0
+    for e in eintraege(s, "kippen"):
+        t0, um = e.get("t0"), e["ziel"] == "um"
+        ziel = math.pi / 2 if um else SCHRAEG
+        if t0 is None:
+            w = ziel
+            continue
+        d = t - t0
+        if d < 0:
+            continue
+        if um:   # beschleunigt fallen, dann kurz nachfedern
+            nach = (d - FALL_UM_S) / (KIPP_S - FALL_UM_S)
+            w = w + (ziel - w) * (d / FALL_UM_S) ** 2 if nach < 0 else ziel - math.radians(8) * math.sin(math.pi * min(1.0, nach))
+        elif d < ZUCK_S:   # drei kleine Ausschlaege
+            w = math.radians(7) * abs(math.sin(d / ZUCK_S * 3 * math.pi))
+        else:
+            w = ziel * _weich((d - ZUCK_S) / 0.15)
+    return w
+
+
+def kipp_versatz(winkel, g):
+    """(x im Figursystem, z) zur Neigung: die Fusskante bleibt stehen, liegend ruht der Kopf auf dem Boden."""
+    s, c = math.sin(winkel), math.cos(winkel)
+    return -FUSS * g * (1.0 - c), g * max(FUSS * s, KOPF_SEITE * s - KOPF_UNTEN * c)
+
+
+def sprung_versatz(s, fid, x, t):
+    """(dx, dy, dz) einer zurueckspringenden Figur; weg von der Mitte und nach hinten."""
+    out = (0.0, 0.0, 0.0)
+    for e in eintraege(s, "sprung", fid):
+        p = 1.0 if e.get("t0") is None else min(1.0, max(0.0, (t - e["t0"]) / SPRUNG_S))
+        weg = _weich(p)
+        out = (math.copysign(SPRUNG[0], x) * weg, SPRUNG[1] * weg, SPRUNG[2] * math.sin(math.pi * p))
+    return out
+
+
+def wurf(s, t):
+    """(Figur, Anteil des Flugs oder None, Sekunden seit dem Treffer oder None); None ohne wurf."""
+    for e in eintraege(s, "wurf"):
+        if e.get("t0") is None:
+            return e["wer"], None, RUCK_S
+        d = t - e["t0"]
+        return e["wer"], d / WURF_S if 0 <= d < WURF_S else None, d - WURF_S if d >= WURF_S else None
+    return None
+
+
+def flug(ziel, p):
+    """Ort des Geschosses beim Anteil p: im Bogen von WURF_VON zum Ziel."""
+    q = 1.0 - p
+    return (ziel[0] + WURF_VON[0] * q, ziel[1] + WURF_VON[1] * q, ziel[2] + WURF_VON[2] * q + 0.5 * math.sin(math.pi * p))
 
 
 def _block_eintrag(s, e, figs):
