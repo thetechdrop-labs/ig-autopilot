@@ -1352,6 +1352,9 @@ def aufschrift_ort(req, text):
     return HAUSNUMMER_ORT if req == "door_closed" and 0 < len(text.lstrip("~=")) <= 2 else AUFSCHRIFT_ORT[req]
 
 
+HANDSCHRIFT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hand", "GochiHand-Regular.ttf")   # OFL, only for letters
+
+
 def _textkurve(text, farbe, font=None):
     """Schriftobjekt-Daten in SCHILDSCHRIFT, sonst in der Schrift des Auftrags."""
     c = bpy.data.curves.new("t", "FONT")
@@ -1387,6 +1390,8 @@ def aufschrift(req, text, font=None, rand=None):
     if req == "robot":   # je Seite rund 7 Prozent Rand auf dem Bildschirm, mittig nach der Schrift selbst
         rand = 0.83
     c = _textkurve(text, "#3A1F14" if ritz else "@roboter" if req == "robot" else "#24140E", font)
+    if req == "letter":
+        c.font = bpy.data.fonts.load(HANDSCHRIFT, check_existing=True)
     o = _obj(c, (x, y - 0.018, z), rot=(math.pi / 2, 0, 0), name="text")
     bpy.context.view_layer.update()
     xs, ys = [p[0] for p in o.bound_box], [p[1] for p in o.bound_box]

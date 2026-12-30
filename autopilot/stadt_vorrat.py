@@ -759,6 +759,24 @@ def zu_sprechen(root, env, log_eintraege, *, gh=None, max_folgen=MAX_JE_LAUF):
     return out
 
 
+ARM = lambda wer, ziel, ab=None, **k: {"art": "arm", "wer": wer, "ab": ab, "ziel": ziel, **k}
+NEUE_BILDER = {   # this run only: new pictures for single scenes, voice and text stay as stored
+    "b21": {19: {"ausdruck": {"bruno": "neutral", "mum": "neutral"}, "bewegung": [ARM("bruno", "zeigen", auf="mum")]}},
+    "b22": {9: {"bewegung": [ARM("mayor", "hoch", "already", hand="links")]}},
+    "a23": {13: {"bewegung": [ARM("mum", "zeigen", auf="bruno")]}},
+    "e22": {4: {"bewegung": [ARM("max", "zeigen", auf="mayor")]}},
+}
+
+
+def neue_bilder(folge):
+    for nr, neu in NEUE_BILDER.get(folge["id"], {}).items():
+        s = folge["szenen"][nr - 1]
+        for f in s["figuren"]:
+            f["ausdruck"] = neu.get("ausdruck", {}).get(f["id"], f["ausdruck"])
+        if "bewegung" in neu:
+            s["bewegung"] = neu["bewegung"]
+
+
 def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
     """Fuer ungerenderte Folgen Stimme festlegen, als arbeit-<lauf>-<id>.zip ablegen. Rueckgabe (Matrix-Eintraege, Fehlertexte).
     Mit STADT_PRUEFEN=ja muss jede Folge aus STADT_NEU im Plan landen, sonst StadtFehler und kein Plan."""
@@ -776,6 +794,7 @@ def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
         for fid in _offene(v, raus, max_folgen, neu, pruefen_):
             arbeit = Path(tmp) / fid
             arbeit.mkdir()
+            neue_bilder(v.folgen[fid])
             stimmen = _hole_stimme(gh, v.namen, v.folgen[fid], arbeit)
             if stimmen is None:   # nie Kokoro als Ersatz und kein Fehlerzaehler: der naechste Lauf spricht neu
                 fehler.append(f"{fid}: uebersprungen, Stimme fehlt oder passt nicht zur Folge")

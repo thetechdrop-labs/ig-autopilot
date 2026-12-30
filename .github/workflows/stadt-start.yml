@@ -27,7 +27,7 @@ jobs:
       fail-fast: false
       max-parallel: 10   # like the daily run: leaves runners for the posts
       matrix:
-        id: ["a21"]
+        id: ["b21"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -82,7 +82,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STADT_MAX_FOLGEN: "1"
-          STADT_NEU: "a21"   # waits for a check
+          STADT_NEU: "b21"   # waits for a check
           STADT_PRUEFEN: "ja"
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
