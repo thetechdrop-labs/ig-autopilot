@@ -1,6 +1,7 @@
 """Gesamtfilm (autopilot/stadt_gesamt.py) und sein Upload: Attrappen fuer gh und HTTP, kuenstliche Teile aus Farbflaechen und Testton."""
 import hashlib
 import json
+import logging
 import subprocess
 import tarfile
 import wave
@@ -61,6 +62,15 @@ class _Flaeche:
         return self.bild
 
     _grundbild = frame
+
+
+@pytest.fixture(autouse=True)
+def logger_zurueck(monkeypatch):
+    """main() schaltet Logger stumm: nach jedem Test zuruecksetzen, sonst fehlt spaeteren Tests ihr Log."""
+    for name in ("autopilot.stadt_story", "autopilot.texte", "autopilot.dreid"):
+        logger = logging.getLogger(name)
+        monkeypatch.setattr(logger, "disabled", logger.disabled)
+        monkeypatch.setattr(logger, "level", logger.level)
 
 
 @pytest.fixture(scope="module")

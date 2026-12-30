@@ -2,6 +2,7 @@
 import json
 import math
 import re
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -177,7 +178,7 @@ def male(monkeypatch, req, text):
     monkeypatch.setattr(stadt_sets, "bpy", MagicMock())
     monkeypatch.setattr(stadt_sets, "kasten", lambda pos, groesse, farbe, bevel=0.05, eltern=None, rot=None: kaesten.append((pos, groesse, farbe, rot)))
     monkeypatch.setattr(stadt_sets, "strang", lambda *a, **k: None)
-    monkeypatch.setattr(stadt_sets, "_textkurve", lambda t, farbe, font=None: texte.append(t))
+    monkeypatch.setattr(stadt_sets, "_textkurve", lambda t, farbe, font=None: texte.append(t) or MagicMock())
 
     def obj(*a, **k):
         o = Ding()
@@ -204,6 +205,14 @@ def test_roter_strich_vor_der_schrift(monkeypatch, req):
 def test_zwei_zeilen_zwei_striche(monkeypatch):
     kaesten, texte = male(monkeypatch, "letter", "=abcdefg hijklmn")
     assert "\n" in texte[0] and len(kaesten) == 3
+
+
+@pytest.mark.parametrize("req, hand", [("letter", True), ("photo", False), ("box", False)])
+def test_handschrift_nur_im_brief(monkeypatch, req, hand):
+    male(monkeypatch, req, "TEST")
+    geladen = [a.args[0] for a in stadt_sets.bpy.data.fonts.load.call_args_list]
+    assert (stadt_sets.HANDSCHRIFT in geladen) == hand
+    assert Path(stadt_sets.HANDSCHRIFT).is_file() and Path(stadt_sets.HANDSCHRIFT).with_name("OFL.txt").is_file()
 
 
 # ---------- elder und giant ----------
