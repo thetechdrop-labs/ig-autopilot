@@ -1,6 +1,6 @@
 [
  {
-  "name": "p1329",
+  "name": "p1330",
   "dauer": 3.0,
   "szene": {
    "set": "street",
@@ -16,13 +16,258 @@
      "id": "mum",
      "ausdruck": "neutral",
      "aktion": "look_left",
-     "platz": "mitte"
+     "platz": "rechts"
     }
    ],
    "menge": false,
    "requisiten": [],
    "kamera": "close",
-   "sprecher": null
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "bruno",
+     "ab": null,
+     "ziel": "zeigen",
+     "auf": "mum"
+    },
+    {
+     "art": "arm",
+     "wer": "mum",
+     "ab": null,
+     "ziel": "zeigen",
+     "auf": "bruno"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1331",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "emma",
+     "ausdruck": "scared",
+     "aktion": "hold",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "high",
+   "sprecher": "emma",
+   "aufschrift": {
+    "letter": "AB CDEFG. H IKLM NO."
+   },
+   "weit": true
+  }
+ },
+ {
+  "name": "p1332",
+  "dauer": 3.0,
+  "szene": {
+   "set": "square",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "mayor",
+     "ausdruck": "happy",
+     "aktion": "look_left",
+     "platz": "rechts"
+    },
+    {
+     "id": "bruno",
+     "ausdruck": "scared",
+     "aktion": "walk",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "mayor",
+     "ab": "sieben",
+     "ziel": "hoch"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1333",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [
+    {
+     "id": "max",
+     "ausdruck": "sad",
+     "aktion": "look_right",
+     "platz": "links"
+    },
+    {
+     "id": "mayor",
+     "ausdruck": "sad",
+     "aktion": "look_left",
+     "platz": "rechts"
+    }
+   ],
+   "menge": false,
+   "requisiten": [],
+   "kamera": "close",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "max",
+     "ab": null,
+     "ziel": "zeigen",
+     "auf": "mayor"
+    },
+    {
+     "art": "arm",
+     "wer": "mayor",
+     "ab": null,
+     "ziel": "zeigen",
+     "auf": "max"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1334",
+  "dauer": 3.0,
+  "szene": {
+   "set": "street",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "max",
+     "ausdruck": "scared",
+     "aktion": "look_right",
+     "platz": "links"
+    },
+    {
+     "id": "mayor",
+     "ausdruck": "neutral",
+     "aktion": "look_left",
+     "platz": "mitte"
+    },
+    {
+     "id": "teacher",
+     "ausdruck": "scared",
+     "aktion": "look_right",
+     "platz": "rechts"
+    },
+    {
+     "id": "shopkeeper",
+     "ausdruck": "neutral",
+     "aktion": "look_left",
+     "platz": "hinten"
+    }
+   ],
+   "menge": true,
+   "requisiten": [],
+   "kamera": "wide",
+   "sprecher": null,
+   "reihe": true,
+   "weit": true,
+   "alle_laternen": true
+  }
+ },
+ {
+  "name": "p1335",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "abend",
+   "figuren": [
+    {
+     "id": "pup_a",
+     "ausdruck": "scared",
+     "aktion": "idle",
+     "platz": "mitte"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "sofa"
+   ],
+   "kamera": "medium",
+   "sprecher": null,
+   "hinter_sofa": "pup_a",
+   "weit": true
+  }
+ },
+ {
+  "name": "p1336",
+  "dauer": 3.0,
+  "szene": {
+   "set": "forest_edge",
+   "zeit": "nacht",
+   "figuren": [
+    {
+     "id": "mum",
+     "ausdruck": "scared",
+     "aktion": "look_left",
+     "platz": "rechts"
+    },
+    {
+     "id": "bruno",
+     "ausdruck": "scared",
+     "aktion": "hold",
+     "platz": "links"
+    }
+   ],
+   "menge": false,
+   "requisiten": [
+    "lantern"
+   ],
+   "kamera": "close",
+   "sprecher": null,
+   "weit": true,
+   "laterne_aus": 0.0,
+   "bewegung": [
+    {
+     "art": "arm",
+     "wer": "mum",
+     "ab": null,
+     "ziel": "zeigen",
+     "auf": "bruno"
+    }
+   ]
+  }
+ },
+ {
+  "name": "p1337",
+  "dauer": 3.0,
+  "szene": {
+   "set": "kitchen",
+   "zeit": "tag",
+   "figuren": [],
+   "menge": false,
+   "requisiten": [
+    "letter"
+   ],
+   "kamera": "detail",
+   "sprecher": null,
+   "bewegung": [
+    {
+     "art": "text",
+     "wer": "letter",
+     "ab": "vier",
+     "text": "AB CDEFG. H IKLM NO."
+    }
+   ]
   }
  }
 ]
