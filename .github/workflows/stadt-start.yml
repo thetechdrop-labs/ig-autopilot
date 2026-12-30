@@ -81,8 +81,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          STADT_MAX_FOLGEN: "1"
-          STADT_NEU: "b21"   # waits for a check
+          STADT_MAX_FOLGEN: "3"
+          STADT_NEU: "b22 e23 e22"   # waits for a check
           STADT_PRUEFEN: "ja"
         run: python -m autopilot.stadt_vorrat planen
       - name: Liste der Folgen
