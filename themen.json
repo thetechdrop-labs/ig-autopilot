@@ -2156,6 +2156,24 @@
       "score_grund": "A fresh, widely covered Claude story with hard numbers (136 fields, 26 checks) and a privacy angle that gets shared.",
       "quelle": "https://arageek.com/en/anthropic-switches-off-hidden-claude-desktop-check-that-could-profile-users-computers",
       "version": 2
+    },
+    {
+      "id": "agent-sprite-forge-2d-game-art-skills",
+      "saeule": "tools",
+      "thema": "Agent Sprite Forge: ask your coding agent for game sprites, maps and a playable browser game",
+      "fakten": "- Agent Sprite Forge is an open-source repo of agent skills that turn a plain request into 2D game art: characters, moves, maps, and whole games you can play in the browser.\n- It is built for Claude Code, Codex, Grok and Antigravity.\n- The README says one AI subscription is enough and you need no API key.\n- Output formats include `PNG` frames and sheets with timing, `Aseprite`, `Godot 4`, `WebM` and `MP4` for the web, `Tiled` and `LDtk` for maps.\n- Living maps and playable games each come out as one HTML file.\n- The headline feature of `v1.0` is the jump from one hero sprite to a playable game: HD-2D battles, side-scrollers, living maps.",
+      "nutzen": "If you already use Claude Code, you can try the skills on a small idea, such as one character plus one map. Then check the exported `PNG` sheets or the single HTML page in a browser, with no extra API key according to the README.",
+      "ueberraschung": "The finished game is not a big project folder: a map or game comes out as a single HTML file you can open in a browser.",
+      "teilgrund": "Send it to a friend who wants to make a small indie game but cannot draw: the agent produces the art files and a playable page.",
+      "format_eignung": [
+        "C1",
+        "R2"
+      ],
+      "aktuell_bis": "2027-01-01",
+      "viral_score": 6,
+      "score_grund": "A visual, easy-to-demo 'prompt in, playable game out' repo that was trending on GitHub this week and works with Claude Code.",
+      "quelle": "https://github.com/0x0funky/agent-sprite-forge",
+      "version": 2
     }
   ]
 }
