@@ -1,267 +1,28 @@
 [
  {
-  "name": "p1321",
+  "name": "p1329",
   "dauer": 3.0,
   "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
+   "set": "street",
+   "zeit": "nacht",
    "figuren": [
-    {
-     "id": "mum",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "rechts"
-    },
     {
      "id": "bruno",
      "ausdruck": "neutral",
      "aktion": "look_right",
      "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "photo"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "weit": true,
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "photo",
-     "ab": "sieben",
-     "text": ""
-    }
-   ]
-  }
- },
- {
-  "name": "p1322",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mum",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "links"
     },
     {
-     "id": "teacher",
+     "id": "mum",
      "ausdruck": "neutral",
-     "aktion": "turn_away",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "photo"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "weit": true,
-   "bewegung": [
-    {
-     "art": "groesse",
-     "wer": "teacher",
-     "ab": null,
-     "ziel": 0.6
-    }
-   ]
-  }
- },
- {
-  "name": "p1323",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "hold",
-     "platz": "mitte"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "photo"
-   ],
-   "kamera": "high",
-   "sprecher": null,
-   "weit": true
-  }
- },
- {
-  "name": "p1324",
-  "dauer": 3.0,
-  "szene": {
-   "set": "school",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "bruno",
-     "ausdruck": "scared",
-     "aktion": "walk",
+     "aktion": "look_left",
      "platz": "mitte"
     }
    ],
    "menge": false,
    "requisiten": [],
-   "kamera": "tracking",
+   "kamera": "close",
    "sprecher": null
-  }
- },
- {
-  "name": "p1325",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mum",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "rechts"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "photo"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "weit": true,
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "photo",
-     "ab": "sieben",
-     "text": ""
-    }
-   ]
-  }
- },
- {
-  "name": "p1326",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mum",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "rechts"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "photo"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "weit": true,
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "photo",
-     "ab": "sieben",
-     "text": ""
-    }
-   ]
-  }
- },
- {
-  "name": "p1327",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mum",
-     "ausdruck": "neutral",
-     "aktion": "hold",
-     "platz": "rechts"
-    },
-    {
-     "id": "bruno",
-     "ausdruck": "neutral",
-     "aktion": "look_right",
-     "platz": "links"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "photo"
-   ],
-   "kamera": "wide",
-   "sprecher": null,
-   "weit": true,
-   "bewegung": [
-    {
-     "art": "text",
-     "wer": "photo",
-     "ab": "sieben",
-     "text": ""
-    }
-   ]
-  }
- },
- {
-  "name": "p1328",
-  "dauer": 3.0,
-  "szene": {
-   "set": "kitchen",
-   "zeit": "tag",
-   "figuren": [
-    {
-     "id": "mum",
-     "ausdruck": "happy",
-     "aktion": "idle",
-     "platz": "links"
-    },
-    {
-     "id": "teacher",
-     "ausdruck": "neutral",
-     "aktion": "turn_away",
-     "platz": "rechts"
-    }
-   ],
-   "menge": false,
-   "requisiten": [
-    "photo"
-   ],
-   "kamera": "medium",
-   "sprecher": null,
-   "weit": true,
-   "bewegung": [
-    {
-     "art": "groesse",
-     "wer": "teacher",
-     "ab": null,
-     "ziel": 0.7
-    }
-   ]
   }
  }
 ]
