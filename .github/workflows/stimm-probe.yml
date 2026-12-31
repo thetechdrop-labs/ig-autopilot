@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        id: ["a20:14"]
+        id: ["c05", "c06"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -38,4 +38,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          python stimmprobe/satz_neu.py ${{ matrix.id }} 24
+          python stimmprobe/kurz.py ${{ matrix.id }}
