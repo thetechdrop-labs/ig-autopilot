@@ -32,6 +32,9 @@ ERWARTET = {
     "log/trends.jsonl": ["themen.yml"],
 }
 
+# Datei -> (Modul, Workflow): das Modul committet sie selbst ueber die Contents-API, ohne `git add`
+SELBST = {"log/youtube-aufrufe.jsonl": ("yt_aufrufe", "taktgeber.yml")}
+
 
 def hinzugefuegt(name):
     """Dateien, die der Workflow per `git add` (direkt oder `for f in ...; do ... git add "$f"`) aufnimmt."""
@@ -65,8 +68,17 @@ def test_alle_log_dateien_der_module_sind_abgedeckt():
         genannt |= {f"log/{m}" for m in re.findall(r'"log" / "([\w.-]+\.(?:jsonl|json|md))"', t)}
         genannt |= set(TOKEN.findall(t))
     alle = set().union(*(hinzugefuegt(p.name) for p in WF.glob("*.yml")))
-    fehlt = {g for g in genannt if g not in alle and not g.endswith(".dry.jsonl")}
+    fehlt = {g for g in genannt if g not in alle and g not in SELBST and not g.endswith(".dry.jsonl")}
     assert not fehlt, f"von keinem Workflow committet: {sorted(fehlt)}"
+
+
+@pytest.mark.parametrize("datei,quelle", sorted(SELBST.items()))
+def test_selbst_committete_datei_hat_ihren_schreibweg(datei, quelle):
+    modul, workflow = quelle
+    code = (ROOT / "autopilot" / f"{modul}.py").read_text(encoding="utf-8")
+    text = (WF / workflow).read_text(encoding="utf-8")
+    assert f'DATEI = "{datei}"' in code and "/contents/{DATEI}" in code and ".put(self.url" in code
+    assert f"python -m autopilot.{modul}" in text and re.search(r"^  contents: write", text, re.M)
 
 
 def test_gitattributes_union_fuer_logs():
