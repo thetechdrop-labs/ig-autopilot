@@ -48,4 +48,11 @@ jobs:
           STADT_TEST_AN: ${{ vars.STADT_TEST_AN }}
           WORT_AN: ${{ vars.WORT_AN }}
           VORPRODUKTION_ZIEL: ${{ vars.VORPRODUKTION_ZIEL }}
-        run: python -m autopilot.taktgeber
+          YT_AUFRUFE_AN: ${{ vars.YT_AUFRUFE_AN }}
+        # Die Aufrufe-Messung laeuft nur nebenher: eigener Prozess, eigene Ausgabe, ihr Ergebnis zaehlt nie
+        run: |
+          (python -m autopilot.yt_aufrufe > "$RUNNER_TEMP/aufrufe.txt" 2>&1 || true) &
+          rc=0
+          python -m autopilot.taktgeber || rc=$?
+          cat "$RUNNER_TEMP/aufrufe.txt" || true
+          exit $rc
