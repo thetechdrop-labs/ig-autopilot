@@ -759,22 +759,17 @@ def zu_sprechen(root, env, log_eintraege, *, gh=None, max_folgen=MAX_JE_LAUF):
     return out
 
 
-ARM = lambda wer, ziel, ab=None, **k: {"art": "arm", "wer": wer, "ab": ab, "ziel": ziel, **k}
 NEUE_BILDER = {   # this run only: new pictures for single scenes, voice and text stay as stored
-    "b21": {19: {"ausdruck": {"bruno": "neutral", "mum": "neutral"}, "bewegung": [ARM("bruno", "zeigen", auf="mum")]}},
-    "b22": {9: {"bewegung": [ARM("mayor", "hoch", "already", hand="links")]}},
-    "a23": {13: {"bewegung": [ARM("mum", "zeigen", auf="bruno")]}},
-    "e22": {4: {"bewegung": [ARM("max", "zeigen", auf="mayor")]}},
+    "b23": {8: {"kamera": "close", "sprecher": "bruno", "figuren": [{"id": "bruno", "ausdruck": "sad", "aktion": "talk", "platz": "links"}]}},
 }
 
 
 def neue_bilder(folge):
     for nr, neu in NEUE_BILDER.get(folge["id"], {}).items():
         s = folge["szenen"][nr - 1]
+        s.update({k: neu[k] for k in ("kamera", "sprecher", "figuren", "bewegung") if k in neu})
         for f in s["figuren"]:
             f["ausdruck"] = neu.get("ausdruck", {}).get(f["id"], f["ausdruck"])
-        if "bewegung" in neu:
-            s["bewegung"] = neu["bewegung"]
 
 
 def planen(root, env, log_eintraege, lauf, *, gh=None, max_folgen=MAX_JE_LAUF):
